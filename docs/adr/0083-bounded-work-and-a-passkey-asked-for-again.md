@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 26 December 2026 (stream #23, `server-hardening`), within the review the owner asked for the same day; amends ADR 0006 (decision 4), ADR 0023 and ADR 0040.** One migration (17): two columns on `sessions`, nothing else changed.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the local relay is gone, so decision 10 has nothing left to hold back.
+
 ## Decisions
 
 1. **A published page's body is read in one pass.** The allowlist (`server/lib/page-html.js`) counts what is open by name, so a closing tag with nothing of its own open is dropped without a look through the rest, and everything else is closed once. The images a page shows are found in one pass too (`pages.js`). A body at the size limit (a million characters) is answered well under a second whatever its shape, and a test holds that.

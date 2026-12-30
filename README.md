@@ -7,7 +7,7 @@
 ## Quick Start
 
 ### 1. Standalone Web App (Zero Dependencies)
-Open `write_on.html` directly in any modern browser on Windows, macOS, or Linux (double-click or `File -> Open`). Drafts auto-save in browser storage, with a second recovery copy in IndexedDB: if the browser clears or fills localStorage, the newer copy is restored at the next start. If something stored is damaged and can't all be read (the drafts, the settings, the writing log), a copy of it is kept as it was found before anything is saved over it: you are told once, and Settings › Library & backup lists it, to save as a file or delete. It stays on your device.
+To run drafti.ng, open the file `write_on.html` in a modern browser on Windows, macOS, or Linux (double-click it, or `File -> Open`). Nothing is installed and no server is started: this is how colleagues use the app. Drafts auto-save in browser storage, with a second recovery copy in IndexedDB: if the browser clears or fills localStorage, the newer copy is restored at the next start. If something stored is damaged and can't all be read (the drafts, the settings, the writing log), a copy of it is kept as it was found before anything is saved over it: you are told once, and Settings › Library & backup lists it, to save as a file or delete. It stays on your device.
 
 ### 2. Windows Desktop App (`.exe`)
 A pre-packaged Windows x64 Electron build lives in:
@@ -31,10 +31,10 @@ To rebuild from source:
 npm ci
 npm run build:html   # Regenerates standalone write_on.html from src/
 npm run build:win    # Rebuilds write_on.html + Windows x64 Electron .exe and .zip
-npm run build:all    # Also the Windows browser bundle and the iPad builds
+npm run build:all    # Also the iPad builds
 ```
 
-`npm run serve:ipad` (after `npm run build:ipad`) serves the home-screen app to an iPad on the same network, so it listens on every address of the computer. It and `Start_Write_On_Browser.bat`, which only its own computer can reach, have a small relay that was for posting to a blog. The app no longer posts anywhere ([what was cut](docs/CUT.md)), and both are to be removed.
+`npm run serve:ipad` (after `npm run build:ipad`) serves the home-screen app to an iPad on the same network, so it listens on every address of the computer.
 
 `write_on.html` is built from `src/`: edit `src/`, never the built file. A copy edited by hand is brought back with `node scripts/import-build.js <copy> --write`.
 

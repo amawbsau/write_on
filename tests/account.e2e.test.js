@@ -83,7 +83,7 @@ test('without fetch (a file, the iPad\'s and Electron\'s builds) the account nev
   await appDom.closeApp(ctx.dom);
 });
 
-test('served by another server (a static one, the Windows launcher), the account stays hidden', async function () {
+test('served by another server (a static one), the account stays hidden', async function () {
   var server = fakeServer({ 'GET /api/health': { status: 404, json: null } });
   var ctx = open(server, 'http://localhost/#invite=abcdefghijklmnopqrstuvwxyz');
   await ready(ctx);

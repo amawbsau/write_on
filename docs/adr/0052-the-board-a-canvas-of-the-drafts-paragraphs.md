@@ -2,6 +2,8 @@
 
 **Status: decided by the owner, 23 December 2026 (DR-03 B, "the Board as drawn", on the decisions page of the full review; stream #259, slice G3). What the owner's choice did not settle was decided by Claude in that slice, each marked "(G3)". Builds on ADR 0044 (the engine and its bundle) and ADR 0048 (the drawing place). Amended the same day by slice G4 (decisions 8 to 12): the cards as a list for the keyboard and a screen reader, cards not written yet, the moved and ghosted looks, "Board" in the view switch, the panel on a phone.**
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the browser launcher ("Browser edition" below) is gone.
+
 The review's mock-up (`docs/reviews/2026-12-23-full-review/dr-03-planning-board-1280.png`) shows a free canvas for planning a piece: a column for each heading, a card for each paragraph, the writer's arrows, sketches and pinned notes around them, and a panel that says what moving the cards would change in the draft, with "Apply to the draft" and "Undo". This ADR records how the cards are kept in step with the draft, how a move is applied, what is stored, and what a copy of the app without the canvas does. It covers the first part built; what is left is at the end.
 
 ## Decisions

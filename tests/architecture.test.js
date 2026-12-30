@@ -16,9 +16,9 @@ var BROWSER_GLOBALS = ['document', 'window', 'navigator', 'localStorage', 'sessi
 
 // The logic modules: pure, so they run and are tested in Node. Only app.js (the UI) and audio.js
 // (Web Audio) work with the browser. The one exception is the network transport, which falls back to
-// window.electronAPI / window.scriptableAPI / fetch when no transport is passed in (ADR 0040).
+// window.electronAPI / fetch when no transport is passed in (ADR 0040).
 var LOGIC_MODULES = {
-  'src/transport.js': ['window', 'fetch', 'location'], // AI providers (its publishing requests go with the relay: docs/CUT.md)
+  'src/transport.js': ['window', 'fetch'], // AI providers
   'src/core.js': [],
   'src/shown-images.js': [],
   'src/ai-providers.js': [], // the network is transport.js

@@ -328,82 +328,6 @@ async function aiDefaultTransportScenarios(ai) {
   return out;
 }
 
-var BYTES = new Uint8Array([0, 1, 2, 250, 255]);
-
-async function httpScenarios(http) {
-  var out = [];
-  var log = [];
-  out.push({ name: 'http custom', out: await outcome(function () {
-    return http('https://blog.example/ghost/api/admin/site/', { method: 'post', headers: { A: '1' }, body: 'b', bodyBytes: BYTES }, async function (url, o) {
-      log.push({ url: url, options: { method: o.method, headers: o.headers, body: o.body, bodyBytes: Array.from(o.bodyBytes) } });
-      return { ok: 1, status: 201, text: 42, headers: new Map([['X-A', 'v']]) };
-    });
-  }), sent: log });
-  out.push({ name: 'http custom empty', out: await outcome(function () { return http('u', undefined, async function () { return null; }); }) });
-  out.push({ name: 'http custom object headers', out: await outcome(function () {
-    return http('u', {}, async function () { return { ok: true, status: 200, text: null, headers: { 'Content-Type': 'x', N: 5 } }; });
-  }) });
-  var BRIDGES = [['electronAPI', 'httpRequest'], ['scriptableAPI', 'httpRequest']];
-  for (var i = 0; i < BRIDGES.length; i += 1) {
-    var b = BRIDGES[i];
-    var bl = [];
-    var w = {};
-    w[b[0]] = {};
-    w[b[0]][b[1]] = bridge(bl, b[0], { ok: true, status: 200, text: 'fine', headers: { 'X-Writeon': 'y' } });
-    out.push(await edgeCall('http ' + b[0] + ' bytes', { log: bl, window: w }, function () {
-      return http('https://api.linkedin.com/rest/images', { method: 'put', headers: { 'Content-Type': 'image/png' }, bodyBytes: BYTES, proxyUrl: 'http://proxy/' });
-    }));
-    var bl2 = [];
-    var w2 = {};
-    w2[b[0]] = {};
-    w2[b[0]][b[1]] = bridge(bl2, b[0], null);
-    out.push(await edgeCall('http ' + b[0] + ' text, no reply', { log: bl2, window: w2 }, function () {
-      return http('https://blog.example/x', { body: '{"a":1}', bodyBytes: new Uint8Array(0) });
-    }));
-  }
-  var OK = function () { return { ok: true, status: 200, text: 'ok', headers: [['Content-Type', 'text/plain']] }; };
-  var PROXIES = ['http://localhost:8787/', 'https://relay.example/?url=', 'https://relay.example/fetch=', 'https://relay.example/go/{url}/now', '  '];
-  for (var k = 0; k < PROXIES.length; k += 1) {
-    var fl = [];
-    out.push(await edgeCall('http fetch proxy ' + k, { log: fl, window: {}, fetch: fakeFetch(fl, OK) }, function () {
-      return http('https://blog.example/a?b=c d', { method: 'post', body: 'text', proxyUrl: PROXIES[k] });
-    }));
-  }
-  var fb = [];
-  out.push(await edgeCall('http fetch bytes', { log: fb, fetch: fakeFetch(fb, OK) }, function () {
-    return http('https://blog.example/img', { method: 'POST', bodyBytes: BYTES, body: 'ignored' });
-  }));
-  var fn = [];
-  out.push(await edgeCall('http fetch no body', { log: fn, fetch: fakeFetch(fn, OK) }, function () { return http('https://blog.example/get'); }));
-  var RELAY = function (headers) {
-    return function (url) {
-      if (String(url).indexOf('/__writeon_proxy?url=') === 0) return { ok: true, status: 200, text: '{"relayed":true}', headers: headers };
-      return new TypeError('Failed to fetch');
-    };
-  };
-  var protos = [['https:', [['x-writeon-proxy', '1']]], ['http:', [['X-WriteOn-Proxy', '1']]], ['http:', [['content-type', 'text/html']]], ['file:', []], ['', []]];
-  for (var m = 0; m < protos.length; m += 1) {
-    var rl = [];
-    var loc = protos[m][0] ? { protocol: protos[m][0] } : {};
-    out.push(await edgeCall('http relay ' + m, { log: rl, location: loc, fetch: fakeFetch(rl, RELAY(protos[m][1])) }, function () {
-      return http('https://blog.example/ghost/api/admin/site/', { method: 'GET', headers: { Authorization: 'Ghost t' } });
-    }));
-  }
-  var nl = [];
-  out.push(await edgeCall('http no location, error without message', { log: nl, fetch: fakeFetch(nl, function () { return new Error(''); }) }, function () {
-    return http('https://blog.example/x', {});
-  }));
-  var pl = [];
-  out.push(await edgeCall('http proxy set, no relay', { log: pl, location: { protocol: 'http:' }, fetch: fakeFetch(pl, function () { return new TypeError('Failed to fetch'); }) }, function () {
-    return http('https://blog.example/x', { proxyUrl: 'http://localhost:8787/' });
-  }));
-  var tl = [];
-  out.push(await edgeCall('http relay throws', { log: tl, location: { protocol: 'https:' }, fetch: fakeFetch(tl, function () { return new TypeError('Failed to fetch'); }) }, function () {
-    return http('https://blog.example/x', {});
-  }));
-  return out;
-}
-
 async function scenarios(api, Core) {
   var all = [];
   all = all.concat(aliasScenarios(api.ai));
@@ -412,7 +336,6 @@ async function scenarios(api, Core) {
   all = all.concat(await requestScenarios(api.ai, Core));
   all = all.concat(llmScenarios(api.ai));
   all = all.concat(await aiDefaultTransportScenarios(api.ai));
-  all = all.concat(await httpScenarios(api.http));
   return all;
 }
 

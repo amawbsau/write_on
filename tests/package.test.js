@@ -60,7 +60,6 @@ test('Electron and iPad build scripts pass Node syntax validation', function () 
     'src/publishing.js',
     'scripts/generate-icons.js',
     'scripts/build-single-html.js',
-    'scripts/build-browser-bundle.js',
     'scripts/build-ipad-pwa.js',
     'scripts/build-ipad-scriptable.js',
     'scripts/serve-ipad.js',
@@ -77,7 +76,7 @@ test('Electron and iPad build scripts pass Node syntax validation', function () 
 
 test('every page a build ships is the committed one with its script allowed by hash', function () {
   var shipped = Policy.byHash(fs.readFileSync(path.join(ROOT, 'write_on.html'), 'utf8'));
-  ['Write_On-browser', 'Write_On-ipad-pwa', 'Write_On-ipad-scriptable'].forEach(function (name) {
+  ['Write_On-ipad-pwa', 'Write_On-ipad-scriptable'].forEach(function (name) {
     assert.ok(fs.readFileSync(path.join(ROOT, 'dist', name, 'write_on.html'), 'utf8') === shipped, name);
   });
   var packed = require('@electron/asar').extractFile(path.join(ROOT, 'dist', 'Write_On-win32-x64', 'resources', 'app.asar'), 'write_on.html');
@@ -294,30 +293,6 @@ test('iPad PWA bundle includes valid PNG icons, manifest, offline SW, zip, and l
   var travRes = await mockFetch('/../package.json');
   assert.equal(travRes.statusCode, 403);
 
-  // SSRF protection on /__writeon_proxy blocks non-HTTPS, localhost, loopback, metadata & CGNAT IPs
-  var blockedProxyTargets = [
-    'http://gwilym.blog/ghost/api/admin/site/',
-    'https://127.0.0.1/secret',
-    'https://169.254.169.254/latest/meta-data/',
-    'https://localhost/admin',
-    'https://100.64.0.1/tailnet'
-  ];
-  for (var p = 0; p < blockedProxyTargets.length; p += 1) {
-    var bRes = await new Promise(function (resolve) {
-      var resObj = {
-        statusCode: 0,
-        headers: {},
-        body: Buffer.alloc(0),
-        writeHead: function (code, hdrs) { this.statusCode = code; this.headers = hdrs || {}; },
-        end: function (data) { this.body = Buffer.isBuffer(data) ? data : Buffer.from(String(data || '')); resolve(this); }
-      };
-      serveMod.handleIpadRequest(pwaDir, { url: '/__writeon_proxy?url=' + encodeURIComponent(blockedProxyTargets[p]), method: 'GET', headers: { host: 'localhost:8080', 'x-writeon-relay': '1' }, socket: { localPort: 8080 } }, resObj);
-    });
-    assert.equal(bRes.statusCode, 403, 'Expected 403 for blocked proxy target: ' + blockedProxyTargets[p]);
-    assert.match(String(bRes.body), /^(Proxy allows https|Blocked)/, 'refused for its address');
-    assert.equal(bRes.headers['X-WriteOn-Proxy'], '1');
-  }
-
   try {
     await new Promise(function (resolve, reject) {
       server.once('error', reject);
@@ -346,9 +321,8 @@ test('Electron Option 2 icons and Serverless iPad Scriptable bundle are built an
 
   var scrDir = path.join(ROOT, 'dist', 'Write_On-ipad-scriptable');
   var scrZip = path.join(ROOT, 'dist', 'Write_On-ipad-scriptable.zip');
-  // The Scriptable build and the browser edition are the bare page: no drawing bundle (docs/adr/0044).
+  // The Scriptable build is the bare page: no drawing bundle (docs/adr/0044).
   assert.ok(!fs.existsSync(path.join(scrDir, 'drawing')), 'the Scriptable build ships no drawing bundle');
-  assert.ok(!fs.existsSync(path.join(ROOT, 'dist', 'Write_On-browser', 'drawing')), 'the browser edition ships no drawing bundle');
   ['Write_On.scriptable', 'Write_On.js', 'Write_On-icon.png', 'write_on.html', 'README-iPad-Scriptable.md'].forEach(function (f) {
     assert.ok(fs.existsSync(path.join(scrDir, f)), f + ' must exist in Write_On-ipad-scriptable');
   });
@@ -360,21 +334,4 @@ test('Electron Option 2 icons and Serverless iPad Scriptable bundle are built an
   assert.equal(scrPng[1], 0x50);
   assert.ok(fs.existsSync(scrZip), 'Write_On-ipad-scriptable.zip must exist');
   execFileSync('python3', ['-m', 'zipfile', '-t', scrZip], { stdio: 'pipe' });
-});
-
-test('Windows Start_Write_On_Browser launcher and Write_On-browser zip archive are built and valid', function () {
-  var rootBat = path.join(ROOT, 'Start_Write_On_Browser.bat');
-  var brDir = path.join(ROOT, 'dist', 'Write_On-browser');
-  var brZip = path.join(ROOT, 'dist', 'Write_On-browser.zip');
-
-  assert.ok(fs.existsSync(rootBat), 'Root Start_Write_On_Browser.bat must exist');
-  var batText = fs.readFileSync(rootBat, 'utf8');
-  assert.ok(batText.includes('\r\n'), 'Batch launcher must keep CRLF line endings');
-  assert.ok(batText.includes('TcpListener') && batText.includes('__writeon_proxy'));
-
-  ['write_on.html', 'Start_Write_On_Browser.bat', 'README-Browser.txt'].forEach(function (f) {
-    assert.ok(fs.existsSync(path.join(brDir, f)), f + ' must exist in Write_On-browser');
-  });
-  assert.ok(fs.existsSync(brZip), 'Write_On-browser.zip must exist');
-  execFileSync('python3', ['-m', 'zipfile', '-t', brZip], { stdio: 'pipe' });
 });

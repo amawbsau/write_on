@@ -1,7 +1,7 @@
 'use strict';
 
 // Journeys in real Chromium (Playwright) for what jsdom can't show: IndexedDB, layout, focus and
-// visibility. Opens the built write_on.html over http://localhost, as the Windows launcher does.
+// visibility. Opens the built write_on.html over http://localhost.
 // WRITE_ON_CHROMIUM names a Chromium binary when Playwright's own build isn't installed.
 var test = require('node:test');
 var lookSettled = require('./helpers/look-settled.js').lookSettled;

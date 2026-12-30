@@ -107,7 +107,7 @@ part. The report is made from the same recordings either way, so what is judged 
 | `npm run test:electron` | Electron journeys: boot, frameless switch, navigation, one copy, handed files, the window's place, which windows it closes; what the window, the bridge and the fused executable refuse (ADR 0087) | CI, proof |
 | `npm run test:package` | builds every distribution; checks them; Electron journeys on the packaged `app.asar` | proof |
 | `npm run test:visual` | pixel checks in Chromium (needs `npm run setup:visual` for the spelling dictionary) | proof, optional |
-| `node scripts/run-tests.js windows` | `Write_On.exe` and the browser launcher from their zips, on Windows itself; `windows.yml` also runs the package tests and Electron journeys there | the Windows workflow, not required |
+| `node scripts/run-tests.js windows` | `Write_On.exe` from its zip, on Windows itself; `windows.yml` also runs the package tests and Electron journeys there | the Windows workflow, not required |
 
 `npm run check` is the first five; `npm run prove` is all of them.
 
