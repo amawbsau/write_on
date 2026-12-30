@@ -92,10 +92,6 @@ var SOURCE_SCRIPTS = [
   'piece-kinds.js',
   'strategy.js',
   'shelves.js',
-  'problem-log.js',
-  'positioning.js',
-  'positioning-laws.js',
-  'ladder.js',
   'skim.js',
   'review-ink.js',
   'show-words.js',
@@ -230,7 +226,7 @@ var CSS_FILES = [
   'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/midnight.css', 'themes/tock.css', 'themes/fizzy.css',
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
   'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
-  'ideas.css', 'laws.css', 'shelves.css', 'positioning.css', 'lab-beside-page.css',
+  'ideas.css', 'laws.css', 'shelves.css', 'lab-beside-page.css',
   'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'brief-readers.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
 ];
 var CSS_JOIN = '\n';

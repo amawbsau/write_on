@@ -197,8 +197,6 @@ test('offline, signed out, or a server that keeps refusing: the pass says so and
 // each screen's own while it lasts (tests/synced-lists.test.js).
 var SyncedLists = require('../src/synced-lists.js');
 var Shelves = require('../src/shelves.js');
-var ProblemLog = require('../src/problem-log.js');
-var Positioning = require('../src/positioning.js');
 var LawWeek = require('../src/law-week.js');
 
 test('the merge keys each list by the synced lists\' own key', function () {
@@ -210,15 +208,9 @@ test('each list\'s key is its entry\'s identity: text in any case; kind and text
   assert.equal(Shelves.keyOf('Warm Room'), 'warm room');
   assert.equal(Shelves.keyOf({ kind: 'result', text: 'Warm Room' }), 'warm room');
   assert.equal(Shelves.keyOf({}), '');
-  assert.equal(ProblemLog.keyOf({ text: 'Overheating' }), 'overheating');
-  assert.equal(Positioning.keyOf({ kind: 'avoid', text: 'Eco' }), 'avoid\neco');
-  assert.equal(Positioning.keyOf(null), '\n');
+  assert.equal(ShelfSync.KEYS.problemLog({ text: 'Overheating' }), 'overheating');
+  assert.equal(ShelfSync.KEYS.positioning({ kind: 'avoid', text: 'Eco' }), 'avoid\neco');
+  assert.equal(ShelfSync.KEYS.positioning(null), '\n');
   assert.equal(LawWeek.keyOf({ kind: 'note', law: 'leadership', text: 'x' }), 'note\nleadership');
   assert.equal(LawWeek.keyOf({ kind: 'start', text: '2026-01-05' }), 'start\n');
-});
-
-test('keptList makes each entry, keeps the first of each key and stops at the cap', function () {
-  var made = Shelves.keptList(['a', 'A', null, 'b', 'c'], function (x) { return x; }, Shelves.keyOf, 2);
-  assert.deepEqual(made, ['a', 'b']);
-  assert.deepEqual(Shelves.keptList('nope', String, String, 5), []);
 });

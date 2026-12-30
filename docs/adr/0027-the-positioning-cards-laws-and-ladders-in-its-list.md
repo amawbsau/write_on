@@ -2,6 +2,8 @@
 
 **Status: accepted, 15 December 2026.** Amends [ADR 0021](0021-the-problem-log-and-positioning-card-sync-with-the-shelves.md). The owner's decisions "15 December 2026, storage: yes" and "copyright: own words, credited" are recorded in issue #166: L4's four new fields on the positioning card and L7's ladders (fields, rungs, rivals' names) are kept with the card and synced like it; without an account they stay on the device; nothing goes to an AI provider except under `aiSendShelves`. Slice ML2 brings them.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the card's laws and the reader's ladders are gone from the page (`src/positioning-laws.js`, `ladder.js`), so decisions 1, 2 and 4 describe entries no screen writes or reads. They stay in the `positioning` list, carried as they are ([ADR 0094](0094-synced-lists-are-carried-apart-from-their-screens.md)); the server still checks `rungs` and `you` (decision 3).
+
 ## Context
 
 ADR 0021 keeps the positioning card as a list of `{ kind, text }` entries, one of the shelves' record's lists, merged entry by entry and known by kind and text. ML2 reads the card through Ries & Trout's laws of positioning: the word you want to own (Focus), the field you could be first in (Category), the rung you're on now (Ladder), what you've given up (Sacrifice), and a draft that claims a word the card lists as a rival's (Exclusivity). The reader's ladder draws one ladder per field you compete in, with you and your rivals on its rungs.

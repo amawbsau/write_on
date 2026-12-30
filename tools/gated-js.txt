@@ -141,7 +141,6 @@ src/lab-tools-ui.js
 src/lab-ui.js
 src/lab-view.js
 src/lab.js
-src/ladder.js
 src/latex-bundle.js
 src/latex.js
 src/law-week.js
@@ -176,10 +175,7 @@ src/part-format.js
 src/phrase-lists.js
 src/phrase-pattern.js
 src/piece-kinds.js
-src/positioning-laws.js
-src/positioning.js
 src/preflight.js
-src/problem-log.js
 src/prompt-cards.js
 src/quiet-page-ui.js
 src/quiet-page.js

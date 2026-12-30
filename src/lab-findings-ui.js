@@ -20,8 +20,6 @@
   var Marketing = root.WriteOnMarketingChecks;
   var OfflineTakes = root.WriteOnOfflineTakes;
   var PieceKinds = root.WriteOnPieceKinds;
-  var Positioning = root.WriteOnPositioning;
-  var PositioningLaws = root.WriteOnPositioningLaws;
   var Preflight = root.WriteOnPreflight;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
@@ -346,22 +344,13 @@
 
     /**
      * The lenses as the draft's kind wants them (#147 TS1): those it leaves out go (a strategy has no
-     * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt). A kind
-     * that speaks for the business, with a positioning card kept, gets the positioning lens (TS3).
+     * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt).
      */
     function kindLenses(lenses, doc, headings) {
       var kind = draftKind(doc);
       var out = PieceKinds.lenses(kind, lenses);
       if (PieceKinds.addsLens(kind, 'badStrategy')) {
         out.badStrategy = craftLensReport('badStrategy ' + headings, doc, function () { return Strategy.check(plainBlocks(doc)); });
-      }
-      var card = state.settings.positioning;
-      if (PieceKinds.checksPositioning(kind) && !Positioning.isEmpty(card)) {
-        out.positioning = craftLensReport('positioning ' + headings + ' ' + JSON.stringify(card), doc, function () {
-          var paragraphs = bodyParagraphs(doc);
-          // A word the card lists as a rival's (issue #166, ML2, after Ries & Trout's Exclusivity).
-          return Positioning.check(paragraphs, card).concat(PositioningLaws.check(paragraphs, Positioning.card(card)));
-        });
       }
       return out;
     }
