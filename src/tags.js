@@ -139,12 +139,6 @@
     return had;
   }
 
-  /** The tags field, for a Source round trip that rebuilds meta. */
-  function metaFields(meta) {
-    var tags = tagsOf({ meta: meta });
-    return tags.length ? { tags: tags } : {};
-  }
-
   function yamlItem(tag) {
     return PLAIN.test(tag) && !YAML_WORDS.test(tag) ? tag : JSON.stringify(tag);
   }
@@ -215,7 +209,6 @@
     toggle: toggle,
     keepUsed: keepUsed,
     removeEverywhere: removeEverywhere,
-    metaFields: metaFields,
     frontMatter: frontMatter,
     readFrontMatter: readFrontMatter
   };

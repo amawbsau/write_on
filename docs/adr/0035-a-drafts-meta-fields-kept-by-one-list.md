@@ -65,3 +65,7 @@ What is sent and stored doesn't change.
 ## Amended 26 December 2026: `metaFields` only where the app calls it (stream #188, `meta-fields`)
 
 `board`, `channels`, `draft-lists`, `file-status`, `finish`, `overflow-bin` and `source-cards` no longer export it: since `source-keeps` only tests called it. Their fields are kept by the default above and read by each module's own readers. Where ADRs 0022, 0045, 0065 and 0069 say one of them exports `metaFields`, or is in `META_FIELDS`, this replaces it.
+
+## The cut, 30 December 2026
+
+Channel copies are gone ([CUT.md](../CUT.md)), and with them decision 3 and `Drafts.copiedToSibling`. `folders.js` and `tags.js` exported `metaFields` only for a copy, so they no longer do.

@@ -180,13 +180,13 @@ test('the fields are found in the code: the ones known today are among them', fu
   var names = metaNames();
   ['targetWords', 'botOptions', 'sessionStats', 'historySnapshots', 'ghostPost', 'featureImageRef', 'paragraphNotes', 'backedClaims', 'board', 'brief',
     'clearWriting', 'deletedAt', 'deletedCards', 'experiments', 'fileMark', 'finished', 'finishedAt', 'folder', 'pageMark', 'pieceKind', 'readers',
-    'sibling', 'sourceCards', 'tags', 'wayOut'].concat(SAID).forEach(function (name) {
+    'sourceCards', 'tags', 'wayOut'].concat(SAID).forEach(function (name) {
     assert.ok(names.indexOf(name) !== -1, name + ' is found');
   });
 });
 
 test('every field of a draft survives a change to its text, but the ones the text says', function () {
-  metaNames().filter(function (name) { return SAID.indexOf(name) === -1; }).concat('aFieldOfALaterVersion').forEach(function (name) {
+  metaNames().filter(function (name) { return SAID.indexOf(name) === -1; }).concat('sibling', 'aFieldOfALaterVersion').forEach(function (name) {
     [{ held: [name] }, name, 7, 0, true, false, null, [], ''].forEach(function (value) {
       var doc = draft([para('a', 'One.'), para('b', 'Two.')]);
       doc.meta[name] = value;

@@ -1,7 +1,7 @@
 'use strict';
 
 // One word for one thing (ADR 0041, docs/GLOSSARY.md): the page's words for a take, a Time-Lapse
-// snapshot, a channel copy and the Lab's ink don't borrow "version" or "margin note", which name
+// snapshot and the Lab's ink don't borrow "version" or "margin note", which name
 // a server copy and a Tufte note.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -37,13 +37,6 @@ test('Time-Lapse keeps snapshots, never versions', function () {
   assert.ok(lines.length > 3);
   lines.forEach(function (line) { assert.doesNotMatch(words(line), /version/i, line); });
   assert.match(template, />Restore this snapshot</);
-});
-
-test('the linked copies of a draft for other channels are channel copies', function () {
-  var lines = linesFor(['channels']);
-  assert.ok(lines.length > 3);
-  lines.forEach(function (line) { assert.doesNotMatch(words(line), /version/i, line); });
-  assert.doesNotMatch(app, /'[^'\n]*(linked version|other versions|these versions)[^'\n]*'/i);
 });
 
 test('the Lab\'s hand-drawn findings are its ink; a margin note is a Tufte note', function () {

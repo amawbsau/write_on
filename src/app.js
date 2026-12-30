@@ -1282,13 +1282,12 @@
   var lensSwatch = labFindingsUi.lensSwatch;
   var renderThingsToVerify = labFindingsUi.renderThingsToVerify;
 
-  // Plan checks (src/lab-plan-ui.js) and channel copies (src/channels-ui.js). The drawer draws both, so they come first.
+  // Plan checks (src/lab-plan-ui.js). The drawer draws them, so they come first.
   Object.assign(appContext, {
     askAiReader: function (kind, row) { return askAiReader(kind, row); }, // the drawer's, installed next
     openBrief: openBrief
   });
   var labPlanUi = globalThis.WriteOnLabPlanUi.install(appContext);
-  var channelsUi = globalThis.WriteOnChannelsUi.install(appContext);
 
   // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold, the problem log, the positioning card and the drawer itself.
   Object.assign(appContext, {
@@ -1297,7 +1296,6 @@
     handText: handText,
     ideaButton: ideaButton,
     readerItem: readerItem,
-    renderChannels: channelsUi.renderChannels,
     renderEchoRadarList: renderEchoRadarList,
     renderLabClearWriting: renderLabClearWriting,
     renderLensLegend: renderLensLegend,
@@ -3503,7 +3501,6 @@
     });
     wireBrief();
     labPlanUi.bind();
-    channelsUi.bind();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);

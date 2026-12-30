@@ -110,12 +110,6 @@ test('a draft in a folder the list doesn\'t hold stays at the top level', functi
   assert.deepEqual(out.loose.map(function (r) { return r.id; }), ['a']);
 });
 
-test('the folder field survives a Source round trip', function () {
-  assert.deepEqual(Folders.metaFields({ folder: 'Poems', other: 1 }), { folder: 'Poems' });
-  assert.deepEqual(Folders.metaFields({ folder: '  ' }), {});
-  assert.deepEqual(Folders.metaFields(undefined), {});
-});
-
 test('a folder\'s name in the backup zip is safe on every system', function () {
   assert.equal(Folders.zipDir('Clients'), 'Clients');
   assert.equal(Folders.zipDir('What? "Now": <yes>|*'), 'What- -Now-- -yes---');

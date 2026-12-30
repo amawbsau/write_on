@@ -48,7 +48,6 @@
     var plainParagraphs = app.plainParagraphs;
     var readerItem = app.readerItem;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
-    var renderChannels = app.renderChannels;
     var renderEchoRadarList = app.renderEchoRadarList;
     var renderIdeas = app.renderIdeas;
     var renderLabClearWriting = app.renderLabClearWriting;
@@ -556,7 +555,6 @@
       renderPhraseSources();
       renderLabClearWriting();
       renderPlan();
-      renderChannels();
       if (!state.labReport) state.labReport = Lab.analyzeLab(activeDoc());
       var scoresEl = el('labScores');
       var listEl = el('labFindingsList');

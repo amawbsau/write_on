@@ -86,7 +86,6 @@ var SOURCE_SCRIPTS = [
   'claims.js',
   'marketing-checks.js',
   'jargon.js',
-  'channel-preview.js',
   'marketing-laws.js',
   'law-week.js',
   'prompt-cards.js',
@@ -132,7 +131,6 @@ var SOURCE_SCRIPTS = [
   'experiments.js',
   'estimates.js',
   'readers.js',
-  'channels.js',
   'ai-options.js',
   'ai-keys.js',
   'account-holds.js',
@@ -173,7 +171,6 @@ var SOURCE_SCRIPTS = [
   'lab-drawer-ui.js',
   'lab-fold-ui.js',
   'lab-plan-ui.js',
-  'channels-ui.js',
   'shorter-take-ui.js',
   'takes-ui.js',
   'takes-list-ui.js',
@@ -234,7 +231,7 @@ var CSS_FILES = [
   'bars.css', 'figures.css', 'drawing.css', 'board.css', 'tables.css', 'citations.css',
   'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/midnight.css', 'themes/tock.css', 'themes/fizzy.css',
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
-  'channel-previews.css', 'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
+  'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
   'ideas.css', 'laws.css', 'shelves.css', 'positioning.css', 'lab-beside-page.css',
   'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'plan-checks.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
 ];

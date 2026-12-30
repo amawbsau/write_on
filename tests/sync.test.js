@@ -110,7 +110,7 @@ test('a draft\'s experiment cards and other readers travel with its meta (issue 
   assert.deepEqual(Sync.body(doc('d1', 'Plan', meta), 'Plan\n').meta, meta);
 });
 
-test('a draft\'s link to its versions for other channels travels with its meta (issue #147, TS4; ADR 0022)', function () {
+test('a draft\'s link to the channel copies made before the cut travels with its meta, untouched (ADR 0022)', function () {
   var meta = { sibling: { group: 'g-doc-a', channel: 'linkedin' } };
   assert.deepEqual(Sync.body(doc('d1', 'Post', meta), 'Post\n').meta, meta);
 });

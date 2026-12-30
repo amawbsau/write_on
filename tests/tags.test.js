@@ -75,12 +75,6 @@ test('deleting a tag takes it off every draft and deletes no draft; it says whic
   assert.equal(docs.length, 3);
 });
 
-test('the tags field, for a Source round trip that rebuilds meta', function () {
-  assert.deepEqual(Tags.metaFields({ tags: ['sea'] }), { tags: ['sea'] });
-  assert.deepEqual(Tags.metaFields({}), {});
-  assert.deepEqual(Tags.metaFields(null), {});
-});
-
 test('front matter for a .md export: tags: [a, b], quoted where YAML needs it; nothing without tags', function () {
   assert.equal(Tags.frontMatter(['sea', 'short story']), '---\ntags: [sea, short story]\n---\n\n');
   assert.equal(Tags.frontMatter(['a: b', 'it\'s', '"q"', 'true']), '---\ntags: ["a: b", "it\'s", "\\"q\\"", "true"]\n---\n\n');

@@ -103,10 +103,6 @@ test('both fields are kept through Source, a later version\'s way out included, 
   assert.equal(Finish.where(kept.wayOut), '');
 });
 
-test('a channel copy starts unfinished, with no way out of its own', function () {
-  assert.deepEqual(Drafts.copiedToSibling({ finished: true, finishedAt: CHRISTMAS_EVE, wayOut: 'page' }), {});
-});
-
 // Read-only while finished (OQ-09 B; ADR 0065, amended 25 December 2026).
 
 function piece(meta) {
