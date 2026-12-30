@@ -2,6 +2,8 @@
 
 **Status: accepted, 15 December 2026.** The owner marked M2 (one idea, many channels) "do now" on 15 December 2026, and said yes the same day to storing what its card said it would store: the link between sibling drafts, in each draft's own data, sealed, synced, in backups and deleted with the draft, like the brief (stream #147, "Owner decisions"). Slice TS4 builds it.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): channel copies are gone: the Lab's Channels section, making and unlinking copies, the check across them and their previews (`src/channels.js`, `channels-ui.js`, `channel-preview.js` and `Drafts.copiedToSibling`). Every draft stays, the copies as ordinary drafts. `meta.sibling` is still carried, on the device, in sync and through Source view, read by nothing (`tests/cut-channels.e2e.test.js`, `tests/sync.test.js`).
+
 ## Context
 
 A draft is stored whole in `writeon_docs_v1` (with the IndexedDB recovery copy, ADR 0002); the hosted app's sync sends its title, working Markdown and `meta`, less `LOCAL_ONLY` (`src/sync.js`), and the server keeps `meta` sealed as given (ADR 0006). The brief, the kind of piece and the plan checks are already fields in `meta` (#42 CM1, ADR 0019, ADR 0020); a draft's folder and tags are too (ADR 0013, ADR 0015). Channel previews (CM8, `src/channel-preview.js`) show where a draft is cut off in a LinkedIn feed, an inbox, a search result and a Ghost excerpt.

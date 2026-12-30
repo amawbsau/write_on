@@ -193,7 +193,6 @@ test('the board is one field of the draft\'s meta: read back only when it is one
   });
   var kept = Drafts.keptThroughSource({ board: record }, {});
   assert.deepEqual(kept.board, record, 'a trip through Source keeps the board');
-  assert.equal(Drafts.copiedToSibling({ board: record }).board, undefined, 'a channel copy starts without one');
 
   var doc = Core.parseWorkingMarkdown('# A piece\n\nOne paragraph.\n', { title: 'A piece' });
   var before = Core.serializeWorkingMarkdown(doc);

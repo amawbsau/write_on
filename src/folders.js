@@ -108,12 +108,6 @@
     return { loose: loose, groups: groups.filter(function (g) { return g.rows.length || keepEmpty; }) };
   }
 
-  /** The folder field, for a Source round trip that rebuilds meta. */
-  function metaFields(meta) {
-    var folder = folderOf({ meta: meta });
-    return folder ? { folder: folder } : {};
-  }
-
   /** A folder's name as a directory in the backup zip: no characters a file system refuses, no leading dots. */
   function zipDir(name) {
     var clean = cleanName(name);
@@ -132,7 +126,6 @@
     remove: remove,
     toggleClosed: toggleClosed,
     group: group,
-    metaFields: metaFields,
     zipDir: zipDir
   };
 

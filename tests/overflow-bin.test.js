@@ -109,7 +109,6 @@ test('the list is one of the draft\'s meta fields, kept through Source (ADR 0035
   var doc = draft();
   Bin.remove(doc, 'ov-a', NOW);
   assert.deepEqual(Drafts.keptThroughSource(doc.meta, {}).deletedCards, doc.meta.deletedCards);
-  assert.equal('deletedCards' in Drafts.copiedToSibling(doc.meta), false, 'a channel copy starts with none');
 });
 
 test('deleted cards are in no export and no count: the working .md and the stats leave them out', function () {

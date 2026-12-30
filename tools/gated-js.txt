@@ -83,9 +83,6 @@ src/brief.js
 src/browser-files.js
 src/bytes.js
 src/caret-ui.js
-src/channel-preview.js
-src/channels-ui.js
-src/channels.js
 src/citation-ui.js
 src/citations.js
 src/claims.js

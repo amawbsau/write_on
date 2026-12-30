@@ -182,22 +182,6 @@
     return said.concat(notRead(made)).join(' \u00b7 ');
   }
 
-  /**
-   * What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. Each owner's
-   * metaFields(meta) says what of its field a draft holds (ADR 0035). The modules load after this
-   * one in the page, so each is found when first needed.
-   */
-  var SIBLING_FIELDS = [
-    ['WriteOnBrief', './brief.js'],
-    ['WriteOnPieceKinds', './piece-kinds.js'],
-    ['WriteOnFolders', './folders.js'],
-    ['WriteOnTags', './tags.js']
-  ];
-
-  function owner(entry) {
-    return root[entry[0]] || require(entry[1]);
-  }
-
   /** The meta fields the working .md says in words of its own; its pictures are added to the draft's. */
   var SAID_META = ['overflowNotes', 'references'];
 
@@ -327,14 +311,6 @@
     return Object.assign({}, restored, { filePath: now.filePath, meta: meta });
   }
 
-  /** The meta a channel copy copies from its draft (ADR 0022). */
-  function copiedToSibling(meta) {
-    var m = meta || {};
-    return SIBLING_FIELDS.reduce(function (out, entry) {
-      return Object.assign(out, owner(entry).metaFields(m));
-    }, {});
-  }
-
   var WriteOnDrafts = {
     firstLine: firstLine,
     editedAgo: editedAgo,
@@ -348,8 +324,7 @@
     restoredWords: restoredWords,
     keptThroughSource: keptThroughSource,
     keptThroughUndo: keptThroughUndo,
-    sameToUndo: sameToUndo,
-    copiedToSibling: copiedToSibling
+    sameToUndo: sameToUndo
   };
 
   root.WriteOnDrafts = WriteOnDrafts;

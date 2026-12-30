@@ -247,20 +247,6 @@ test('a step nobody typed after, or one with no record of how it left the draft,
   assert.deepEqual(Drafts.keptThroughUndo(then, null, now).meta, then.meta, 'a draft gone for good comes back as it was');
 });
 
-test('a channel copy takes the brief, kind, folder and tags, and nothing else (ADR 0022)', function () {
-  assert.deepEqual(Drafts.copiedToSibling({
-    brief: { oneThing: 'Warm rooms' }, clearWriting: true, pieceKind: 'decision', folder: 'Poems', tags: ['sea'],
-    finished: true, sibling: { group: 'g-a', channel: 'email' }, ghostPost: { id: 'p1' }, fileMark: 'abc123', paragraphNotes: [1]
-  }), {
-    brief: require('../src/brief.js').normalize({ oneThing: 'Warm rooms' }),
-    clearWriting: true,
-    pieceKind: 'decision',
-    folder: 'Poems',
-    tags: ['sea']
-  });
-  assert.deepEqual(Drafts.copiedToSibling(undefined), {});
-});
-
 test('a draft with source cards has them beside its .md in the backup, under the same name', function () {
   var files = Drafts.backupFiles([
     { title: 'Walk', content: 'a', sources: '{"cards":[1]}' },
