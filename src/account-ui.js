@@ -18,10 +18,7 @@
   var Sync = root.WriteOnSync;
   var SourceText = root.WriteOnSourceText;
   var ShelfSync = root.WriteOnShelfSync;
-  var Shelves = root.WriteOnShelves;
-  var ProblemLog = root.WriteOnProblemLog;
-  var Positioning = root.WriteOnPositioning;
-  var LawWeek = root.WriteOnLawWeek;
+  var SyncedLists = root.WriteOnSyncedLists;
 
   /**
    * The part, wired to the app context. Returns the account the rest of app.js reads (`account`), and the
@@ -1071,18 +1068,14 @@
      * The shelves (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the proof shelf,
      * customer words and swipe file are merged with the account's and saved there. Only those three
      * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
-     * them, stay on this device. What came in is merged with any change made here meanwhile.
+     * them, stay on this device. What came in is merged with any change made here meanwhile, and a
+     * list is tidied only by a screen it still has (app.listScreens; src/synced-lists.js, ADR 0094).
      */
-    var SHELF_SETTINGS = {
-      proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-      problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
-    };
-
     function takeShelves(sent, merged) {
       var here = ShelfSync.pick(state.settings);
       var next = ShelfSync.merge(sent, here, merged);
       if (ShelfSync.same(next, here)) return;
-      ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
+      Object.assign(state.settings, SyncedLists.stored(next, app.listScreens));
       saveSettings();
       refreshStatsAndLabIndicators();
       app.fields.listsCame();

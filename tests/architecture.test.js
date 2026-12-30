@@ -127,6 +127,7 @@ var LOGIC_MODULES = {
   'src/account-holds.js': [], // what the account holds, in words (HE-06); the names of keys only
   'src/account.js': [], // fetch and the browser's passkeys are passed in (the hosted app's sign-in, ADR 0006)
   'src/sync.js': [], // the API client is passed in (the hosted app's drafts sync, ADR 0006)
+  'src/synced-lists.js': [], // the six synced lists, apart from their screens (the cut, P2; ADR 0094)
   'src/shelf-sync.js': [], // the API client is passed in (the shelves' sync, ADR 0015)
   'src/history.js': [], // the API client is passed in (the hosted app's history, ADR 0006)
   'src/source-text.js': [],

@@ -193,19 +193,16 @@ test('offline, signed out, or a server that keeps refusing: the pass says so and
   assert.equal('shelves' in book, false);
 });
 
-// Each synced list owns its identity (ADR 0014/0021/0026): the merge's key is the list's own key.
+// The lists' keys are held apart from their screens (ADR 0094, src/synced-lists.js), and agree with
+// each screen's own while it lasts (tests/synced-lists.test.js).
+var SyncedLists = require('../src/synced-lists.js');
 var Shelves = require('../src/shelves.js');
 var ProblemLog = require('../src/problem-log.js');
 var Positioning = require('../src/positioning.js');
 var LawWeek = require('../src/law-week.js');
 
-test('the merge keys each list by the list module\'s own keyOf', function () {
-  assert.equal(ShelfSync.KEYS.proofShelf, Shelves.keyOf);
-  assert.equal(ShelfSync.KEYS.customerWords, Shelves.keyOf);
-  assert.equal(ShelfSync.KEYS.swipeFile, Shelves.keyOf);
-  assert.equal(ShelfSync.KEYS.problemLog, ProblemLog.keyOf);
-  assert.equal(ShelfSync.KEYS.positioning, Positioning.keyOf);
-  assert.equal(ShelfSync.KEYS.lawWeek, LawWeek.keyOf);
+test('the merge keys each list by the synced lists\' own key', function () {
+  assert.equal(ShelfSync.KEYS, SyncedLists.KEYS);
   assert.deepEqual(Object.keys(ShelfSync.KEYS).sort(), ShelfSync.NAMES.slice().sort());
 });
 

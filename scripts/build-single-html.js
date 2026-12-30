@@ -122,6 +122,7 @@ var SOURCE_SCRIPTS = [
   'starter.js',
   'account.js',
   'sync.js',
+  'synced-lists.js',
   'shelf-sync.js',
   'history.js',
   'source-text.js',

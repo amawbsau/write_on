@@ -240,11 +240,21 @@
    * shared state and the few things every place needs. A member that serves one part names what
    * app.js still owns for it, and leaves when that owner moves into a part.
    */
+  // The synced lists whose screens are in the app, each with how its screen tidies it. A list with
+  // no screen here is carried as it is (src/synced-lists.js, docs/adr/0094): removing a screen
+  // removes its line, never the list.
+  var SyncedLists = globalThis.WriteOnSyncedLists;
+  var LIST_SCREENS = {
+    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
+    problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
+  };
+
   var appContext = {
     state: state,
     el: el,
     showToast: showToast,
     saveSettings: saveSettings,
+    listScreens: LIST_SCREENS,
     scheduleSave: scheduleSave,
     activeDoc: activeDoc,
     modal: { open: openAccessibleModal, close: closeAccessibleModal, closePopovers: closeAllPopoversExcept.bind(null, null) },
@@ -932,12 +942,7 @@
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
-    state.settings.proofShelf = Shelves.proofShelf(state.settings.proofShelf);
-    state.settings.customerWords = Shelves.customerWords(state.settings.customerWords);
-    state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
-    state.settings.problemLog = ProblemLog.list(state.settings.problemLog);
-    state.settings.positioning = Positioning.list(state.settings.positioning);
-    state.settings.lawWeek = LawWeek.list(state.settings.lawWeek);
+    Object.assign(state.settings, SyncedLists.stored(state.settings, LIST_SCREENS));
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);

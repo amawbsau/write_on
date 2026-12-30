@@ -16,39 +16,20 @@
 
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
-  function sibling(name, file) {
-    return root[name] || require(file);
-  }
-
-  var Shelves = sibling('WriteOnShelves', './shelves.js');
-  var ProblemLog = sibling('WriteOnProblemLog', './problem-log.js');
-  var Positioning = sibling('WriteOnPositioning', './positioning.js');
-  var LawWeek = sibling('WriteOnLawWeek', './law-week.js');
+  var SyncedLists = root.WriteOnSyncedLists || require('./synced-lists.js');
 
   var ROUTE = '/api/shelves';
-  // The three shelves (CM12), the problem log and positioning card (#147 TS3, docs/adr/0021), and a
-  // law a week (#166 ML1, docs/adr/0026).
-  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning', 'lawWeek'];
+  // The six lists, and what makes two entries of each one: held apart from the screens that fill
+  // them, so a list is carried though its screen is gone (src/synced-lists.js, docs/adr/0094).
+  var NAMES = SyncedLists.NAMES;
+  var KEYS = SyncedLists.KEYS;
   // A save that meets another device's save reads, merges and saves once more; then the next pass.
   var TRIES = 2;
 
   /** The lists of `settings` that sync, copied: a list that isn't one is empty. */
   function pick(settings) {
-    var own = settings || {};
-    var out = {};
-    NAMES.forEach(function (name) { out[name] = Array.isArray(own[name]) ? own[name].slice() : []; });
-    return out;
+    return SyncedLists.stored(settings);
   }
-
-  // Each list owns what makes two of its entries the same; the merge reads it (docs/adr/0014, 0021, 0026).
-  var KEYS = {
-    proofShelf: Shelves.keyOf,
-    customerWords: Shelves.keyOf,
-    swipeFile: Shelves.keyOf,
-    problemLog: ProblemLog.keyOf,
-    positioning: Positioning.keyOf,
-    lawWeek: LawWeek.keyOf
-  };
 
   function same(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
