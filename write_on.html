@@ -3907,7 +3907,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   font-weight: 700;
 }
 
-/* Dialogs: the modal shell, the command palette, Settings, Publish Studio and Blind Settle. */
+/* Dialogs: the modal shell, the command palette, Settings, Publish and Blind Settle. */
 .wo-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -4132,37 +4132,6 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 .wo-setting-note.wo-damaged-note { margin-top: 14px; color: var(--wo-ink); }
 .wo-damaged-list { margin: 0; padding: 0; list-style: none; }
 .wo-damaged-list .wo-setting-status { color: var(--wo-ink); }
-
-/* What a field is for, under its label (ED-15): there while typing, as a placeholder is not. Ink,
-   as muted ink falls short of 4.5:1 in jason-midnight. */
-.wo-field-label {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.wo-field-help {
-  font-size: calc(12px + var(--wo-chrome-step));
-  line-height: 1.4;
-  color: var(--wo-ink);
-  opacity: 0.86;
-  overflow-wrap: anywhere;
-}
-
-/* Publish's Advanced: what few need, folded until asked for. */
-.wo-publish-advanced {
-  margin-top: 4px;
-}
-
-.wo-publish-advanced summary {
-  cursor: pointer;
-  font-size: calc(12.5px + var(--wo-chrome-step));
-  font-weight: 600;
-  color: var(--wo-ink-muted);
-  padding: 6px 0;
-}
 
 /* What is wrong with a field, under it (ED-06): ink for contrast in every theme, the bar says error. */
 .wo-field-error {
@@ -4452,21 +4421,9 @@ input[aria-invalid="true"] {
   transform: translateX(14px);
 }
 
-/* Publish Studio */
+/* Publish */
 .wo-publish-modal {
   width: 620px;
-}
-
-.wo-pub-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 10px 18px 0;
-  border-bottom: 1px solid var(--wo-border);
-}
-
-.wo-pub-tabs .wo-alt-tab {
-  font-size: calc(13px + var(--wo-chrome-step));
-  padding: 6px 10px;
 }
 
 .wo-cors-details {
@@ -4481,6 +4438,20 @@ input[aria-invalid="true"] {
   cursor: pointer;
   font-weight: 600;
   color: var(--wo-ink-muted);
+}
+
+/* Folded, one link (the page's address and @name); open, a box */
+.wo-cors-link:not([open]) {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 0;
+}
+
+.wo-cors-link summary {
+  color: var(--wo-accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Publish › Write_On page: changing an address or the @name, and the list of my pages */
@@ -4634,81 +4605,6 @@ input[aria-invalid="true"] {
   margin-top: 0;
 }
 
-/* Folded, the CORS help is one link; open, it is the boxed help */
-.wo-cors-link:not([open]) {
-  border-color: transparent;
-  background: transparent;
-  padding-left: 0;
-}
-
-.wo-cors-link summary {
-  color: var(--wo-accent);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.wo-guide-steps {
-  margin: 8px 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: calc(12.5px + var(--wo-chrome-step));
-  line-height: 1.45;
-  color: var(--wo-ink-muted);
-}
-
-.wo-li-inline-row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 6px;
-}
-
-.wo-li-inline-row input[type="text"] {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--wo-border-strong);
-  border-radius: var(--wo-radius);
-  background: var(--wo-bg);
-  color: var(--wo-ink);
-  font-size: calc(12.5px + var(--wo-chrome-step));
-}
-
-.wo-li-preview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-
-.wo-li-textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--wo-border-strong);
-  border-radius: var(--wo-radius-lg);
-  background: var(--wo-bg);
-  color: var(--wo-ink);
-  font-family: var(--wo-font-sans);
-  font-size: calc(13.5px + var(--wo-chrome-step));
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.wo-code-box {
-  margin: 6px 0;
-  padding: 8px 10px;
-  border-radius: var(--wo-radius);
-  background: var(--wo-chrome);
-  color: var(--wo-ink);
-  font-family: var(--wo-font-mono);
-  font-size: calc(11px + var(--wo-chrome-step));
-  overflow-x: auto;
-  white-space: pre;
-}
-
 .wo-pub-result {
   padding: 10px 12px;
   border-radius: var(--wo-radius-lg);
@@ -4718,7 +4614,7 @@ input[aria-invalid="true"] {
   line-height: 1.45;
 }
 
-/* Publish Studio's foot stays in view: what is still open, one line, then Send. The dock spans
+/* Publish's foot stays in view: what is still open, one line, then the button. The dock spans
    the panel's padding and covers the fields scrolling under it. */
 .wo-publish-dock {
   position: sticky;
@@ -4741,7 +4637,7 @@ input[aria-invalid="true"] {
   overflow-y: auto;
 }
 
-/* The line keeps the panel's hairline under it, as a rule between it and Send. */
+/* The line keeps the panel's hairline under it, as a rule between it and the buttons. */
 .wo-publish-dock .wo-publish-preflight {
   padding: 6px 18px;
 }
@@ -4870,7 +4766,7 @@ input[aria-invalid="true"] {
     display: flex;
   }
 
-  /* Publish Studio: each label above its input, the input full width. */
+  /* Publish: each label above its input, the input full width. */
   .wo-publish-modal .wo-setting-row {
     flex-direction: column;
     align-items: stretch;
@@ -4878,8 +4774,7 @@ input[aria-invalid="true"] {
   }
 
   .wo-publish-modal .wo-setting-row select,
-  .wo-publish-modal .wo-setting-row input[type="text"],
-  .wo-publish-modal .wo-setting-row input[type="password"] {
+  .wo-publish-modal .wo-setting-row input[type="text"] {
     width: 100%;
     max-width: 100%;
   }
@@ -8106,7 +8001,7 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowList .w
  * Midnight blue, slice 15c: the sidebar headings in a handwritten script (Caveat, SIL OFL 1.1,
  * in fonts.css), short hints at the sidebars' feet, and in focus mode the reference's icons:
  * the marks and M↓ at the top centre, the keyboard (the palette) at the top right, save, open
- * and LinkedIn at the foot's left. The count line and the icons sit over open sidebars.
+ * at the foot's left. The count line and the icons sit over open sidebars.
  * ------------------------------------------------------------------------*/
 .wo-mid-views,
 .wo-mid-foot,
@@ -8798,7 +8693,7 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
 }
 
 /* U16: the same rule for the foot and the dock. With a sidebar open on the left, the foot's icons
- * (save, open, LinkedIn) start 22.5 px in from its edge, as they do from the window's. With
+ * (save, open) start 22.5 px in from its edge, as they do from the window's. With
  * Overflow or the Lab open on the right, the XYZ box and the keyboard stand 22.5 px in from its
  * edge. Below 961 px, where the page doesn't narrow beside a sidebar, the dock's Library moves left
  * with them, and LAB centres in the room either sidebar leaves. */
@@ -10260,7 +10155,7 @@ html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-pointer="tou
   min-width: 0;
 }
 
-/* Channel previews (issue #42, CM8) in Publish Studio: each place's cut-off, with counts. Text in
+/* Channel previews (issue #42, CM8) in Publish: each place's cut-off, with counts. Text in
    full ink: the muted ink is under 4.5:1 in Midnight. */
 .wo-preview-panel {
   padding: 10px 18px;
@@ -13099,40 +12994,7 @@ html[data-boot="failed"] .wo-boot-late { display: none; }
   border-radius: var(--wo-radius-sm);
 }
 
-/* Publish…'s first tab: each copy and each file, with a line saying what it is for. */
-.wo-out-group h3 {
-  margin-bottom: 4px;
-}
-
-.wo-out-row {
-  display: grid;
-  grid-template-columns: 170px 1fr;
-  align-items: center;
-  gap: 14px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--wo-border);
-}
-
-.wo-out-row .wo-btn {
-  width: 100%;
-  justify-content: center;
-}
-
-.wo-out-for {
-  font-size: calc(12.5px + var(--wo-chrome-step));
-  color: var(--wo-ink-soft);
-}
-
-.wo-out-more .wo-out-row:last-child {
-  border-bottom: none;
-}
-
 @media (max-width: 640px) {
-  .wo-out-row {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-
   .wo-finished-note {
     justify-content: flex-start;
   }
@@ -14613,6 +14475,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <div class="wo-menu-section-label">Export the settled text</div>
             <button id="menuExportCleanMd" class="wo-menu-item" type="button"><span>Markdown (.md)</span><kbd></kbd></button>
             <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy as Markdown</span></button>
+            <button id="menuCopyLinkedin" class="wo-menu-item" type="button"><span>Copy for LinkedIn</span></button>
             <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Word (.docx)</span></button>
             <button id="menuExportLatex" class="wo-menu-item" type="button"><span>LaTeX (.tex)</span></button>
             <button id="menuExportTufteBook" class="wo-menu-item" type="button"><span>LaTeX, Tufte book (.tex)</span></button>
@@ -14635,7 +14498,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           </div>
         </div>
 
-        <button id="publishModalBtn" class="wo-btn wo-btn-plain wo-btn-publish wo-btn-sm" type="button" title="Publish to your blog or LinkedIn">Publish…</button>
+        <button id="publishModalBtn" class="wo-btn wo-btn-plain wo-btn-publish wo-btn-sm wo-hidden" type="button" title="Publish this draft as a drafti.ng page">Publish…</button>
       </div>
     </header>
 
@@ -14674,7 +14537,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
       <button id="mobileAccountBtn" class="wo-btn wo-btn-plain wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
-      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button" title="Publish to your blog or LinkedIn">Publish</button>
+      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary wo-hidden" type="button" title="Publish this draft as a drafti.ng page">Publish</button>
       <div class="wo-mobile-group-label">Help</div>
       <button id="mobileTourBtn" class="wo-btn wo-btn-plain" type="button">Tour of the controls</button>
       <button id="mobileTutorialBtn" class="wo-btn wo-btn-plain" type="button">Tutorial draft</button>
@@ -14717,7 +14580,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
       <nav id="minMidFoot" class="wo-mid-foot" aria-label="File">
         <button id="minSaveBtn" class="wo-mid-icon" type="button" data-command="file.save"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><path d="M1.5 3.2c0-.9.8-1.7 1.7-1.7h9.6l3.2 3.2v9.6c0 .9-.8 1.7-1.7 1.7H3.2c-.9 0-1.7-.8-1.7-1.7z M5 1.5v4h6.5v-4 M4.5 16v-5.5h8.5V16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
         <button id="minOpenBtn" class="wo-mid-icon" type="button" data-command="file.open"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><path d="M1.5 3.2c0-.9.8-1.7 1.7-1.7h3.6l2 2.4h5.5c.9 0 1.7.8 1.7 1.7v8.6c0 .9-.8 1.7-1.7 1.7H3.2c-.9 0-1.7-.8-1.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-        <button id="minLinkedinBtn" class="wo-mid-icon" type="button" data-command="publish.linkedin"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><rect x="0.8" y="0.8" width="15.9" height="15.9" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 7.6v5.2M9 12.8V7.6m0 2.2c0-1.4 1-2.3 2.1-2.3s2 .8 2 2.3v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5.2" cy="5" r="1" fill="currentColor"/></svg></button>
       </nav>
     </div>
 
@@ -14804,7 +14666,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <span class="wo-finished-said"><span class="wo-finished-tick" aria-hidden="true">✓</span> <strong>Finished</strong> <span id="finishedLine"></span></span>
             <span class="wo-finished-acts">
               <button id="finishedCopyBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Copy the text, plain, with its headings">Copy</button>
-              <button id="finishedSaveBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="publishModal">Save a file…</button>
+              <button id="finishedSaveBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="fileMenu">Save a file…</button>
               <button id="finishedMoveBackBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Move back to Drafts</button>
             </span>
           </p>
@@ -15594,7 +15456,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
       </div>
     </div>
 
-    <!-- Publish Studio Modal (Ghost & LinkedIn) -->
     <div id="chainModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="chainHeading">
       <div class="wo-modal wo-chain-modal">
         <div class="wo-modal-head">
@@ -16079,12 +15940,13 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
       </div>
     </div>
 
+    <!-- Publish: a draft as a drafti.ng page (the hosted app, signed in; src/publish-ui.js, src/pages-ui.js) -->
     <div id="publishModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
       <div class="wo-modal wo-publish-modal">
         <div class="wo-modal-head">
           <div>
             <h2 id="publishHeading">Publish</h2>
-            <span class="wo-setting-status">Take the finished text out: copy it, save a file, or send it to your blog or LinkedIn.</span>
+            <span class="wo-setting-status">Make this draft a page on drafti.ng. Copies and files are under File.</span>
           </div>
           <span class="wo-modal-head-actions">
             <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
@@ -16100,275 +15962,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <p class="wo-preview-note">Where each place typically cuts the text off, counted here. Nothing is fetched.</p>
         </details>
 
-        <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
-          <!-- FW-13 (docs/adr/0065): the ways out that need no set-up come first -->
-          <button id="pubTabFile" class="wo-alt-tab is-active" type="button">Copy or save a file</button>
-          <button id="pubTabBlog" class="wo-alt-tab" type="button">Your blog (Ghost)</button>
-          <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn post</button>
-          <button id="pubTabPage" class="wo-alt-tab wo-hidden" type="button">drafti.ng page</button>
-        </div>
-
-        <div id="pubPanelFile" class="wo-modal-body">
-          <section class="wo-settings-group wo-out-group" aria-labelledby="fileCopyHeading">
-            <h3 id="fileCopyHeading">Copy</h3>
-            <div class="wo-out-row">
-              <button id="fileCopyTextBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="fileCopyTextBtnFor">Copy the text</button>
-              <span id="fileCopyTextBtnFor" class="wo-out-for">Plain text with its headings, to paste into an email, a form or a document.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileCopyMdBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-describedby="fileCopyMdBtnFor">Copy as Markdown</button>
-              <span id="fileCopyMdBtnFor" class="wo-out-for">For a blog editor, a note app or a repository.</span>
-            </div>
-          </section>
-          <section class="wo-settings-group wo-out-group" aria-labelledby="fileSaveHeading">
-            <h3 id="fileSaveHeading">Save a file</h3>
-            <div class="wo-out-row">
-              <button id="fileSaveDocxBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-docx" aria-describedby="fileSaveDocxBtnFor">Word (.docx)</button>
-              <span id="fileSaveDocxBtnFor" class="wo-out-for">Headings, bold, italic, lists, links and notes as footnotes.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveMdBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-clean-md" aria-describedby="fileSaveMdBtnFor">Markdown (.md)</button>
-              <span id="fileSaveMdBtnFor" class="wo-out-for">The settled text only.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-html" aria-describedby="fileSaveHtmlBtnFor">HTML page (.html)</button>
-              <span id="fileSaveHtmlBtnFor" class="wo-out-for">One page, notes in the margin.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileMoreBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" aria-expanded="false" aria-controls="fileMoreFormats" aria-describedby="fileMoreBtnFor">More formats…</button>
-              <span id="fileMoreBtnFor" class="wo-out-for">LaTeX, the two Tufte layouts, CriticMarkup for a reviewer.</span>
-            </div>
-            <div id="fileMoreFormats" class="wo-out-more wo-hidden">
-            <div class="wo-out-row">
-              <button id="fileSaveTexBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tex" aria-describedby="fileSaveTexBtnFor">LaTeX (.tex)</button>
-              <span id="fileSaveTexBtnFor" class="wo-out-for">An article, with its images and references beside it.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveTufteBookBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tufte-book" aria-describedby="fileSaveTufteBookBtnFor">LaTeX, Tufte book</button>
-              <span id="fileSaveTufteBookBtnFor" class="wo-out-for">Chapters, with the notes in a wide margin.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveTufteHandoutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tufte-handout" aria-describedby="fileSaveTufteHandoutBtnFor">LaTeX, Tufte handout</button>
-              <span id="fileSaveTufteHandoutBtnFor" class="wo-out-for">A few pages, with the notes in a wide margin.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveCriticBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-critic-md" aria-describedby="fileSaveCriticBtnFor">CriticMarkup (.md)</button>
-              <span id="fileSaveCriticBtnFor" class="wo-out-for">Takes, ghosted words and notes, for a reviewer.</span>
-            </div>
-            </div>
-          </section>
-          <p id="fileSendsLine" class="wo-setting-note"></p>
-          <div class="wo-publish-dock"></div>
-        </div>
-
-        <div id="pubPanelBlog" class="wo-modal-body wo-hidden">
-          <!-- DR5: the post's details first, then the connection; Send in the foot that stays in view -->
-          <section class="wo-settings-group">
-            <h3>Post details</h3>
-            <div class="wo-setting-row">
-              <label for="blogTitleInput">Post title</label>
-              <input id="blogTitleInput" type="text" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="blogStatusSelect">Publish as</label>
-              <select id="blogStatusSelect">
-                <option value="draft" selected>Draft on your blog</option>
-                <option value="published">Publish now</option>
-              </select>
-            </div>
-            <!-- ED-15: what a field is for is said under its label, where it stays while typing -->
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogTagsInput">Tags</label>
-                <span id="blogTagsHelp" class="wo-field-help">Commas between them (optional).</span>
-              </span>
-              <input id="blogTagsInput" type="text" aria-describedby="blogTagsHelp" />
-            </div>
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogSlugInput">Web address</label>
-                <span id="blogSlugHelp" class="wo-field-help">The end of the post’s link (optional).</span>
-              </span>
-              <input id="blogSlugInput" type="text" aria-describedby="blogSlugHelp" />
-            </div>
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogExcerptInput">Excerpt</label>
-                <span id="blogExcerptHelp" class="wo-field-help">A sentence or two for lists and previews (optional).</span>
-              </span>
-              <input id="blogExcerptInput" type="text" aria-describedby="blogExcerptHelp" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="blogFeatureImageSelect">Feature image</label>
-              <select id="blogFeatureImageSelect">
-                <option value="">None</option>
-              </select>
-            </div>
-            <div id="blogUpdateExistingRow" class="wo-setting-row wo-hidden">
-              <label for="blogUpdateExistingCheck">Update previously pushed Ghost post</label>
-              <input id="blogUpdateExistingCheck" type="checkbox" checked />
-            </div>
-          </section>
-
-          <section class="wo-settings-group">
-            <h3>Ghost admin connection</h3>
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogSiteUrlInput">Blog address</label>
-                <span id="blogSiteUrlHelp" class="wo-field-help">Where your Ghost blog lives, such as https://your-blog.example</span>
-              </span>
-              <input id="blogSiteUrlInput" type="text" aria-describedby="blogSiteUrlHelp blogSiteUrlError" />
-            </div>
-            <!-- ED-06: what is wrong with the connection is said under the field it concerns, the address first -->
-            <p id="blogSiteUrlError" class="wo-field-error wo-hidden" role="alert"></p>
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogApiKeyInput">Admin API key</label>
-                <span id="blogApiKeyHelp" class="wo-field-help">From Ghost › Settings › Integrations. Kept for this session only.</span>
-              </span>
-              <input id="blogApiKeyInput" type="password" autocomplete="off" aria-describedby="blogApiKeyHelp blogApiKeyError" />
-            </div>
-            <p id="blogApiKeyError" class="wo-field-error wo-hidden" role="alert"></p>
-            <div class="wo-setting-row">
-              <button id="testBlogBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
-              <span id="blogConnStatus" class="wo-setting-status"></span>
-            </div>
-            <!-- ED-15: the proxy is folded under Advanced, open only while one is in use. Only where the
-                 page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
-            <details id="blogAdvanced" class="wo-publish-advanced">
-              <summary>Advanced</summary>
-              <div id="blogProxyUrlRow" class="wo-setting-row">
-                <span class="wo-field-label">
-                  <label for="blogProxyUrlInput">Proxy address</label>
-                  <span id="blogProxyUrlHelp" class="wo-field-help">Only needed if your browser blocks the connection.</span>
-                </span>
-                <input id="blogProxyUrlInput" type="text" aria-describedby="blogProxyUrlHelp" />
-              </div>
-            </details>
-          </section>
-
-          <!-- Only when the page runs from file:// (DR5b, the owner's yes of 14 December) -->
-          <details id="blogCorsDetails" class="wo-cors-details wo-cors-link wo-hidden">
-            <summary>Ghost refuses this page? How to allow it</summary>
-            <p class="wo-setting-note">
-              <strong>Your Ghost blog may already allow <code>http://localhost</code> out of the box.</strong>
-              Double-clicking <code>write_on.html</code> as a local <code>file://</code> file sends <code>Origin: null</code>, which Ghost blocks.
-              For zero server edits, open via <strong>Start_Write_On_Browser.bat</strong> (<code>http://localhost:8765</code>), run <code>python -m http.server 8765</code>, or use <strong>Write_On.exe</strong> / <strong>iPad Scriptable</strong>.
-              Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
-            </p>
-            <pre id="blogCorsSnippetCode" class="wo-code-box"></pre>
-            <button id="copyBlogCorsBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Copy Caddy / Nginx config</button>
-          </details>
-
-          <div class="wo-publish-dock">
-            <!-- What is still open, one line above Send (DR5): it moves to the active tab's foot -->
-            <section id="publishPreflight" class="wo-preflight-panel wo-publish-preflight wo-hidden" aria-labelledby="publishPreflightHeading">
-              <p class="wo-publish-preflight-line">
-                <span id="publishPreflightSummary" class="wo-setting-status"></span>
-                <span class="wo-publish-preflight-dot" aria-hidden="true">·</span>
-                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
-              </p>
-              <div id="publishPreflightMore" class="wo-publish-preflight-more wo-hidden">
-                <h3 id="publishPreflightHeading">Before you publish</h3>
-                <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
-                <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
-              </div>
-            </section>
-            <div id="blogPublishResult" class="wo-pub-result wo-hidden"></div>
-            <div class="wo-modal-foot">
-              <button id="copyBlogHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy as HTML for Ghost</button>
-              <button id="sendBlogBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="pubPanelLinkedin" class="wo-modal-body wo-hidden">
-          <section class="wo-settings-group">
-            <h3>Your post</h3>
-            <p id="liNoSetupLine" class="wo-setting-note">No set-up needed: <strong>Copy &amp; open LinkedIn composer</strong> puts this text on the clipboard and opens LinkedIn’s own box.</p>
-            <div class="wo-setting-row">
-              <label for="liVisibilitySelect">Visibility</label>
-              <select id="liVisibilitySelect">
-                <option value="PUBLIC" selected>Anyone (public feed)</option>
-                <option value="CONNECTIONS">Connections only</option>
-              </select>
-            </div>
-            <div class="wo-setting-row">
-              <label for="liImageSelect">Attach inline image</label>
-              <select id="liImageSelect">
-                <option value="">None (text only)</option>
-              </select>
-            </div>
-            <div class="wo-li-preview-head">
-              <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
-              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Reset from draft</button>
-            </div>
-            <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
-          </section>
-
-          <!-- FW-14 (docs/adr/0065): what needs a developer app is folded, under the post -->
-          <details id="linkedinGuideDetails" class="wo-cors-details">
-            <summary>Post straight from drafti.ng (needs a LinkedIn developer app; set up once)</summary>
-            <ol class="wo-guide-steps">
-              <li>Create a free app at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and add products <strong>Share on LinkedIn</strong> + <strong>Sign In with LinkedIn using OpenID Connect</strong>.</li>
-              <li>In the app’s <em>Auth</em> tab, add Redirect URL <code>http://127.0.0.1:43821/linkedin/callback</code> and copy your Client ID &amp; Secret below.</li>
-              <li>Click <strong>Authorize LinkedIn</strong> (in <code>Write_On.exe</code>) or paste a generated <code>w_member_social</code> + <code>profile</code> access token directly below.</li>
-            </ol>
-            <div class="wo-setting-row">
-              <label for="liClientIdInput">Client ID</label>
-              <input id="liClientIdInput" type="text" placeholder="LinkedIn App Client ID" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="liClientSecretInput">Client secret</label>
-              <input id="liClientSecretInput" type="password" placeholder="LinkedIn app client secret" autocomplete="off" />
-            </div>
-            <div class="wo-setting-row">
-              <button id="liOAuthConnectBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Authorize LinkedIn (1-Click)</button>
-              <span class="wo-setting-status">Or, signed in through a browser:</span>
-            </div>
-            <div class="wo-li-inline-row">
-              <input id="liAuthCodeInput" type="text" aria-label="The address LinkedIn sent your browser to" placeholder="Paste the whole address LinkedIn sent you to" />
-              <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange code</button>
-            </div>
-            <div class="wo-setting-row">
-              <label for="liAccessTokenInput">Access token</label>
-              <input id="liAccessTokenInput" type="password" placeholder="Bearer access token (or auto-filled)" autocomplete="off" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="liAuthorUrnInput">Author URN</label>
-              <input id="liAuthorUrnInput" type="text" placeholder="urn:li:person:… (auto-fetched on verify)" />
-            </div>
-            <div class="wo-setting-row">
-              <button id="liVerifyTokenBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Verify token &amp; fetch my URN</button>
-              <span id="liConnStatus" class="wo-setting-status"></span>
-            </div>
-
-            <section class="wo-settings-group">
-              <h3>People &amp; org mentions</h3>
-              <p class="wo-setting-note">
-                LinkedIn’s API cannot search arbitrary users globally and requires exact registered names + <code>urn:li:person:…</code> (or <code>urn:li:organization:…</code>).
-                Save frequent contacts below, or use <strong>Copy &amp; open LinkedIn composer</strong> for live <code>@</code> autocomplete.
-              </p>
-              <div id="liMentionChips" class="wo-guide-chips"></div>
-              <div class="wo-li-inline-row">
-                <input id="liContactNameInput" type="text" aria-label="LinkedIn contact name" placeholder="Exact profile/org name" />
-                <input id="liContactUrnInput" type="text" aria-label="LinkedIn contact or organization URN" placeholder="urn:li:person:… or urn:li:organization:…" />
-                <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save tag</button>
-              </div>
-            </section>
-          </details>
-
-          <div class="wo-publish-dock">
-            <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
-            <div class="wo-modal-foot">
-              <button id="liPublishDirectBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-controls="linkedinGuideDetails">Post directly (set up first)</button>
-              <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Copy &amp; open LinkedIn composer</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Write_On page (issue #158, PP1, PP2 and PP3; docs/adr/0023, 0024, 0025; src/pages.js): the hosted app, signed in only -->
-        <div id="pubPanelPage" class="wo-modal-body wo-hidden">
+        <div id="pubPanelPage" class="wo-modal-body">
           <!-- HE-04 (docs/adr/0054; src/pages-ui.js): the draft as its page, made here; the frame can run nothing -->
           <section id="pagePreview" class="wo-page-preview wo-hidden" aria-labelledby="pagePreviewHeading">
             <div class="wo-page-preview-head">
@@ -16469,6 +16063,18 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           </section>
 
           <div class="wo-publish-dock">
+            <section id="publishPreflight" class="wo-preflight-panel wo-publish-preflight wo-hidden" aria-labelledby="publishPreflightHeading">
+              <p class="wo-publish-preflight-line">
+                <span id="publishPreflightSummary" class="wo-setting-status"></span>
+                <span class="wo-publish-preflight-dot" aria-hidden="true">·</span>
+                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
+              </p>
+              <div id="publishPreflightMore" class="wo-publish-preflight-more wo-hidden">
+                <h3 id="publishPreflightHeading">Before you publish</h3>
+                <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
+                <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
+              </div>
+            </section>
             <div id="pagePublishResult" class="wo-pub-result wo-hidden" role="status"></div>
             <div class="wo-modal-foot">
               <button id="pagePreviewBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Preview</button>
@@ -16503,7 +16109,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Goals &amp; habits</button>
             <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
-            <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
             <!-- The hosted app, signed in (src/readwise-ui.js, ADR 0070): what the account is connected to. -->
             <button id="settingsTab-connections" class="wo-settings-tab wo-hidden" type="button" role="tab" aria-controls="settingsPanel-connections" aria-selected="false" tabindex="-1">Connections</button>
             <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
@@ -16778,7 +16383,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
             <h3>AI suggestions (<code>??</code> &amp; the Lab)</h3>
             <p class="wo-setting-note">
-              <span id="aiKeysNote">Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.</span>
+              <span id="aiKeysNote">Works 100% offline with built-in rules by default. Optional API credentials are kept in memory for this tab only and are not written to browser storage.</span>
               <strong>Overflow cards and ghosted text are never transmitted.</strong>
             </p>
             <div class="wo-setting-row">
@@ -16860,17 +16465,11 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <span id="testAiStatus" class="wo-setting-status"></span>
             </div>
             <div class="wo-setting-row wo-security-note">
-              <span id="aiCredentialsNote" class="wo-setting-status">Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.</span>
+              <span id="aiCredentialsNote" class="wo-setting-status">Credentials are session-only. Closing this tab forgets API secrets.</span>
               <button id="forgetCredentialsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Forget credentials now</button>
             </div>
           </section>
 
-          <section id="settingsPanel-publishing" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-publishing">
-            <p class="wo-setting-note">Your blog (Ghost) and LinkedIn are set up where you publish: Publish keeps each connection, and its keys stay in memory for this session only.</p>
-            <div class="wo-setting-row">
-              <button id="settingsPublishBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open Publish</button>
-            </div>
-          </section>
 
           <section id="settingsPanel-connections" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-connections">
             <h3>Readwise</h3>
@@ -17658,12 +17257,9 @@ module.exports = {
 /*
  * Write_On bytes
  * Text as bytes and bytes as text, one way each (stream #187, slice bytes): UTF-8, base64 and its
- * URL form, base64 data URLs, the CRC-32 checksum, the stored (uncompressed) zip the exports make,
- * and HMAC-SHA-256 for Ghost's admin token. On the platform where every place the app runs has it:
- * TextEncoder, atob and btoa exist in the offline page, Electron, the iPad builds, the hosted page
- * and Node. crypto.subtle does not: browsers give it only to a secure context, and the iPad build
- * served over the LAN (http://192.168.…, scripts/serve-ipad.js) is not one, nor perhaps Scriptable's
- * WebView. There Ghost's token is signed by the SHA-256 here, so publishing works everywhere.
+ * URL form, base64 data URLs, the CRC-32 checksum and the stored (uncompressed) zip the exports
+ * make. On the platform where every place the app runs has it: TextEncoder, atob and btoa exist in
+ * the offline page, Electron, the iPad builds, the hosted page and Node.
  * Pure: bytes and text in, bytes and text out.
  */
 (function (root) {
@@ -17882,105 +17478,6 @@ module.exports = {
     return files;
   }
 
-  /* SHA-256 and HMAC-SHA-256 ------------------------------------------------------------------ */
-
-  var K = [
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-  ];
-  var H0 = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-
-  function rotr(x, n) {
-    return (x >>> n) | (x << (32 - n));
-  }
-
-  /** The message, a 0x80 byte, zeros, and its length in bits (big-endian), to whole 64-byte blocks. */
-  function padded(message) {
-    var len = message.length;
-    var total = ((len + 9 + 63) >> 6) << 6;
-    var out = new Uint8Array(total);
-    out.set(message, 0);
-    out[len] = 0x80;
-    var view = new DataView(out.buffer);
-    view.setUint32(total - 8, Math.floor((len * 8) / 0x100000000), false);
-    view.setUint32(total - 4, (len * 8) >>> 0, false);
-    return out;
-  }
-
-  /** The 64 words of a block's message schedule. */
-  function schedule(view, offset) {
-    var W = new Array(64);
-    for (var t = 0; t < 16; t += 1) W[t] = view.getUint32(offset + t * 4, false);
-    for (t = 16; t < 64; t += 1) {
-      var s0 = (rotr(W[t - 15], 7) ^ rotr(W[t - 15], 18) ^ (W[t - 15] >>> 3)) >>> 0;
-      var s1 = (rotr(W[t - 2], 17) ^ rotr(W[t - 2], 19) ^ (W[t - 2] >>> 10)) >>> 0;
-      W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
-    }
-    return W;
-  }
-
-  /** One block's 64 rounds, added into the hash H. */
-  function compress(H, W) {
-    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
-    for (var t = 0; t < 64; t += 1) {
-      var S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
-      var ch = ((e & f) ^ ((~e) & g)) >>> 0;
-      var temp1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
-      var S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
-      var maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
-      var temp2 = (S0 + maj) >>> 0;
-      h = g; g = f; f = e; e = (d + temp1) >>> 0;
-      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
-    }
-    [a, b, c, d, e, f, g, h].forEach(function (v, i) { H[i] = (H[i] + v) >>> 0; });
-  }
-
-  /** The SHA-256 digest of bytes, by hand: for a page without crypto.subtle. */
-  function sha256(message) {
-    var blocks = padded(message);
-    var view = new DataView(blocks.buffer);
-    var H = H0.slice();
-    for (var offset = 0; offset < blocks.length; offset += 64) compress(H, schedule(view, offset));
-    var digest = new Uint8Array(32);
-    var out = new DataView(digest.buffer);
-    H.forEach(function (v, i) { out.setUint32(i * 4, v, false); });
-    return digest;
-  }
-
-  /** HMAC-SHA-256 by hand (RFC 2104): a key longer than a block is hashed first. */
-  function hmacByHand(key, message) {
-    var k = key.length > 64 ? sha256(key) : key;
-    var inner = new Uint8Array(64 + message.length);
-    var outer = new Uint8Array(64 + 32);
-    for (var i = 0; i < 64; i += 1) {
-      var kb = i < k.length ? k[i] : 0;
-      inner[i] = kb ^ 0x36;
-      outer[i] = kb ^ 0x5c;
-    }
-    inner.set(message, 64);
-    outer.set(sha256(inner), 64);
-    return sha256(outer);
-  }
-
-  /**
-   * The HMAC-SHA-256 of a text message (as UTF-8) under key bytes: crypto.subtle where the page
-   * has it, by hand where it doesn't (a page that isn't a secure context). The same bytes either way.
-   */
-  function hmacSha256(key, message) {
-    var bytes = utf8(message);
-    var subtle = root.crypto && root.crypto.subtle;
-    if (!subtle) return Promise.resolve(hmacByHand(key, bytes));
-    return subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-      .then(function (cryptoKey) { return subtle.sign('HMAC', cryptoKey, bytes); })
-      .then(function (signature) { return new Uint8Array(signature); });
-  }
-
   var api = {
     utf8: utf8,
     toBase64: toBase64,
@@ -17991,9 +17488,7 @@ module.exports = {
     crc32: crc32,
     buildStoredZip: buildStoredZip,
     readStoredZip: readStoredZip,
-    text: text,
-    sha256: sha256,
-    hmacSha256: hmacSha256
+    text: text
   };
 
   root.WriteOnBytes = api;
@@ -18006,7 +17501,7 @@ module.exports = {
 /*
  * Write_On network transport (stream #187, core-split; ADR 0040): the one logic module that
  * touches the page's network. An AI provider's request goes through Electron's aiRequest bridge
- * when the desktop app gives one, else fetch; a publishing request (Ghost, LinkedIn) through a
+ * when the desktop app gives one, else fetch; a publishing request (unused since posting was cut, docs/CUT.md; it goes with the relay) through a
  * transport the caller passes, Electron's or Scriptable's httpRequest bridge, else fetch, with a
  * proxy URL the writer set or, served over http(s), the local relay at /__writeon_proxy.
  * What is sent is the caller's: this module never adds, logs or keeps a header, key or body.
@@ -32042,8 +31537,9 @@ module.exports = {
  * Write_On Publishing, Smart Typography & Offline KaTeX Adapter
  * - Typographic punctuation formatting (curly quotes, em/en dashes, ellipsis, symbols)
  * - Offline KaTeX LaTeX -> MathML renderer
- * - Ghost Admin API v5 JWT authentication, image upload, and HTML post publishing (the person's own blog)
- * - LinkedIn OAuth 2.0 + Posts API publishing, image attachment, and @mention formatting
+ * - A run's HTML, for the screen, the HTML export and a drafti.ng page
+ * - The draft as plain text for LinkedIn (and for "Copy the text" on a finished draft); nothing is
+ *   posted from here or anywhere else in the app (the cut, docs/CUT.md)
  */
 (function (root) {
   'use strict';
@@ -32052,9 +31548,7 @@ module.exports = {
   var Links = root.WriteOnLinks || require('./links.js');
   var Shown = root.WriteOnShownImages || require('./shown-images.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
-  var Bytes = root.WriteOnBytes || require('./bytes.js');
   var Tables = root.WriteOnTables || require('./tables.js');
-  var Transport = root.WriteOnTransport || require('./transport.js'); // the network: Ghost, LinkedIn
 
   function escapeHtml(str) {
     return String(str == null ? '' : str)
@@ -32329,212 +31823,9 @@ module.exports = {
     return '<code class="wo-math-fallback">' + escapeHtml(cleanTex) + '</code>';
   }
 
-  /* --------------------------------------------------------------------------
-   * Binary & Multipart Helpers (bytes, base64 and data URLs are bytes.js's)
-   * ------------------------------------------------------------------------*/
-
-  function hexToBytes(hexStr) {
-    var clean = String(hexStr || '').trim();
-    if (!clean || clean.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(clean)) {
-      return null;
-    }
-    var out = new Uint8Array(clean.length / 2);
-    for (var i = 0; i < out.length; i += 1) {
-      out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-    }
-    return out;
-  }
-
-  function dataUriToBinary(dataUri) {
-    var parsed = Bytes.parseDataUrl(dataUri);
-    if (!parsed) return null;
-    var mimeType = parsed.mimeType;
-    var bytes = parsed.bytes;
-    var ext = mimeType.indexOf('png') !== -1
-      ? 'png'
-      : (mimeType.indexOf('webp') !== -1 ? 'webp' : (mimeType.indexOf('gif') !== -1 ? 'gif' : 'jpg'));
-    return {
-      mimeType: mimeType,
-      bytes: bytes,
-      ext: ext
-    };
-  }
-
-  function buildMultipartFormData(fields, filePart) {
-    var boundary = '----WriteOnBoundary' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    var parts = [];
-    var fObj = fields || {};
-    Object.keys(fObj).forEach(function (k) {
-      if (fObj[k] == null || fObj[k] === '') return;
-      parts.push(
-        Bytes.utf8(
-          '--' + boundary + '\r\n' +
-          'Content-Disposition: form-data; name="' + String(k).replace(/"/g, '') + '"\r\n\r\n' +
-          String(fObj[k]) + '\r\n'
-        )
-      );
-    });
-    if (filePart && filePart.bytes) {
-      var safeName = String(filePart.filename || 'image.png').replace(/["\r\n]/g, '_');
-      var mime = filePart.mimeType || 'image/png';
-      parts.push(
-        Bytes.utf8(
-          '--' + boundary + '\r\n' +
-          'Content-Disposition: form-data; name="' + (filePart.fieldName || 'file') + '"; filename="' + safeName + '"\r\n' +
-          'Content-Type: ' + mime + '\r\n\r\n'
-        )
-      );
-      parts.push(filePart.bytes instanceof Uint8Array ? filePart.bytes : new Uint8Array(filePart.bytes));
-      parts.push(Bytes.utf8('\r\n'));
-    }
-    parts.push(Bytes.utf8('--' + boundary + '--\r\n'));
-
-    var totalLen = parts.reduce(function (acc, p) { return acc + p.length; }, 0);
-    var combined = new Uint8Array(totalLen);
-    var pos = 0;
-    parts.forEach(function (p) {
-      combined.set(p, pos);
-      pos += p.length;
-    });
-
-    return {
-      bytes: combined,
-      contentType: 'multipart/form-data; boundary=' + boundary
-    };
-  }
-
-  /* --------------------------------------------------------------------------
-   * Ghost Admin API v5 (a self-hosted Ghost blog, at the URL the person enters)
-   * ------------------------------------------------------------------------*/
-
-  async function createGhostAdminJwt(adminApiKey, nowSec) {
-    var rawKey = String(adminApiKey || '').trim();
-    var parts = rawKey.split(':');
-    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
-      throw new Error('Ghost Admin API Key must be in "id:secret" format from Ghost Settings -> Integrations.');
-    }
-    var id = parts[0].trim();
-    var secretBytes = hexToBytes(parts[1].trim());
-    if (!secretBytes) {
-      throw new Error('Ghost Admin API Key secret must be valid hexadecimal.');
-    }
-
-    var iat = typeof nowSec === 'number' && !isNaN(nowSec) ? Math.floor(nowSec) : Math.floor(Date.now() / 1000);
-    var headerB64 = Bytes.toBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT', kid: id }));
-    var payloadB64 = Bytes.toBase64Url(JSON.stringify({ iat: iat, exp: iat + 300, aud: '/admin/' }));
-    var signingInput = headerB64 + '.' + payloadB64;
-    var sigBytes = await Bytes.hmacSha256(secretBytes, signingInput);
-    return signingInput + '.' + Bytes.toBase64Url(sigBytes);
-  }
-
-  /** Asked for when no Ghost URL has been entered: nothing is sent without one (slice L2). */
-  var NO_GHOST_URL = "Enter your blog's Ghost URL first (Blog address, above).";
-
-  function normalizeGhostSiteUrl(siteUrl) {
-    var u = String(siteUrl || '').trim().replace(/\/+$/, '');
-    if (!u) throw new Error(NO_GHOST_URL);
-    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-    return u;
-  }
-
-  /**
-   * The host of a blog address that could be one (ED-06 A): http or https, taken as https when no
-   * scheme is typed, and a host that is localhost or has a dot. Null for anything else.
-   */
-  function ghostHost(siteUrl) {
-    var typed = String(siteUrl || '').trim();
-    var address = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : 'https://' + typed;
-    var m = /^https?:\/\/([^\s/?#@:]+)(:\d{1,5})?(?:[/?#]\S*)?$/i.exec(address);
-    if (!m) return null;
-    var named = m[1].toLowerCase() === 'localhost' || /^[^.]+(\.[^.]+)+$/.test(m[1]);
-    return named ? m[1] + (m[2] || '') : null;
-  }
-
-  /** What the publishing text calls the blog: the host of a valid address, or "your blog" (L2, ED-06). */
-  function ghostBlogName(siteUrl) {
-    return ghostHost(siteUrl) || 'your blog';
-  }
-
-  var GHOST_URL_EXAMPLE = 'like https://blog.example.com.';
-
-  function ghostUrlProblem(siteUrl) {
-    if (!String(siteUrl || '').trim()) return "Enter your blog's Ghost URL, " + GHOST_URL_EXAMPLE;
-    return ghostHost(siteUrl) ? '' : "This doesn't look like a web address. Enter your blog's Ghost URL, " + GHOST_URL_EXAMPLE;
-  }
-
-  function ghostKeyProblem(adminApiKey) {
-    var key = String(adminApiKey || '').trim();
-    if (!key) return 'Enter your Admin API key: in Ghost, Settings › Integrations, add a custom integration and copy its Admin API key.';
-    var parts = key.split(':');
-    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
-      return 'An Admin API key is two parts joined by a colon, id:secret. Copy it again from Ghost (Settings › Integrations).';
-    }
-    return hexToBytes(parts[1]) ? '' : 'The part of the key after the colon should be only the digits and the letters a to f. Copy it again from Ghost.';
-  }
-
-  /**
-   * The first thing wrong with the Ghost connection as entered, the address before the key (ED-06
-   * A): { field: 'siteUrl' | 'adminApiKey', message }, or null when it can be tried.
-   */
-  function ghostConnectionProblem(params) {
-    var p = params || {};
-    var url = ghostUrlProblem(p.siteUrl);
-    if (url) return { field: 'siteUrl', message: url };
-    var key = ghostKeyProblem(p.adminApiKey);
-    return key ? { field: 'adminApiKey', message: key } : null;
-  }
-
-  async function testBlogConnection(params, transportFn) {
-    var p = params || {};
-    var base = normalizeGhostSiteUrl(p.siteUrl);
-    var token = await createGhostAdminJwt(p.adminApiKey);
-    var url = base + '/ghost/api/admin/site/';
-    var res = await Transport.httpRequest(
-      url,
-      {
-        method: 'GET',
-        headers: {
-          Authorization: 'Ghost ' + token,
-          'Accept-Version': 'v5.0'
-        },
-        proxyUrl: p.proxyUrl
-      },
-      transportFn
-    );
-    if (!res.ok) {
-      throw new Error('Ghost API error (' + res.status + '): ' + res.text.slice(0, 220));
-    }
-    var parsed = {};
-    try {
-      parsed = JSON.parse(res.text || '{}');
-    } catch (_) {
-      parsed = {};
-    }
-    var authRes = await Transport.httpRequest(
-      base + '/ghost/api/admin/posts/?limit=1',
-      {
-        method: 'GET',
-        headers: {
-          Authorization: 'Ghost ' + token,
-          'Accept-Version': 'v5.0'
-        },
-        proxyUrl: p.proxyUrl
-      },
-      transportFn
-    );
-    if (!authRes.ok) {
-      throw new Error('Ghost Admin API Key rejected (' + authRes.status + '): ' + authRes.text.slice(0, 220));
-    }
-    return {
-      ok: true,
-      siteTitle: (parsed.site && parsed.site.title) || base,
-      url: (parsed.site && parsed.site.url) || base
-    };
-  }
-
   /** A link run as an anchor to its address when that is safe, else its words alone. */
   function htmlLink(r, opts) {
-    var words = renderHtmlRunsForGhost(r.text, opts).html;
+    var words = renderHtmlRuns(r.text, opts).html;
     var href = Links.safeHref(r.href);
     return href ? '<a href="' + escapeHtml(href) + '">' + words + '</a>' : words;
   }
@@ -32568,10 +31859,10 @@ module.exports = {
 
   /** The same HTML for the app's own screen, which draws only the pictures the draft holds; an export's keeps every address. */
   function renderScreenRuns(text, opts) {
-    return renderHtmlRunsForGhost(text, Object.assign({}, opts, { onScreen: true }));
+    return renderHtmlRuns(text, Object.assign({}, opts, { onScreen: true }));
   }
 
-  function renderHtmlRunsForGhost(text, opts) {
+  function renderHtmlRuns(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
     var parseRuns = o.parseInlineRuns;
@@ -32598,14 +31889,6 @@ module.exports = {
     return { html: html, containsMath: containsMath };
   }
 
-  /** A table in a Ghost post (ADR 0053): an HTML card, which Ghost keeps as it is sent. */
-  function ghostTable(b, imageUrlMap) {
-    var table = Tables.html(Tables.parse(b.text), function (cell) {
-      return renderHtmlRunsForGhost(cell, { imageUrlMap: imageUrlMap, parseInlineRuns: Core.parseInlineRuns }).html;
-    });
-    return '<!--kg-card-begin: html-->\n' + table + '\n<!--kg-card-end: html-->';
-  }
-
   /** A table in a LinkedIn post, which has none (ADR 0053): a row a line, its cells parted by a bar. */
   function linkedinTable(b) {
     return Tables.text(Tables.parse(b.text), function (cell) {
@@ -32622,370 +31905,6 @@ module.exports = {
     code: function (b) { return b.text; },
     table: linkedinTable
   };
-
-  function buildGhostPostHtml(doc, opts) {
-    var o = opts || {};
-    var imageUrlMap = o.imageUrlMap || {};
-    var imageMetaMap = (doc && doc.meta && doc.meta.images) || {};
-    var cleanBlocks = Core.resolveCleanBlocks(doc, { citations: 'text' });
-    var postTitle = String(o.title || (doc && doc.title) || '').trim();
-    var startIdx = 0;
-    if (
-      cleanBlocks.length > 0 &&
-      cleanBlocks[0].type === 'h1' &&
-      postTitle &&
-      Core.stripMarkdownFormatting(cleanBlocks[0].text).trim() === postTitle
-    ) {
-      startIdx = 1;
-    }
-
-    var chunks = [];
-    var i = startIdx;
-    while (i < cleanBlocks.length) {
-      var b = cleanBlocks[i];
-
-      if (b.type === 'ul' || b.type === 'ol') {
-        var listHasMath = false;
-        var list = Formats.htmlList(cleanBlocks, i, function (text) {
-          var itemRendered = renderHtmlRunsForGhost(text, { imageUrlMap: imageUrlMap, parseInlineRuns: Core.parseInlineRuns });
-          if (itemRendered.containsMath) listHasMath = true;
-          return itemRendered.html;
-        });
-        var listHtml = list.text;
-        i = list.next;
-        chunks.push(
-          listHasMath
-            ? '<!--kg-card-begin: html-->\n' + listHtml + '\n<!--kg-card-end: html-->'
-            : listHtml
-        );
-        continue;
-      }
-
-      if (b.type === 'hr' || b.type === 'code') {
-        chunks.push(b.type === 'hr' ? '<hr />' : Formats.htmlCode(b));
-        i += 1;
-        continue;
-      }
-
-      if (b.type === 'table') {
-        chunks.push(ghostTable(b, imageUrlMap));
-        i += 1;
-        continue;
-      }
-
-      // Check standalone image block -> Koenig figure card
-      var standaloneImg = String(b.text || '').trim().match(/^!\[([^\]]*)\]\(([^)\n]+)\)$/);
-      if (standaloneImg) {
-        var imgAlt = standaloneImg[1] || '';
-        var rawSrc = standaloneImg[2].trim();
-        var mappedSrc = imageUrlMap[rawSrc] || rawSrc;
-        var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
-        var imgInfo = imgId ? imageMetaMap[imgId] : null;
-        var widthCls =
-          imgInfo && imgInfo.cardWidth === 'wide'
-            ? ' kg-width-wide'
-            : (imgInfo && imgInfo.cardWidth === 'full' ? ' kg-width-full' : '');
-        var hasCaption = Boolean(imgAlt.trim());
-        chunks.push(
-          '<figure class="kg-card kg-image-card' +
-            widthCls +
-            (hasCaption ? ' kg-card-hascaption' : '') +
-            '">' +
-            '<img src="' +
-            escapeHtml(mappedSrc) +
-            '" class="kg-image" alt="' +
-            escapeHtml(imgAlt) +
-            '" loading="lazy" />' +
-            (hasCaption ? '<figcaption>' + escapeHtml(imgAlt) + '</figcaption>' : '') +
-            '</figure>'
-        );
-        i += 1;
-        continue;
-      }
-
-      // Check standalone display math block $$...$$
-      var trimmedRaw = String(b.text || '').trim();
-      var displayMathMatch = trimmedRaw.match(/^\$\$([\s\S]+?)\$\$$/);
-      if (displayMathMatch) {
-        chunks.push(
-          '<!--kg-card-begin: html-->\n<div class="wo-ghost-math">' +
-            renderLatex(displayMathMatch[1], true) +
-            '</div>\n<!--kg-card-end: html-->'
-        );
-        i += 1;
-        continue;
-      }
-
-      var blockRendered = renderHtmlRunsForGhost(b.text, {
-        imageUrlMap: imageUrlMap,
-        parseInlineRuns: Core.parseInlineRuns
-      });
-      var wrappedHtml;
-      if (b.type === 'h1') wrappedHtml = '<h1>' + blockRendered.html + '</h1>';
-      else if (b.type === 'h2') wrappedHtml = '<h2>' + blockRendered.html + '</h2>';
-      else if (/^h[3-6]$/.test(b.type)) wrappedHtml = '<' + b.type + '>' + blockRendered.html + '</' + b.type + '>';
-      else if (b.type === 'quote') wrappedHtml = '<blockquote>' + blockRendered.html + '</blockquote>';
-      else wrappedHtml = '<p>' + blockRendered.html + '</p>';
-
-      chunks.push(
-        blockRendered.containsMath
-          ? '<!--kg-card-begin: html-->\n' + wrappedHtml + '\n<!--kg-card-end: html-->'
-          : wrappedHtml
-      );
-      i += 1;
-    }
-
-    return chunks.join('\n');
-  }
-
-  function collectActiveImageRefs(doc, extraRef) {
-    var cleanBlocks = Core.resolveCleanBlocks(doc);
-    var seen = {};
-    var refs = [];
-    function pushRef(src) {
-      var s = String(src || '').trim();
-      if (!s || seen[s]) return;
-      if (s.indexOf('wo-img://') === 0 || s.indexOf('data:image/') === 0) {
-        seen[s] = true;
-        refs.push(s);
-      }
-    }
-    cleanBlocks.forEach(function (b) {
-      var runs = Core.parseInlineRuns(b.text);
-      runs.forEach(function (r) {
-        if (r.image && r.src) pushRef(r.src);
-      });
-    });
-    if (extraRef) pushRef(extraRef);
-    return refs;
-  }
-
-  async function uploadGhostImage(siteUrl, token, proxyUrl, dataUri, filename, transportFn) {
-    var bin = dataUriToBinary(dataUri);
-    if (!bin) {
-      throw new Error('Could not decode inline image binary for upload.');
-    }
-    var fname = filename || 'drafting-image.' + bin.ext;
-    var mp = buildMultipartFormData(
-      { purpose: 'image', ref: fname },
-      { fieldName: 'file', filename: fname, mimeType: bin.mimeType, bytes: bin.bytes }
-    );
-
-    var uploadUrl = siteUrl + '/ghost/api/admin/images/upload/';
-    var res = await Transport.httpRequest(
-      uploadUrl,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: 'Ghost ' + token,
-          'Accept-Version': 'v5.0',
-          'Content-Type': mp.contentType
-        },
-        bodyBytes: mp.bytes,
-        proxyUrl: proxyUrl
-      },
-      transportFn
-    );
-    if (!res.ok) {
-      throw new Error('Ghost image upload failed (' + res.status + '): ' + res.text.slice(0, 220));
-    }
-    var json = JSON.parse(res.text || '{}');
-    var uploadedUrl = json.images && json.images[0] && json.images[0].url;
-    if (!uploadedUrl) {
-      throw new Error('Ghost image upload returned no URL.');
-    }
-    return uploadedUrl;
-  }
-
-  async function publishToBlog(params, transportFn) {
-    var p = params || {};
-    var doc = p.doc;
-    if (!doc) throw new Error('No document to publish.');
-    var siteUrl = normalizeGhostSiteUrl(p.siteUrl);
-    var token = await createGhostAdminJwt(p.adminApiKey);
-    var imagesStore = (doc.meta && doc.meta.images) || {};
-
-    var imageRefs = collectActiveImageRefs(doc, p.featureImageRef);
-    var imageUrlMap = {};
-    var uploadedCount = 0;
-
-    for (var r = 0; r < imageRefs.length; r += 1) {
-      var ref = imageRefs[r];
-      var dataUri = ref;
-      var filename = 'image-' + (r + 1) + '.png';
-      if (ref.indexOf('wo-img://') === 0) {
-        var imgId = ref.slice('wo-img://'.length);
-        var entry = imagesStore[imgId];
-        if (!entry || !entry.dataUri) continue;
-        dataUri = entry.dataUri;
-        filename = entry.filename || imgId + '.png';
-      }
-      var hosted = await uploadGhostImage(siteUrl, token, p.proxyUrl, dataUri, filename, transportFn);
-      imageUrlMap[ref] = hosted;
-      uploadedCount += 1;
-    }
-
-    var cleanBlocks = Core.resolveCleanBlocks(doc);
-    var resolvedTitle = String(p.title || doc.title || '').trim();
-    if (!resolvedTitle || resolvedTitle === 'Untitled') {
-      if (cleanBlocks.length > 0 && cleanBlocks[0].type === 'h1') {
-        resolvedTitle = Core.stripMarkdownFormatting(cleanBlocks[0].text).trim();
-      }
-    }
-    if (!resolvedTitle) resolvedTitle = 'Untitled Post';
-
-    var html = buildGhostPostHtml(doc, {
-      title: resolvedTitle,
-      imageUrlMap: imageUrlMap
-    });
-
-    var tags = String(p.tagsCsv || '')
-      .split(',')
-      .map(function (t) { return t.trim(); })
-      .filter(Boolean)
-      .map(function (name) { return { name: name }; });
-
-    var postObj = {
-      title: resolvedTitle,
-      html: html,
-      status: p.status === 'published' ? 'published' : 'draft'
-    };
-    if (tags.length > 0) postObj.tags = tags;
-    if (p.slug && String(p.slug).trim()) postObj.slug = String(p.slug).trim();
-    if (p.excerpt && String(p.excerpt).trim()) postObj.custom_excerpt = String(p.excerpt).trim();
-    if (p.featureImageRef) {
-      postObj.feature_image = imageUrlMap[p.featureImageRef] || p.featureImageRef;
-    }
-
-    var isUpdate = Boolean(p.existingPostId && p.updatedAt);
-    var endpoint = isUpdate
-      ? siteUrl + '/ghost/api/admin/posts/' + encodeURIComponent(p.existingPostId) + '/?source=html'
-      : siteUrl + '/ghost/api/admin/posts/?source=html';
-    if (isUpdate) {
-      postObj.updated_at = p.updatedAt;
-    }
-
-    var res = await Transport.httpRequest(
-      endpoint,
-      {
-        method: isUpdate ? 'PUT' : 'POST',
-        headers: {
-          Authorization: 'Ghost ' + token,
-          'Accept-Version': 'v5.0',
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ posts: [postObj] }),
-        proxyUrl: p.proxyUrl
-      },
-      transportFn
-    );
-
-    if (!res.ok) {
-      throw new Error('Ghost publish error (' + res.status + '): ' + res.text.slice(0, 260));
-    }
-
-    var parsed = JSON.parse(res.text || '{}');
-    var post = (parsed.posts && parsed.posts[0]) || {};
-    return {
-      post: post,
-      id: post.id,
-      updatedAt: post.updated_at,
-      status: post.status || postObj.status,
-      url: post.url || (post.slug ? siteUrl + '/' + post.slug + '/' : siteUrl),
-      editorUrl: post.id ? siteUrl + '/ghost/#/editor/post/' + post.id : siteUrl + '/ghost/',
-      uploadedImages: uploadedCount
-    };
-  }
-
-  /**
-   * Where the Ghost help applies (DR5b). The CORS help only on file://, where the browser sends
-   * Origin: null. The proxy URL only where the page fetches Ghost itself: the desktop app and the
-   * Scriptable build send through their own transport, and the hosted app's connect-src 'self'
-   * refuses any other origin, so there it would do nothing.
-   */
-  function blogHelpPlaces(env) {
-    var e = env || {};
-    var pageFetches = !e.electron && !e.scriptable && !e.hosted;
-    return { corsHelp: pageFetches && e.protocol === 'file:', proxyUrl: pageFetches };
-  }
-
-  function getGhostCorsConfigSnippet(origin) {
-    var note =
-      '# Note: your Ghost blog may already allow http://localhost and http://127.0.0.1 out of the box.\n' +
-      '# Use Start_Write_On_Browser.bat (or python -m http.server 8765) for zero server edits,\n' +
-      '# OR add ONLY Origin: null (file://) rules below without duplicating localhost CORS.';
-    return [
-      note,
-      '',
-      '# --- Option 1: Caddyfile (inside your blog\'s site block { ... }) ---',
-      '@writeon_file_preflight {',
-      '  path /ghost/api/admin/*',
-      '  method OPTIONS',
-      '  header Origin null',
-      '}',
-      'handle @writeon_file_preflight {',
-      '  header Access-Control-Allow-Origin "null"',
-      '  header Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"',
-      '  header Access-Control-Allow-Headers "Authorization, Content-Type, Accept-Version"',
-      '  header Access-Control-Max-Age "86400"',
-      '  respond "" 204',
-      '}',
-      '@writeon_file_api {',
-      '  path /ghost/api/admin/*',
-      '  header Origin null',
-      '}',
-      'header @writeon_file_api Access-Control-Allow-Origin "null"',
-      '',
-      '# --- Option 2: Nginx ---',
-      '# Outside server {} block:',
-      'map $http_origin $wo_null_cors {',
-      '  default "";',
-      '  "null"  "null";',
-      '}',
-      '# Inside the server {} block for your blog:',
-      'location ^~ /ghost/api/admin/ {',
-      "  add_header 'Access-Control-Allow-Origin' $wo_null_cors always;",
-      '  set $wo_null_opt "${http_origin}:${request_method}";',
-      '  if ($wo_null_opt = "null:OPTIONS") {',
-      "    add_header 'Access-Control-Allow-Origin' 'null' always;",
-      "    add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, DELETE, OPTIONS' always;",
-      "    add_header 'Access-Control-Allow-Headers' 'Authorization, Content-Type, Accept-Version' always;",
-      '    return 204;',
-      '  }',
-      '  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;',
-      '  proxy_set_header X-Forwarded-Proto $scheme;',
-      '  proxy_set_header Host $http_host;',
-      '  proxy_pass http://127.0.0.1:2368;',
-      '}'
-    ].join('\n');
-  }
-
-  /* --------------------------------------------------------------------------
-   * LinkedIn Posts API, Guided OAuth & @Mention Formatting
-   * ------------------------------------------------------------------------*/
-
-  function escapeLinkedinLittleTextSegment(str) {
-    return String(str || '').replace(/([\\|{}@[\]()<>#*_~])/g, '\\$1');
-  }
-
-  function escapeLinkedinCommentary(text) {
-    var raw = String(text == null ? '' : text);
-    var mentionRe = /@\[([^\]]+)\]\((urn:li:(?:person|organization):[A-Za-z0-9_-]+)\)/g;
-    var out = '';
-    var last = 0;
-    var m;
-    while ((m = mentionRe.exec(raw)) !== null) {
-      if (m.index > last) {
-        out += escapeLinkedinLittleTextSegment(raw.slice(last, m.index));
-      }
-      out += '@[' + m[1].trim() + '](' + m[2].trim() + ')';
-      last = mentionRe.lastIndex;
-    }
-    if (last < raw.length) {
-      out += escapeLinkedinLittleTextSegment(raw.slice(last));
-    }
-    return out;
-  }
 
   function stripLinkedinMentionsForClipboard(text) {
     return String(text == null ? '' : text).replace(
@@ -33053,277 +31972,13 @@ module.exports = {
     };
   }
 
-  /** A sign-in's state: 32 random bytes as hex. LinkedIn hands it back with the code, so the return can be told to be this sign-in's. */
-  function newLinkedinState() {
-    return Array.from(root.crypto.getRandomValues(new Uint8Array(32)), function (b) {
-      return b.toString(16).padStart(2, '0');
-    }).join('');
-  }
-
-  /**
-   * The code in the address LinkedIn sent the browser to, once its state is the one this sign-in
-   * was started with. Anything else is refused in words, a code on its own too.
-   */
-  function linkedinCodeFrom(address, state) {
-    var pasted = String(address || '').trim();
-    if (!pasted) throw new Error('Paste the address LinkedIn sent your browser to first.');
-    var query = new URLSearchParams(pasted.slice(pasted.indexOf('?') + 1).replace(/#.*$/, ''));
-    if (!query.get('state')) throw new Error('Paste the whole address, from http:// to its end, not only the code.');
-    if (!state || query.get('state') !== state) throw new Error('That address isn’t from the sign-in you started here. Click Authorize LinkedIn and sign in again.');
-    if (!query.get('code')) throw new Error('LinkedIn sent no code: ' + (query.get('error_description') || query.get('error') || 'sign in again') + '.');
-    return query.get('code');
-  }
-
-  function buildLinkedinOAuthUrl(opts) {
-    var o = opts || {};
-    var clientId = String(o.clientId || '').trim();
-    if (!clientId) throw new Error('Enter your LinkedIn Client ID first.');
-    var redirectUri = o.redirectUri || 'http://127.0.0.1:43821/linkedin/callback';
-    var state = o.state || newLinkedinState();
-    var scope = o.scope || 'openid profile w_member_social';
-    var params = [
-      'response_type=code',
-      'client_id=' + encodeURIComponent(clientId),
-      'redirect_uri=' + encodeURIComponent(redirectUri),
-      'state=' + encodeURIComponent(state),
-      'scope=' + encodeURIComponent(scope)
-    ];
-    return 'https://www.linkedin.com/oauth/v2/authorization?' + params.join('&');
-  }
-
-  async function exchangeLinkedinAuthCode(params, transportFn) {
-    var p = params || {};
-    var form = [
-      'grant_type=authorization_code',
-      'code=' + encodeURIComponent(String(p.code || '').trim()),
-      'redirect_uri=' + encodeURIComponent(p.redirectUri || 'http://127.0.0.1:43821/linkedin/callback'),
-      'client_id=' + encodeURIComponent(String(p.clientId || '').trim()),
-      'client_secret=' + encodeURIComponent(String(p.clientSecret || '').trim())
-    ].join('&');
-
-    var res = await Transport.httpRequest(
-      'https://www.linkedin.com/oauth/v2/accessToken',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: form,
-        proxyUrl: p.proxyUrl
-      },
-      transportFn
-    );
-    if (!res.ok) {
-      throw new Error('LinkedIn token exchange failed (' + res.status + '): ' + res.text.slice(0, 240));
-    }
-    var json = JSON.parse(res.text || '{}');
-    if (!json.access_token) throw new Error('LinkedIn did not return an access_token.');
-    return {
-      accessToken: json.access_token,
-      expiresIn: json.expires_in || 5184000
-    };
-  }
-
-  async function fetchLinkedinMemberProfile(params, transportFn) {
-    var p = params || {};
-    var token = String(p.accessToken || '').trim();
-    if (!token) throw new Error('LinkedIn Access Token is required.');
-    var res = await Transport.httpRequest(
-      'https://api.linkedin.com/v2/userinfo',
-      {
-        method: 'GET',
-        headers: { Authorization: 'Bearer ' + token },
-        proxyUrl: p.proxyUrl
-      },
-      transportFn
-    );
-    if (!res.ok) {
-      throw new Error('LinkedIn profile lookup failed (' + res.status + '): ' + res.text.slice(0, 220));
-    }
-    var data = JSON.parse(res.text || '{}');
-    if (!data.sub) {
-      throw new Error('LinkedIn /v2/userinfo did not return a member "sub" ID. Check that "openid" and "profile" scopes are enabled.');
-    }
-    return {
-      sub: String(data.sub),
-      authorUrn: 'urn:li:person:' + String(data.sub),
-      name: data.name || ((data.given_name || '') + ' ' + (data.family_name || '')).trim() || 'LinkedIn Member'
-    };
-  }
-
-  async function uploadLinkedinImage(token, authorUrn, imageBinary, proxyUrl, transportFn) {
-    var initRes = await Transport.httpRequest(
-      'https://api.linkedin.com/rest/images?action=initializeUpload',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer ' + token,
-          'Content-Type': 'application/json',
-          'LinkedIn-Version': '202503',
-          'X-Restli-Protocol-Version': '2.0.0'
-        },
-        body: JSON.stringify({
-          initializeUploadRequest: {
-            owner: authorUrn
-          }
-        }),
-        proxyUrl: proxyUrl
-      },
-      transportFn
-    );
-    if (!initRes.ok) {
-      throw new Error('LinkedIn image upload init failed (' + initRes.status + '): ' + initRes.text.slice(0, 220));
-    }
-    var initJson = JSON.parse(initRes.text || '{}');
-    var value = initJson.value || initJson;
-    var uploadUrl = value.uploadUrl;
-    var imageUrn = value.image;
-    if (!uploadUrl || !imageUrn) {
-      throw new Error('LinkedIn initializeUpload did not return uploadUrl and image URN.');
-    }
-
-    var putRes = await Transport.httpRequest(
-      uploadUrl,
-      {
-        method: 'PUT',
-        headers: {
-          Authorization: 'Bearer ' + token,
-          'Content-Type': imageBinary.mimeType || 'image/png'
-        },
-        bodyBytes: imageBinary.bytes,
-        proxyUrl: proxyUrl
-      },
-      transportFn
-    );
-    if (!putRes.ok) {
-      throw new Error('LinkedIn image binary PUT failed (' + putRes.status + '): ' + putRes.text.slice(0, 220));
-    }
-    return imageUrn;
-  }
-
-  async function publishToLinkedin(params, transportFn) {
-    var p = params || {};
-    var token = String(p.accessToken || '').trim();
-    if (!token) throw new Error('Enter or connect a LinkedIn Access Token first.');
-
-    var authorUrn = String(p.authorUrn || '').trim();
-    if (!authorUrn) {
-      var profile = await fetchLinkedinMemberProfile({ accessToken: token, proxyUrl: p.proxyUrl }, transportFn);
-      authorUrn = profile.authorUrn;
-    }
-
-    var commentarySource =
-      p.commentary != null && String(p.commentary).trim()
-        ? String(p.commentary).trim()
-        : (p.doc ? formatDraftForLinkedin(p.doc).text : '');
-
-    if (!commentarySource) {
-      throw new Error('Post text cannot be empty.');
-    }
-
-    var escapedCommentary = escapeLinkedinCommentary(commentarySource);
-    var imageBinary = p.imageBinary;
-    var imageAlt = p.imageAlt || '';
-    if ((!imageBinary || !imageBinary.bytes || imageBinary.bytes.length === 0) && p.imageRef) {
-      var refStr = String(p.imageRef).trim();
-      var resolvedDataUri = '';
-      if (refStr.indexOf('data:image/') === 0) {
-        resolvedDataUri = refStr;
-      } else if (refStr.indexOf('wo-img://') === 0) {
-        var imgId = refStr.slice('wo-img://'.length);
-        var entry = p.doc && p.doc.meta && p.doc.meta.images && p.doc.meta.images[imgId];
-        if (entry && entry.dataUri) {
-          resolvedDataUri = entry.dataUri;
-          if (!imageAlt) imageAlt = entry.alt || entry.filename || '';
-        }
-      }
-      if (resolvedDataUri) {
-        imageBinary = dataUriToBinary(resolvedDataUri);
-      }
-    }
-    var imageUrn = '';
-    if (imageBinary && imageBinary.bytes && imageBinary.bytes.length > 0) {
-      imageUrn = await uploadLinkedinImage(token, authorUrn, imageBinary, p.proxyUrl, transportFn);
-    }
-
-    var payload = {
-      author: authorUrn,
-      commentary: escapedCommentary,
-      visibility: p.visibility === 'CONNECTIONS' ? 'CONNECTIONS' : 'PUBLIC',
-      distribution: {
-        feedDistribution: 'MAIN_FEED',
-        targetEntities: [],
-        thirdPartyDistributionChannels: []
-      },
-      lifecycleState: 'PUBLISHED',
-      isReshareDisabledByAuthor: false
-    };
-    if (imageUrn) {
-      payload.content = {
-        media: {
-          id: imageUrn,
-          title: imageAlt || 'Image'
-        }
-      };
-    }
-
-    var res = await Transport.httpRequest(
-      'https://api.linkedin.com/rest/posts',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer ' + token,
-          'Content-Type': 'application/json',
-          'LinkedIn-Version': '202503',
-          'X-Restli-Protocol-Version': '2.0.0'
-        },
-        body: JSON.stringify(payload),
-        proxyUrl: p.proxyUrl
-      },
-      transportFn
-    );
-    if (!res.ok) {
-      throw new Error('LinkedIn post error (' + res.status + '): ' + res.text.slice(0, 260));
-    }
-
-    var bodyJson = {};
-    try {
-      bodyJson = res.text ? JSON.parse(res.text) : {};
-    } catch (_) {
-      bodyJson = {};
-    }
-    var postUrn = (res.headers && res.headers['x-restli-id']) || bodyJson.id || '';
-    return {
-      ok: true,
-      authorUrn: authorUrn,
-      postUrn: postUrn,
-      imageUrn: imageUrn,
-      postUrl: postUrn ? 'https://www.linkedin.com/feed/update/' + encodeURIComponent(postUrn) : 'https://www.linkedin.com/feed/'
-    };
-  }
-
   var WriteOnPublish = {
     applySmartTypography: applySmartTypography,
     renderLatex: renderLatex,
-    dataUriToBinary: dataUriToBinary,
-    buildMultipartFormData: buildMultipartFormData,
-    createGhostAdminJwt: createGhostAdminJwt,
-    testBlogConnection: testBlogConnection,
-    buildGhostPostHtml: buildGhostPostHtml,
-    renderHtmlRuns: renderHtmlRunsForGhost,
+    renderHtmlRuns: renderHtmlRuns,
     renderScreenRuns: renderScreenRuns,
-    publishToBlog: publishToBlog,
-    getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
-    blogHelpPlaces: blogHelpPlaces,
-    ghostBlogName: ghostBlogName,
-    ghostConnectionProblem: ghostConnectionProblem,
-    escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
-    formatDraftForLinkedin: formatDraftForLinkedin,
-    newLinkedinState: newLinkedinState,
-    linkedinCodeFrom: linkedinCodeFrom,
-    buildLinkedinOAuthUrl: buildLinkedinOAuthUrl,
-    exchangeLinkedinAuthCode: exchangeLinkedinAuthCode,
-    fetchLinkedinMemberProfile: fetchLinkedinMemberProfile,
-    publishToLinkedin: publishToLinkedin
+    formatDraftForLinkedin: formatDraftForLinkedin
   };
 
   root.WriteOnPublish = WriteOnPublish;
@@ -37310,6 +35965,7 @@ module.exports = {
     command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf', desktopKeys: ['Mod+P'] }),
     command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E', menu: 'Markdown (.md)' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
+    command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share social paste update feed' }), // longer than Copy link's, which "copy link" should find first
     command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx'], { menu: 'Word (.docx)' }),
     command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex'], { menu: 'LaTeX (.tex)' }),
     command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin', menu: 'LaTeX, Tufte book (.tex)' }),
@@ -37334,10 +35990,8 @@ module.exports = {
     command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
     command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'version licence license fonts release' }),
-    // "Publish…" opens the dialog as its button does, on its usual tab; the blog has a command of its own (OQ-11, ADR 0065's amendment).
-    command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'blog linkedin page share', keys: 'Mod+Shift+B' }),
-    command('publish.blog', 'Publish', 'Publish to your blog', [], { run: 'publishBlog', hint: 'Ghost', words: 'post' }),
-    command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
+    // Only where a draft can be published as a drafti.ng page: the hosted app, signed in.
+    command('publish.page', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'drafti.ng page share web', keys: 'Mod+Shift+B', when: 'canPublish', needs: 'publishable' }),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
     command('alt.inline', 'Actions', 'Add a take', [], { run: 'inlineAlt', words: 'alternative option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),
@@ -37481,6 +36135,13 @@ module.exports = {
     return c.palette !== false;
   }
 
+  /** The commands but those whose setting (`needs`) is named in `settings` and off. */
+  function offered(list, settings) {
+    return list.filter(function (c) {
+      return !(c.needs && Object.prototype.hasOwnProperty.call(settings, c.needs) && !settings[c.needs]);
+    });
+  }
+
   /** The palette's commands under `settings`: all but the keyboard-only ones and those whose setting (`needs`) is off. */
   function paletteCommands(list, settings) {
     return list.filter(function (c) {
@@ -37600,6 +36261,7 @@ module.exports = {
     forKey: forKey,
     forDesktopKey: forDesktopKey,
     inPalette: inPalette,
+    offered: offered,
     paletteCommands: paletteCommands,
     shortcuts: shortcuts,
     isPaletteKey: isPaletteKey,
@@ -37646,8 +36308,8 @@ module.exports = {
   var MENUS = [
     { label: 'File', items: [
       'drafts.new', 'file.open', own('recent'), 'file.save', 'file.saveAs', SEPARATOR,
-      { label: 'Export', items: ['export.md', 'export.copy', 'export.docx', 'export.latex', 'export.tufteBook', 'export.tufteHandout', 'export.html', SEPARATOR, 'export.critic'] },
-      'publish.ghost', SEPARATOR,
+      { label: 'Export', items: ['export.md', 'export.copy', 'export.linkedin', 'export.docx', 'export.latex', 'export.tufteBook', 'export.tufteHandout', 'export.html', SEPARATOR, 'export.critic'] },
+      SEPARATOR,
       'file.print', SEPARATOR,
       'settings.open', SEPARATOR,
       own('quit')
@@ -44505,7 +43167,7 @@ module.exports = {
     return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
   }
 
-  /** Publish Studio's line above Send (DR5): "4 things still open", or nothing when all is settled. */
+  /** Publish's line above its button (DR5): "4 things still open", or nothing when all is settled. */
   function line(items) {
     var n = items.length;
     if (!n) return '';
@@ -52539,7 +51201,7 @@ module.exports = {
 /*
  * Write_On pages
  * Publishing a draft as a public, read-only page on the hosted Write_On (issue #158, PP1 and PP2;
- * docs/adr/0023, 0024): the Publish dialog's third tab, shown only on the hosted app with someone
+ * docs/adr/0023, 0024): the Publish dialog, shown only on the hosted app with someone
  * signed in. The page renders the article as the HTML-with-margin-notes export does (WriteOnNotes.article)
  * and sends it with the draft's id, title, an address from its title, the images it shows and whether
  * search engines may list it; the server rebuilds it from its allowlist, keeps the images, and serves it
@@ -52549,7 +51211,7 @@ module.exports = {
  * the writer's setting kept with their account. Stream #259, H3 (docs/adr/0054): the name on the writer's pages; a mark
  * in the draft's meta of what its page was published from (meta.pageMark), so the tab can say when the page is behind
  * the draft; and a preview made here, in the server's own page, before anything is sent. Stream #259, H5 (docs/adr/0061):
- * where Publish opens, and the address a new page will have, shown before its first publish with its last part the
+ * the address a new page will have, shown before its first publish with its last part the
  * writer's to change. Q5: that address may be one of the writer's own old ones, once they say so (OQ-13); and the
  * preview asks the server nothing: the pages' shell is in the build (WriteOnPageShell, the server's own file, copied by
  * scripts/build-single-html.js) and is passed in here (OQ-14). Pure: the page passes in the API client (WriteOnAccount.client).
@@ -52617,7 +51279,6 @@ module.exports = {
   var ABOUT_ADDRESS = ['slug_taken', 'bad_slug'];
   var ADDRESS_NOTE = 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.';
   var UNTITLED_NOTE = 'This draft has no title yet, so its page would be headed “Untitled”. Give the draft a title, or choose the address here. ';
-  var PUBLISH_TITLE = 'Publish to your blog or LinkedIn';
 
   /** Only on the hosted app, signed in: the offline page and the desktop app never publish. */
   function available(account) {
@@ -52692,22 +51353,6 @@ module.exports = {
       problem: chosen ? slugProblem(o.chosen) : '',
       note: (title ? '' : UNTITLED_NOTE) + ADDRESS_NOTE
     };
-  }
-
-  /**
-   * Whether Publish opens on the Write_On page tab (HO-12): where the tab shows, for a draft that has a page (`page`,
-   * or before the list has come the mark its publish left, `marked`), or a writer with an @name and no blog connected.
-   */
-  function startsOnPage(o) {
-    if (!o.available) return false;
-    return Boolean(o.page || o.marked || (o.handle && !o.blog));
-  }
-
-  /** What the Publish… button says it does: the page too, where one can be published; the shortcut at the end of `was` is kept. */
-  function publishTitle(canPublishPage, was) {
-    var keys = / \([^)]*\)$/.exec(String(was || ''));
-    var words = canPublishPage ? PUBLISH_TITLE.replace(' or LinkedIn', ', LinkedIn or a drafti.ng page') : PUBLISH_TITLE;
-    return words + (keys ? keys[0] : '');
   }
 
   /** The images an article shows, as the draft keeps them: { id: data URI }. */
@@ -53040,8 +51685,6 @@ module.exports = {
     slugProblem: slugProblem,
     freeSlug: freeSlug,
     newAddress: newAddress,
-    startsOnPage: startsOnPage,
-    publishTitle: publishTitle,
     body: body,
     load: load,
     setIndex: setIndex,
@@ -53102,17 +51745,17 @@ module.exports = {
   };
 
   var KEYS = {
-    tab: 'Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.',
-    app: 'Optional API and publishing credentials are kept in memory until you close drafti.ng and are never written to this device.',
+    tab: 'Optional API credentials are kept in memory for this tab only and are not written to browser storage.',
+    app: 'Optional API credentials are kept in memory until you close drafti.ng and are never written to this device.',
     server: 'A key you type is kept for this tab only, unless you choose Save to your account: then it is kept there, encrypted, and used from the server, never sent back to this page.',
     kept: 'Keys kept on your account are encrypted on drafti.ng’s server and never sent back to this page: AI calls go through the server with them.'
   };
 
   var CREDENTIALS = {
-    tab: 'Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.',
-    app: 'Credentials are session-only. Closing drafti.ng forgets API, Ghost and LinkedIn secrets.',
-    server: 'Closing this tab forgets the API, Ghost and LinkedIn secrets typed here. A key kept on the server stays there until you delete it.',
-    kept: 'Closing this tab forgets the Ghost and LinkedIn secrets and any key typed here. Your key kept on the server stays there, encrypted, until you delete it.'
+    tab: 'Credentials are session-only. Closing this tab forgets API secrets.',
+    app: 'Credentials are session-only. Closing drafti.ng forgets API secrets.',
+    server: 'Closing this tab forgets the API secrets typed here. A key kept on the server stays there until you delete it.',
+    kept: 'Closing this tab forgets any key typed here. Your key kept on the server stays there, encrypted, until you delete it.'
   };
 
   function credentials(ctx) {
@@ -53174,9 +51817,9 @@ module.exports = {
   // Said once when a drawing opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. drafti.ng loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
   var LEFT_OUT_MS = 12000;
-  // The exports that take PNG and JPEG only, a published page (ADR 0024), and a post sent to Ghost or LinkedIn,
-  // neither of which takes an SVG as an image (stream #259, H3).
-  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
+  // The exports that take PNG and JPEG only, and a published page (ADR 0024), which take no SVG as an image
+  // (stream #259, H3).
+  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page'];
   var PNG_SCALE = 2;
   var PNG_SIDE = 4096;
   // The canvas's background as Excalidraw writes it: one rectangle straight after the defs. White
@@ -53335,7 +51978,7 @@ module.exports = {
     return { done: 'Done', cancel: 'Cancel', name: 'Drawing', canvas: 'Drawing canvas' };
   }
 
-  /** Whether this export (or 'page', a published page; 'ghost' or 'linkedin', a post) takes a drawing only as a PNG. */
+  /** Whether this export (or 'page', a published page) takes a drawing only as a PNG. */
   function needsPng(exportId) {
     return PNG_ONLY.indexOf(exportId) !== -1;
   }
@@ -54225,9 +52868,8 @@ module.exports = {
     return 'Tools holds Time-Lapse, read aloud and Find. File opens, saves and exports ' + exportsList(ctx) + '.' + shareLine(ctx);
   }
 
-  function publishText(ctx, via) {
-    return (via ? 'Under More: ' : '') + 'Publish… sends to your blog or LinkedIn, after a check of what’s still open. ' +
-      'Settings holds ' + settingsHolds(ctx) + '.';
+  function settingsText(ctx, via) {
+    return (via ? 'Under More: ' : '') + 'Settings holds ' + settingsHolds(ctx) + '.';
   }
 
   function commandsControls(ctx) {
@@ -54260,7 +52902,7 @@ module.exports = {
     { id: 'overflow', title: 'Overflow', controls: ['overflowToggleBtn', 'mobileBarOverflowBtn', MORE],
       text: fixed('Sweep a passage out and it waits here as a card, out of the count, until you bring it back.') },
     { id: 'tools', title: 'Tools and File', controls: ['toolsMenuBtn', MORE], also: ['fileMenuBtn'], text: toolsText },
-    { id: 'publish', title: 'Publish and Settings', controls: ['publishModalBtn', MORE], also: ['settingsBtn'], text: publishText },
+    { id: 'settings', title: 'Settings', controls: ['settingsBtn', MORE], text: settingsText },
     { id: 'commands', title: commandsTitle, controls: commandsControls, text: commandsText }
   ];
 
@@ -54413,9 +53055,9 @@ module.exports = {
 /*
  * Write_On Tutorial
  * The tutorial draft (issue #21, "Tutorial", slice T2): "Learn Write_On by doing", five short
- * lessons (takes, ghosting, Overflow, the Lab, publishing), each saying what a feature is for,
+ * lessons (takes, ghosting, Overflow, the Lab, exporting), each saying what a feature is for,
  * giving practice text built to set it off, what to do on this device and how to tell it worked.
- * Its text is made from the context ({ touch, mac, file, canShare }) in the working .md format, so
+ * Its text is made from the context ({ touch, mac, canShare }) in the working .md format, so
  * it is a real draft with real takes, ghosts and an Overflow card. Also finding one to open again:
  * by its exact title, on the Drafts list only. src/app.js makes, stores and opens it.
  */
@@ -54506,30 +53148,22 @@ module.exports = {
     };
   }
 
-  function exportStep(ctx, w) {
+  function exporting(ctx, w) {
     var file = w.pick('File', 'File (More › Open, save & export on a phone)');
     var share = ctx.canShare ? ' Or Share Markdown (.md)… hands it to another app.' : '';
-    return 'To try it without sending anything: ' + file + ' › Markdown (.md). Export anyway saves only the settled text.' + share;
-  }
-
-  function publishing(ctx, w) {
-    var cors = ctx.file
-      ? ' From this page, “Ghost refuses this page? How to allow it” in Publish… explains the one extra step.'
-      : '';
     return {
-      heading: '5. Publishing',
-      why: 'Publish… sends a draft to your blog or LinkedIn, but first it says what’s still open.',
+      heading: '5. Exporting',
+      why: 'File saves or copies a draft, but first it says what’s still open.',
       practice: [],
       steps: [
-        w.pick('Open Publish…', 'Open Publish… (under More on a phone)') +
-          ': above Send, a line counts what’s still open, such as this draft’s takes. Review lists each one.',
-        exportStep(ctx, w)
+        'Choose ' + file + ' › Markdown (.md): a check lists what’s still open, such as this draft’s takes.',
+        'Export anyway saves only the settled text.' + share
       ],
-      after: ['Ghost and LinkedIn are set up in Settings › Publishing.' + cors]
+      after: []
     };
   }
 
-  var LESSONS = [takes, ghosting, overflow, lab, publishing];
+  var LESSONS = [takes, ghosting, overflow, lab, exporting];
 
   /** The five lessons for this context: heading, why, practice, steps (the instructions) and after. */
   function lessons(ctx) {
@@ -61586,7 +60220,6 @@ module.exports = {
     var renderAiReaders = app.renderAiReaders;
     var renderBackedClaims = app.renderBackedClaims;
     var renderBriefReaders = app.renderBriefReaders;
-    var renderChannelPreviews = app.renderChannelPreviews;
     var renderLabLawWeek = app.renderLabLawWeek;
     var renderPageBlocks = app.renderPageBlocks;
     var renderTrimProposals = app.renderTrimProposals;
@@ -61886,9 +60519,6 @@ module.exports = {
       el('briefFromCardBtn').addEventListener('click', briefFromCard);
       el('labClearWritingToggle').addEventListener('change', function () {
         onChecksSwitched(el('labClearWritingToggle').checked);
-      });
-      ['blogTitleInput', 'blogExcerptInput'].forEach(function (id) {
-        el(id).addEventListener('input', renderChannelPreviews);
       });
       wireIdeas();
     }
@@ -69583,8 +68213,8 @@ module.exports = {
 
 ;
 /*
- * Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; logic in src/pages.js): Publish's
- * third tab, on the hosted app with someone signed in. The @name is claimed at the first publish; the
+ * Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; logic in src/pages.js): the Publish
+ * dialog, on the hosted app with someone signed in. The @name is claimed at the first publish; the
  * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
  * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
  * list of my pages. PP3 (docs/adr/0025): the index of my pages at /@name, with its feed, off until
@@ -69881,18 +68511,10 @@ module.exports = {
       return false;
     }
 
-    /** Whether Publish opens on this tab (HO-12): Pages.startsOnPage, of the open draft and what is kept. */
-    function opensFirst() {
-      if (!Pages.available(account())) return false;
-      var doc = app.activeDoc();
-      return Pages.startsOnPage({ available: true, page: activePage(), marked: Boolean(Pages.metaFields(doc.meta).pageMark),
-        handle: pagesKept.handle, blog: Boolean(app.state.settings.ghost.siteUrl) });
-    }
-
-    /** The Publish… button says the page too, where one can be published (HO-12). */
+    /** The Publish… button shows only where a page can be published. */
     function renderPublishButton() {
       ['publishModalBtn', 'mobilePublishBtn'].forEach(function (id) {
-        el(id).setAttribute('title', Pages.publishTitle(Pages.available(account()), el(id).getAttribute('title')));
+        el(id).classList.toggle('wo-hidden', !Pages.available(account()));
       });
     }
 
@@ -69947,7 +68569,6 @@ module.exports = {
     /** As Publish opens: the tab only where it can publish, then the @name and pages from the server. */
     function openPagePanel() {
       var on = Pages.available(account());
-      el('pubTabPage').classList.toggle('wo-hidden', !on);
       pageResult('');
       if (!on) return null;
       showPreview(null);
@@ -70139,7 +68760,6 @@ module.exports = {
     return {
       bind: bind,
       open: openPagePanel,
-      opensFirst: opensFirst,
       renderPublishButton: renderPublishButton,
       loadAccount: loadAccountPages,
       /** My pages as the server last said, or null before the account's settings have read them. */
@@ -70544,6 +69164,12 @@ module.exports = {
       return copy('copy-text', Publish.formatDraftForLinkedin(app.activeDoc()).text);
     }
 
+    /** The text for a LinkedIn post: a saved mention's markup left as its name. Nothing is sent. */
+    function copyForLinkedin() {
+      app.settleTyping();
+      return copy('linkedin-copy', Publish.stripLinkedinMentionsForClipboard(Publish.formatDraftForLinkedin(app.activeDoc()).text));
+    }
+
     function copyMarkdown() {
       app.settleTyping();
       return copy('clean-md-copy', Core.serializeCleanMarkdown(app.activeDoc()));
@@ -70553,7 +69179,10 @@ module.exports = {
       bindReadOnly();
       el(WHY).textContent = Finish.READ_ONLY.text;
       el('finishedCopyBtn').addEventListener('click', copyText);
-      el('finishedSaveBtn').addEventListener('click', function () { app.openPublish('file'); });
+      el('finishedSaveBtn').addEventListener('click', function (ev) {
+        ev.stopPropagation(); // a click elsewhere closes the menu
+        app.openFileMenu(el('finishedSaveBtn'));
+      });
       new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
     }
 
@@ -70572,6 +69201,7 @@ module.exports = {
       saved: saved,
       copyText: copyText,
       copyMarkdown: copyMarkdown,
+      copyForLinkedin: copyForLinkedin,
       dismiss: dismiss
     };
   }
@@ -72231,703 +70861,30 @@ module.exports = {
 
 ;
 /*
- * Write_On Publish Studio UI part (docs/adr/0037-a-ui-part-per-place.md): opening the Studio, its
- * tabs (which one it opens on: docs/adr/0065), the channel previews and the "still open" line; the
- * "Copy or save a file" tab (the copies and File's exports, FW-13); the Ghost tab (the connection and its
- * problems, the post's fields, Send); and the LinkedIn tab (the post made from the draft, its count
- * against LinkedIn's 3,000, saved mentions, signing in by OAuth, a pasted code or a pasted token,
- * Post, and Copy and open LinkedIn). The Write_On page tab is pages-ui.js. A UI part: app.js calls
- * install(app) once, then bind(). What is sent is made in publishing.js. The Ghost admin key and the
- * LinkedIn tokens stay session-only (storage-policy.js).
+ * Write_On Publish UI part (docs/adr/0037-a-ui-part-per-place.md): the dialog that makes a draft a
+ * drafti.ng page, opened only where one can be (the hosted app, signed in), with the channel previews
+ * and the "still open" line. The page tab itself is pages-ui.js. Posting to Ghost and LinkedIn was cut
+ * (docs/CUT.md): nothing is posted elsewhere. A UI part: app.js calls install(app) once, then bind().
  */
 (function (root) {
   'use strict';
 
-  var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
   var Pages = root.WriteOnPages;
   var Brief = root.WriteOnBrief;
   var ChannelPreview = root.WriteOnChannelPreview;
   var Preflight = root.WriteOnPreflight;
 
-  var LINKEDIN_LIMIT = 3000;
-  var MENTION_URN = /^urn:li:(person|organization):[A-Za-z0-9_-]+$/;
-  // Publish's ways out: each tab and its panel (the Write_On page only where it can publish).
-  var PUBLISH_TABS = { file: ['pubTabFile', 'pubPanelFile'], blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
-  var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
-
   function install(app) {
-    var state = app.state;
     var el = app.el;
-
-    /** A field's value, or `missing` where the page has no such field. */
-    function valueOf(id, missing) {
-      var node = el(id);
-      return node ? node.value : missing;
-    }
-
-    function trimmed(id) {
-      return String(valueOf(id, '')).trim();
-    }
-
-    function fill(id, value) {
-      var node = el(id);
-      if (node) node.value = value;
-    }
-
-    function say(id, text) {
-      var node = el(id);
-      if (node) node.textContent = text;
-    }
 
     function on(id, type, run) {
       var node = el(id);
       if (node) node.addEventListener(type, run);
     }
 
-    /** What was thrown, in its own words, or `otherwise` when it has none. */
-    function why(err, otherwise) {
-      return err && err.message ? err.message : otherwise;
-    }
-
-    /** The connection fields of both tabs, kept in the settings (the keys and tokens for this session only). */
-    function readFields() {
-      state.settings.ghost = Object.assign({}, state.settings.ghost, {
-        siteUrl: trimmed('blogSiteUrlInput'),
-        adminApiKey: trimmed('blogApiKeyInput'),
-        proxyUrl: trimmed('blogProxyUrlInput'),
-        defaultStatus: valueOf('blogStatusSelect', 'draft')
-      });
-      state.settings.linkedin = Object.assign({}, state.settings.linkedin, {
-        clientId: trimmed('liClientIdInput'),
-        clientSecret: trimmed('liClientSecretInput'),
-        accessToken: trimmed('liAccessTokenInput'),
-        authorUrn: trimmed('liAuthorUrnInput'),
-        visibility: valueOf('liVisibilitySelect', 'PUBLIC')
-      });
-      app.saveSettings();
-      renderPostButton();
-    }
-
-    function newLink(url, label) {
-      var a = document.createElement('a');
-      a.href = url;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.textContent = label || url;
-      return a;
-    }
-
-    /** The line under Send once something has gone: the words, then a link or two to what was sent. */
-    function renderResultLink(containerEl, leadText, primaryUrl, primaryLabel, secondaryUrl, secondaryLabel) {
-      if (!containerEl) return;
-      containerEl.innerHTML = '';
-      var msg = document.createElement('span');
-      msg.textContent = leadText + ' ';
-      containerEl.appendChild(msg);
-      if (primaryUrl) containerEl.appendChild(newLink(primaryUrl, primaryLabel));
-      if (secondaryUrl) {
-        containerEl.appendChild(document.createTextNode(' · '));
-        containerEl.appendChild(newLink(secondaryUrl, secondaryLabel));
-      }
-      containerEl.classList.remove('wo-hidden');
-    }
-
-    function sayFailed(id, message) {
-      var box = el(id);
-      if (box) {
-        box.textContent = message;
-        box.classList.remove('wo-hidden');
-      }
-      app.showToast(message);
-    }
-
-    function newOption(value, label) {
-      var opt = document.createElement('option');
-      opt.value = value;
-      opt.textContent = label;
-      return opt;
-    }
-
-    function draftImages(doc) {
-      return (doc && doc.meta && doc.meta.images) || {};
-    }
-
-    /** The image picker of a tab: the draft's images after "none", with the one chosen. */
-    function fillImageSelect(selectEl, doc, selectedRef) {
-      if (!selectEl) return;
-      selectEl.innerHTML = '';
-      selectEl.appendChild(newOption('', selectEl.id === 'liImageSelect' ? 'None (text only)' : 'None'));
-      var imgs = draftImages(doc);
-      Object.keys(imgs).forEach(function (imgId) {
-        var entry = imgs[imgId];
-        if (!entry || !entry.dataUri) return;
-        selectEl.appendChild(newOption('wo-img://' + imgId, (entry.alt || entry.filename || imgId).slice(0, 48)));
-      });
-      selectEl.value = selectedRef || '';
-    }
-
-    function updateCharCounter() {
-      var ta = el('liCommentaryTextarea');
-      var lbl = el('liCharCount');
-      if (!ta || !lbl) return;
-      var len = String(ta.value || '').length;
-      lbl.textContent = len.toLocaleString() + ' / 3,000 chars';
-      lbl.style.color = len > LINKEDIN_LIMIT ? 'var(--wo-accent)' : '';
-      renderChannelPreviews();
-    }
-
-    /** Where the post's selection starts and ends; its end when it says neither. */
-    function selectionOf(ta, text) {
-      var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : text.length;
-      return { start: start, end: typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start };
-    }
-
-    /** `insert` in place of the post's selection, a space put before it where it would touch a word. */
-    function insertAtCaret(ta, insert) {
-      if (!ta) return;
-      var cur = ta.value || '';
-      var at = selectionOf(ta, cur);
-      var needSpace = at.start > 0 && !/\s$/.test(cur.slice(0, at.start)) && !/^\s/.test(insert);
-      var put = (needSpace ? ' ' : '') + insert;
-      ta.value = cur.slice(0, at.start) + put + cur.slice(at.end);
-      var next = at.start + put.length;
-      if (typeof ta.setSelectionRange === 'function') {
-        ta.focus();
-        ta.setSelectionRange(next, next);
-      }
-      updateCharCounter();
-    }
-
-    function mention(name, urn) {
-      insertAtCaret(el('liCommentaryTextarea'), '@[' + name + '](' + urn + ')');
-    }
-
-    function removeContact(id) {
-      state.settings.linkedinContacts = state.settings.linkedinContacts.filter(function (x) {
-        return x.id !== id;
-      });
-      app.saveSettings();
-      renderMentionChips();
-    }
-
-    function mentionChip(c) {
-      var chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'wo-guide-chip';
-      chip.title = 'Insert @' + c.name + ' (' + c.urn + ')';
-      chip.textContent = '@ ' + c.name + ' ';
-
-      var del = document.createElement('span');
-      del.textContent = '×';
-      del.title = 'Remove saved mention';
-      del.style.marginLeft = '4px';
-      del.style.opacity = '0.7';
-      del.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        removeContact(c.id);
-      });
-
-      chip.addEventListener('click', function () { mention(c.name, c.urn); });
-      chip.appendChild(del);
-      return chip;
-    }
-
-    function renderMentionChips() {
-      var box = el('liMentionChips');
-      if (!box) return;
-      box.innerHTML = '';
-      var contacts = Array.isArray(state.settings.linkedinContacts) ? state.settings.linkedinContacts : [];
-      if (contacts.length === 0) {
-        var empty = document.createElement('span');
-        empty.className = 'wo-setting-status';
-        empty.textContent = 'No saved mention contacts yet — save a name & LinkedIn URN below.';
-        box.appendChild(empty);
-        return;
-      }
-      contacts.forEach(function (c) { box.appendChild(mentionChip(c)); });
-    }
-
-    function addContact() {
-      var name = trimmed('liContactNameInput');
-      var urn = trimmed('liContactUrnInput');
-      if (!name || !MENTION_URN.test(urn)) {
-        app.showToast('Enter exact name and valid urn:li:person:… or urn:li:organization:…');
-        return;
-      }
-      state.settings.linkedinContacts = state.settings.linkedinContacts || [];
-      state.settings.linkedinContacts.push({ id: Core.nextId('li'), name: name, urn: urn });
-      app.saveSettings();
-      fill('liContactNameInput', '');
-      fill('liContactUrnInput', '');
-      renderMentionChips();
-      mention(name, urn);
-      updateCharCounter();
-    }
-
-    var LINKEDIN_FIELDS = {
-      liClientIdInput: 'clientId',
-      liClientSecretInput: 'clientSecret',
-      liAccessTokenInput: 'accessToken',
-      liAuthorUrnInput: 'authorUrn'
-    };
-
-    // The sign-in under way, for this session only: the state it was started with, and a code the
-    // desktop app has already taken for it.
-    var signIn = { state: '', code: '' };
-
-    function hasToken() {
-      return Boolean((state.settings.linkedin || {}).accessToken);
-    }
-
-    /** Post directly says what it still needs, until there is a token (FW-14). */
-    function renderPostButton() {
-      say('liPublishDirectBtn', hasToken() ? 'Post directly to LinkedIn' : 'Post directly (set up first)');
-    }
-
-    /** No token yet: unfold the set-up and go to its first field, in place of a post that can only fail. */
-    function showSetUp() {
-      var guide = el('linkedinGuideDetails');
-      guide.open = true;
-      say('liConnStatus', 'Posting from here needs a LinkedIn developer app, set up once. Copy & open LinkedIn composer needs none.');
-      el('liClientIdInput').focus();
-    }
-
-    /** The LinkedIn tab as Publish opens: the connection as kept, and the post made from the draft. */
-    function showLinkedin(doc) {
-      var cfg = state.settings.linkedin || {};
-      Object.keys(LINKEDIN_FIELDS).forEach(function (id) { fill(id, cfg[LINKEDIN_FIELDS[id]] || ''); });
-      fill('liVisibilitySelect', cfg.visibility || 'PUBLIC');
-      var guide = el('linkedinGuideDetails');
-      if (guide) guide.open = false; // FW-14: the post first, what needs a developer app folded under it
-      renderPostButton();
-
-      var draft = Publish.formatDraftForLinkedin(doc);
-      fill('liCommentaryTextarea', draft.text || '');
-      fillImageSelect(el('liImageSelect'), doc, draft.firstImageRef || '');
-      updateCharCounter();
-      renderMentionChips();
-      say('liConnStatus', '');
-      var result = el('liPublishResult');
-      if (result) result.classList.add('wo-hidden');
-    }
-
-    /** `value` where the caller gave one (even an empty one), else what the field says. */
-    function given(value, id, missing) {
-      return value !== undefined ? value : valueOf(id, missing);
-    }
-
-    /** What the post is sent with, over the draft: each the caller's, else the tab's. */
-    function postOptions(o) {
-      var kept = state.settings.linkedin;
-      return {
-        accessToken: o.accessToken || kept.accessToken,
-        authorUrn: o.authorUrn !== undefined ? o.authorUrn : kept.authorUrn,
-        visibility: o.visibility || valueOf('liVisibilitySelect', 'PUBLIC'),
-        commentary: given(o.commentary, 'liCommentaryTextarea', ''),
-        imageRef: given(o.imageRef, 'liImageSelect', ''),
-        proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl
-      };
-    }
-
-    function keepAuthorUrn(urn) {
-      state.settings.linkedin.authorUrn = urn;
-      fill('liAuthorUrnInput', urn);
-    }
-
-    async function publishToLinkedin(overrides, transportFn) {
-      app.settleTyping();
-      var doc = app.activeDoc();
-      if (!doc) throw new Error('No active draft');
-      readFields();
-      var options = postOptions(overrides || {});
-      options.doc = await app.exportDoc('linkedin', doc);
-      var res = await Publish.publishToLinkedin(options, transportFn);
-
-      if (res && res.authorUrn && !state.settings.linkedin.authorUrn) {
-        keepAuthorUrn(res.authorUrn);
-        app.saveSettings();
-      }
-      return res;
-    }
-
-    async function copyAndOpenComposer() {
-      var ta = el('liCommentaryTextarea');
-      var raw = ta ? ta.value : Publish.formatDraftForLinkedin(app.activeDoc()).text;
-      var clip = Publish.stripLinkedinMentionsForClipboard(raw);
-      await app.writeClipboard(clip);
-      app.openExternalUrl('https://www.linkedin.com/feed/?shareActive=true');
-      app.showToast('Copied clean LinkedIn post — paste into LinkedIn composer');
-      app.wentOut({ kind: 'linkedin-copy' });
-      return clip;
-    }
-
-    function keepToken(token) {
-      state.settings.linkedin.accessToken = token;
-      fill('liAccessTokenInput', token);
-      renderPostButton();
-    }
-
-    /** A new token kept, then whose it is; the member's URN is kept too. */
-    async function connectWithToken(token, extra) {
-      keepToken(token);
-      var prof = await Publish.fetchLinkedinMemberProfile(Object.assign({ accessToken: token }, extra));
-      keepAuthorUrn(prof.authorUrn);
-      app.saveSettings();
-      say('liConnStatus', 'Connected as ' + prof.name);
-      return prof;
-    }
-
-    /** The desktop app's sign-in: the browser hands the code back, and it is exchanged at once. */
-    async function signInOnDesktop(authUrl) {
-      var cfg = state.settings.linkedin;
-      var clientId = cfg.clientId;
-      var clientSecret = cfg.clientSecret;
-      say('liConnStatus', 'Waiting for browser LinkedIn authorization…');
-      var callbackRes = await window.electronAPI.startLinkedinOAuth({ authUrl: authUrl });
-      if (callbackRes.state !== signIn.state) throw new Error('That return isn’t from the sign-in you started here. Sign in again.');
-      if (!clientSecret) {
-        signIn.code = callbackRes.code || '';
-        fill('liAuthCodeInput', callbackRes.code || '');
-        throw new Error('Authorized code received — enter the client secret and click Exchange code.');
-      }
-      say('liConnStatus', 'Exchanging code for access token…');
-      var tok = await Publish.exchangeLinkedinAuthCode({
-        code: callbackRes.code,
-        redirectUri: callbackRes.redirectUri,
-        clientId: clientId,
-        clientSecret: clientSecret
-      });
-      var prof = await connectWithToken(tok.accessToken);
-      app.showToast('Connected LinkedIn: ' + prof.name);
-      return prof;
-    }
-
-    async function startSignIn() {
-      readFields();
-      signIn = { state: Publish.newLinkedinState(), code: '' };
-      var authUrl = Publish.buildLinkedinOAuthUrl({ clientId: state.settings.linkedin.clientId, state: signIn.state });
-      if (window.electronAPI && typeof window.electronAPI.startLinkedinOAuth === 'function') {
-        return signInOnDesktop(authUrl);
-      }
-      app.openExternalUrl(authUrl);
-      say('liConnStatus', 'Sign in on LinkedIn tab, then paste the whole address it sends your browser to and click Exchange code.');
-      var code = el('liAuthCodeInput');
-      if (code) code.focus();
-      return { opened: true, authUrl: authUrl };
-    }
-
-    async function connect() {
-      try {
-        await startSignIn();
-      } catch (err) {
-        say('liConnStatus', why(err, 'OAuth setup needed'));
-      }
-    }
-
-    async function exchangeCode() {
-      readFields();
-      var pasted = trimmed('liAuthCodeInput');
-      try {
-        var code = pasted && pasted === signIn.code ? pasted : Publish.linkedinCodeFrom(pasted, signIn.state);
-        say('liConnStatus', 'Exchanging code…');
-        var proxyUrl = state.settings.ghost.proxyUrl;
-        var tok = await Publish.exchangeLinkedinAuthCode({
-          code: code,
-          clientId: state.settings.linkedin.clientId,
-          clientSecret: state.settings.linkedin.clientSecret,
-          proxyUrl: proxyUrl
-        });
-        signIn = { state: '', code: '' };
-        await connectWithToken(tok.accessToken, { proxyUrl: proxyUrl });
-      } catch (err) {
-        say('liConnStatus', why(err, 'Exchange failed'));
-      }
-    }
-
-    async function verifyToken() {
-      readFields();
-      try {
-        say('liConnStatus', 'Verifying token…');
-        var prof = await Publish.fetchLinkedinMemberProfile({
-          accessToken: state.settings.linkedin.accessToken,
-          proxyUrl: state.settings.ghost.proxyUrl
-        });
-        keepAuthorUrn(prof.authorUrn);
-        app.saveSettings();
-        say('liConnStatus', 'Verified: ' + prof.name + ' (' + prof.authorUrn + ')');
-      } catch (err) {
-        say('liConnStatus', why(err, 'Verification failed'));
-      }
-    }
-
-    async function post() {
-      readFields();
-      if (!hasToken()) return showSetUp();
-      var btn = el('liPublishDirectBtn');
-      var prev = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'Publishing…';
-      try {
-        var postedId = state.activeDocId;
-        var res = await publishToLinkedin();
-        renderResultLink(el('liPublishResult'), 'Posted to LinkedIn!', res.postUrl, 'View Post on LinkedIn');
-        app.showToast('Published to LinkedIn');
-        if (postedId === state.activeDocId) app.wentOut({ kind: 'linkedin' });
-      } catch (err) {
-        sayFailed('liPublishResult', why(err, 'LinkedIn publish failed'));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = prev;
-      }
-    }
-
-    function refreshFromDraft() {
-      fill('liCommentaryTextarea', Publish.formatDraftForLinkedin(app.activeDoc()).text || '');
-      updateCharCounter();
-    }
-
-    /** A field's words, trimmed; `missing` as it is where the page has no such field. */
-    function wordsOf(id, missing) {
-      return el(id) ? trimmed(id) : missing;
-    }
-
-    function reveal(id, shown) {
-      var node = el(id);
-      if (node) node.classList.toggle('wo-hidden', !shown);
-    }
-
-    function isChecked(id) {
-      var node = el(id);
-      return Boolean(node) && node.checked;
-    }
-
-    /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
-    function blogName() {
-      return Publish.ghostBlogName(valueOf('blogSiteUrlInput', ''));
-    }
-
-    /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
-    function refreshBlogLabels() {
-      var name = blogName();
-      say('pubTabBlog', (name === 'your blog' ? 'Your blog' : name) + ' (Ghost)');
-      var send = el('sendBlogBtn');
-      if (send && !send.disabled) send.textContent = 'Send to ' + name;
-      var status = el('blogStatusSelect');
-      var draft = status ? status.querySelector('option[value="draft"]') : null;
-      if (draft) draft.textContent = 'Draft on ' + name;
-    }
-
-    /** Say what is wrong with the Ghost connection under the field it concerns, and go there (ED-06 A); null clears both. */
-    function showBlogFieldProblem(problem) {
-      Object.keys(BLOG_FIELDS).forEach(function (field) {
-        var wrong = Boolean(problem) && problem.field === field;
-        var input = el(BLOG_FIELDS[field][0]);
-        var note = el(BLOG_FIELDS[field][1]);
-        note.textContent = wrong ? problem.message : '';
-        note.classList.toggle('wo-hidden', !wrong);
-        if (wrong) input.setAttribute('aria-invalid', 'true');
-        else input.removeAttribute('aria-invalid');
-        if (wrong) input.focus();
-      });
-    }
-
-    /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
-    function blogHelpPlaces() {
-      return Publish.blogHelpPlaces({
-        protocol: location.protocol,
-        electron: Boolean(window.electronAPI),
-        scriptable: Boolean(window.scriptableAPI),
-        hosted: app.accountUi.account.hosted
-      });
-    }
-
-    function showBlogHelp() {
-      var places = blogHelpPlaces();
-      el('blogCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
-      el('blogCorsDetails').open = false;
-      ['blogAdvanced', 'blogProxyUrlRow'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !places.proxyUrl); });
-    }
-
-    /** The connection as kept: the blog, its key (this session's) and the proxy, Advanced open on one in use (ED-15). */
-    function fillConnection(cfg) {
-      fill('blogSiteUrlInput', cfg.siteUrl || '');
-      refreshBlogLabels();
-      fill('blogApiKeyInput', cfg.adminApiKey || '');
-      fill('blogProxyUrlInput', cfg.proxyUrl || '');
-      el('blogAdvanced').open = Boolean(cfg.proxyUrl);
-    }
-
-    /** The post's fields, from what was last sent of this draft. */
-    function fillPost(doc, gp, cfg) {
-      fill('blogTitleInput', doc.title || 'Untitled');
-      fill('blogStatusSelect', gp.status || cfg.defaultStatus || 'draft');
-      fill('blogTagsInput', gp.tagsCsv || '');
-      fill('blogSlugInput', gp.slug || '');
-      fill('blogExcerptInput', gp.excerpt || '');
-      fillImageSelect(el('blogFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
-    }
-
-    /** "Update the post sent before", ticked, once there is one. */
-    function showUpdateExisting(gp) {
-      var hasExisting = Boolean(gp.id);
-      reveal('blogUpdateExistingRow', hasExisting);
-      var check = el('blogUpdateExistingCheck');
-      if (check && el('blogUpdateExistingRow')) check.checked = hasExisting;
-    }
-
-    function showCorsSnippet() {
-      var origin = location.origin && location.origin !== 'null' ? location.origin : '*';
-      say('blogCorsSnippetCode', Publish.getGhostCorsConfigSnippet(origin));
-    }
-
-    /** The Ghost tab as Publish opens. */
-    function showGhost(doc) {
-      var cfg = state.settings.ghost || {};
-      var gp = doc.meta.ghostPost || {};
-      fillConnection(cfg);
-      fillPost(doc, gp, cfg);
-      showUpdateExisting(gp);
-      showCorsSnippet();
-      showBlogHelp();
-      say('blogConnStatus', '');
-      reveal('blogPublishResult', false);
-    }
-
-    /** The post sent before, where it is to be updated rather than a new one made. */
-    function existingPost(o, gp) {
-      var update = o.updateExisting !== undefined
-        ? Boolean(o.updateExisting)
-        : Boolean(gp.id && gp.updatedAt && isChecked('blogUpdateExistingCheck'));
-      return update ? { id: gp.id, updatedAt: gp.updatedAt } : { id: '', updatedAt: '' };
-    }
-
-    /** The post's own fields as they are sent and then kept: each the caller's, else the tab's. */
-    function postFields(o) {
-      return {
-        tagsCsv: o.tagsCsv !== undefined ? o.tagsCsv : trimmed('blogTagsInput'),
-        slug: o.slug !== undefined ? o.slug : trimmed('blogSlugInput'),
-        excerpt: o.excerpt !== undefined ? o.excerpt : trimmed('blogExcerptInput')
-      };
-    }
-
-    /** Where the post goes: each the caller's, else the settings'. */
-    function connection(o) {
-      var kept = state.settings.ghost;
-      return {
-        siteUrl: o.siteUrl || kept.siteUrl,
-        adminApiKey: o.adminApiKey || kept.adminApiKey,
-        proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : kept.proxyUrl
-      };
-    }
-
-    /** What publishing.js is asked to send: `sent` is the draft as Ghost takes it. */
-    function blogRequest(o, doc, sent, fields, existing) {
-      return Object.assign({ doc: sent }, connection(o), {
-        title: o.title || wordsOf('blogTitleInput', doc.title),
-        status: o.status || valueOf('blogStatusSelect', 'draft'),
-        tagsCsv: fields.tagsCsv,
-        slug: fields.slug,
-        excerpt: fields.excerpt,
-        featureImageRef: given(o.featureImageRef, 'blogFeatureImageSelect', doc.meta.featureImageRef),
-        existingPostId: existing.id,
-        updatedAt: existing.updatedAt
-      });
-    }
-
-    /** What Ghost answered, kept with the draft for the next send: the draft as it is now, as Undo may have replaced its object. */
-    function keepGhostPost(docId, res, fields) {
-      var doc = app.draftById(docId);
-      if (!doc) return;
-      doc.meta.ghostPost = {
-        id: res.id,
-        updatedAt: res.updatedAt,
-        url: res.url,
-        editorUrl: res.editorUrl,
-        status: res.status,
-        slug: (res.post && res.post.slug) || fields.slug,
-        tagsCsv: fields.tagsCsv,
-        excerpt: fields.excerpt
-      };
-      app.saveToStorage();
-    }
-
-    async function publishToBlog(overrides, transportFn) {
-      app.settleTyping();
-      var doc = app.activeDoc();
-      if (!doc) throw new Error('No active draft');
-      readFields();
-      var o = overrides || {};
-      var urlField = el('blogSiteUrlInput');
-      if (!(o.siteUrl || state.settings.ghost.siteUrl) && urlField) urlField.focus();
-      var existing = existingPost(o, doc.meta.ghostPost || {});
-      var fields = postFields(o);
-      var sent = await app.exportDoc('ghost', doc); // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
-      var res = await Publish.publishToBlog(blogRequest(o, doc, sent, fields, existing), transportFn);
-      keepGhostPost(doc.id, res, fields);
-      return res;
-    }
-
-    async function testConnection() {
-      readFields();
-      var problem = Publish.ghostConnectionProblem(state.settings.ghost);
-      showBlogFieldProblem(problem);
-      say('blogConnStatus', '');
-      if (problem) return;
-      say('blogConnStatus', 'Connecting…');
-      try {
-        var res = await Publish.testBlogConnection(state.settings.ghost);
-        say('blogConnStatus', 'Connected to ' + (res.siteTitle || res.url));
-      } catch (err) {
-        say('blogConnStatus', why(err, 'Ghost test failed'));
-      }
-    }
-
-    function copyCorsSnippet() {
-      var code = el('blogCorsSnippetCode');
-      app.copyToClipboard(code ? code.textContent : '', 'Copied Nginx CORS config');
-    }
-
-    function copyGhostHtml() {
-      var doc = app.activeDoc();
-      var html = Publish.buildGhostPostHtml(doc, { title: wordsOf('blogTitleInput', doc.title) });
-      app.copyToClipboard(html, 'Copied clean Ghost HTML');
-    }
-
-    /** What was sent, linked: the editor, and the live post once published. */
-    function sayPosted(res, name) {
-      var live = res.status === 'published';
-      renderResultLink(
-        el('blogPublishResult'),
-        live ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
-        res.editorUrl,
-        'Open in Ghost Editor',
-        live ? res.url : '',
-        live ? 'View Live Post' : ''
-      );
-      app.showToast(live ? 'Published to ' + name : 'Saved Ghost draft');
-    }
-
-    async function send() {
-      var btn = el('sendBlogBtn');
-      var name = blogName();
-      btn.disabled = true;
-      btn.textContent = 'Sending…';
-      try {
-        var postedId = state.activeDocId;
-        var res = await publishToBlog();
-        sayPosted(res, name);
-        if (res.status === 'published' && postedId === state.activeDocId) app.wentOut({ kind: 'ghost', name: name === 'your blog' ? '' : name });
-      } catch (err) {
-        sayFailed('blogPublishResult', why(err, 'Ghost publish failed'));
-      } finally {
-        btn.disabled = false;
-        refreshBlogLabels();
-      }
-    }
-
     /**
-     * Publish Studio's channel previews (issue #42, CM8; src/channel-preview.js): where the title,
+     * Publish's channel previews (issue #42, CM8; src/channel-preview.js): where the title,
      * excerpt, post and opening get cut off, with counts, while the draft has the checks on.
      */
     function renderChannelPreviews() {
@@ -72938,9 +70895,8 @@ module.exports = {
       list.innerHTML = '';
       if (!on) return;
       var result = ChannelPreview.previews({
-        title: el('blogTitleInput').value.trim() || doc.title,
-        excerpt: el('blogExcerptInput').value,
-        linkedin: el('liCommentaryTextarea').value,
+        title: doc.title,
+        linkedin: Publish.formatDraftForLinkedin(doc).text,
         opening: ChannelPreview.opening(app.bodyParagraphs(doc)),
         brief: Brief.forChecks(doc.meta)
       });
@@ -72966,7 +70922,7 @@ module.exports = {
       return row;
     }
 
-    /** One channel's places, as the Studio and a linked copy's card show them. */
+    /** One channel's places, as Publish and a linked copy's card show them. */
     function channelPreviewNode(channel) {
       var section = document.createElement('section');
       section.className = 'wo-preview-channel';
@@ -72978,7 +70934,7 @@ module.exports = {
       return section;
     }
 
-    /** The previews again after the brief changes, while Publish Studio is open beneath it. */
+    /** The previews again after the brief changes, while Publish is open beneath it. */
     function refreshChannelPreviewsIfOpen() {
       if (!el('publishModal').classList.contains('wo-hidden')) renderChannelPreviews();
     }
@@ -72989,7 +70945,7 @@ module.exports = {
       el('publishPreflightReviewBtn').setAttribute('aria-expanded', String(!folded));
     }
 
-    /** Publish Studio's line of what is still open, above Send, while anything is (DR5); Review unfolds the list. */
+    /** Publish's line of what is still open, above its button, while anything is (DR5); Review unfolds the list. */
     function renderPublishPreflight(doc) {
       var items = app.preflightItems(doc);
       el('publishPreflight').classList.toggle('wo-hidden', !items.length);
@@ -72998,114 +70954,24 @@ module.exports = {
       foldPublishPreflight(true);
     }
 
-    function switchPublishTab(tab) {
-      var name = isTab(tab) ? tab : 'file';
-      Object.keys(PUBLISH_TABS).forEach(function (each) {
-        var ids = PUBLISH_TABS[each];
-        if (el(ids[0])) el(ids[0]).classList.toggle('is-active', each === name);
-        reveal(ids[1], each === name);
-      });
-      var dock = document.querySelector('#' + PUBLISH_TABS[name][1] + ' .wo-publish-dock');
-      if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
-    }
-
-    function isTab(name) {
-      return Object.prototype.hasOwnProperty.call(PUBLISH_TABS, name);
-    }
-
     function pageOffered() {
       return Pages.available(app.accountUi.account);
     }
 
-    /** The tab last used on this device, while it can still be shown; else none. */
-    function lastUsed() {
-      var kept = state.settings.publishTab;
-      if (!isTab(kept)) return '';
-      return kept === 'page' && !pageOffered() ? '' : kept;
-    }
-
-    /** Keep the tab the writer chose, for the next time Publish opens (this device's settings). */
-    function keepTab(name) {
-      if (state.settings.publishTab === name) return;
-      state.settings.publishTab = name;
-      app.saveSettings();
-    }
-
-    /**
-     * The tab Publish opens on (FW-13 and HO-12; docs/adr/0065), the first of these that applies:
-     * 1. the way out that was asked for by name (LinkedIn from the palette, a file from a finished page),
-     *    the page only where it can publish;
-     * 2. for Publish… itself (which asks for 'blog'): the Write_On page tab where this draft has a page, or
-     *    a signed-in writer has an @name and no blog (app.pageFirst, pages-ui.js);
-     * 3. the tab last used;
-     * 4. "Copy or save a file", which needs no set-up.
-     */
-    function tabToShow(wanted) {
-      var offered = pageOffered();
-      if (wanted === 'ghost') return 'blog'; // "Publish to your blog", by name (OQ-11): 'blog' alone is Publish… itself
-      if (isTab(wanted) && wanted !== 'blog' && (wanted !== 'page' || offered)) return wanted;
-      if (offered && app.pageFirst()) return 'page';
-      return lastUsed() || 'file';
-    }
-
-    /** The line at the foot of the file tab: what every copy and file holds, and how long it is. */
-    function showFileTab(doc) {
-      var words = Core.computeDocumentStats(doc).activeWords;
-      say('fileSendsLine', 'Every one sends the text as it will print: ' + words.toLocaleString('en-GB') + (words === 1 ? ' word' : ' words') +
-        '. Ghosted words, takes not showing and Overflow stay here.');
-      foldMoreFormats(true);
-    }
-
-    function foldMoreFormats(folded) {
-      reveal('fileMoreFormats', !folded);
-      el('fileMoreBtn').setAttribute('aria-expanded', String(!folded));
-    }
-
-    /** A copy or a file from the first tab: the dialog closes, and the message says what went out. */
-    function leaveWith(run) {
-      return function () {
-        app.modal.close('publishModal');
-        return run();
-      };
-    }
-
-    // Whether the writer has chosen a tab since Publish opened: the dialog then stays where they put it.
-    var tabChosen = false;
-
-    /** Still as the dialog opened: no tab chosen, and nothing in Ghost's form being used. */
-    function asOpened() {
-      return !tabChosen && !el('pubPanelBlog').contains(document.activeElement);
-    }
-
-    function openPublishModal(defaultTab) {
+    /** Publish opens only where a page can be published, and with a draft. */
+    function openPublishModal() {
       app.settleTyping();
       var doc = app.activeDoc();
-      if (!doc) return;
+      if (!doc || !pageOffered()) return;
       app.modal.closePopovers();
-      showFileTab(doc);
-      showGhost(doc);
-      showLinkedin(doc);
       renderPublishPreflight(doc);
-      var listed = app.openPagePanel();
-      tabChosen = false;
-      switchPublishTab(tabToShow(defaultTab));
-      // The list of my pages may say this draft has a page, or the writer an @name: the tab follows it once (HO-12).
-      if (listed) listed.then(function () { if (asOpened()) switchPublishTab(tabToShow(defaultTab)); });
-      if (el('publishModal')) app.modal.open('publishModal', document.activeElement);
+      renderChannelPreviews();
+      app.openPagePanel();
+      app.modal.open('publishModal', document.activeElement);
     }
 
-    var CONNECTION_FIELDS = ['blogSiteUrlInput', 'blogApiKeyInput', 'blogProxyUrlInput', 'blogStatusSelect',
-      'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'];
-
-    function bindStudio() {
+    function bind() {
       on('closePublishModalBtn', 'click', function () { app.modal.close('publishModal'); });
-      Object.keys(PUBLISH_TABS).forEach(function (name) {
-        on(PUBLISH_TABS[name][0], 'click', function () {
-          tabChosen = true;
-          keepTab(name);
-          switchPublishTab(name);
-        });
-      });
       on('publishPreflightReviewBtn', 'click', function () {
         foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');
       });
@@ -73115,51 +70981,10 @@ module.exports = {
       });
     }
 
-    function bindFileTab() {
-      on('fileCopyTextBtn', 'click', leaveWith(app.copyText));
-      on('fileCopyMdBtn', 'click', leaveWith(app.copyMarkdown));
-      on('fileMoreBtn', 'click', function () {
-        foldMoreFormats(el('fileMoreBtn').getAttribute('aria-expanded') === 'true');
-      });
-      Array.prototype.forEach.call(el('pubPanelFile').querySelectorAll('[data-export]'), function (btn) {
-        btn.addEventListener('click', leaveWith(function () { return app.exportDraft(btn.getAttribute('data-export')); }));
-      });
-    }
-
-    function bindGhost() {
-      on('blogSiteUrlInput', 'input', refreshBlogLabels);
-      Object.keys(BLOG_FIELDS).forEach(function (field) {
-        on(BLOG_FIELDS[field][0], 'input', function () { showBlogFieldProblem(null); });
-      });
-      on('testBlogBtn', 'click', testConnection);
-      on('copyBlogCorsBtn', 'click', copyCorsSnippet);
-      on('copyBlogHtmlBtn', 'click', copyGhostHtml);
-      on('sendBlogBtn', 'click', send);
-    }
-
-    function bind() {
-      app.fields.whenListsCome(renderMentionChips);
-      bindStudio();
-      bindFileTab();
-      bindGhost();
-      CONNECTION_FIELDS.forEach(function (id) { on(id, 'change', readFields); });
-      on('liOAuthConnectBtn', 'click', connect);
-      on('liExchangeCodeBtn', 'click', exchangeCode);
-      on('liVerifyTokenBtn', 'click', verifyToken);
-      on('liAddContactBtn', 'click', addContact);
-      on('liRefreshFromDraftBtn', 'click', refreshFromDraft);
-      on('liCommentaryTextarea', 'input', updateCharCounter);
-      on('liCopyAndOpenBtn', 'click', copyAndOpenComposer);
-      on('liPublishDirectBtn', 'click', post);
-    }
-
     return {
       bind: bind,
       open: openPublishModal,
-      blogHelpPlaces: blogHelpPlaces,
-      publishToBlog: publishToBlog,
-      publishToLinkedin: publishToLinkedin,
-      copyAndOpenComposer: copyAndOpenComposer,
+      offered: pageOffered,
       renderChannelPreviews: renderChannelPreviews,
       refreshChannelPreviewsIfOpen: refreshChannelPreviewsIfOpen,
       channelPreviewNode: channelPreviewNode
@@ -80273,10 +78098,6 @@ module.exports = {
         if (!settingsListAlone()) showSettingsSection(tabs[next]); // in a phone's list the arrows only move along it
         tabs[next].focus();
       });
-      el('settingsPublishBtn').addEventListener('click', function () {
-        app.modal.close('settingsModal');
-        el('publishModalBtn').click();
-      });
       el('settingsBackupBtn').addEventListener('click', app.backupAllDrafts);
     }
 
@@ -80285,7 +78106,7 @@ module.exports = {
       var list = el('shortcutsList');
       if (!list) return;
       list.textContent = '';
-      Commands.shortcuts(Commands.COMMANDS, Boolean(window.electronAPI)).forEach(function (item) {
+      Commands.shortcuts(Commands.offered(Commands.COMMANDS, { publishable: app.canPublish() }), Boolean(window.electronAPI)).forEach(function (item) {
         var row = document.createElement('li');
         row.className = 'wo-shortcut-row';
         var label = document.createElement('span');
@@ -85564,8 +83385,8 @@ module.exports = {
     refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
-      // With the account's PDF, what the Publish… button says it can do (pages-ui.js, HO-12).
-      renderPdf: function () { renderPdfForAccount(); pagesUi.renderPublishButton(); },
+      // With the account's PDF, whether the Publish… button shows (pages-ui.js, HO-12).
+      renderPdf: function () { renderPdfForAccount(); pagesUi.renderPublishButton(); settingsUi.renderShortcutsList(); },
       loadPages: function () { return pagesUi.loadAccount(); }
     },
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
@@ -85582,7 +83403,6 @@ module.exports = {
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    renderChannelPreviews: function () { publishUi.renderChannelPreviews(); },
     refreshChannelPreviewsIfOpen: function () { publishUi.refreshChannelPreviewsIfOpen(); },
     renderBriefReaders: function () { labPlanUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
@@ -86311,7 +84131,6 @@ module.exports = {
   var exportAnyway = exportUi.exportAnyway;
   var exportCleanMarkdown = exportUi.exportCleanMarkdown;
   var exportDocxFile = exportUi.exportDocxFile;
-  var exportDraft = exportUi.exportDraft;
   var exportFor = exportUi.exportFor;
   var exportLatexFile = exportUi.exportLatexFile;
   var exportPdfFile = exportUi.exportPdfFile;
@@ -86571,7 +84390,7 @@ module.exports = {
   // Plan checks (src/lab-plan-ui.js) and channel copies (src/channels-ui.js). The drawer draws both, so they come first.
   Object.assign(appContext, {
     askAiReader: function (kind, row) { return askAiReader(kind, row); }, // the drawer's, installed next
-    channelPreviewNode: function (c) { return publishUi.channelPreviewNode(c); }, // Publish Studio is installed later
+    channelPreviewNode: function (c) { return publishUi.channelPreviewNode(c); }, // Publish is installed later
     openBrief: openBrief
   });
   var labPlanUi = globalThis.WriteOnLabPlanUi.install(appContext);
@@ -87712,7 +85531,7 @@ module.exports = {
     // rest of the page when that one opened: it is lifted while this one is open.
     var wasInert = modal.hasAttribute('inert');
     modal.removeAttribute('inert');
-    // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
+    // A dialog opened from another (the brief from Publish) hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
     if (modalId === 'settingsModal') settingsUi.showSettingsFace('open');
@@ -87784,8 +85603,14 @@ module.exports = {
     canRedo: function () { return undoIsThePages() && state.redoStack.length > 0; },
     canFormat: canFormat,
     canQuote: function () { return !state.sourceMode && canFormat(); },
+    canPublish: function () { return canPublish(); },
     altOpen: function () { return Boolean(state.altTarget); }
   };
+
+  /** Whether a draft can be published as a drafti.ng page here: the hosted app, signed in. */
+  function canPublish() {
+    return publishUi.offered();
+  }
 
   function commandHolds(name) {
     return Boolean(commandConditions[name] && commandConditions[name]());
@@ -87823,7 +85648,6 @@ module.exports = {
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
-    publishBlog: function () { openPublishModal('ghost'); },
     inlineAlt: selectionUi.takeOfChosen,
     paragraphAlt: function () {
       if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
@@ -87976,7 +85800,7 @@ module.exports = {
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered(), publishable: canPublish() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -88542,7 +86366,7 @@ module.exports = {
   }
 
   /* --------------------------------------------------------------------------
-   * Publish Studio (Ghost & LinkedIn), Popovers & Edge Multi-Select
+   * Publish, Popovers & Edge Multi-Select
    * ------------------------------------------------------------------------*/
 
   function openExternalUrl(url) {
@@ -88568,7 +86392,7 @@ module.exports = {
 
     mediaUi.bindMath();
 
-    // Publish Studio
+    // Publish
     pagesUi.bind();
     accountHoldsUi.bind();
     publishUi.bind();
@@ -88618,7 +86442,7 @@ module.exports = {
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
     el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); accountUi.openAccount(); });
-    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); el('mobileMoreBtn').focus(); openPublishModal('blog'); }); // closing it gives More the focus: the sheet has gone
+    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); el('mobileMoreBtn').focus(); openPublishModal(); }); // closing it gives More the focus: the sheet has gone
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
       closeAllPopoversExcept('statsPopover');
@@ -88769,7 +86593,7 @@ module.exports = {
     }
     if (el('publishModalBtn')) {
       el('publishModalBtn').addEventListener('click', function () {
-        openPublishModal('blog');
+        openPublishModal();
       });
     }
     el('saveStatus').addEventListener('keydown', function (ev) {
@@ -88835,6 +86659,10 @@ module.exports = {
     el('menuCopyCleanMd').addEventListener('click', exportAfterCheck(function () {
       closeAllPopoversExcept(null);
       return finishUi.copyMarkdown();
+    }));
+    el('menuCopyLinkedin').addEventListener('click', exportAfterCheck(function () {
+      closeAllPopoversExcept(null);
+      return finishUi.copyForLinkedin();
     }));
     [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
       el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
@@ -89124,7 +86952,6 @@ module.exports = {
         else if (action === 'toggle-lab') toggleLabDrawer();
         else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
         else if (action === 'toggle-spine') toggleSpineView();
-        else if (action === 'publish-modal') openPublishModal('blog');
         else if (action === 'about') desktopUi.openAbout();
         else if (action === 'format-bold') toggleFormatOnSelection('**');
         else if (action === 'format-italic') toggleFormatOnSelection('*');
@@ -89149,7 +86976,12 @@ module.exports = {
   // The end of a piece (src/finish-ui.js, ADR 0065): the finished draft's line and the message after a way out.
   Object.assign(appContext, {
     showView: function () { renderViewMode(currentViewMode()); },
-    openPublish: function (tab) { publishUi.open(tab); }
+    openFileMenu: function (anchor) {
+      closeAllPopoversExcept('fileMenu');
+      openMenuInActiveChrome('fileMenu', anchor);
+      var items = shownMenuItems(el('fileMenu'));
+      if (items.length) items[0].focus();
+    }
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
   appContext.finishUi = finishUi;
@@ -89183,25 +87015,18 @@ module.exports = {
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
   // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the tour's offer (K1).
   Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, tourAnswered: startingUi.answered });
-  // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
+  // Publish (src/publish-ui.js): the dialog that makes a draft a drafti.ng page.
   Object.assign(appContext, {
     settleTyping: settleTyping,
-    openExternalUrl: openExternalUrl,
     wentOut: finishUi.wentOut,
-    copyText: finishUi.copyText,
-    copyMarkdown: finishUi.copyMarkdown,
-    exportDraft: exportDraft,
     exportDoc: drawingUi.exportDoc,
     preflightItems: preflightItems,
     renderPreflightList: renderPreflightList,
     openPagePanel: function () { return pagesUi.open(); },
-    pageFirst: function () { return pagesUi.opensFirst(); }
+    canPublish: canPublish
   });
   var publishUi = globalThis.WriteOnPublishUi.install(appContext);
   var openPublishModal = publishUi.open;
-  var publishCurrentDraftToBlog = publishUi.publishToBlog;
-  var publishCurrentDraftToLinkedin = publishUi.publishToLinkedin;
-  var copyAndOpenLinkedinComposer = publishUi.copyAndOpenComposer;
   // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
   appContext.loadCanvas = drawingUi.loadBundle;
   var boardUi = globalThis.WriteOnBoardUi.install(appContext);
@@ -89473,7 +87298,6 @@ module.exports = {
     return {
       touch: touchMode(),
       mac: Commands.isMac(navigator.platform),
-      file: publishUi.blogHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
       canShare: Toolbar.canShare(navigator)
     };
   }
@@ -89730,9 +87554,6 @@ module.exports = {
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     openPublishModal: openPublishModal,
     formatDocumentTypography: formatDocumentTypography,
-    publishCurrentDraftToBlog: publishCurrentDraftToBlog,
-    publishCurrentDraftToLinkedin: publishCurrentDraftToLinkedin,
-    copyAndOpenLinkedinComposer: copyAndOpenLinkedinComposer,
     syncFaviconForColorScheme: syncFaviconForColorScheme
   };
 

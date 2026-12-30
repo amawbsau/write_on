@@ -214,7 +214,7 @@ test('the desktop app\'s words name Write_On, not a tab or a browser (EL-14)', a
   var ctx = desktop({});
   await wait();
   openSettings(ctx, 'ai');
-  assert.equal(text(ctx, 'aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API, Ghost and LinkedIn secrets.');
+  assert.equal(text(ctx, 'aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API secrets.');
   assert.doesNotMatch(text(ctx, 'aiKeysNote'), /tab|browser/);
   await appDom.closeApp(ctx.dom);
 });

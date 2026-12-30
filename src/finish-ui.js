@@ -322,6 +322,12 @@
       return copy('copy-text', Publish.formatDraftForLinkedin(app.activeDoc()).text);
     }
 
+    /** The text for a LinkedIn post: a saved mention's markup left as its name. Nothing is sent. */
+    function copyForLinkedin() {
+      app.settleTyping();
+      return copy('linkedin-copy', Publish.stripLinkedinMentionsForClipboard(Publish.formatDraftForLinkedin(app.activeDoc()).text));
+    }
+
     function copyMarkdown() {
       app.settleTyping();
       return copy('clean-md-copy', Core.serializeCleanMarkdown(app.activeDoc()));
@@ -331,7 +337,10 @@
       bindReadOnly();
       el(WHY).textContent = Finish.READ_ONLY.text;
       el('finishedCopyBtn').addEventListener('click', copyText);
-      el('finishedSaveBtn').addEventListener('click', function () { app.openPublish('file'); });
+      el('finishedSaveBtn').addEventListener('click', function (ev) {
+        ev.stopPropagation(); // a click elsewhere closes the menu
+        app.openFileMenu(el('finishedSaveBtn'));
+      });
       new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
     }
 
@@ -350,6 +359,7 @@
       saved: saved,
       copyText: copyText,
       copyMarkdown: copyMarkdown,
+      copyForLinkedin: copyForLinkedin,
       dismiss: dismiss
     };
   }

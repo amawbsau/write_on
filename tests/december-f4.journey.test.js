@@ -69,7 +69,7 @@ function barLook(page) {
     var bar = document.querySelector('.wo-topbar');
     return {
       title: seen(document.getElementById('docTitleInput')),
-      publish: seen(document.getElementById('publishModalBtn')),
+      settings: seen(document.getElementById('settingsBtn')),
       library: seen(document.getElementById('draftsMenuBtn')),
       stops: window.WriteOnFocusLoop.stops(bar).length,
       fade: getComputedStyle(document.getElementById('draftsMenuBtn')).transitionDuration
@@ -178,9 +178,9 @@ test('at 1440 px: typing a draft, the bar rests and comes back, room under the l
   assert.equal(await resting(page), false, 'a first sentence rests nothing');
   await typeUntilItRests(page);
   assert.equal(await resting(page), true);
-  await settled(page, 'publishModalBtn', 0);
+  await settled(page, 'settingsBtn', 0);
   var rested = await barLook(page);
-  assert.deepEqual([rested.title, rested.publish, rested.library], [0.5, 0, 0], JSON.stringify(rested));
+  assert.deepEqual([rested.title, rested.settings, rested.library], [0.5, 0, 0], JSON.stringify(rested));
   assert.equal(rested.stops, lit.stops, 'nothing leaves the Tab order');
   assert.notEqual(rested.fade, '0s', 'it fades');
   await settled(page, 'pageFoot', 0); // the foot of the draft rests with it
@@ -188,7 +188,7 @@ test('at 1440 px: typing a draft, the bar rests and comes back, room under the l
   // A pause of three seconds brings it back.
   await page.clock.fastForward(3100);
   assert.equal(await resting(page), false, 'a pause');
-  await settled(page, 'publishModalBtn', 1);
+  await settled(page, 'settingsBtn', 1);
 
   // The mouse brings it back at once.
   await typeUntilItRests(page);
@@ -361,9 +361,10 @@ test('at 1440 px with reduced motion: the bar is hidden at once, with no fade (F
   assert.equal(await resting(page), true);
   var look = await barLook(page);
   assert.ok(parseFloat(look.fade) < 0.001, 'no fade: ' + look.fade); // accessibility.css leaves 0.01 ms
-  assert.deepEqual([look.title, look.publish, look.library], [0.5, 0, 0], 'the hiding still happens: ' + JSON.stringify(look));
+  assert.deepEqual([look.title, look.settings, look.library], [0.5, 0, 0], 'the hiding still happens: ' + JSON.stringify(look));
   await page.mouse.move(500, 300);
-  assert.equal((await barLook(page)).publish, 1);
+  await settled(page, 'settingsBtn', 1);
+  assert.equal((await barLook(page)).settings, 1);
   assert.deepEqual(t.problems, []);
   await t.context.close();
 });

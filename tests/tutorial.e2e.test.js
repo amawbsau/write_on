@@ -189,7 +189,7 @@ test('the tour\'s last step offers it; renamed, a new one is made; from Write it
   }
 });
 
-test('the lessons work as written: flip, ghost, sweep and use, the Lab, Publish… and the export', async function () {
+test('the lessons work as written: flip, ghost, sweep and use, the Lab and the export', async function () {
   var ctx = await booted(open());
   try {
     click(ctx, 'menuTutorial');
@@ -236,14 +236,10 @@ test('the lessons work as written: flip, ghost, sweep and use, the Lab, Publish�
     assert.ok(report.findings.some(function (f) { return f.blockId === wordy; }), 'a finding for the wordy paragraph');
     assert.ok(byId(ctx, 'labFindingsList').textContent.trim().length > 0);
 
-    // 5. Publishing: Publish… counts what's still open; File › Markdown exports the settled text.
-    click(ctx, 'publishModalBtn');
-    assert.match(byId(ctx, 'publishPreflightSummary').textContent, /^\d+ things still open$/);
-    click(ctx, 'publishPreflightReviewBtn');
-    assert.match(byId(ctx, 'publishPreflightList').textContent, /take/);
-    press(ctx, { key: 'Escape' });
+    // 5. Exporting: the check says what's still open; File › Markdown exports the settled text.
     click(ctx, 'menuExportCleanMd');
     assert.equal(shown(ctx, 'preflightModal'), true, 'the check asks first');
+    assert.match(byId(ctx, 'preflightList').textContent, /take/);
     click(ctx, 'preflightGoBtn');
     await tick();
     var out = ctx.App.getLastExport();
@@ -255,27 +251,5 @@ test('the lessons work as written: flip, ghost, sweep and use, the Lab, Publish�
     assert.doesNotMatch(out.data, /A card already waiting/, 'nor Overflow');
   } finally {
     await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('the CORS line is in the draft only where Publish… shows its help: from file://, not in the desktop app (slice T3)', async function () {
-  function draftText(ctx) {
-    click(ctx, 'menuTutorial');
-    return ctx.App.getDoc().blocks.map(function (b) { return b.variants[b.activeVariant || 0]; }).join('\n');
-  }
-  var page = await booted(open({ url: 'file:///home/writer/write_on.html' }));
-  var desktop = await booted(open({
-    url: 'file:///opt/drafti.ng/resources/app.asar/write_on.html',
-    beforeParse: function (win) {
-      appDom.stubBrowserServices(win);
-      win.electronAPI = { saveFile: function () { return Promise.resolve(null); } };
-    }
-  }));
-  try {
-    assert.match(draftText(page), /Ghost refuses this page/, 'the file page names its one extra step');
-    assert.doesNotMatch(draftText(desktop), /Ghost refuses this page/, 'the desktop app has no such step');
-  } finally {
-    await appDom.closeApp(page.dom);
-    await appDom.closeApp(desktop.dom);
   }
 });

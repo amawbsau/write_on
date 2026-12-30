@@ -1,7 +1,7 @@
 /*
  * Write_On pages
  * Publishing a draft as a public, read-only page on the hosted Write_On (issue #158, PP1 and PP2;
- * docs/adr/0023, 0024): the Publish dialog's third tab, shown only on the hosted app with someone
+ * docs/adr/0023, 0024): the Publish dialog, shown only on the hosted app with someone
  * signed in. The page renders the article as the HTML-with-margin-notes export does (WriteOnNotes.article)
  * and sends it with the draft's id, title, an address from its title, the images it shows and whether
  * search engines may list it; the server rebuilds it from its allowlist, keeps the images, and serves it
@@ -11,7 +11,7 @@
  * the writer's setting kept with their account. Stream #259, H3 (docs/adr/0054): the name on the writer's pages; a mark
  * in the draft's meta of what its page was published from (meta.pageMark), so the tab can say when the page is behind
  * the draft; and a preview made here, in the server's own page, before anything is sent. Stream #259, H5 (docs/adr/0061):
- * where Publish opens, and the address a new page will have, shown before its first publish with its last part the
+ * the address a new page will have, shown before its first publish with its last part the
  * writer's to change. Q5: that address may be one of the writer's own old ones, once they say so (OQ-13); and the
  * preview asks the server nothing: the pages' shell is in the build (WriteOnPageShell, the server's own file, copied by
  * scripts/build-single-html.js) and is passed in here (OQ-14). Pure: the page passes in the API client (WriteOnAccount.client).
@@ -79,7 +79,6 @@
   var ABOUT_ADDRESS = ['slug_taken', 'bad_slug'];
   var ADDRESS_NOTE = 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.';
   var UNTITLED_NOTE = 'This draft has no title yet, so its page would be headed “Untitled”. Give the draft a title, or choose the address here. ';
-  var PUBLISH_TITLE = 'Publish to your blog or LinkedIn';
 
   /** Only on the hosted app, signed in: the offline page and the desktop app never publish. */
   function available(account) {
@@ -154,22 +153,6 @@
       problem: chosen ? slugProblem(o.chosen) : '',
       note: (title ? '' : UNTITLED_NOTE) + ADDRESS_NOTE
     };
-  }
-
-  /**
-   * Whether Publish opens on the Write_On page tab (HO-12): where the tab shows, for a draft that has a page (`page`,
-   * or before the list has come the mark its publish left, `marked`), or a writer with an @name and no blog connected.
-   */
-  function startsOnPage(o) {
-    if (!o.available) return false;
-    return Boolean(o.page || o.marked || (o.handle && !o.blog));
-  }
-
-  /** What the Publish… button says it does: the page too, where one can be published; the shortcut at the end of `was` is kept. */
-  function publishTitle(canPublishPage, was) {
-    var keys = / \([^)]*\)$/.exec(String(was || ''));
-    var words = canPublishPage ? PUBLISH_TITLE.replace(' or LinkedIn', ', LinkedIn or a drafti.ng page') : PUBLISH_TITLE;
-    return words + (keys ? keys[0] : '');
   }
 
   /** The images an article shows, as the draft keeps them: { id: data URI }. */
@@ -502,8 +485,6 @@
     slugProblem: slugProblem,
     freeSlug: freeSlug,
     newAddress: newAddress,
-    startsOnPage: startsOnPage,
-    publishTitle: publishTitle,
     body: body,
     load: load,
     setIndex: setIndex,

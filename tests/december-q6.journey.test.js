@@ -71,7 +71,6 @@ async function draftAtPageTab(page, title, svg) {
   await page.waitForSelector('#editorContainer .wo-inline-image[data-drawing] img');
   await page.click('#publishModalBtn');
   await page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await page.click('#pubTabPage');
 }
 
 /** The colour of a screen at a point, [r, g, b]: a one-pixel picture, read on the writer's page (a reader's page runs no script). */

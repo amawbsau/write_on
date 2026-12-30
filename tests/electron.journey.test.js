@@ -630,7 +630,7 @@ test('as Windows 11, a fresh profile\'s tour, taken from the line it offers, is 
     await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
     var controls = await walkTour(s.win, 'as Windows 11', caption);
     assert.deepEqual(controls.slice(0, 1), ['docTitleInput']);
-    assert.ok(controls.indexOf('settingsBtn') === -1 && controls.indexOf('publishModalBtn') !== -1, 'Publish… and Settings, at the caption buttons\' side: ' + controls.join(', '));
+    assert.ok(controls.indexOf('settingsBtn') !== -1, 'Settings, at the caption buttons\' side: ' + controls.join(', '));
     assert.match((await tourLook.lookAtStep(s.win)).words, /Ctrl\+K/, 'by keyboard on Windows, Ctrl+K');
 
     await s.win.click('#tourTutorialBtn');
@@ -1339,7 +1339,7 @@ test('the desktop app says "Closing Write_On forgets…", and after a restart th
   try {
     await s.win.click('#settingsBtn');
     await s.win.click('#settingsTab-ai');
-    assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API, Ghost and LinkedIn secrets.');
+    assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API secrets.');
     assert.doesNotMatch(await s.win.textContent('#settingsPanel-ai'), /this tab|browser storage/);
     await s.win.selectOption('#settingProvider', 'anthropic');
     await s.win.waitForSelector('#aiKeyForgotNote:not(.wo-hidden)');
@@ -1967,7 +1967,7 @@ function restingBarFacts(win) {
         return [seen(b), region(b) === 'drag' ? 'drags' : 'presses', b.checkVisibility()].join(' ');
       }),
       closeTakesAPress: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === close,
-      others: focus ? seen(document.getElementById('minExpandChromeBtn')) : seen(document.getElementById('publishModalBtn'))
+      others: focus ? seen(document.getElementById('minExpandChromeBtn')) : seen(document.getElementById('settingsBtn'))
     };
   });
 }
@@ -2060,7 +2060,7 @@ test('the menu bar is the command registry\'s: File, Edit, View, Tools, Help, wi
     assert.equal(row('File', 'Settings…').accelerator, 'CmdOrCtrl+,');
     assert.equal(row('File', 'Print…').accelerator, 'CmdOrCtrl+P');
     assert.deepEqual(row('File', 'Export').rows.map(function (i) { return i.label || i; }), [
-      'Markdown (.md)', 'Copy as Markdown', 'Word (.docx)', 'LaTeX (.tex)', 'LaTeX, Tufte book (.tex)', 'LaTeX, Tufte handout (.tex)', 'HTML with margin notes (.html)', '-', 'CriticMarkup for review (.md)'
+      'Markdown (.md)', 'Copy as Markdown', 'Copy for LinkedIn', 'Word (.docx)', 'LaTeX (.tex)', 'LaTeX, Tufte book (.tex)', 'LaTeX, Tufte handout (.tex)', 'HTML with margin notes (.html)', '-', 'CriticMarkup for review (.md)'
     ]);
     assert.ok(row('File', 'Open Recent').rows, 'Open Recent is still main\'s own');
     assert.equal(row('Edit', 'Redo').accelerator, 'CmdOrCtrl+Y', 'Redo is Ctrl+Y, as the page says');

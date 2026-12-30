@@ -39,7 +39,7 @@ test('More > Insert Equation inserts an equation and leaves its editor open', as
   await appDom.closeApp(ctx.dom);
 });
 
-test('More > Overflow, The Lab, Settings and Publish each open their place', async function () {
+test('More > Overflow, The Lab, Settings each open their place', async function () {
   var ctx = openPhoneApp();
   chooseFromMore(ctx, 'mobileOverflowBtn');
   assert.ok(appDom.shown(ctx, 'overflowDrawer'));
@@ -49,8 +49,6 @@ test('More > Overflow, The Lab, Settings and Publish each open their place', asy
   assert.ok(appDom.shown(ctx, 'settingsModal'));
   ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   assert.ok(!appDom.shown(ctx, 'settingsModal'), 'Escape closes Settings');
-  chooseFromMore(ctx, 'mobilePublishBtn');
-  assert.ok(appDom.shown(ctx, 'publishModal'));
   await appDom.closeApp(ctx.dom);
 });
 

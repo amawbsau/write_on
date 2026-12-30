@@ -434,7 +434,6 @@ var LABEL_PLACES = [
   ['the Lab', clickIn(['labToggleBtn'])],
   ['the brief', clickIn(['labToggleBtn', 'labBriefBtn'])],
   ['Overflow', clickIn(['overflowToggleBtn'])],
-  ['Publish', clickIn(['publishModalBtn'])],
   ['the writing chain', clickIn(['chainCalendarBtn'])],
   ['the palette', evaluateIn(function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); })],
   ['the find bar', evaluateIn(function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true })); })],
@@ -455,7 +454,7 @@ var LABEL_PLACES = [
     window.getSelection().removeAllRanges();
     window.getSelection().addRange(r);
   })]
-].concat(['appearance', 'writing', 'goals', 'checks', 'ai', 'publishing', 'shortcuts', 'drafts'].map(function (tab) {
+].concat(['appearance', 'writing', 'goals', 'checks', 'ai', 'shortcuts', 'drafts'].map(function (tab) {
   return ['Settings > ' + tab, clickIn(['settingsBtn', 'settingsTab-' + tab])];
 }));
 

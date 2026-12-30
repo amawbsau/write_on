@@ -71,7 +71,6 @@ test('a writer publishes a draft; a reader sees it in Write_On\'s typography, no
   var w = await writer();
   await w.page.click('#publishModalBtn');
   await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await w.page.click('#pubTabPage');
   await w.page.fill('#pageHandleInput', 'walker');
   await w.page.click('#pagePublishBtn');
   await w.page.waitForSelector('#pageAddressRow:not(.wo-hidden)');
@@ -186,7 +185,6 @@ test('a writer publishes a draft; a reader sees it in Write_On\'s typography, no
 
   await w.page.click('#publishModalBtn');
   await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await w.page.click('#pubTabPage');
   assert.equal(await take.textContent(), 'Unpublish…', 'its draft gone, the row asks first');
   await take.focus();
   await w.page.keyboard.press('Enter');
@@ -246,7 +244,6 @@ test('a page\'s image loads from the same app.origin under its sandbox; changed 
   }, PNG);
   await w.page.click('#publishModalBtn');
   await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await w.page.click('#pubTabPage');
   await w.page.fill('#pageHandleInput', 'dotter');
   await w.page.click('#pagePublishBtn');
   await w.page.waitForSelector('#pageAddressRow:not(.wo-hidden)');
@@ -294,7 +291,6 @@ test('the index of a writer\'s pages: off until turned on; then a reader finds t
   var w = await writer();
   await w.page.click('#publishModalBtn');
   await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await w.page.click('#pubTabPage');
   await w.page.fill('#pageHandleInput', 'indexer');
   await w.page.click('#pagePublishBtn');
   await w.page.waitForSelector('#pageIndexRow:not(.wo-hidden)');
@@ -360,7 +356,6 @@ test('the writer chooses their pages\' typeface; a reader\'s page and index load
   var w = await writer();
   await w.page.click('#publishModalBtn');
   await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await w.page.click('#pubTabPage');
   await w.page.fill('#pageHandleInput', 'typesetter');
   await w.page.click('#pagePublishBtn');
   await w.page.waitForSelector('#pageTypefaceRow:not(.wo-hidden)');

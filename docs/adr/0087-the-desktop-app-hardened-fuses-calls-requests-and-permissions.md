@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 26 December 2026, from the list the owner's security review gave (stream #188, issue #129). Each part is easy to undo.** Builds on [ADR 0003](0003-electron-window-shows-only-the-app.md); the owner's decisions Q5 A and Q6 A (issue #184) stand.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer posts to Ghost or LinkedIn. The LinkedIn sign-in's return (`oauth-callback.js`) and the `httpRequest` call are removed; the rest stands.
+
 The Windows app is to be published on the Releases page, so what it accepts is stated and tested rather than left to Electron's defaults.
 
 ## Decisions

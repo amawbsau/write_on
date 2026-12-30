@@ -4,9 +4,8 @@
 // stand-in server: the Write_On page tab says when a published page is behind its draft (HE-01);
 // the writer gives a name for their pages beside the typeface (HE-02); Preview shows the draft in
 // the server's own page, in a frame that can run nothing, with nothing of the draft sent (HE-04);
-// the recovery codes can be downloaded as a text file and printed as a sheet of their own (HE-05);
-// and a drawing goes to Ghost and LinkedIn as a PNG (left from G2). The real server in Chromium:
-// december-h3.journey.test.js.
+// and the recovery codes can be downloaded as a text file and printed as a sheet of their own (HE-05).
+// The real server in Chromium: december-h3.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -69,7 +68,6 @@ async function openPage(ctx) {
   $(ctx, 'publishModalBtn').click();
   await ctx.App.getState().pagesReady;
   await settle();
-  $(ctx, 'pubTabPage').click();
 }
 
 async function press(ctx, id) {
@@ -353,58 +351,6 @@ test('HE-05: Print makes a sheet of the codes and what they are for, alone on th
 });
 
 // Left from G2 (#265): Ghost and LinkedIn take no SVG, so a drawing goes to each as its PNG.
-function withDrawing(ctx) {
-  var Drawings = ctx.win.WriteOnDrawings;
-  ctx.win.WriteOnDrawing = { toPng: function () { return Promise.resolve(new ctx.win.Blob([Buffer.from(PNG.split(',')[1], 'base64')], { type: 'image/png' })); } };
-  ctx.App.getDoc().meta.images = { img_1: { id: 'img_1', filename: 'drawing-1.svg', dataUri: Drawings.dataUri(DRAWN) } };
-  ctx.App.getDoc().blocks[1].variants[0] = 'A plan ![Figure 1](wo-img://img_1).';
-  return Drawings;
-}
-
-test('a drawing goes to Ghost as a PNG, and the draft keeps its SVG and its Ghost post', async function () {
-  var ctx = open(fakeServer(WRITER));
-  try {
-    await ready(ctx);
-    var Drawings = withDrawing(ctx);
-    var uploads = [];
-    // The upload's boundary is random: held here to one that ends in "svg", as a run of CI's once did.
-    ctx.win.Math.random = function () { return (parseInt('yaasvg', 36) + 0.5) / Math.pow(36, 6); };
-    await ctx.App.publishCurrentDraftToBlog({ siteUrl: 'https://blog.example', adminApiKey: 'kid:0011223344556677', title: 'On walking', status: 'draft' }, async function (url, init) {
-      if (url.includes('/images/upload/')) {
-        uploads.push(Buffer.from(init.bodyBytes).toString('latin1'));
-        return { ok: true, status: 200, text: JSON.stringify({ images: [{ url: 'https://blog.example/content/images/drawing-1.png' }] }) };
-      }
-      return { ok: true, status: 201, text: JSON.stringify({ posts: [{ id: 'g1', updated_at: '2026-12-23T00:00:00Z', status: 'draft', url: 'https://blog.example/p/g1/' }] }) };
-    });
-    assert.equal(uploads.length, 1);
-    assert.match(uploads[0], /filename="drawing-1\.png"/);
-    assert.match(uploads[0], /Content-Type: image\/png/);
-    // Each part's headers and content are read, not the boundary between them, which is random.
-    var parts = uploads[0].split(uploads[0].slice(0, uploads[0].indexOf('\r\n'))).slice(1, -1);
-    assert.ok(parts.some(function (part) { return part.indexOf('filename="drawing-1.png"') !== -1; }), 'the file is one of the parts read');
-    parts.forEach(function (part) { assert.doesNotMatch(part, /svg/i); });
-    assert.equal(Drawings.svgOf(ctx.App.getDoc().meta.images.img_1.dataUri), DRAWN, 'the draft keeps its SVG');
-    assert.equal(ctx.App.getDoc().meta.ghostPost.id, 'g1', 'and its post is noted on the draft itself');
-  } finally { await appDom.closeApp(ctx.dom); }
-});
-
-test('a drawing goes to LinkedIn as a PNG', async function () {
-  var ctx = open(fakeServer(WRITER));
-  try {
-    await ready(ctx);
-    withDrawing(ctx);
-    var bodies = [];
-    await ctx.App.publishCurrentDraftToLinkedin({ accessToken: 'token-for-a-test', authorUrn: 'urn:li:person:hazel', commentary: 'A plan.', imageRef: 'wo-img://img_1' }, async function (url, init) {
-      bodies.push({ url: url, init: init });
-      if (/initializeUpload/.test(url)) return { ok: true, status: 200, text: JSON.stringify({ value: { uploadUrl: 'https://upload.example/put', image: 'urn:li:image:1' } }) };
-      return { ok: true, status: 201, text: '{}', headers: { 'x-restli-id': 'urn:li:share:1' } };
-    });
-    var put = bodies.filter(function (b) { return b.url === 'https://upload.example/put'; })[0];
-    assert.ok(put, 'the image was uploaded');
-    assert.equal(Buffer.from(put.init.bodyBytes).subarray(1, 4).toString('latin1'), 'PNG');
-  } finally { await appDom.closeApp(ctx.dom); }
-});
-
 // Found behind tests/publish-page.journey.test.js failing under load: the page must still be the draft's once the draft has synced.
 test('a page published before its draft\'s first sync is still that draft\'s page afterwards: shown, published again at its address, and taken down', async function () {
   var server = fakeServer(WRITER);

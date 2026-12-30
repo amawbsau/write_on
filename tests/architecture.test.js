@@ -18,7 +18,7 @@ var BROWSER_GLOBALS = ['document', 'window', 'navigator', 'localStorage', 'sessi
 // (Web Audio) work with the browser. The one exception is the network transport, which falls back to
 // window.electronAPI / window.scriptableAPI / fetch when no transport is passed in (ADR 0040).
 var LOGIC_MODULES = {
-  'src/transport.js': ['window', 'fetch', 'location'], // AI providers, Ghost and LinkedIn (and its local relay)
+  'src/transport.js': ['window', 'fetch', 'location'], // AI providers (its publishing requests go with the relay: docs/CUT.md)
   'src/core.js': [],
   'src/shown-images.js': [],
   'src/ai-providers.js': [], // the network is transport.js
@@ -167,7 +167,6 @@ var LOGIC_MODULES = {
   'electron/ipc-guard.js': [],
   'electron/bridge-calls.js': [], // the calling frame is passed in (ADR 0087)
   'electron/net-request.js': [], // http, https and the look-up of names are passed in (ADR 0087)
-  'electron/oauth-callback.js': [],
   'electron/launch.js': [], // a launch's arguments are passed in (ADR 0043)
   'electron/spelling.js': [], // the file system and the folders are passed in (ADR 0051)
   'electron/about.js': [], // the version and a reader of the shipped files are passed in (ADR 0051)

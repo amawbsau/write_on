@@ -47,7 +47,7 @@ test('Ctrl+K opens the palette over the page with its input focused, and Esc clo
   assert.equal(ev.defaultPrevented, true, 'the browser does not take Ctrl+K');
   assert.equal(appDom.shown(ctx, 'commandPalette'), true, 'the palette opens');
   assert.equal(ctx.doc.activeElement.id, 'paletteInput', 'the input has the focus');
-  assert.deepEqual(groups(ctx.doc), ['Actions', 'Library', 'Settings', 'Publish'], 'every group, in order');
+  assert.deepEqual(groups(ctx.doc), ['Actions', 'Library', 'Settings'], 'every group with something to offer, in order: Publish only where a page can be published');
 
   press(ctx, ctx.doc.activeElement, 'Escape');
   assert.equal(appDom.shown(ctx, 'commandPalette'), false, 'Esc closes it');
@@ -118,7 +118,7 @@ test('The Library lists every draft; choosing one opens it', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-test('Settings switches a setting, and Publish opens the studio on the right tab', async function () {
+test('Settings switches a setting, and "linkedin" finds Copy for LinkedIn', async function () {
   var ctx = appDom.open();
   var before = ctx.App.getState().settings.spellcheck !== false;
   press(ctx, null, 'k', { ctrl: true });
@@ -129,10 +129,8 @@ test('Settings switches a setting, and Publish opens the studio on the right tab
 
   press(ctx, null, 'k', { ctrl: true });
   type(ctx, 'linkedin');
-  assert.deepEqual(groups(ctx.doc), ['Publish']);
-  press(ctx, ctx.doc.getElementById('paletteInput'), 'Enter');
-  assert.equal(appDom.shown(ctx, 'publishModal'), true, 'Publish Studio opens');
-  assert.equal(ctx.doc.getElementById('pubTabLinkedin').classList.contains('is-active'), true, 'on LinkedIn');
+  assert.deepEqual(groups(ctx.doc), ['Actions']);
+  assert.match(ctx.doc.querySelector('#paletteList [role="option"]').textContent, /^Copy for LinkedIn/);
   await appDom.closeApp(ctx.dom);
 });
 

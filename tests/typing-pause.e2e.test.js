@@ -66,7 +66,7 @@ test('the Lab opening, a view switch, an export and the Publish dialog count fir
     function () { ctx.App.toggleLabDrawer(true); },
     function () { ctx.App.setViewMode('write'); },
     function () { ctx.App.exportCleanMarkdown(); },
-    function () { ctx.App.openPublishModal('blog'); }
+    function () { ctx.App.openPublishModal(); } // it settles what was typed before it looks whether it may open
   ];
   needs.forEach(function (need, i) {
     type(ctx, 1, 'The boats came home ' + new Array(i + 2).join('late '));

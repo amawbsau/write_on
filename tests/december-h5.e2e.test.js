@@ -1,8 +1,8 @@
 'use strict';
 
 // H5 of stream #259 (the owner's choices of 24 December 2026, ADR 0061) in jsdom, against the
-// stand-in server. Publish… opens on the Write_On page tab for a draft that has a page, or for a
-// writer with an @name and no blog, and its button names the page too (HO-12). Before a draft's
+// stand-in server. A page taken down is still looked after in Publish, which shows only where a
+// page can be published. Before a draft's
 // first publish the tab says where its page will be, the last part the writer's to change, and
 // what is wrong with it is said under its field (HO-13). The panel's links are styled as one
 // (HO-17: december-h5.journey.test.js measures them). And a draft never synced is synced before
@@ -70,119 +70,40 @@ function type(ctx, id, value) {
   $(ctx, id).dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
 }
 
-/** Which of Publish's tabs shows. */
-function tab(ctx) {
-  return ['File', 'Blog', 'Linkedin', 'Page'].filter(function (name) { return !hidden(ctx, 'pubPanel' + name); }).join('+');
-}
-
 /** A page as the stand-in server keeps one. */
 function kept(draftId, slug, state) {
   return { draftId: draftId, slug: slug, path: '/@hazel/' + slug, title: 'Kept', state: state || 'published', publishedAt: 1700000000000, updatedAt: 1700000000000, hideFromSearch: false };
 }
 
-test('HO-12: Publish opens on its first tab for a writer with no @name, and on the Write_On page once this draft has one', async function () {
+test('a page taken down is still looked after in Publish', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   try {
     await ready(ctx);
-    assert.match($(ctx, 'publishModalBtn').getAttribute('title'), /^Publish to your blog, LinkedIn or a drafti.ng page \((Ctrl\+Shift\+B|⇧⌘B)\)$/, 'the button names the third place, its shortcut still at the end');
+    assert.equal(hidden(ctx, 'publishModalBtn'), false);
     await openPublish(ctx);
-    assert.equal(tab(ctx), 'File', 'no @name, no page: the tab that needs no set-up (FW-13)');
-    $(ctx, 'pubTabPage').click();
     type(ctx, 'pageHandleInput', 'hazel');
     await press(ctx, 'pagePublishBtn');
-    await closeDialog(ctx);
-
-    $(ctx, 'publishModalBtn').click();
-    assert.equal(tab(ctx), 'Page', 'at once: this draft has a page');
-    assert.equal($(ctx, 'pubTabPage').classList.contains('is-active'), true);
-    assert.equal($(ctx, 'pubTabBlog').classList.contains('is-active'), false);
-    await ctx.App.getState().pagesReady;
-    await settle();
-    assert.equal(tab(ctx), 'Page');
     await press(ctx, 'pageUnpublishBtn');
     await closeDialog(ctx);
     await openPublish(ctx);
-    assert.equal(tab(ctx), 'Page', 'taken down, its page is still looked after here');
+    assert.equal($(ctx, 'pagePublishBtn').textContent, 'Publish again');
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('HO-12: on another device the tab follows the list once it comes: this draft\'s page, or an @name with no blog', async function () {
-  var server = fakeServer(WRITER);
-  server.pages.handle = 'hazel';
-  var ctx = open(server);
-  try {
-    await ready(ctx);
-    $(ctx, 'publishModalBtn').click();
-    assert.equal(tab(ctx), 'File', 'nothing known yet');
-    await ctx.App.getState().pagesReady;
-    await settle();
-    assert.equal(tab(ctx), 'Page', 'an @name and no blog connected');
-    await closeDialog(ctx);
-
-    ctx.App.getState().settings.ghost.siteUrl = 'https://blog.example';
-    await openPublish(ctx);
-    assert.equal(tab(ctx), 'File', 'a blog is connected, and this draft has no page: no tab used yet, so the first');
-    await closeDialog(ctx);
-
-    server.pages.list.push(kept('S1', 'what-a-damp-wall-is-telling-you'));
-    await openPublish(ctx);
-    assert.equal(tab(ctx), 'Page', 'this draft has a page, whatever else is connected');
-  } finally { await appDom.closeApp(ctx.dom); }
-});
-
-test('HO-12: a draft that keeps the mark of its publish opens on its page before the list comes; a tab the writer chose is left alone', async function () {
-  var server = fakeServer(WRITER);
-  server.pages.handle = 'hazel';
-  var marked = draft('What a damp wall is telling you');
-  marked.meta.pageMark = 'abc123';
-  var ctx = open(server, { drafts: [marked], settings: { ghost: { siteUrl: 'https://blog.example' } } });
-  try {
-    await ready(ctx);
-    $(ctx, 'publishModalBtn').click();
-    assert.equal(tab(ctx), 'Page', 'before anything is asked of the server');
-    $(ctx, 'pubTabLinkedin').click();
-    await ctx.App.getState().pagesReady;
-    await settle();
-    assert.equal(tab(ctx), 'Linkedin', 'the writer chose a tab: the list coming doesn\'t move them');
-    await closeDialog(ctx);
-
-    delete ctx.App.getDoc().meta.pageMark;
-    ctx.App.getState().settings.ghost.siteUrl = '';
-    $(ctx, 'publishModalBtn').click();
-    assert.equal(tab(ctx), 'Page', 'the @name is known from the last time');
-    await closeDialog(ctx);
-
-    ctx.App.getState().settings.ghost.siteUrl = 'https://blog.example';
-    server.pages.list.push(kept('S1', 'what-a-damp-wall-is-telling-you'));
-    ctx.App.getState().settings.publishTab = 'blog';
-    $(ctx, 'publishModalBtn').click();
-    assert.equal(tab(ctx), 'Blog', 'no page known for this draft yet: the tab last used (FW-13)');
-    $(ctx, 'blogTitleInput').focus();
-    await ctx.App.getState().pagesReady;
-    await settle();
-    assert.equal(tab(ctx), 'Blog', 'already in Ghost\'s form: the list coming doesn\'t take it away');
-  } finally { await appDom.closeApp(ctx.dom); }
-});
-
-test('HO-12: opened as a file or signed out, Publish opens on its first tab and its button says only what it can do', async function () {
+test('opened as a file or signed out there is no Publish button, and nothing is asked', async function () {
   var file = open(null);
   try {
     await settle();
-    assert.match($(file, 'publishModalBtn').getAttribute('title'), /^Publish to your blog or LinkedIn \(/);
-    $(file, 'publishModalBtn').click();
-    assert.equal(tab(file), 'File');
-    assert.equal(hidden(file, 'pubTabPage'), true);
+    assert.equal(hidden(file, 'publishModalBtn'), true);
   } finally { await appDom.closeApp(file.dom); }
   var server = fakeServer(null);
   var out = open(server);
   try {
     await out.App.getState().accountReady;
     await settle();
-    assert.match($(out, 'publishModalBtn').getAttribute('title'), /^Publish to your blog or LinkedIn \(/);
-    $(out, 'publishModalBtn').click();
-    assert.equal(tab(out), 'File');
-    assert.equal(sent(server, 'GET /api/pages').length, 0, 'nothing is asked');
+    assert.equal(hidden(out, 'publishModalBtn'), true);
+    assert.equal(sent(server, 'GET /api/pages').length, 0);
   } finally { await appDom.closeApp(out.dom); }
 });
 
@@ -192,7 +113,6 @@ test('HO-13: before the first publish the tab says where the page will be, as th
   try {
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     var origin = ctx.win.location.origin;
     assert.equal(hidden(ctx, 'pageNewAddressRow'), false);
     assert.equal($(ctx, 'pageNewAddressRow').querySelector('label').textContent, 'Will be published at');
@@ -286,7 +206,6 @@ test('HO-13: an address that can\'t be one is said under its field as it is type
   try {
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     type(ctx, 'pageHandleInput', 'hazel');
     type(ctx, 'pageNewSlugInput', 'damp walls!');
     assert.equal(hidden(ctx, 'pageNewSlugProblem'), false);
@@ -313,7 +232,6 @@ test('HO-13: an address the server refuses is said under its field; any other fa
   try {
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     type(ctx, 'pageHandleInput', 'hazel');
     type(ctx, 'pageNewSlugInput', 'taken');
     await press(ctx, 'pagePublishBtn');
@@ -367,7 +285,6 @@ test('a draft never synced is synced before its first publish: a second device f
     assert.ok(arrived, 'the draft came to the second device');
     two.App.switchDraft(arrived.id);
     await openPublish(two);
-    assert.equal(tab(two), 'Page');
     assert.match($(two, 'pageStatusLine').textContent, /^Published /, 'its page is known here');
     assert.equal($(two, 'pagePublishBtn').textContent, 'Publish again');
     assert.equal(hidden(two, 'pageNewAddressRow'), true);

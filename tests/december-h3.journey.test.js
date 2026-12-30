@@ -45,7 +45,6 @@ async function arrive() {
 async function openPageTab(page) {
   await page.click('#publishModalBtn');
   await page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await page.click('#pubTabPage');
 }
 
 function sent(page) {

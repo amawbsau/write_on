@@ -66,7 +66,7 @@ test('the registry\'s menu is drawn: File, Edit, View, Tools, Help, each with an
   assert.deepEqual(top(template, 'Help').submenu.map(function (i) { return i.label || '-'; }),
     ['&Tour of the controls', 'Tutorial &draft', '&Shortcuts', '-', '&About drafti.ng']);
   assert.deepEqual(top(template, 'File').submenu.map(function (i) { return i.label || i.role || '-'; }), [
-    '&New draft', '&Open .md…', 'Open &Recent', '&Save', 'Save &as…', '-', '&Export', '&Publish…', '-', 'Pr&int…', '-', 'Se&ttings…', '-', '&Quit'
+    '&New draft', '&Open .md…', 'Open &Recent', '&Save', 'Save &as…', '-', '&Export', '-', '&Print…', '-', 'Se&ttings…', '-', '&Quit'
   ]);
   top(template, 'File').submenu.concat(top(template, 'Edit').submenu, top(template, 'View').submenu).forEach(function (i) {
     if (i.label) assert.match(i.label.replace(/&&/g, ''), /&[A-Za-z0-9]/, i.label + ' has an access key');

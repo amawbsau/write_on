@@ -3,7 +3,7 @@
 // F6 of stream #259, in real Chromium at 1440 px with a mouse and 390 px by touch: the page's text
 // size reaches the menus and dialogs, a step at a time, as it reached the bar in P7 (ED-13).
 // One page a width, taken through every place: the File and Tools menus (the More sheet on a
-// phone), the right-click and paragraph menus, the popovers, Settings and Publish… tab by tab, the
+// phone), the right-click and paragraph menus, the popovers, Settings tab by tab, the
 // Library, the Lab's and Overflow's cards, the foot of the draft and the Lab's "Back to writing".
 // Each place is opened once and measured at 19, 21 and 23 px of page text without closing it:
 // its words are 1 px and then 2 px larger, never smaller; at the largest nothing leaves its place
@@ -101,7 +101,7 @@ function rightClickPlaces(page) {
 }
 
 function sharedPlaces(page, press) {
-  var settingsTabs = ['appearance', 'writing', 'goals', 'checks', 'ai', 'publishing', 'shortcuts', 'drafts'];
+  var settingsTabs = ['appearance', 'writing', 'goals', 'checks', 'ai', 'shortcuts', 'drafts'];
   var places = [
     { name: 'the paragraph menu', sel: '#blockMenu', open: async function () {
       await page.evaluate(function () {
@@ -137,13 +137,6 @@ function sharedPlaces(page, press) {
       if (i === 0) await page.evaluate(function () { document.getElementById('settingsBtn').click(); });
       await show(page, 'settingsModal');
       await page.evaluate(function (id) { document.getElementById(id).click(); }, 'settingsTab-' + tab);
-    } });
-  });
-  ['pubTabFile', 'pubTabBlog', 'pubTabLinkedin', 'pubTabPage'].forEach(function (tab, i) {
-    places.push({ name: 'Publish… › ' + tab, sel: '#publishModal .wo-modal', keep: i < 3, open: async function () {
-      if (i === 0) await press('#publishModalBtn');
-      await show(page, 'publishModal');
-      await page.evaluate(function (id) { document.getElementById(id).click(); }, tab);
     } });
   });
   return places;

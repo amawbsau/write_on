@@ -9,6 +9,7 @@ var Emphasis = require('../src/emphasis.js');
 var Core = require('../src/core.js');
 var OfflineTakes = require('../src/offline-takes.js');
 var Publish = require('../src/publishing.js');
+var Notes = require('../src/notes.js');
 
 var ATOMS = /`[^`]+`|\[[^\]\n]+\]\([^()\s]+\)/;
 
@@ -174,10 +175,10 @@ test('the clean text keeps nested marks as they are, and still moves a space out
   assert.equal(Core.resolveInlineClean('{**sharp **|| >**keen **}edge'), '**keen** edge');
 });
 
-test('exports: the blog HTML and the clean .md carry nested emphasis', function () {
+test('exports: the HTML and the clean .md carry nested emphasis', function () {
   var md = '# T\n\nA **bold and *italic* word** here.';
   var doc = Core.parseWorkingMarkdown(md);
-  var html = Publish.buildGhostPostHtml(doc, {});
+  var html = Notes.html(doc, Core, Publish.renderHtmlRuns);
   assert.match(html, /<strong>bold and <\/strong><strong><em>italic<\/em><\/strong><strong> word<\/strong>/);
   assert.equal(Core.serializeCleanMarkdown(doc).trim(), md);
 });
@@ -200,7 +201,7 @@ test('a backslash before punctuation shows the mark itself, and it is never form
   ]);
   assert.deepEqual(Core.parseInlineRuns('C:\\Users'), [{ text: 'C:\\Users' }], 'a backslash before a letter stays');
   assert.deepEqual(Core.parseInlineRuns('`a\\*b`'), [{ text: 'a\\*b', code: true }], 'code is kept as written');
-  var html = Publish.buildGhostPostHtml(Core.parseWorkingMarkdown('# T\n\n\\*not italic\\* 3 \\< 4'), {});
+  var html = Notes.html(Core.parseWorkingMarkdown('# T\n\n\\*not italic\\* 3 \\< 4'), Core, Publish.renderHtmlRuns);
   assert.match(html, /<p>\*not italic\* 3 &lt; 4<\/p>/);
 });
 

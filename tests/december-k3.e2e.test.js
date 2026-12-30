@@ -36,7 +36,6 @@ async function ready(ctx) {
 async function openPageTab(ctx) {
   $(ctx, 'publishModalBtn').click();
   await ctx.App.getState().pagesReady;
-  $(ctx, 'pubTabPage').click();
   await settle();
 }
 

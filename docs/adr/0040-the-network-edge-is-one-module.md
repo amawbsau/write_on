@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 20 December 2026 (stream #187, `core-split` step 3).**
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer posts to Ghost or LinkedIn. The publishing request in this decision has no caller left; it goes with the launcher's relay.
+
 **Amended 26 December 2026 (the local builds hardened; stream #188, `local-builds`):** a request through the local relay now carries `X-WriteOn-Relay: 1`, and the relay (`scripts/serve-ipad.js`, `Start_Write_On_Browser.bat`) refuses one without it, one whose `Host` isn't the server's own, and one that another site, a navigation, a frame, a script or a worker makes. It connects to the address it checked, follows no redirect, and always answers as `text/plain`, with only `x-restli-id` of the other end's headers. Nothing sent to Ghost, LinkedIn or an AI provider changed; the golden file's four relay requests gained the header. transport.js also removes, on `localhost`, a service worker over the page that isn't Write_On's own. `serve-ipad.js` listens on every address because the iPad needs it. Its relay checks `Host`; its files don't, since they hold no drafts and a writer who reaches them by another name keeps the drafts stored there.
 
 **Amended 26 December 2026 (stream #188, `relay-worker`):** asked under their own name for a service worker's script (`Service-Worker: script`), both local servers answer at every path with one fixed script that unregisters itself and loads its windows again, never the relay's refusal or another site's answer. `serve-ipad.js`'s own `/sw.js` is served as it is.

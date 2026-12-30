@@ -68,14 +68,9 @@ test('signed in on the hosted app: claim an @name, publish, copy the address, pu
   try {
     await ready(ctx);
     await openPublish(ctx);
-    assert.equal(hidden(ctx, 'pubTabPage'), false, 'the third tab shows');
-    assert.equal($(ctx, 'pubTabPage').textContent, 'drafti.ng page');
-    assert.equal(hidden(ctx, 'pubPanelPage'), true, 'Ghost stays the first tab');
-    $(ctx, 'pubTabPage').click();
-    assert.equal(hidden(ctx, 'pubPanelPage'), false);
-    assert.equal(hidden(ctx, 'pubPanelBlog'), true);
-    assert.equal(hidden(ctx, 'pubPanelLinkedin'), true);
-    assert.equal($(ctx, 'pubPanelPage').querySelector('#publishPreflight') !== null || hidden(ctx, 'publishPreflight'), true);
+    assert.equal(hidden(ctx, 'publishModalBtn'), false);
+    assert.equal(hidden(ctx, 'publishModal'), false);
+    assert.equal($(ctx, 'pubPanelPage').querySelector('#publishPreflight') !== null, true);
     assert.equal(hidden(ctx, 'pageHandleRow'), false, 'no @name yet: asked for at the first publish');
     assert.match($(ctx, 'pageStatusLine').textContent, /Not published/);
     assert.equal(hidden(ctx, 'pageUnpublishBtn'), true);
@@ -130,7 +125,6 @@ test('opened again, the dialog shows the draft\'s page as the server has it', as
     server.pages.handle = 'walker';
     $(ctx, 'publishModalBtn').click();
     await ctx.App.getState().pagesReady;
-    $(ctx, 'pubTabPage').click();
     $(ctx, 'pagePublishBtn').click();
     await ctx.App.getState().pageSent;
     $(ctx, 'closePublishModalBtn').click();
@@ -147,7 +141,6 @@ test('a taken @name or a server that can\'t be reached says so, publishes nothin
   try {
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     $(ctx, 'pageHandleInput').value = 'taken';
     await press(ctx, 'pagePublishBtn');
     assert.match($(ctx, 'pagePublishResult').textContent, /taken/);
@@ -175,7 +168,6 @@ test('a session that ended while publishing signs the page out the one way: the 
   try {
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     $(ctx, 'pageHandleInput').value = 'walker';
     server.user = null;
     await press(ctx, 'pagePublishBtn');
@@ -186,25 +178,20 @@ test('a session that ended while publishing signs the page out the one way: the 
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('signed out, opened as a file or without the server, the tab doesn\'t show and nothing is asked', async function () {
+test('signed out, opened as a file or without the server, Publish doesn\'t open and nothing is asked', async function () {
   var signedOut = fakeServer(null);
   var ctx = open(signedOut);
   try {
     await ready(ctx);
-    await openPublish(ctx);
-    assert.equal(hidden(ctx, 'pubTabPage'), true);
-    assert.equal(hidden(ctx, 'pubPanelPage'), true);
-    assert.equal(hidden(ctx, 'pubPanelFile'), false, 'the first tab, as anywhere');
+    assert.equal(hidden(ctx, 'publishModalBtn'), true);
+    ctx.App.openPublishModal();
+    assert.equal(hidden(ctx, 'publishModal'), true);
     assert.equal(sent(signedOut, 'GET /api/pages').length, 0);
   } finally { await appDom.closeApp(ctx.dom); }
   var file = open(null, 'file:///write_on.html');
   try {
     await file.App.getState().accountReady;
-    await openPublish(file);
-    assert.equal(hidden(file, 'pubTabPage'), true);
-    $(file, 'pubTabLinkedin').click();
-    assert.equal(hidden(file, 'pubPanelLinkedin'), false, 'LinkedIn as before');
-    assert.equal(hidden(file, 'pubPanelBlog'), true);
+    assert.equal(hidden(file, 'publishModalBtn'), true);
   } finally { await appDom.closeApp(file.dom); }
 });
 
@@ -213,7 +200,6 @@ var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAA
 async function published(ctx) {
   await ready(ctx);
   await openPublish(ctx);
-  $(ctx, 'pubTabPage').click();
   $(ctx, 'pageHandleInput').value = 'walker';
   await press(ctx, 'pagePublishBtn');
 }
@@ -227,7 +213,6 @@ test('the draft\'s images go with its page, as the draft keeps them', async func
     doc.meta.images = { img_1: { id: 'img_1', dataUri: PNG }, img_2: { id: 'img_2', dataUri: PNG } };
     doc.blocks[1].variants[0] = 'A cat ![Tom](wo-img://img_1).';
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     $(ctx, 'pageHandleInput').value = 'walker';
     await press(ctx, 'pagePublishBtn');
     var post = sent(server, 'POST /api/pages')[0];
@@ -250,7 +235,6 @@ test('a drawing goes with its page as a PNG, and the draft keeps its SVG', async
     doc.meta.images = { img_1: { id: 'img_1', filename: 'drawing-1.svg', dataUri: Drawings.dataUri(svg) } };
     doc.blocks[1].variants[0] = 'A plan ![Figure 1](wo-img://img_1).';
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     $(ctx, 'pageHandleInput').value = 'walker';
     $(ctx, 'pagePublishBtn').click();
     await settle(60);
@@ -269,7 +253,6 @@ test('hide from search engines: sent with the first publish, then changed at onc
   try {
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     assert.equal($(ctx, 'pageHideCheck').checked, false, 'listed by default');
     assert.equal(hidden(ctx, 'pageSlugDetails'), true, 'no address to change yet');
     assert.equal(hidden(ctx, 'pageRenameDetails'), true, 'no @name to change yet');
@@ -395,7 +378,6 @@ test('HO-01: a page whose draft is gone can still be taken down from its row, af
     server.pages.list.push({ draftId: 'lost', slug: 'older', path: '/@walker/older', title: 'Older', state: 'published', hideFromSearch: true });
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     assert.deepEqual(rowButtons(ctx, 0), ['Unpublish…']);
     await pressIn(ctx, 0, 'Unpublish…');
     assert.equal(takenDown(server, 'lost'), 0, 'nothing is sent before the answer');
@@ -442,7 +424,6 @@ test('the index of my pages: shown once there is an @name, off until turned on, 
   try {
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     assert.equal(hidden(ctx, 'pageIndexRow'), true, 'no @name yet: no index to turn on');
     $(ctx, 'pageHandleInput').value = 'walker';
     await press(ctx, 'pagePublishBtn');
@@ -513,7 +494,6 @@ test('the typeface of my pages: shown once there is an @name, the reader\'s own 
   try {
     await ready(ctx);
     await openPublish(ctx);
-    $(ctx, 'pubTabPage').click();
     assert.equal(hidden(ctx, 'pageTypefaceRow'), true, 'no @name yet: the setting goes with it');
     $(ctx, 'pageHandleInput').value = 'walker';
     await press(ctx, 'pagePublishBtn');

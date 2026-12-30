@@ -12,7 +12,6 @@ var windowOptions = require('./window-options.js');
 var ipcGuard = require('./ipc-guard.js');
 var bridgeCalls = require('./bridge-calls.js');
 var netRequest = require('./net-request.js');
-var oauthCallback = require('./oauth-callback.js');
 var launch = require('./launch.js');
 var spelling = require('./spelling.js');
 var about = require('./about.js');
@@ -59,7 +58,6 @@ var windowLook = windowOptions.windowLook(
   process.env.WRITE_ON_OS_RELEASE || os.release()
 );
 var mainWindowOptions = null;
-var pendingOAuthServer = null;
 var lastContextMenuParams = null;
 // A file a launch handed over, read and waiting for the page to take it through openFile (ADR 0043).
 var handedFile = null;
@@ -484,69 +482,12 @@ function registerIpcHandlers() {
     return { ok: res.ok, status: res.status, text: res.text };
   });
 
-  answerPage('writeon:httpRequest', function (_ev, payload) {
-    return requestForPage(payload);
-  });
-
   answerPage('writeon:openExternal', async function (_ev, url) {
     if (navigation.isExternalUrl(url)) {
       await shell.openExternal(url);
       return true;
     }
     return false;
-  });
-
-  answerPage('writeon:startLinkedinOAuth', function (_ev, payload) {
-    var authUrl = payload.authUrl;
-    var state = oauthCallback.stateOf(authUrl);
-    if (!state) {
-      return Promise.reject(new Error('Invalid LinkedIn authorization URL.'));
-    }
-    if (pendingOAuthServer) {
-      try { pendingOAuthServer.close(); } catch (_) {}
-      pendingOAuthServer = null;
-    }
-
-    return new Promise(function (resolve, reject) {
-      var settled = false;
-      var timerId = null;
-      var server = http.createServer(function (req, res) {
-        var said = oauthCallback.answer(req.url, state);
-        res.writeHead(said.status, { 'Content-Type': said.type });
-        res.end(said.body);
-        if (!said.result && !said.error) return; // not this sign-in's return: the wait goes on
-
-        settled = true;
-        if (timerId) clearTimeout(timerId);
-        pendingOAuthServer = null;
-        try { server.close(); } catch (_) {}
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.focus();
-        }
-        if (said.error) reject(new Error(said.error));
-        else resolve(said.result);
-      });
-
-      pendingOAuthServer = server;
-      server.on('error', function (err) {
-        if (settled) return;
-        settled = true;
-        if (timerId) clearTimeout(timerId);
-        pendingOAuthServer = null;
-        reject(new Error('Could not open local OAuth callback port 43821: ' + (err && err.message ? err.message : 'busy')));
-      });
-
-      server.listen(43821, '127.0.0.1', function () {
-        timerId = setTimeout(function () {
-          if (settled) return;
-          settled = true;
-          pendingOAuthServer = null;
-          try { server.close(); } catch (_) {}
-          reject(new Error('Timed out waiting for LinkedIn authorization callback (180s).'));
-        }, 180000);
-        shell.openExternal(authUrl);
-      });
-    });
   });
 
   answerPage('writeon:readClipboardText', function () {

@@ -8,7 +8,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
 // DR6 (issue #21): Writing split into Writing, Goals & habits and Checks.
-var SECTIONS = ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Publishing', 'Shortcuts', 'Library & backup'];
+var SECTIONS = ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Shortcuts', 'Library & backup'];
 
 function open() {
   var ctx = appDom.open();
@@ -78,7 +78,7 @@ test('each section holds its settings, and the shortcuts list keeps its place', 
     settingWeeklyRecap: 'Goals & habits', settingStarter: 'Goals & habits', settingLawWeek: 'Goals & habits',
     settingPhraseListChecks: 'Checks', settingPhraseWatchList: 'Checks', settingPhraseNeverCheck: 'Checks', settingJargonGlossary: 'Checks',
     settingProvider: 'Suggestions & AI', forgetCredentialsBtn: 'Suggestions & AI',
-    settingsPublishBtn: 'Publishing', shortcutsList: 'Shortcuts', settingsBackupBtn: 'Library & backup'
+    shortcutsList: 'Shortcuts', settingsBackupBtn: 'Library & backup'
   };
   Object.keys(where).forEach(function (id) {
     var panel = ctx.doc.getElementById(id).closest('[role="tabpanel"]');
@@ -170,24 +170,12 @@ test('every on/off setting is a switch beside its label', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-test('Publishing opens Publish Studio, and Library & backup backs up every draft', async function () {
+test('Library & backup backs up every draft', async function () {
   var ctx = open();
-  ctx.doc.getElementById('settingsPublishBtn').click();
-  assert.equal(shown(ctx.doc, ctx.doc.getElementById('settingsModal')), false);
-  assert.equal(shown(ctx.doc, ctx.doc.getElementById('publishModal')), true);
-  ctx.doc.getElementById('closePublishModalBtn').click();
-
-  ctx.doc.getElementById('settingsBtn').click();
   assert.match(ctx.doc.getElementById('settingsBackupBtn').textContent, /Back up all drafts \(\.zip\)/);
   ctx.doc.getElementById('settingsBackupBtn').click();
   await new Promise(function (r) { setTimeout(r, 0); });
   assert.equal(ctx.App.getState().lastExport.kind, 'drafts-zip');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('Publish Studio\'s API-key placeholder is short', async function () {
-  var ctx = open();
-  assert.ok(ctx.doc.getElementById('blogApiKeyInput').placeholder.length <= 24);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -297,91 +285,10 @@ function visibleText(doc) {
   return parts.join('\n');
 }
 
-function stubBlog(calls, siteTitle) {
-  return function (win) {
-    appDom.stubBrowserServices(win);
-    win.scriptableAPI = {
-      httpRequest: async function (url) {
-        calls.push(url);
-        if (url.indexOf('/images/upload/') !== -1) return { ok: true, status: 200, text: '{"images":[{"url":"https://x/i.png"}]}' };
-        if (url.indexOf('/site/') !== -1) return { ok: true, status: 200, text: JSON.stringify({ site: { title: siteTitle, url: 'https://notes.example.com' } }) };
-        return { ok: true, status: 201, text: JSON.stringify({ posts: [{ id: 'p1', updated_at: '2026-12-13T00:00:00Z', status: 'draft', url: 'https://notes.example.com/p1/' }] }) };
-      }
-    };
-  };
-}
-
 test('no visible text in the page names the owner, their blog or anyone else', async function () {
   var ctx = open();
-  ctx.App.openPublishModal('blog');
-  ctx.doc.getElementById('blogCorsDetails').open = true;
   var text = visibleText(ctx.doc);
   assert.doesNotMatch(text, PEOPLE);
   assert.doesNotMatch(Array.prototype.map.call(ctx.doc.querySelectorAll('#settingFont option'), function (o) { return o.textContent; }).join(' '), SOURCES);
   await appDom.closeApp(ctx.dom);
-});
-
-test('a new person\'s Blog URL is empty and its example neutral; Send asks for a URL and sends nothing', async function () {
-  var calls = [];
-  var dom = appDom.open({ beforeParse: stubBlog(calls, 'Notes') }).dom;
-  var doc = dom.window.document;
-  dom.window.WriteOnApp.openPublishModal('blog');
-  var url = doc.getElementById('blogSiteUrlInput');
-  assert.equal(url.value, '');
-  assert.equal(url.placeholder, '', 'no placeholder standing in for help (ED-15)');
-  assert.equal(doc.getElementById('blogSiteUrlHelp').textContent, 'Where your Ghost blog lives, such as https://your-blog.example');
-  assert.equal(doc.getElementById('pubTabBlog').textContent, 'Your blog (Ghost)');
-  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to your blog');
-  assert.equal(doc.querySelector('#blogStatusSelect option[value="draft"]').textContent, 'Draft on your blog');
-  assert.match(doc.getElementById('publishModalBtn').title, /^Publish to your blog or LinkedIn/);
-
-  doc.getElementById('blogApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
-  doc.getElementById('sendBlogBtn').click();
-  await new Promise(function (r) { setTimeout(r, 20); });
-  assert.deepEqual(calls, [], 'nothing sent');
-  var result = doc.getElementById('blogPublishResult');
-  assert.equal(result.classList.contains('wo-hidden'), false);
-  assert.match(result.textContent, /your blog's Ghost URL/);
-  assert.equal(doc.activeElement, url, 'the Blog URL field asks for it');
-  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to your blog');
-
-  doc.getElementById('testBlogBtn').click();
-  await new Promise(function (r) { setTimeout(r, 20); });
-  assert.deepEqual(calls, []);
-  // Under its field, not beside the button (ED-06 A; tests/publish-address.e2e.test.js).
-  assert.match(doc.getElementById('blogSiteUrlError').textContent, /your blog's Ghost URL/);
-  assert.equal(doc.getElementById('blogConnStatus').textContent, '');
-  await appDom.closeApp(dom);
-});
-
-test('a saved Blog URL keeps working, and the studio and its toast name the blog by its host', async function () {
-  var calls = [];
-  var dom = appDom.open({
-    beforeParse: stubBlog(calls, 'Notes'),
-    settings: { ghost: { siteUrl: 'https://notes.example.com', adminApiKey: '', proxyUrl: '' } }
-  }).dom;
-  var doc = dom.window.document;
-  dom.window.WriteOnApp.openPublishModal('blog');
-  assert.equal(doc.getElementById('blogSiteUrlInput').value, 'https://notes.example.com');
-  assert.equal(doc.getElementById('pubTabBlog').textContent, 'notes.example.com (Ghost)');
-  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to notes.example.com');
-  assert.equal(doc.querySelector('#blogStatusSelect option[value="draft"]').textContent, 'Draft on notes.example.com');
-
-  doc.getElementById('blogApiKeyInput').value = 'key1:00112233445566778899aabbccddeeff';
-  doc.getElementById('sendBlogBtn').click();
-  await new Promise(function (r) { setTimeout(r, 50); });
-  assert.ok(calls.length > 0 && calls.every(function (u) { return u.indexOf('https://notes.example.com/ghost/api/admin/') === 0; }), 'sent to the saved blog');
-  assert.match(doc.getElementById('blogPublishResult').textContent, /Saved Draft on notes\.example\.com!/);
-  assert.match(doc.getElementById('toastContainer').textContent, /Saved Ghost draft/);
-  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to notes.example.com');
-
-  var url = doc.getElementById('blogSiteUrlInput');
-  url.value = 'blog.example.org';
-  url.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
-  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to blog.example.org');
-  assert.equal(doc.getElementById('pubTabBlog').textContent, 'blog.example.org (Ghost)');
-  url.value = '';
-  url.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
-  assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to your blog');
-  await appDom.closeApp(dom);
 });

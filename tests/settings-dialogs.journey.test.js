@@ -77,7 +77,7 @@ function focusLook(page) {
 test('a dialog opened from the keyboard focuses its heading with no ring, and its controls keep theirs', async function () {
   var s = await open('light');
   try {
-    var dialogs = [['settingsBtn', 'settingsHeading'], ['publishModalBtn', 'publishHeading']];
+    var dialogs = [['settingsBtn', 'settingsHeading']];
     for (var i = 0; i < dialogs.length; i += 1) {
       await s.page.focus('#' + dialogs[i][0]);
       await s.page.keyboard.press('Enter');
@@ -198,7 +198,7 @@ function sectionList(page) {
     try {
       var list = await sectionList(s.page);
       assert.equal(list.face, 'list', 'Settings opens on its list of sections');
-      assert.equal(list.count, 8, 'all eight');
+      assert.equal(list.count, 7, 'all seven');
       assert.equal(list.lefts.length, 1, 'one under another');
       assert.equal(list.allInSight, true, 'every section is in sight');
       assert.equal(list.scrollsSideways, false, 'nothing scrolls sideways');

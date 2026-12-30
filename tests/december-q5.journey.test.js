@@ -67,7 +67,6 @@ async function draftAtPageTab(page, title, text) {
   }, { title: title, text: text });
   await page.click('#publishModalBtn');
   await page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await page.click('#pubTabPage');
 }
 
 async function closePublish(page) {

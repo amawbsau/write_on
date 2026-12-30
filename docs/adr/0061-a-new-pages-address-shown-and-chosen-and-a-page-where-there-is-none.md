@@ -2,6 +2,8 @@
 
 **Status: accepted, 24 December 2026.** The owner's decisions HO-12 A, HO-13 A, HO-14 A and HO-17 A on the decisions page of the full review of 23 December 2026 are recorded in stream #259 ("Owner decisions, second round"). Slice H5 brings them. One changes what a publish sends and how the server answers it (a chosen address, taken as asked or refused), one what the server answers a reader who has no page to read; how each is kept safe was left to the slice and is decided here. Amends [ADR 0024](0024-published-pages-images-addresses-and-search.md) (decisions 5 and 6) and [ADR 0023](0023-published-pages-are-sanitised-html-served-with-no-script.md).
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer posts to Ghost or LinkedIn. The dialog holds the drafti.ng page alone, so what this says of the tab Publish opens on, and of a connected blog, no longer applies.
+
 **Amended 25 December 2026 (slice Q5 of stream #259): a first publish may take one of the writer's own old addresses, after asking.** See "Amended, 25 December 2026" at the end, which replaces the third point of decision 2.
 
 ## Context

@@ -6,7 +6,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Tour = require('../src/tour.js');
 
-var DESKTOP_IDS = ['docTitleInput', 'saveNib', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'fileMenuBtn', 'publishModalBtn', 'settingsBtn'];
+var DESKTOP_IDS = ['docTitleInput', 'saveNib', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'fileMenuBtn', 'settingsBtn'];
 var PHONE_IDS = ['docTitleInput', 'saveNib', 'draftsMenuBtn', 'mobileBarLabBtn', 'mobileBarOverflowBtn', 'mobileFormatBtn', 'mobileMoreBtn'];
 
 function visibleOf(ids) {
@@ -23,11 +23,10 @@ function allText(steps) {
 
 test('with a fine pointer on a wide screen every step shows, each at its first control', function () {
   var steps = Tour.steps(ctx(), visibleOf(DESKTOP_IDS));
-  assert.deepEqual(steps.map(function (s) { return s.id; }), ['page', 'views', 'drafts', 'lab', 'overflow', 'tools', 'publish', 'commands']);
-  assert.deepEqual(steps.map(function (s) { return s.control; }), ['docTitleInput', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'publishModalBtn', null]);
+  assert.deepEqual(steps.map(function (s) { return s.id; }), ['page', 'views', 'drafts', 'lab', 'overflow', 'tools', 'settings', 'commands']);
+  assert.deepEqual(steps.map(function (s) { return s.control; }), ['docTitleInput', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'settingsBtn', null]);
   assert.deepEqual(steps[0].also, ['saveNib'], 'the save status nib is in the first step (U12)');
   assert.deepEqual(steps[5].also, ['fileMenuBtn']);
-  assert.deepEqual(steps[6].also, ['settingsBtn']);
   assert.ok(steps.length <= 8, 'eight steps or fewer');
   assert.equal(steps[7].last, true);
   assert.equal(steps[0].last, false);
@@ -43,7 +42,7 @@ test('a step whose controls are all hidden is left out; a later control stands i
   assert.match(byId.views.text, /More/);
   assert.equal(byId.tools.control, 'mobileMoreBtn');
   assert.deepEqual(byId.tools.also, [], 'File is not ringed when More stands in');
-  assert.equal(byId.publish.control, 'mobileMoreBtn');
+  assert.equal(byId.settings.control, 'mobileMoreBtn');
   assert.equal(byId.commands.control, 'mobileFormatBtn', 'by touch on a phone, the Format button');
 
   var none = Tour.steps(ctx(), visibleOf(['docTitleInput']));

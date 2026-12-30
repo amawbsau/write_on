@@ -191,12 +191,8 @@ test('HTML with margin notes and a published page: the same, the list in plain p
   assert.doesNotMatch(article, /<[^>]+\s(?:id|style|class)=/, 'nothing the published page\'s allowlist would have to learn');
 });
 
-test('Ghost and LinkedIn: (Author, year) and the list', function () {
+test('Copy for LinkedIn: (Author, year) and the list', function () {
   var doc = parse(PIECE);
-  var html = Publish.buildGhostPostHtml(doc, { title: 'Study' });
-  assert.ok(html.indexOf('(Smith &amp; Jones, 2020, p. 12)') !== -1, html);
-  assert.ok(html.indexOf('<h2>References</h2>') !== -1, html);
-  assert.ok(html.indexOf('<p>Doe, J. (2019). <em>A Book</em>. Press.</p>') !== -1, html);
   var post = Publish.formatDraftForLinkedin(doc).text;
   assert.ok(post.indexOf('It is settled (Smith & Jones, 2020, p. 12). As Doe (2019) says') !== -1, post);
   assert.ok(post.indexOf('Doe, J. (2019). A Book. Press.') !== -1, post);

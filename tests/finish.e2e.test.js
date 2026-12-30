@@ -188,11 +188,9 @@ test('a finished draft is copied and saved again from its line, which then says 
   assert.equal(message(ctx), null);
 
   byId(ctx, 'finishedSaveBtn').click();
-  assert.equal(byId(ctx, 'publishModal').classList.contains('wo-hidden'), false, 'Save a file… opens Publish');
-  assert.equal(byId(ctx, 'pubTabFile').classList.contains('is-active'), true, 'on its first tab');
-  byId(ctx, 'fileSaveMdBtn').click();
+  assert.equal(byId(ctx, 'fileMenu').classList.contains('wo-hidden'), false, 'Save a file… opens File');
+  byId(ctx, 'menuExportCleanMd').click();
   await settle();
-  assert.equal(byId(ctx, 'publishModal').classList.contains('wo-hidden'), true);
   assert.deepEqual(ctx.downloads, ['the-slow-walk.clean.md']);
   assert.equal(finishedLine(ctx), '✓ Finished 24 December 2026 · ' + WORDS + ' · saved as Markdown');
   await appDom.closeApp(ctx.dom);
@@ -237,69 +235,5 @@ test('going from a finished draft to one being written brings the tools back, an
   ctx.doc.querySelector('[aria-label^="Mark as finished: "]').click();
   assert.equal(typeof other.meta.finishedAt, 'number', 'the Library\'s ✓ dates it as the message does');
   assert.match(finishedLine(ctx), new RegExp('^✓ Finished ' + today() + ' · \\d+ words?$'), 'no way out yet: none said');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('publishing to Ghost offers the end once Publish is closed: until then its own line and toast say it; a Ghost draft is only a toast', async function () {
-  var ctx = open();
-  var status = 'published';
-  ctx.win.WriteOnPublish.publishToBlog = function () {
-    return Promise.resolve({ status: status, url: 'https://blog.example/walk', editorUrl: 'https://blog.example/ghost' });
-  };
-  ctx.App.openPublishModal('blog');
-  byId(ctx, 'pubTabBlog').click();
-  byId(ctx, 'sendBlogBtn').click();
-  await settle();
-  assert.equal(message(ctx), null, 'nothing outside the open dialog asks to be answered');
-  assert.match(byId(ctx, 'toastContainer').textContent, /Published to your blog/);
-  assert.equal(ctx.draft.meta.wayOut, 'ghost', 'the way out is kept at once');
-  byId(ctx, 'closePublishModalBtn').click();
-  await settle();
-  assert.equal(said(ctx), 'Published to your blog · ' + WORDS);
-  answer(ctx, 'Mark as finished');
-  assert.equal(ctx.draft.meta.finished, true);
-
-  ctx.App.moveDraftBack(ctx.draft.id);
-  ctx.App.openPublishModal('blog');
-  status = 'draft';
-  byId(ctx, 'sendBlogBtn').click();
-  await settle();
-  byId(ctx, 'closePublishModalBtn').click();
-  await settle();
-  assert.equal(message(ctx), null, 'a draft on the blog is not out yet');
-  assert.match(byId(ctx, 'toastContainer').textContent, /Saved Ghost draft/);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('a message waiting for Publish to close gives way to a later way out, and is not said twice', async function () {
-  var ctx = open();
-  ctx.win.open = function () {};
-  ctx.App.openPublishModal('linkedin');
-  byId(ctx, 'liCopyAndOpenBtn').click();
-  await settle();
-  assert.equal(message(ctx), null);
-  byId(ctx, 'pubTabFile').click();
-  byId(ctx, 'fileSaveHtmlBtn').click();
-  await settle();
-  assert.equal(said(ctx), 'Saved the-slow-walk.html · ' + WORDS, 'the file, not the copy before it');
-  answer(ctx, 'Keep writing');
-  ctx.App.openPublishModal('blog');
-  byId(ctx, 'closePublishModalBtn').click();
-  await settle();
-  assert.equal(message(ctx), null, 'nothing was waiting');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('the blog is named once its address is known', async function () {
-  var ctx = open();
-  ctx.App.getState().settings.ghost.siteUrl = 'https://notes.example.org';
-  ctx.win.WriteOnPublish.publishToBlog = function () { return Promise.resolve({ status: 'published', url: 'u', editorUrl: 'e' }); };
-  ctx.App.openPublishModal('blog');
-  byId(ctx, 'sendBlogBtn').click();
-  await settle();
-  byId(ctx, 'closePublishModalBtn').click();
-  await settle();
-  assert.equal(said(ctx), 'Published to notes.example.org · ' + WORDS);
-  answer(ctx, 'Keep writing');
   await appDom.closeApp(ctx.dom);
 });

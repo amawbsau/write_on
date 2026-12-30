@@ -197,11 +197,11 @@ test('Midnight blue at 1180: with Skim view on, focus mode shows four dots, Skim
 });
 
 // Slice U16 (issue #21, the same rule as the owner's U15 decision: nothing in focus mode overlaps
-// an open sidebar): the foot's icons (save, open, LinkedIn) and the dock (Library, LAB, the XYZ
+// an open sidebar): the foot's icons (save, open) and the dock (Library, LAB, the XYZ
 // box, the keyboard) stay clear of whichever sidebar is open, on the left (the Library, and from
 // 961 px a word's takes) or on the right (Overflow, the Lab), each still on screen and apart.
 // Slice U17 adds the top row: the view dots, M↓ and "Leave focus ×", and the count line's text.
-var FOCUS_CONTROLS = ['minSaveBtn', 'minOpenBtn', 'minLinkedinBtn', 'minDraftsBtn', 'minLabBtn', 'minOverflowBtn', 'minPaletteBtn',
+var FOCUS_CONTROLS = ['minSaveBtn', 'minOpenBtn', 'minDraftsBtn', 'minLabBtn', 'minOverflowBtn', 'minPaletteBtn',
   'minMarksBtn', 'minSourceBtn', 'minExpandChromeBtn', 'minFocusLine'];
 var SIDEBARS = [
   { id: 'draftsSidebar', open: function (page) { return page.evaluate(function () { document.getElementById('minDraftsBtn').click(); }); } },

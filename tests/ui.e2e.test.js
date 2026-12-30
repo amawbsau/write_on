@@ -1142,41 +1142,6 @@ test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typ
   App.toggleSourceMode();
   assert.ok(App.getDoc().meta.images[ins.id].dataUri === TINY_PNG);
 
-  // 5. Publish Studio Modal: Ghost defaults to draft + LinkedIn Mention Chips
-  App.openPublishModal('blog');
-  assert.ok(!doc.getElementById('publishModal').classList.contains('wo-hidden'));
-  assert.equal(doc.getElementById('blogStatusSelect').value, 'draft');
-
-  doc.getElementById('pubTabLinkedin').click();
-  doc.getElementById('liContactNameInput').value = 'Alice';
-  doc.getElementById('liContactUrnInput').value = 'urn:li:person:alice_1';
-  doc.getElementById('liAddContactBtn').click();
-  assert.ok(doc.getElementById('liCommentaryTextarea').value.includes('@[Alice](urn:li:person:alice_1)'));
-
-  var fakeGhostRes = await App.publishCurrentDraftToBlog(
-    { siteUrl: 'https://gwilym.blog', adminApiKey: 'kid:0011223344556677', title: 'Publishing Note', status: 'draft' },
-    async function (url) {
-      if (url.includes('/images/upload/')) {
-        return { ok: true, status: 200, text: JSON.stringify({ images: [{ url: 'https://gwilym.blog/content/images/demo.png' }] }) };
-      }
-      return { ok: true, status: 201, text: JSON.stringify({ posts: [{ id: 'g1', updated_at: '2026-12-11T00:00:00Z', status: 'draft', url: 'https://gwilym.blog/p/g1/' }] }) };
-    }
-  );
-  assert.equal(fakeGhostRes.status, 'draft');
-  assert.equal(App.getDoc().meta.ghostPost.id, 'g1');
-  assert.equal(doc.getElementById('blogCorsDetails').classList.contains('wo-hidden'), true);
-
   await new Promise(function (res) { setTimeout(res, 150); });
   dom.window.close();
-
-  // Opened from file://, the CORS help (Caddy/Nginx + Start_Write_On_Browser.bat notes) waits behind a link (DR5b)
-  var fileDom = createDom(null, 'file:///C:/Users/user/Downloads/write_on.html');
-  fileDom.window.WriteOnApp.openPublishModal('blog');
-  var fileDetails = fileDom.window.document.getElementById('blogCorsDetails');
-  var snippetText = fileDom.window.document.getElementById('blogCorsSnippetCode').textContent;
-  assert.equal(fileDetails.classList.contains('wo-hidden'), false);
-  assert.equal(fileDetails.open, false);
-  assert.ok(snippetText.includes('header Origin null') && snippetText.includes('map $http_origin'));
-  await new Promise(function (res) { setTimeout(res, 100); });
-  fileDom.window.close();
 });

@@ -308,18 +308,21 @@ test('zoom is in the palette only in the desktop window; the palette command and
   assert.equal(off.indexOf('tools.palette'), -1, 'the palette does not list itself');
 });
 
-test('"Publish…" opens the dialog and keeps its shortcut and its place in the menus; "Publish to your blog" is a command of its own (OQ-11 A)', function () {
-  var byId = {};
-  Commands.COMMANDS.forEach(function (c) { byId[c.id] = c; });
-  assert.equal(byId['publish.ghost'].label, 'Publish…');
-  assert.equal(byId['publish.ghost'].keys, 'Mod+Shift+B');
-  assert.deepEqual(byId['publish.ghost'].controls, ['publishModalBtn']);
-  assert.equal(Commands.menuLabel(byId['publish.ghost']), 'Publish…');
-  assert.equal(byId['publish.blog'].label, 'Publish to your blog');
-  assert.equal(byId['publish.blog'].run, 'publishBlog');
-  assert.equal(byId['publish.blog'].keys, undefined, 'the shortcut stays on Publish…');
-  var found = Commands.flatten(Commands.search(Commands.COMMANDS, 'publish')).map(function (c) { return c.label; });
-  assert.ok(found.indexOf('Publish…') !== -1 && found.indexOf('Publish to your blog') !== -1, found.join(' | '));
+test('"copy link" still finds the draft\'s link ahead of Copy for LinkedIn', function () {
+  var found = Commands.flatten(Commands.search(Commands.COMMANDS, 'copy link')).map(function (c) { return c.id; });
+  assert.ok(found.indexOf('draft.copyLink') < found.indexOf('export.linkedin'), found.join());
+});
+
+test('"Publish…" keeps its shortcut and is listed only where a draft can be published', function () {
+  var publish = Commands.COMMANDS.filter(function (c) { return c.id === 'publish.page'; })[0];
+  assert.equal(publish.label, 'Publish…');
+  assert.equal(publish.keys, 'Mod+Shift+B');
+  assert.equal(publish.when, 'canPublish');
+  assert.deepEqual(publish.controls, ['publishModalBtn']);
+  assert.ok(Commands.paletteCommands(Commands.COMMANDS, { publishable: true }).indexOf(publish) !== -1);
+  assert.equal(Commands.paletteCommands(Commands.COMMANDS, { publishable: false }).indexOf(publish), -1);
+  assert.equal(Commands.offered(Commands.COMMANDS, { publishable: false }).indexOf(publish), -1);
+  assert.ok(Commands.offered(Commands.COMMANDS, {}).indexOf(publish) !== -1, 'a setting nobody named takes nothing away');
 });
 
 test('the commands that change the text are known, with their controls: a finished draft refuses them (OQ-09 B)', function () {
@@ -329,7 +332,7 @@ test('the commands that change the text are known, with their controls: a finish
     'block.menu', 'edit.replace', 'edit.undo', 'edit.redo', 'edit.ghost', 'edit.sweep', 'tools.typography'].forEach(function (id) {
     assert.ok(changing.indexOf(id) !== -1, id);
   });
-  ['edit.find', 'file.print', 'file.save', 'export.md', 'export.copy', 'tools.readAloud', 'view.source', 'publish.ghost', 'drafts.new', 'tools.timelapse'].forEach(function (id) {
+  ['edit.find', 'file.print', 'file.save', 'export.md', 'export.copy', 'tools.readAloud', 'view.source', 'publish.page', 'drafts.new', 'tools.timelapse'].forEach(function (id) {
     assert.equal(changing.indexOf(id), -1, id + ' reads, or leaves the text as it is');
   });
   var controls = Commands.changingControls();

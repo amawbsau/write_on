@@ -1,34 +1,15 @@
 'use strict';
 
-// src/bytes.js: text and bytes, base64, data URLs, CRC-32, the stored zip and HMAC-SHA-256,
+// src/bytes.js: text and bytes, base64, data URLs, CRC-32 and the stored zip,
 // one place for each (stream #187, slice bytes).
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var path = require('node:path');
-var vm = require('node:vm');
 var nodeCrypto = require('node:crypto');
 var Bytes = require('../src/bytes.js');
 
-var BYTES_PATH = path.join(__dirname, '..', 'src', 'bytes.js');
 
 function list(bytes) {
   return Array.from(bytes);
-}
-
-function hex(bytes) {
-  return Buffer.from(bytes).toString('hex');
-}
-
-/**
- * bytes.js as a page with no crypto.subtle sees it: one that isn't a secure context, as the iPad
- * build served over the LAN (http://192.168.…, scripts/serve-ipad.js) or Scriptable's WebView.
- */
-function withoutSubtle() {
-  var ctx = { TextEncoder: TextEncoder, atob: atob, btoa: btoa, Uint8Array: Uint8Array, Uint32Array: Uint32Array, DataView: DataView, Promise: Promise };
-  ctx.globalThis = ctx;
-  vm.runInNewContext(fs.readFileSync(BYTES_PATH, 'utf8'), ctx, { filename: BYTES_PATH });
-  return ctx.WriteOnBytes;
 }
 
 test('utf8 gives the UTF-8 bytes of text, and nothing for no text', function () {
@@ -136,39 +117,6 @@ test('buildStoredZip makes, byte for byte, the zip the exports made before it mo
   assert.equal(view.getUint32(0, true), 0x04034b50, 'starts with a local file header');
   assert.equal(view.getUint32(zip.length - 22, true), 0x06054b50, 'ends with the end of the central directory');
   assert.equal(view.getUint16(zip.length - 22 + 10, true), 2, 'two entries');
-});
-
-test('sha256 matches the standard digest across block boundaries', function () {
-  assert.equal(hex(Bytes.sha256(new Uint8Array(0))), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
-  assert.equal(hex(Bytes.sha256(Bytes.utf8('abc'))), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-  for (var n = 50; n <= 130; n += 1) {
-    var msg = new Uint8Array(n).map(function (_, i) { return (i * 31 + n) & 0xff; });
-    assert.equal(hex(Bytes.sha256(msg)), nodeCrypto.createHash('sha256').update(msg).digest('hex'), n + ' bytes');
-  }
-});
-
-// RFC 4231, test cases 1 and 6 (a key longer than a block is hashed first).
-var RFC_4231 = [
-  { key: new Uint8Array(20).fill(0x0b), message: 'Hi There', mac: 'b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7' },
-  { key: new Uint8Array(131).fill(0xaa), message: 'Test Using Larger Than Block-Size Key - Hash Key First', mac: '60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54' }
-];
-
-test('hmacSha256 signs with crypto.subtle where the page has it (a secure context)', async function () {
-  for (var i = 0; i < RFC_4231.length; i += 1) {
-    var c = RFC_4231[i];
-    assert.equal(hex(await Bytes.hmacSha256(c.key, c.message)), c.mac);
-  }
-});
-
-test('hmacSha256 signs the same by hand where the page has no crypto.subtle (the iPad build over the LAN)', async function () {
-  var Plain = withoutSubtle();
-  for (var i = 0; i < RFC_4231.length; i += 1) {
-    var c = RFC_4231[i];
-    assert.equal(hex(await Plain.hmacSha256(c.key, c.message)), c.mac);
-  }
-  var key = nodeCrypto.randomBytes(32);
-  var message = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIvYWRtaW4vIn0 — é€';
-  assert.equal(hex(await Plain.hmacSha256(new Uint8Array(key), message)), nodeCrypto.createHmac('sha256', key).update(message, 'utf8').digest('hex'));
 });
 
 /* Reading the stored zip back (stream #259, slice Q4: "Restore from a backup…") ------------- */

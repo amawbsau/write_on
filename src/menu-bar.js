@@ -27,8 +27,8 @@
   var MENUS = [
     { label: 'File', items: [
       'drafts.new', 'file.open', own('recent'), 'file.save', 'file.saveAs', SEPARATOR,
-      { label: 'Export', items: ['export.md', 'export.copy', 'export.docx', 'export.latex', 'export.tufteBook', 'export.tufteHandout', 'export.html', SEPARATOR, 'export.critic'] },
-      'publish.ghost', SEPARATOR,
+      { label: 'Export', items: ['export.md', 'export.copy', 'export.linkedin', 'export.docx', 'export.latex', 'export.tufteBook', 'export.tufteHandout', 'export.html', SEPARATOR, 'export.critic'] },
+      SEPARATOR,
       'file.print', SEPARATOR,
       'settings.open', SEPARATOR,
       own('quit')

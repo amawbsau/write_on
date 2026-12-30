@@ -11,6 +11,9 @@ var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
+var signedInHelper = require('./helpers/signed-in.js');
+var signedIn = signedInHelper.signedIn;
+var accountReady = signedInHelper.accountReady;
 var first = staticPage({ firstRun: true }); // real first launches, with the "New here?" line
 
 var OWNER = { width: 384, height: 685 }; // the owner's phone, in CSS px of page
@@ -31,8 +34,10 @@ async function open(size, options) {
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
+  if (opts.script !== false) await signedIn(page); // Publish is only there for a signed-in writer
   await page.goto(app.baseUrl);
   if (opts.script !== false) await page.waitForSelector('.wo-editable');
+  if (opts.script !== false) await accountReady(page);
   await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
   return { context: context, page: page, errors: errors };
 }
@@ -195,10 +200,6 @@ var IN_VIEW = { scrolled: 0, whole: true, onTop: true };
 
 function activeId(page) { return page.evaluate(function () { return document.activeElement.id; }); }
 
-function chosenTab(page) {
-  return page.evaluate(function () { return document.querySelector('#publishModal .wo-pub-tabs .is-active').id; });
-}
-
 test('Publish is in view in More, unscrolled, at every phone size, signed in or out', async function () {
   for (var fontSize of TEXT_SIZES) {
     var s = await open(OWNER, { fontSize: fontSize });
@@ -222,7 +223,9 @@ test('on a first launch the "New here?" line at the foot doesn\'t cover Publish 
   var context = await first.browser.newContext({ viewport: OWNER, hasTouch: true, isMobile: true });
   try {
     var page = await context.newPage();
+    await signedIn(page);
     await page.goto(first.baseUrl);
+    await accountReady(page);
     await page.waitForSelector('#startOffer:not(.wo-hidden)');
     await openMore(page);
     assert.equal(await page.isVisible('#startOffer'), true, 'the line is still there');
@@ -256,10 +259,6 @@ test('nothing the keyboard reaches in More is left under Publish', async functio
 test('Publish from More opens as the top bar\'s did, and closing it gives More the focus', async function () {
   var s = await open(OWNER);
   try {
-    await s.page.evaluate(function () { document.getElementById('publishModalBtn').click(); });
-    var tab = await chosenTab(s.page);
-    await s.page.keyboard.press('Escape');
-
     await openMore(s.page);
     var titles = await s.page.evaluate(function () {
       return ['publishModalBtn', 'mobilePublishBtn'].map(function (id) { return document.getElementById(id).title.replace(/ \([^)]*\)$/, ''); });
@@ -268,7 +267,6 @@ test('Publish from More opens as the top bar\'s did, and closing it gives More t
     await s.page.tap('#mobilePublishBtn');
     assert.equal(await s.page.isVisible('#publishModal'), true, 'Publish opens');
     assert.equal(await s.page.isVisible('#mobileActions'), false, 'and the sheet has closed');
-    assert.equal(await chosenTab(s.page), tab, 'on the same tab');
     assert.equal(await activeId(s.page), 'publishHeading');
     await s.page.keyboard.press('Escape');
     assert.equal(await activeId(s.page), 'mobileMoreBtn', 'Esc goes back to More');
@@ -278,13 +276,9 @@ test('Publish from More opens as the top bar\'s did, and closing it gives More t
     await s.page.tap('#closePublishModalBtn');
     assert.equal(await activeId(s.page), 'mobileMoreBtn', 'and so does ×');
 
-    // The other ways in, with no Publish… in the top bar to press.
+    // The other way in, with no Publish… in the top bar to press.
     await openMore(s.page);
-    await s.page.tap('#mobileSettingsBtn');
-    await s.page.evaluate(function () { document.getElementById('settingsPublishBtn').click(); });
-    assert.equal(await s.page.isVisible('#publishModal'), true, 'Settings opens it');
     await s.page.keyboard.press('Escape');
-    assert.equal(await activeId(s.page), 'mobileMoreBtn', 'and that ends on More too');
     await s.page.focus('.wo-editable');
     await s.page.keyboard.press('Control+Shift+B');
     assert.equal(await s.page.isVisible('#publishModal'), true, 'the shortcut opens it');
@@ -300,10 +294,9 @@ test('a finished draft\'s page: the words left in the bar are evenly spaced and 
   var s = await open(OWNER);
   try {
     await openMore(s.page);
-    await s.page.tap('#mobilePublishBtn');
-    await s.page.tap('#pubTabFile');
+    await s.page.tap('#mobileFileBtn');
     var download = s.page.waitForEvent('download');
-    await s.page.tap('#fileSaveDocxBtn');
+    await s.page.tap('#menuExportDocx');
     var confirm = s.page.locator('.wo-modal:visible button:has-text("anyway"), .wo-toast button:has-text("anyway")');
     if (await confirm.count()) await confirm.first().click();
     await download;

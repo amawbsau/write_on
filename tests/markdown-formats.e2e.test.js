@@ -857,7 +857,7 @@ test('M2: a numbered list typed from "3. " starts at 3, on the page, in the .md 
   assert.deepEqual(markers(ctx), ['', '', '3.', '4.']);
   assert.match(working(ctx), /\n3\. cast off\n\n4\. haul in\n$/);
   assert.match(ctx.Core.serializeCleanMarkdown(ctx.App.getDoc()), /\n3\. cast off\n4\. haul in\n$/);
-  assert.match(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc()), /<ol start="3"><li>cast off<\/li><li>haul in<\/li><\/ol>/);
+  assert.match(ctx.win.WriteOnNotes.html(ctx.App.getDoc(), ctx.Core, ctx.win.WriteOnPublish.renderHtmlRuns), /<ol start="3">\s*<li>cast off<\/li>\s*<li>haul in<\/li>\s*<\/ol>/);
   var first = editableWith(ctx, 'cast off');
   caretAt(ctx, first, 0);
   press(ctx, { key: 'Backspace' });

@@ -174,20 +174,6 @@ async function visitPlaces(page, look) {
   }
   await page.tap('#closeSettingsBtn');
 
-  await page.tap('#mobileMoreBtn');
-  await page.tap('#mobilePublishBtn'); // a phone's Publish is in More (slice phone-bar)
-  await page.waitForSelector('#publishModal:not(.wo-hidden)');
-  var tabs = await page.evaluate(function () {
-    return Array.prototype.filter.call(document.querySelectorAll('#publishModal .wo-pub-tabs button'), function (t) { return t.getClientRects().length > 0; }).map(function (t) { return t.id; });
-  });
-  if (tabs.length < 2) throw new Error('Publish shows its destinations as tabs: ' + tabs.join(' '));
-  for (var k = 0; k < tabs.length; k += 1) {
-    await page.tap('#' + tabs[k]);
-    await settle(page);
-    await look('Publish, ' + tabs[k]);
-  }
-  await esc();
-
   await page.keyboard.press('Control+k');
   await page.waitForSelector('#paletteModal:not(.wo-hidden), .wo-palette-backdrop:not(.wo-hidden)');
   await look('the palette');
@@ -209,7 +195,7 @@ async function visitPlaces(page, look) {
         places.push(name);
         (await s.page.evaluate(SMALL_TARGETS)).forEach(function (t) { small.push(name + ': ' + t); });
       });
-      assert.ok(places.length >= 22, 'every place was visited (' + places.length + '): ' + places.join(', '));
+      assert.ok(places.length >= 19, 'every place was visited (' + places.length + '): ' + places.join(', '));
       assert.deepEqual(small, [], 'targets under 24 px');
       assert.deepEqual(s.errors, []);
     } finally {
@@ -321,7 +307,7 @@ TABLET_CASES.forEach(function (c) {
       ['labToggleBtn', 'overflowToggleBtn', 'mobileMoreBtn', 'draftsMenuBtn', 'docTitleInput'].forEach(function (id) {
         assert.ok(look.ids.indexOf(id) >= 0, id + ' is in the bar: ' + look.ids.join(' '));
       });
-      ['chromeToggleBtn', 'settingsBtn', 'fileMenuBtn', 'sourceToggleBtn', 'toolsMenuBtn', 'publishModalBtn'].forEach(function (id) {
+      ['chromeToggleBtn', 'settingsBtn', 'fileMenuBtn', 'sourceToggleBtn', 'toolsMenuBtn'].forEach(function (id) {
         assert.equal(look.ids.indexOf(id), -1, id + ' has left the bar');
       });
       assert.match(look.lab, /^Lab \d+$/, 'the Lab with its count: ' + look.lab);
@@ -342,7 +328,7 @@ TABLET_CASES.forEach(function (c) {
       var entries = await page.evaluate(function () {
         return Array.prototype.filter.call(document.querySelectorAll('#mobileActions button'), function (b) { return b.getClientRects().length > 0; }).map(function (b) { return b.id || b.textContent.trim(); });
       });
-      ['mobileFocusBtn', 'mobileSettingsBtn', 'mobileFileBtn', 'mobileSourceBtn', 'mobilePublishBtn'].forEach(function (id) {
+      ['mobileFocusBtn', 'mobileSettingsBtn', 'mobileFileBtn', 'mobileSourceBtn'].forEach(function (id) {
         assert.ok(entries.indexOf(id) >= 0, id + ' is in More: ' + entries.join(' '));
       });
       ['mobileLabBtn', 'mobileOverflowBtn'].forEach(function (id) {
@@ -443,7 +429,7 @@ function settingsLook(page) {
       var list = await settingsLook(page);
       assert.equal(list.face, 'list');
       assert.deepEqual(list.rows.map(function (r) { return r.text; }),
-        ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Publishing', 'Shortcuts', 'Library & backup'], 'all eight, in order');
+        ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Shortcuts', 'Library & backup'], 'all seven, in order');
       list.rows.forEach(function (r, i) {
         assert.ok(r.height >= 44, r.text + ' is a ' + r.height + ' px row');
         assert.ok(r.left >= list.modal.left && r.right <= list.modal.right + 0.5, r.text + ' is whole, not cut off');
@@ -468,7 +454,7 @@ function settingsLook(page) {
       await page.tap('#settingsBackBtn');
       var again = await settingsLook(page);
       assert.equal(again.face, 'list');
-      assert.equal(again.rows.length, 8);
+      assert.equal(again.rows.length, 7);
       assert.equal(again.focus, 'settingsTab-ai', 'the focus is on the row it came from');
 
       // A setting changed in a section is kept as before, and the dialog closes from either face.
@@ -493,7 +479,7 @@ test('ED-12: turned from a phone\'s width to a tablet\'s with the list showing, 
     await page.waitForSelector('#settingsModal:not(.wo-hidden)');
     await page.setViewportSize({ width: 844, height: 390 });
     var look = await settingsLook(page);
-    assert.equal(look.rows.length, 8, 'the list');
+    assert.equal(look.rows.length, 7, 'the list');
     assert.equal(look.panel, 'settingsPanel-appearance', 'and the section beside it');
     assert.equal(look.back, false, 'no Back');
     assert.deepEqual(s.errors, []);

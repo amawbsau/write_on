@@ -117,10 +117,6 @@
         if (!settingsListAlone()) showSettingsSection(tabs[next]); // in a phone's list the arrows only move along it
         tabs[next].focus();
       });
-      el('settingsPublishBtn').addEventListener('click', function () {
-        app.modal.close('settingsModal');
-        el('publishModalBtn').click();
-      });
       el('settingsBackupBtn').addEventListener('click', app.backupAllDrafts);
     }
 
@@ -129,7 +125,7 @@
       var list = el('shortcutsList');
       if (!list) return;
       list.textContent = '';
-      Commands.shortcuts(Commands.COMMANDS, Boolean(window.electronAPI)).forEach(function (item) {
+      Commands.shortcuts(Commands.offered(Commands.COMMANDS, { publishable: app.canPublish() }), Boolean(window.electronAPI)).forEach(function (item) {
         var row = document.createElement('li');
         row.className = 'wo-shortcut-row';
         var label = document.createElement('span');

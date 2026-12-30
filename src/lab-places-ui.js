@@ -40,7 +40,6 @@
     var renderAiReaders = app.renderAiReaders;
     var renderBackedClaims = app.renderBackedClaims;
     var renderBriefReaders = app.renderBriefReaders;
-    var renderChannelPreviews = app.renderChannelPreviews;
     var renderLabLawWeek = app.renderLabLawWeek;
     var renderPageBlocks = app.renderPageBlocks;
     var renderTrimProposals = app.renderTrimProposals;
@@ -340,9 +339,6 @@
       el('briefFromCardBtn').addEventListener('click', briefFromCard);
       el('labClearWritingToggle').addEventListener('change', function () {
         onChecksSwitched(el('labClearWritingToggle').checked);
-      });
-      ['blogTitleInput', 'blogExcerptInput'].forEach(function (id) {
-        el(id).addEventListener('input', renderChannelPreviews);
       });
       wireIdeas();
     }

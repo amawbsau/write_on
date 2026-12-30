@@ -567,7 +567,7 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowList .w
  * Midnight blue, slice 15c: the sidebar headings in a handwritten script (Caveat, SIL OFL 1.1,
  * in fonts.css), short hints at the sidebars' feet, and in focus mode the reference's icons:
  * the marks and M↓ at the top centre, the keyboard (the palette) at the top right, save, open
- * and LinkedIn at the foot's left. The count line and the icons sit over open sidebars.
+ * at the foot's left. The count line and the icons sit over open sidebars.
  * ------------------------------------------------------------------------*/
 .wo-mid-views,
 .wo-mid-foot,
@@ -1259,7 +1259,7 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
 }
 
 /* U16: the same rule for the foot and the dock. With a sidebar open on the left, the foot's icons
- * (save, open, LinkedIn) start 22.5 px in from its edge, as they do from the window's. With
+ * (save, open) start 22.5 px in from its edge, as they do from the window's. With
  * Overflow or the Lab open on the right, the XYZ box and the keyboard stand 22.5 px in from its
  * edge. Below 961 px, where the page doesn't narrow beside a sidebar, the dock's Library moves left
  * with them, and LAB centres in the room either sidebar leaves. */

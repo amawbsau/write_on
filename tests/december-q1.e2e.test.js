@@ -161,39 +161,6 @@ test('OQ-04: the first word typed takes the note away; typing in a field that is
 
 // OQ-11 A ---------------------------------------------------------------------------------------
 
-function paletteFor(ctx, query) {
-  key(ctx, ctx.doc, 'k'); // not the palette's key: opened by its command below
-  ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'tools.palette'; })[0]);
-  var input = byId(ctx, 'paletteInput');
-  input.value = query;
-  input.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
-  return Array.prototype.map.call(ctx.doc.querySelectorAll('#paletteList [role="option"]'), function (o) { return o; });
-}
-
-function publishTab(ctx) {
-  var on = ctx.doc.querySelector('#publishModal .wo-alt-tab.is-active');
-  return on ? on.id : null;
-}
-
-test('OQ-11: the palette has "Publish…", which opens the dialog as its button does, and "Publish to your blog", which opens the blog tab', async function () {
-  var ctx = await launch({ viewMode: 'write' });
-  var found = paletteFor(ctx, 'publish');
-  var labels = found.map(function (o) { return o.textContent; });
-  assert.ok(labels.some(function (l) { return /^Publish…/.test(l); }), labels.join(' | '));
-  assert.ok(labels.some(function (l) { return /^Publish to your blog/.test(l); }), labels.join(' | '));
-
-  found.filter(function (o) { return /^Publish…/.test(o.textContent); })[0].click();
-  assert.equal(shown(ctx, 'publishModal'), true);
-  assert.equal(publishTab(ctx), 'pubTabFile', 'its usual tab: for a writer who has used none, "Copy or save a file"');
-  byId(ctx, 'closePublishModalBtn').click();
-
-  found = paletteFor(ctx, 'publish to your blog');
-  found.filter(function (o) { return /^Publish to your blog/.test(o.textContent); })[0].click();
-  assert.equal(shown(ctx, 'publishModal'), true);
-  assert.equal(publishTab(ctx), 'pubTabBlog', 'the way out asked for by name');
-  assert.equal(storedSettings(ctx).publishTab || '', '', 'a command opening a tab is not the writer choosing it (ADR 0065, decision 11)');
-});
-
 // OQ-20 B ---------------------------------------------------------------------------------------
 
 function face(ctx) {

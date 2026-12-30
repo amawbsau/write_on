@@ -1,9 +1,9 @@
 /*
  * Write_On Tutorial
  * The tutorial draft (issue #21, "Tutorial", slice T2): "Learn Write_On by doing", five short
- * lessons (takes, ghosting, Overflow, the Lab, publishing), each saying what a feature is for,
+ * lessons (takes, ghosting, Overflow, the Lab, exporting), each saying what a feature is for,
  * giving practice text built to set it off, what to do on this device and how to tell it worked.
- * Its text is made from the context ({ touch, mac, file, canShare }) in the working .md format, so
+ * Its text is made from the context ({ touch, mac, canShare }) in the working .md format, so
  * it is a real draft with real takes, ghosts and an Overflow card. Also finding one to open again:
  * by its exact title, on the Drafts list only. src/app.js makes, stores and opens it.
  */
@@ -94,30 +94,22 @@
     };
   }
 
-  function exportStep(ctx, w) {
+  function exporting(ctx, w) {
     var file = w.pick('File', 'File (More › Open, save & export on a phone)');
     var share = ctx.canShare ? ' Or Share Markdown (.md)… hands it to another app.' : '';
-    return 'To try it without sending anything: ' + file + ' › Markdown (.md). Export anyway saves only the settled text.' + share;
-  }
-
-  function publishing(ctx, w) {
-    var cors = ctx.file
-      ? ' From this page, “Ghost refuses this page? How to allow it” in Publish… explains the one extra step.'
-      : '';
     return {
-      heading: '5. Publishing',
-      why: 'Publish… sends a draft to your blog or LinkedIn, but first it says what’s still open.',
+      heading: '5. Exporting',
+      why: 'File saves or copies a draft, but first it says what’s still open.',
       practice: [],
       steps: [
-        w.pick('Open Publish…', 'Open Publish… (under More on a phone)') +
-          ': above Send, a line counts what’s still open, such as this draft’s takes. Review lists each one.',
-        exportStep(ctx, w)
+        'Choose ' + file + ' › Markdown (.md): a check lists what’s still open, such as this draft’s takes.',
+        'Export anyway saves only the settled text.' + share
       ],
-      after: ['Ghost and LinkedIn are set up in Settings › Publishing.' + cors]
+      after: []
     };
   }
 
-  var LESSONS = [takes, ghosting, overflow, lab, publishing];
+  var LESSONS = [takes, ghosting, overflow, lab, exporting];
 
   /** The five lessons for this context: heading, why, practice, steps (the instructions) and after. */
   function lessons(ctx) {

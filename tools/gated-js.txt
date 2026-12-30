@@ -11,7 +11,6 @@ electron/ipc-guard.js
 electron/launch.js
 electron/navigation.js
 electron/net-request.js
-electron/oauth-callback.js
 electron/recent-files.js
 electron/spelling.js
 electron/window-options.js

@@ -35,9 +35,8 @@
     return 'Tools holds Time-Lapse, read aloud and Find. File opens, saves and exports ' + exportsList(ctx) + '.' + shareLine(ctx);
   }
 
-  function publishText(ctx, via) {
-    return (via ? 'Under More: ' : '') + 'Publish… sends to your blog or LinkedIn, after a check of what’s still open. ' +
-      'Settings holds ' + settingsHolds(ctx) + '.';
+  function settingsText(ctx, via) {
+    return (via ? 'Under More: ' : '') + 'Settings holds ' + settingsHolds(ctx) + '.';
   }
 
   function commandsControls(ctx) {
@@ -70,7 +69,7 @@
     { id: 'overflow', title: 'Overflow', controls: ['overflowToggleBtn', 'mobileBarOverflowBtn', MORE],
       text: fixed('Sweep a passage out and it waits here as a card, out of the count, until you bring it back.') },
     { id: 'tools', title: 'Tools and File', controls: ['toolsMenuBtn', MORE], also: ['fileMenuBtn'], text: toolsText },
-    { id: 'publish', title: 'Publish and Settings', controls: ['publishModalBtn', MORE], also: ['settingsBtn'], text: publishText },
+    { id: 'settings', title: 'Settings', controls: ['settingsBtn', MORE], text: settingsText },
     { id: 'commands', title: commandsTitle, controls: commandsControls, text: commandsText }
   ];
 

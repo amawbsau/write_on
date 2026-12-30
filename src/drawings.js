@@ -25,9 +25,9 @@
   // Said once when a drawing opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. drafti.ng loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
   var LEFT_OUT_MS = 12000;
-  // The exports that take PNG and JPEG only, a published page (ADR 0024), and a post sent to Ghost or LinkedIn,
-  // neither of which takes an SVG as an image (stream #259, H3).
-  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
+  // The exports that take PNG and JPEG only, and a published page (ADR 0024), which take no SVG as an image
+  // (stream #259, H3).
+  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page'];
   var PNG_SCALE = 2;
   var PNG_SIDE = 4096;
   // The canvas's background as Excalidraw writes it: one rectangle straight after the defs. White
@@ -186,7 +186,7 @@
     return { done: 'Done', cancel: 'Cancel', name: 'Drawing', canvas: 'Drawing canvas' };
   }
 
-  /** Whether this export (or 'page', a published page; 'ghost' or 'linkedin', a post) takes a drawing only as a PNG. */
+  /** Whether this export (or 'page', a published page) takes a drawing only as a PNG. */
   function needsPng(exportId) {
     return PNG_ONLY.indexOf(exportId) !== -1;
   }

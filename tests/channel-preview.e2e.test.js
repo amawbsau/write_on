@@ -3,14 +3,15 @@
 // Channel previews (issue #42, slice CM8), in jsdom: Publish Studio shows, from the draft and the
 // brief, where the text is cut off on the LinkedIn feed's "see more" fold, in an email inbox row,
 // in a search result and in the Ghost excerpt, with counts. Only while the draft has the clear
-// writing and marketing checks on (the owner's "Opt in, per draft"). The previews follow the
-// title, excerpt and post fields as they are edited, and the brief's one thing is shown beside
-// them. Nothing is fetched, and nothing of the draft or Publish Studio changes.
+// writing and marketing checks on (the owner's "Opt in, per draft"). The brief's one thing is shown
+// beside them. Nothing of the draft changes.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 var shown = appDom.shown;
 var byId = appDom.byId;
+var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
+var WRITER = { id: 'u1', name: 'Writer', admin: false };
 
 var LONG_TITLE = 'How we kept a Victorian terrace warm all winter on a fraction of the old heating bills';
 var OPENING = 'The terrace was cold, damp and expensive to heat. After a Passivhaus retrofit the family ' +
@@ -24,15 +25,12 @@ function draft(meta) {
   };
 }
 
-function open(meta) {
-  var fetched = [];
-  var ctx = appDom.open({
-    drafts: [draft(meta)],
-    beforeParse: function (win) {
-      win.fetch = function (url) { fetched.push(String(url)); return Promise.reject(new Error('offline')); };
-    }
-  });
-  ctx.fetched = fetched;
+/** Signed in on the hosted app, the one place Publish opens. */
+async function open(meta) {
+  var server = fakeServer(WRITER);
+  var ctx = appDom.open({ drafts: [draft(meta)], beforeParse: function (win) { win.fetch = server.fetch; } });
+  ctx.server = server;
+  await ctx.App.getState().accountReady;
   return ctx;
 }
 
@@ -56,7 +54,7 @@ function part(ctx, channel, id) {
 var ON = { clearWriting: true, brief: { oneThing: 'A Passivhaus retrofit keeps an old house warm for less.' } };
 
 test('with the checks off, Publish Studio shows no channel previews', async function () {
-  var ctx = open({});
+  var ctx = await open({});
   try {
     byId(ctx, 'publishModalBtn').click();
     assert.equal(shown(ctx, 'publishModal'), true);
@@ -68,7 +66,7 @@ test('with the checks off, Publish Studio shows no channel previews', async func
 });
 
 test('with the checks on, Publish Studio shows each channel’s cut-off with counts, and the one thing', async function () {
-  var ctx = open(ON);
+  var ctx = await open(ON);
   try {
     byId(ctx, 'publishModalBtn').click();
     assert.equal(shown(ctx, 'publishPreviews'), true);
@@ -89,33 +87,15 @@ test('with the checks on, Publish Studio shows each channel’s cut-off with cou
     var fold = part(ctx, 'linkedin', 'fold');
     assert.equal(fold.cut, true, 'the post runs past three lines');
     assert.match(fold.count, /above “see more”$/);
-    assert.deepEqual(ctx.fetched, [], 'nothing is fetched');
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('the previews follow the title, excerpt and post as they are edited', async function () {
-  var ctx = open(ON);
-  try {
-    byId(ctx, 'publishModalBtn').click();
-    setField(ctx, 'blogTitleInput', 'A warm terrace for less');
-    assert.equal(part(ctx, 'search', 'title').text, 'A warm terrace for less');
-    assert.equal(part(ctx, 'search', 'title').count, '23 of about 60 characters: shown whole');
-    setField(ctx, 'blogExcerptInput', 'x '.repeat(170));
-    assert.equal(part(ctx, 'ghost', 'excerpt').count,
-      '339 characters: Ghost takes up to 300, so it won’t save this excerpt');
-    assert.equal(part(ctx, 'ghost', 'excerpt').node.getAttribute('data-over'), 'true');
-    setField(ctx, 'liCommentaryTextarea', 'A short post.');
-    assert.equal(part(ctx, 'linkedin', 'fold').count, '13 characters, all above “see more”');
-    assert.equal(ctx.App.getDoc().title, LONG_TITLE, 'the draft is unchanged');
+    var asked = ctx.server.calls.map(function (c) { return c.key; }).filter(function (k) { return !/ \/api\//.test(k); });
+    assert.deepEqual(asked, [], 'nothing but this app\'s own server is asked');
   } finally {
     await appDom.closeApp(ctx.dom);
   }
 });
 
 test('turning the checks on in the brief from Publish Studio shows the previews; off hides them', async function () {
-  var ctx = open({});
+  var ctx = await open({});
   try {
     byId(ctx, 'publishModalBtn').click();
     byId(ctx, 'publishBriefBtn').click();

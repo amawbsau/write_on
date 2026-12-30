@@ -483,25 +483,6 @@ test('a draft\'s page is found under the id it was published with: the server\'s
   assert.equal(Pages.idFor(undefined, 'doc_local', 'doc_local'), 'doc_local', 'not yet synced');
 });
 
-// Stream #259, slice H5 (docs/adr/0061): where Publish opens, and the address shown before the first publish.
-
-test('HO-12: Publish opens on the Write_On page tab for a draft that has a page, or a writer with an @name and no blog', function () {
-  var page = { draftId: 'd', slug: 's', state: 'gone' };
-  assert.equal(Pages.startsOnPage({ available: true, page: page, marked: false, handle: 'hazel', blog: true }), true, 'this draft has a page, taken down or not');
-  assert.equal(Pages.startsOnPage({ available: true, page: null, marked: true, handle: null, blog: true }), true, 'before the list has come: the draft keeps a mark of its publish');
-  assert.equal(Pages.startsOnPage({ available: true, page: null, marked: false, handle: 'hazel', blog: false }), true, 'an @name and no blog');
-  assert.equal(Pages.startsOnPage({ available: true, page: null, marked: false, handle: 'hazel', blog: true }), false, 'a blog is connected: as before');
-  assert.equal(Pages.startsOnPage({ available: true, page: null, marked: false, handle: null, blog: false }), false, 'no @name yet: as before');
-  assert.equal(Pages.startsOnPage({ available: false, page: page, marked: true, handle: 'hazel', blog: false }), false, 'never where the tab doesn\'t show');
-});
-
-test('HO-12: the button says where Publish can send a draft', function () {
-  assert.equal(Pages.publishTitle(true), 'Publish to your blog, LinkedIn or a drafti.ng page');
-  assert.equal(Pages.publishTitle(false), 'Publish to your blog or LinkedIn');
-  assert.equal(Pages.publishTitle(true, 'Publish to your blog or LinkedIn (Ctrl+Shift+B)'), 'Publish to your blog, LinkedIn or a drafti.ng page (Ctrl+Shift+B)', 'its shortcut stays at the end');
-  assert.equal(Pages.publishTitle(false, 'Publish to your blog, LinkedIn or a drafti.ng page (⇧⌘B)'), 'Publish to your blog or LinkedIn (⇧⌘B)', 'signed out again');
-});
-
 test('HO-13: load gives the writer\'s old addresses, [] from a server that sends none', async function () {
   var json = { handle: 'ada', index: false, pages: [], oldSlugs: ['was-here', 7] };
   assert.deepEqual((await Pages.load(fakeApi({ 'GET /api/pages': { status: 200, json: json } }))).oldSlugs, ['was-here']);

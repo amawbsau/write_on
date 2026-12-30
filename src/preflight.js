@@ -135,7 +135,7 @@
     return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
   }
 
-  /** Publish Studio's line above Send (DR5): "4 things still open", or nothing when all is settled. */
+  /** Publish's line above its button (DR5): "4 things still open", or nothing when all is settled. */
   function line(items) {
     var n = items.length;
     if (!n) return '';

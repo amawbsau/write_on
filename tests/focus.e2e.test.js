@@ -208,10 +208,10 @@ test('the focus icons run their commands from the registry', function () {
   ctx.doc.getElementById('minSourceBtn').click();
   assert.ok(!ctx.doc.getElementById('sourceToggleBtn').classList.contains('is-active'));
 
-  // The file and publish controls are only counted here, not run: they open pickers and dialogs.
+  // The file controls are only counted here, not run: they open pickers and dialogs.
   var clicked = [];
   ctx.doc.addEventListener('click', function (ev) {
-    if (['menuSaveMd', 'menuOpenMd', 'publishModalBtn', 'pubTabLinkedin'].indexOf(ev.target.id) !== -1) {
+    if (['menuSaveMd', 'menuOpenMd'].indexOf(ev.target.id) !== -1) {
       clicked.push(ev.target.id);
       ev.stopPropagation();
     }
@@ -221,13 +221,11 @@ test('the focus icons run their commands from the registry', function () {
   });
   assert.deepEqual(foot, [
     ['minSaveBtn', 'file.save', 'Save'],
-    ['minOpenBtn', 'file.open', 'Open .md…'],
-    ['minLinkedinBtn', 'publish.linkedin', 'Post to LinkedIn']
+    ['minOpenBtn', 'file.open', 'Open .md…']
   ]);
   ctx.doc.getElementById('minSaveBtn').click();
   ctx.doc.getElementById('minOpenBtn').click();
-  ctx.doc.getElementById('minLinkedinBtn').click();
-  assert.deepEqual(clicked, ['menuSaveMd', 'menuOpenMd', 'publishModalBtn', 'pubTabLinkedin']);
+  assert.deepEqual(clicked, ['menuSaveMd', 'menuOpenMd']);
   assert.match(ctx.doc.getElementById('minSaveBtn').title, /^Save \((Ctrl\+S|⌘S)\)$/, 'the tooltip names the key');
 });
 

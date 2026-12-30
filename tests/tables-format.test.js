@@ -149,12 +149,8 @@ test('HTML with margin notes and a published page: a real table, styled, in a co
   assert.ok(Notes.article(parse(PIECE), Core, Publish.renderHtmlRuns, { keepImageRefs: true }).html.indexOf('<table>') !== -1);
 });
 
-test('Ghost: the table as an HTML card; LinkedIn, which has no tables: a row a line', function () {
+test('LinkedIn, which has no tables: a row a line', function () {
   var doc = parse(PIECE.replace('Admiral', '[Admiral](https://example.com/hopper)'));
-  var html = Publish.buildGhostPostHtml(doc, { title: 'Pioneers' });
-  assert.ok(html.indexOf('<!--kg-card-begin: html-->\n<div class="table-scroll">\n<table>') !== -1, html);
-  assert.ok(html.indexOf('<td align="center"><a href="https://example.com/hopper">Admiral</a></td>') !== -1);
-  assert.ok(html.indexOf('</table>\n</div>\n<!--kg-card-end: html-->') !== -1);
   var post = Publish.formatDraftForLinkedin(doc).text;
   assert.ok(post.indexOf('Two of them.\n\nName | Role | Start\nAda | Engineer | 1843\nGrace | Admiral (https://example.com/hopper) | 1952\n\nAnd more to come.') !== -1, post);
 });

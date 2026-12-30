@@ -1,13 +1,11 @@
 'use strict';
 
 // F1 of stream #259 (the owner's choices on the focused writing review, FW-13, FW-14 and FW-15;
-// ADR 0065), in real Chromium with real storage, at 1440 and 390 px. Publish… opens on "Copy or
-// save a file" with the keyboard on its heading, and every way out is reached by Tab; a file saved
-// from it closes the dialog, hands the keyboard back and leaves a message that stays; "Mark as
-// finished" makes the page say when, how long and where it went, with the Lab, Overflow and the
-// view switch out of the way, after a reload too; the line's Copy and Save a file… work, and Move
-// back to Drafts brings the tools back. The LinkedIn tab shows the post without scrolling. The
-// branches are in jsdom: tests/december-f1.e2e.test.js and tests/finish.e2e.test.js.
+// ADR 0065), in real Chromium with real storage, at 1440 and 390 px. A file saved from File leaves a
+// message that stays; "Mark as finished" makes the page say when, how long and where it went, with the
+// Lab, Overflow and the view switch out of the way, after a reload too; the line's Copy and Save a
+// file… work, and Move back to Drafts brings the tools back. Publish's copy and LinkedIn tabs were cut
+// (docs/CUT.md). The branches are in jsdom: tests/december-f1.e2e.test.js and tests/finish.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -36,18 +34,6 @@ async function open(width, height) {
 
 function focused(page) {
   return page.evaluate(function () { return document.activeElement ? document.activeElement.id : ''; });
-}
-
-/** Tab until the keyboard is on `id`, a bounded number of times; the ids passed on the way. */
-async function tabTo(page, id) {
-  var passed = [];
-  for (var i = 0; i < 12; i += 1) {
-    await page.keyboard.press('Tab');
-    var at = await focused(page);
-    if (at === id) return passed;
-    passed.push(at);
-  }
-  throw new Error('Tab never reached #' + id + ': ' + passed.join(', '));
 }
 
 /** Those of `selectors` a writer can see. */
@@ -91,29 +77,13 @@ test('1440 px: Publish… opens on Copy or save a file; Word is saved by keyboar
   var at = await open(1440, 900);
   var page = at.page;
   try {
-    await page.click('#publishModalBtn');
-    assert.equal(await focused(page), 'publishHeading', 'the keyboard starts on the dialog\'s heading');
-    assert.equal(await page.getAttribute('#pubTabFile', 'class'), 'wo-alt-tab is-active');
-    assert.equal(await page.isVisible('#blogApiKeyInput'), false, 'no key is asked of a writer who wants a file');
-    var passed = await tabTo(page, 'fileCopyTextBtn');
-    assert.deepEqual(passed, ['publishBriefBtn', 'closePublishModalBtn', 'pubTabFile', 'pubTabBlog', 'pubTabLinkedin']);
-    assert.deepEqual(await tabTo(page, 'fileSaveDocxBtn'), ['fileCopyMdBtn']);
-    var rows = await page.evaluate(function () {
-      return Array.prototype.map.call(document.querySelectorAll('#pubPanelFile .wo-out-row'), function (row) {
-        var btn = row.querySelector('button').getBoundingClientRect();
-        var what = row.querySelector('.wo-out-for').getBoundingClientRect();
-        return btn.width === 0 || (btn.right <= what.left && what.top < btn.bottom && what.bottom > btn.top);
-      });
-    });
-    assert.equal(rows.every(Boolean), true, 'each line sits beside its button');
-    assert.equal(await fits(page, '.wo-publish-modal'), true);
-
     var download = page.waitForEvent('download');
+    await page.click('#fileMenuBtn');
+    await page.focus('#menuExportDocx');
     await page.keyboard.press('Enter');
     assert.equal((await download).suggestedFilename(), 'the-case-for-the-slow-walk.docx');
     await page.waitForSelector('#wayOutMessage');
-    assert.equal(await page.isVisible('#publishModal'), false, 'the dialog closes');
-    assert.equal(await focused(page), 'publishModalBtn', 'and the keyboard goes back to Publish…');
+    assert.equal(await page.isVisible('#fileMenu'), false, 'the menu closes');
     assert.equal(await page.textContent('#wayOutMessage span'), 'Saved the-case-for-the-slow-walk.docx · ' + WORDS);
     await page.waitForTimeout(2700);
     assert.equal(await page.isVisible('#wayOutMessage'), true, 'it stays until it is answered');
@@ -125,8 +95,8 @@ test('1440 px: Publish… opens on Copy or save a file; Word is saved by keyboar
     assert.equal(await line(page), '✓ Finished ' + today() + ' · ' + WORDS + ' · saved as Word');
     assert.equal(await focused(page), 'finishedNote');
     assert.deepEqual(await visible(page, ASIDE), [], 'the Lab, Overflow and the view switch step aside');
-    assert.deepEqual(await visible(page, ['#statsPillBtn', '#sourceToggleBtn', '#publishModalBtn', '#finishedCopyBtn', '#finishedSaveBtn', '#finishedMoveBackBtn']),
-      ['#statsPillBtn', '#sourceToggleBtn', '#publishModalBtn', '#finishedCopyBtn', '#finishedSaveBtn', '#finishedMoveBackBtn']);
+    assert.deepEqual(await visible(page, ['#statsPillBtn', '#sourceToggleBtn', '#finishedCopyBtn', '#finishedSaveBtn', '#finishedMoveBackBtn']),
+      ['#statsPillBtn', '#sourceToggleBtn', '#finishedCopyBtn', '#finishedSaveBtn', '#finishedMoveBackBtn']);
     assert.equal(await fits(page, '#finishedNote'), true);
     await page.waitForTimeout(400);
 
@@ -144,10 +114,10 @@ test('1440 px: Publish… opens on Copy or save a file; Word is saved by keyboar
 
     await page.focus('#finishedSaveBtn');
     await page.keyboard.press('Enter');
-    assert.equal(await page.isVisible('#pubPanelFile'), true, 'Save a file… opens Publish on its first tab');
+    assert.equal(await page.isVisible('#fileMenu'), true, 'Save a file… opens File');
+    assert.equal(await fits(page, '#fileMenu'), true);
     await page.keyboard.press('Escape');
-    assert.equal(await page.isVisible('#publishModal'), false);
-    assert.equal(await focused(page), 'finishedSaveBtn', 'Esc hands the keyboard back');
+    assert.equal(await page.isVisible('#fileMenu'), false);
 
     await page.click('#finishedMoveBackBtn');
     assert.equal(await page.isVisible('#finishedNote'), false);
@@ -156,57 +126,14 @@ test('1440 px: Publish… opens on Copy or save a file; Word is saved by keyboar
   } finally { await at.context.close(); }
 });
 
-test('1440 px: the LinkedIn tab shows the post without scrolling, its set-up folded; the dialog reopens there after a reload', async function () {
-  var at = await open(1440, 900);
-  var page = at.page;
-  try {
-    await page.click('#publishModalBtn');
-    await page.click('#pubTabLinkedin');
-    assert.equal(await fits(page, '#liCommentaryTextarea'), true, 'the post is in view');
-    assert.equal(await fits(page, '#liCopyAndOpenBtn'), true);
-    assert.match(await page.inputValue('#liCommentaryTextarea'), /^The case for the slow walk/);
-    assert.equal(await page.isVisible('#liClientIdInput'), false, 'the developer set-up is folded');
-    var buttons = await page.evaluate(function () {
-      var copy = document.getElementById('liCopyAndOpenBtn');
-      var post = document.getElementById('liPublishDirectBtn');
-      return { accent: getComputedStyle(copy).backgroundColor !== getComputedStyle(post).backgroundColor, order: post.getBoundingClientRect().left < copy.getBoundingClientRect().left };
-    });
-    assert.deepEqual(buttons, { accent: true, order: true }, 'Copy & open is the main button, at the end');
-
-    await page.click('#liPublishDirectBtn');
-    assert.equal(await focused(page), 'liClientIdInput', 'no token: Post directly opens the set-up, with the keyboard in its first field');
-    assert.equal(await page.isVisible('#liClientIdInput'), true);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(400);
-
-    await page.reload();
-    await page.waitForSelector('.wo-editable');
-    await page.click('#publishModalBtn');
-    assert.equal(await page.isVisible('#pubPanelLinkedin'), true, 'the tab last used');
-    assert.equal(await page.isVisible('#liClientIdInput'), false, 'folded again');
-    assert.deepEqual(at.problems, []);
-  } finally { await at.context.close(); }
-});
-
-test('390 px: the first tab stacks and fits, the message fits, and the finished page has its line with the Lab, Overflow and the view switch out of the bar and the More sheet', async function () {
+test('390 px: a file saved from More leaves a message that fits, and the finished page has its line with the Lab, Overflow and the view switch out of the bar and the More sheet', async function () {
   var at = await open(390, 844);
   var page = at.page;
   try {
     await page.click('#mobileMoreBtn');
-    await page.click('#mobilePublishBtn'); // a phone's Publish is in More (slice phone-bar)
-    assert.equal(await page.isVisible('#pubPanelFile'), true);
-    var stacked = await page.evaluate(function () {
-      var row = document.querySelector('#pubPanelFile .wo-out-row');
-      var btn = row.querySelector('button').getBoundingClientRect();
-      var what = row.querySelector('.wo-out-for').getBoundingClientRect();
-      var box = document.querySelector('.wo-publish-modal').getBoundingClientRect();
-      return { under: what.top >= btn.bottom, inside: box.left >= 0 && box.right <= window.innerWidth, still: document.documentElement.scrollWidth <= window.innerWidth };
-    });
-    assert.deepEqual(stacked, { under: true, inside: true, still: true }, 'each line under its button, nothing off the side');
-    assert.ok(await smallest(page, '#pubPanelFile section > .wo-out-row > button') >= 24);
-
+    await page.click('#mobileFileBtn');
     var download = page.waitForEvent('download');
-    await page.click('#fileSaveMdBtn');
+    await page.click('#menuExportCleanMd');
     assert.equal((await download).suggestedFilename(), 'the-case-for-the-slow-walk.clean.md');
     await page.waitForSelector('#wayOutMessage');
     assert.equal(await fits(page, '#wayOutMessage'), true);

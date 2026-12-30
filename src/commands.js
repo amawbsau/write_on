@@ -72,6 +72,7 @@
     command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf', desktopKeys: ['Mod+P'] }),
     command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E', menu: 'Markdown (.md)' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
+    command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share social paste update feed' }), // longer than Copy link's, which "copy link" should find first
     command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx'], { menu: 'Word (.docx)' }),
     command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex'], { menu: 'LaTeX (.tex)' }),
     command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin', menu: 'LaTeX, Tufte book (.tex)' }),
@@ -96,10 +97,8 @@
     command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
     command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'version licence license fonts release' }),
-    // "Publish…" opens the dialog as its button does, on its usual tab; the blog has a command of its own (OQ-11, ADR 0065's amendment).
-    command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'blog linkedin page share', keys: 'Mod+Shift+B' }),
-    command('publish.blog', 'Publish', 'Publish to your blog', [], { run: 'publishBlog', hint: 'Ghost', words: 'post' }),
-    command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
+    // Only where a draft can be published as a drafti.ng page: the hosted app, signed in.
+    command('publish.page', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'drafti.ng page share web', keys: 'Mod+Shift+B', when: 'canPublish', needs: 'publishable' }),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
     command('alt.inline', 'Actions', 'Add a take', [], { run: 'inlineAlt', words: 'alternative option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),
@@ -243,6 +242,13 @@
     return c.palette !== false;
   }
 
+  /** The commands but those whose setting (`needs`) is named in `settings` and off. */
+  function offered(list, settings) {
+    return list.filter(function (c) {
+      return !(c.needs && Object.prototype.hasOwnProperty.call(settings, c.needs) && !settings[c.needs]);
+    });
+  }
+
   /** The palette's commands under `settings`: all but the keyboard-only ones and those whose setting (`needs`) is off. */
   function paletteCommands(list, settings) {
     return list.filter(function (c) {
@@ -362,6 +368,7 @@
     forKey: forKey,
     forDesktopKey: forDesktopKey,
     inPalette: inPalette,
+    offered: offered,
     paletteCommands: paletteCommands,
     shortcuts: shortcuts,
     isPaletteKey: isPaletteKey,

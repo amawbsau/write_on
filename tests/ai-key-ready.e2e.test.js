@@ -181,6 +181,6 @@ test('signed out on the hosted app, and opened as a file: the session-only key b
   $(file, 'settingProvider').dispatchEvent(new file.win.Event('change', { bubbles: true }));
   assert.equal(hidden(file, 'aiKeyRow'), false);
   assert.equal(hidden(file, 'aiStoredRow'), true);
-  assert.equal($(file, 'aiKeysNote').textContent, 'The built-in rules work offline. With a provider chosen below, what you ask the AI about is sent to it. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.');
+  assert.equal($(file, 'aiKeysNote').textContent, 'The built-in rules work offline. With a provider chosen below, what you ask the AI about is sent to it. Optional API credentials are kept in memory for this tab only and are not written to browser storage.');
   await appDom.closeApp(file.dom);
 });

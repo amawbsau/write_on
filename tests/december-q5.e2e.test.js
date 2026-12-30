@@ -38,7 +38,6 @@ async function openPublish(ctx) {
   $(ctx, 'publishModalBtn').click();
   await ctx.App.getState().pagesReady;
   await settle();
-  $(ctx, 'pubTabPage').click();
 }
 
 async function press(ctx, id) {
@@ -132,7 +131,6 @@ test('OQ-13: the tab knows a page\'s old address the moment it moves, and never 
     ctx.App.createNewDraft();
     ctx.App.getDoc().title = 'What a damp wall is telling you';
     $(ctx, 'publishModalBtn').click();
-    $(ctx, 'pubTabPage').click();
     assert.equal($(ctx, 'pageNewSlugInput').value, 'what-a-damp-wall-is-telling-you-2', 'before the list comes again: the old address is not offered');
     await ctx.App.getState().pagesReady;
     await settle();

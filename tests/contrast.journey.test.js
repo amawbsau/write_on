@@ -12,6 +12,9 @@ var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
+var signedInHelper = require('./helpers/signed-in.js');
+var signedIn = signedInHelper.signedIn;
+var accountReady = signedInHelper.accountReady;
 
 var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 var DESKTOP = { width: 1366, height: 900 };
@@ -29,8 +32,10 @@ async function open(theme, size) {
   await page.addInitScript(function (t) {
     if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
   }, theme);
+  await signedIn(page); // Publish is only there for a signed-in writer
   await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
+  await accountReady(page);
   await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
   return { context: context, page: page, errors: errors };
 }

@@ -79,7 +79,6 @@ var M = {
     minPaletteBtn: { cx: 1513, cy: 32.25, w: 25, h: 17.5 },
     minSaveBtn: { cx: 31.25, cy: 944.25, w: 17.5, h: 17.5 },
     minOpenBtn: { cx: 65.5, cy: 944.25, w: 17.5, h: 17.5 },
-    minLinkedinBtn: { cx: 100.75, cy: 944.25, w: 17.5, h: 17.5 }, // his third slot is X, which drafti.ng doesn't post to
     minOverflowBtn: { cx: 1513, cy: 944.25, w: 25, h: 17.5 } // his XYZ box, lit while Overflow is open
   }
 };
@@ -588,7 +587,7 @@ test('Midnight blue in focus mode: his icons, where his are, in his inks', async
     });
     assert.equal(boxes.minSaveBtn.color, M.accent, 'save in the accent');
     assert.equal(boxes.minMarksBtn.color, M.accent, 'the view modes\' dots in the accent');
-    ['minSourceBtn', 'minPaletteBtn', 'minOpenBtn', 'minLinkedinBtn', 'minOverflowBtn'].forEach(function (id) {
+    ['minSourceBtn', 'minPaletteBtn', 'minOpenBtn', 'minOverflowBtn'].forEach(function (id) {
       assert.equal(boxes[id].color, M.iconInk, id + ' in the icon ink');
     });
     // Slice 16: the dots are the view modes, Write, Edits, Review; the mode's dot is filled.
