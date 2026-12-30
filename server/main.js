@@ -35,9 +35,7 @@ var createGoals = require('./lib/goals.js').createGoals;
 var goalsRoutes = require('./lib/goals-routes.js').goalsRoutes;
 var createWritingLogs = require('./lib/writing-logs.js').createWritingLogs;
 var writingLogsRoutes = require('./lib/writing-logs-routes.js').writingLogsRoutes;
-var createPages = require('./lib/pages.js').createPages;
-var pagesRoutes = require('./lib/pages-routes.js').pagesRoutes;
-var createFonts = require('./lib/page-fonts.js').createFonts;
+var createKeptPages = require('./lib/kept-pages.js').createKeptPages;
 var drawingFiles = require('./lib/drawing-files.js');
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
@@ -64,8 +62,6 @@ var LIMITS = {
   goals: { max: 30, windowMs: 60000 },
   // Each device's writing log kept with the account, per person: thirty saves a minute.
   writingLog: { max: 30, windowMs: 60000 },
-  // Claiming an @name, publishing and unpublishing pages, per person: thirty a minute.
-  pages: { max: 30, windowMs: 60000 },
   // PDF from LaTeX, per person: six compiles a minute; each may take a CPU for thirty seconds.
   pdf: { max: 6, windowMs: 60000 }
 };
@@ -78,8 +74,7 @@ function combine(tables) {
   }, {});
 }
 
-/** The routes, and the prefix routes (the public pages, given only the pages store and the faces in the page). */
-function routesFor(config, store, log, opts, page) {
+function routesFor(config, store, log, opts) {
   var limits = Object.assign({ saves: { max: config.savesPerMinute, windowMs: 60000 } }, LIMITS, opts.limits);
   var sessions = createSessions({ db: store });
   var draftKeys = encryption.keysFor(config);
@@ -92,16 +87,14 @@ function routesFor(config, store, log, opts, page) {
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }),
     trySend: aiRelay.createSender({ fetch: opts.aiFetch, timeoutMs: aiRelay.TRY_TIMEOUT_MS }), log: log });
   var readwise = readwiseLib.createReadwise({ db: store, keys: encryption.aiKeysFor(config), send: readwiseLib.createSender({ fetch: opts.readwiseFetch }), log: log });
-  var pageStore = createPages({ db: store });
-  var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, pagesDomain: config.pages, fonts: createFonts(page), limit: createRateLimiter(limits.pages) });
-  var routes = combine([authRoutes({
+  return combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
     limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover), invitation: createRateLimiter(limits.invitation) },
     trustProxy: config.trustProxy
   }), draftsRoutes({ drafts: drafts, sessions: sessions, limit: createRateLimiter(limits.saves) }), healthRoutes({ dir: config.backupDir }),
   shelvesRoutes({ shelves: shelves, sessions: sessions }),
-  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, pages: pageStore, log: log, forget: readwise.forget }), sessions: sessions }),
+  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, pages: createKeptPages({ db: store }), log: log, forget: readwise.forget }), sessions: sessions }),
   aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice) }),
   goalsRoutes({ goals: goals, sessions: sessions, limit: createRateLimiter(limits.goals) }),
   writingLogsRoutes({ writingLogs: writingLogs, sessions: sessions, limit: createRateLimiter(limits.writingLog) }),
@@ -110,33 +103,12 @@ function routesFor(config, store, log, opts, page) {
   readwiseRoutes({ readwise: readwise, sessions: sessions, trustProxy: config.trustProxy,
     limits: { connect: createRateLimiter(limits.readwiseConnect), read: createRateLimiter(limits.readwise) } }),
   aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay) }),
-  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf) }), pages.routes,
+  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf) }),
   drawingFiles.drawingRoutes(opts.drawing)]);
-  return { routes: routes, prefixes: pages.prefixes, site: pages.site, provider: pages.provider };
 }
 
 function listen(server, port, host) {
   return new Promise(function (resolve) { server.listen(port, host, resolve); });
-}
-
-/**
- * Traefik's HTTP provider for writers' subdomains (docs/adr/0029), on a port of its own that no public router
- * reaches, as { server, stop }: null unless a pages domain and WRITE_ON_PROVIDER_PORT are set. A failed read answers 500 and is logged.
- */
-async function startProvider(config, route, log, graceMs) {
-  if (!route || config.providerPort === null) return null;
-  var server = http.createServer(function (req, res) {
-    try {
-      route(req, res);
-    } catch (err) {
-      log.error('provider failed', { error: err });
-      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Server error');
-    }
-  });
-  var stop = stopper(server, graceMs);
-  await listen(server, config.providerPort, config.host);
-  return { server: server, stop: stop };
 }
 
 // How long a stop waits for requests under way: well inside the ten seconds Docker allows before it kills (deploy/).
@@ -186,21 +158,18 @@ async function start(env, options) {
   var page = await fs.promises.readFile(config.page);
   var drawing = drawingFiles.readDrawing(config.drawing);
   var store = db.openDatabase(db.databaseFile(config));
-  var routes = routesFor(config, store, log, Object.assign({}, opts, { drawing: drawing }), page);
-  var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes.routes, prefixes: routes.prefixes, site: routes.site }));
+  var routes = routesFor(config, store, log, Object.assign({}, opts, { drawing: drawing }));
+  var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes }));
   var graceMs = opts.graceMs || GRACE_MS;
   var stop = stopper(server, graceMs);
   await listen(server, config.port, config.host);
-  var provider = await startProvider(config, routes.provider, log, graceMs);
   var port = server.address().port;
-  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off', drawing: drawing ? 'on' : 'off',
-    pages: config.pages ? config.pages.domain + ' (' + config.pages.mode + ')' : 'off', traefik: provider ? provider.server.address().port : 'off', version: version });
+  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off', drawing: drawing ? 'on' : 'off', version: version });
   return {
     server: server,
     url: 'http://' + config.host + ':' + port,
-    providerUrl: provider ? 'http://' + config.host + ':' + provider.server.address().port : null,
     close: async function () {
-      await Promise.all([stop(), provider && provider.stop()]);
+      await stop();
       store.close();
       log.info('stopped');
     }

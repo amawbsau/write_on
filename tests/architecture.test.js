@@ -225,7 +225,6 @@ test('the committed write_on.html is a fresh build of src/ (run npm run build:ht
 
 // Published pages were cut from the page (docs/CUT.md): the build reads nothing of the server's.
 test('the built page carries nothing of the server\'s', function () {
-  assert.ok(read('write_on.html').indexOf(read('server/lib/page-shell.js')) === -1);
   assert.doesNotMatch(read('scripts/build-single-html.js'), /'server'/);
 });
 

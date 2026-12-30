@@ -50,11 +50,13 @@ and exits 1.
 | `WRITE_ON_SAVES_PER_MINUTE` | `240` | How many saves of drafts one writer may make in a minute; past it, 429 `too_many_requests` with `Retry-After` |
 | `WRITE_ON_WRITER_STORAGE_MB` | `5120` | What one writer's drafts, their history and pictures may take in the database, in MB; a save past it is 507 `storage_full` |
 | `WRITE_ON_PDF_SOCKET` | | The compile worker's Unix socket ("PDF from LaTeX"), for the server and for `pdf-worker.js`. Unset, the server offers no PDF (`GET /api/pdf` says `available: false`). The image sets `/run/write_on-pdf/pdf.sock` |
-| `WRITE_ON_PAGES_DOMAIN` | | Writers' subdomains ("Writers' subdomains" below): the domain whose subdomains are writers' sites, the origin's host or a parent of it (`drafti.ng`). Unset, they are off and pages stay at `/@name/…` |
-| `WRITE_ON_PAGES_MODE` | `per-host` | `per-host` (a certificate per writer's host) or `wildcard` (one `*.<domain>` certificate, by a DNS challenge) |
-| `WRITE_ON_PAGES_ENTRYPOINT`, `WRITE_ON_PAGES_RESOLVER`, `WRITE_ON_PAGES_SERVICE` | `websecure`, `letsencrypt`, `write_on@docker` | The Traefik entrypoint, certificate resolver and service the writers' routers use |
-| `WRITE_ON_PROVIDER_PORT` | | The port of Traefik's HTTP provider (`GET /traefik`), its own and never `PORT`; only with `WRITE_ON_PAGES_DOMAIN`. Unset, no provider |
 | `NODE_ENV` | | `production` makes `WRITE_ON_ORIGIN`, `WRITE_ON_DATA_DIR`, `WRITE_ON_DRAFT_KEYS` and `WRITE_ON_AI_KEYS` required |
+
+The settings of writers' subdomains (`WRITE_ON_PAGES_…`, `WRITE_ON_PROVIDER_PORT`) went with published
+pages ([docs/CUT.md](../docs/CUT.md)): left in a `.env`, they are ignored.
+
+A request whose `Host` is a name under the origin's (`jane.drafti.ng`, where a writer's pages were) is
+answered 404, whatever it asks: the app is served at its own host only.
 
 Passkeys are bound to `WRITE_ON_ORIGIN`'s host name (the WebAuthn RP ID).
 
@@ -278,7 +280,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n, signedOut: n }`: how many are left, and how many of the person's other sessions ended with it (ADR 0083); 409 `last_passkey` for the only one; 403 `check_again` |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working; 403 `check_again` |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
-| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]`; `pages` (PP4) is `{ handle, oldHandles, index, pages: [{ draftId, handle, slug, path, oldSlugs, title, state, hideFromSearch, publishedAt, updatedAt, html, images: [{ path, type, data }] }] }`, the latest changed first: `handle` is `null` before an @name is claimed, `html` is `null` for a page that's gone, and each image's `data` is a data URI of its bytes |
+| `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]`; `pages` (what was published before the cut) is `{ handle, name, oldHandles, index, typeface, pages: [{ draftId, handle, slug, path, oldSlugs, title, state, hideFromSearch, publishedAt, updatedAt, html, images: [{ path, type, data }] }] }`, the latest changed first: `handle` is `null` before an @name is claimed, `html` is `null` for a page that's gone, and each image's `data` is a data URI of its bytes |
 | `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name, or with any other field; 409 `last_admin` for the only admin; 403 `check_again` |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
@@ -290,7 +292,7 @@ What they do, and why:
 - **An invitation's id** is the hash the database keeps, never its token: a link can't be shown
   again, only revoked. Revoking deletes the row.
 - **The export** is written a version at a time, never held whole (a draft may be 8 MiB of text and 24 MiB of meta, with
-  every version) and a published page at a time (its images can be 15 MiB), and is never cached. It holds the text in
+  every version) and a page published before the cut at a time (its images can be 15 MiB), and is never cached. It holds the text in
   plain form: it is the person's copy.
 - **Deleting an account** deletes the user, and with them (`ON DELETE CASCADE`) their identities,
   recovery codes, sessions, drafts, versions, history settings and shelves; their passkeys are deleted in
@@ -509,67 +511,15 @@ JPEG through the built images, refuses a zip-slip archive, and tries `\write18`,
 real tests locally: `apt-get install texlive-latex-base texlive-latex-recommended
 texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal`.
 
-## Published pages
+## Pages published before the cut
 
-A signed-in writer publishes a draft as a public, read-only page (issue #158, PP1 to PP5;
-[ADR 0023](../docs/adr/0023-published-pages-are-sanitised-html-served-with-no-script.md),
-[ADR 0024](../docs/adr/0024-published-pages-images-addresses-and-search.md),
-[ADR 0025](../docs/adr/0025-a-writers-index-and-its-feed.md),
-[ADR 0028](../docs/adr/0028-a-writers-typeface-for-their-pages.md)). The page
-renders the article as the HTML-with-margin-notes export does and sends it; the server rebuilds it
-from an allowlist of what that renderer makes (`lib/page-html.js`: no script, style, frame, form,
-event handler or `javascript:` link survives; an image only as one it has just kept) and keeps it, unsealed because it is public by
-the writer's own act, until they unpublish. The API needs a session and reaches only the person's
-own @name and pages; changes are thirty a minute per person (429 `too_many_requests`).
-
-| Route | Body | Gives |
-|---|---|---|
-| `GET /api/pages` | | `{ handle, name, index, typeface, pages, oldSlugs }` (with writers' subdomains on, `site` too, and `siteFor` before an @name is claimed: below): the @name (`null` until claimed), the name on their pages (`''` until given, ADR 0054), whether the index is on, the pages' typeface (`serif` until chosen), each page, latest first, and the addresses their pages had before, which a new page takes only by saying so ([ADR 0061](../docs/adr/0061-a-new-pages-address-shown-and-chosen-and-a-page-where-there-is-none.md)) |
-| `PUT /api/pages/index` | `{ on }` | `{ index }`: the writer's index on or off, at once. 409 `no_handle`; 400 `bad_index` |
-| `PUT /api/pages/typeface` | `{ typeface }` | `{ typeface }`: `serif`, `alegreya-sans` or `ibm-plex-mono`, for every page and the index at once. 409 `no_handle`; 400 `bad_typeface` |
-| `PUT /api/pages/name` | `{ name }` | `{ name }` as kept: one line, trimmed, its spaces closed up, at most 60 characters, `''` to show the @name again; in every page's byline and author, the index's heading and the feed's title at once ([ADR 0054](../docs/adr/0054-pages-for-readers-and-writers.md)). 409 `no_handle`; 400 `bad_name` (not text, too long, or holding control or direction marks) |
-| `PUT /api/pages/handle` | `{ handle }` | `{ handle }` as kept: trimmed, no `@`, lower case; 2 to 30 letters, digits and hyphens. Claims it, or changes it: every page moves, the old name answers 301 and stays the writer's. 400 `bad_handle`, `reserved_handle`; 409 `handle_taken` (someone's name, now or before, or a deleted writer's), `old_names_kept` (three old names already lead to their pages; one of their own may always be taken back); 429 `too_many_names` (three new ones in a week) ([ADR 0088](../docs/adr/0088-names-kept-containers-measured-and-a-compile-in-its-folder.md)) |
-| `POST /api/pages` | `{ draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }` | 201 `{ page }` the first time, at the `slug` asked for (ADR 0061: 400 `bad_slug` if it isn't one, 409 `slug_taken` if a page of theirs has it, or had it and `takeOldSlug` isn't `true`; with it, their own old address becomes this page's and no longer sends readers to the page that moved, which stays where it is); 200 `{ page }` again (same address, whatever `slug` says, new content and images); `images` is `{ id: data URI }` for each `wo-img://id` the HTML shows; `drawings` is `{ id: { svg, dark? } }`, each a `data:image/svg+xml;base64,…`, for the images among them that are drawings ([ADR 0077](../docs/adr/0077-a-drawing-on-a-published-page-follows-the-readers-dark-mode.md)): the SVG is kept beside the PNG and the page shows it in a `<picture>`, turned on a dark page, only if it is wholly what drafti.ng's export of a drawing writes; one that is not is left out and the PNG stands, and `plainDrawings` in the answer says how many went so, when any did (a malformed field is 400 `bad_image`, an SVG over 2 MiB 413 `image_too_large`, and SVGs count in the page's 15 MiB). 409 `no_handle`; 400 `bad_page`, `bad_image` (not PNG, JPEG, GIF or WebP by its bytes); 413 `too_large`, `image_too_large` (over 5 MiB), `images_too_large` (over 15 MiB or 40) |
-| `PUT /api/pages/page?draftId=` | `{ slug, hideFromSearch }` | `{ page }`: a new address (the old one answers 301) and whether search engines may list it. 400 `bad_slug`, `bad_page`; 404; 409 `slug_taken` (another page has it; an old address may be taken back) |
-| `DELETE /api/pages/page?draftId=` | | `{ page }` with `state: 'gone'`: its title and HTML deleted, its address kept |
-| `GET /@handle/slug` | | The page, with no session read or cookie set; 301 from an old address or `@name`; 410 once unpublished; 404 otherwise. Hidden: `X-Robots-Tag: noindex` and a robots meta. The 410 and the 404 (and `/@handle`'s while the index is off) are a small page of the pages' own (ADR 0061): titled, `lang`, no script, the pages' policy, `noindex`, and "More from *name*" to the writer's index only while it is on; a feed, sitemap, image or face that isn't there stays plain text |
-| `GET /@handle` | | While the index is on: the writer's published pages that search engines may list, newest first, with title, date and opening line, in the pages' own no-script page; `noindex` when none may be listed; 301 from an old `@name`; 404 while off |
-| `GET /@handle/feed.xml`, `/@handle/sitemap.xml` | | Its RSS 2.0 feed (the newest fifty) and sitemap, leaving out pages hidden from search engines; absolute addresses from `WRITE_ON_ORIGIN`; `default-src 'none'; sandbox`; 301 and 404 as the index |
-| `GET /@/images/<sha256>.<ext>` | | An image a published page shows: its type, `nosniff`, its own policy (`default-src 'none'; sandbox`; for a drawing's `.svg`, `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox`, so opened by itself it still runs and fetches nothing), `Cross-Origin-Resource-Policy: cross-origin` (the sandboxed page's origin is opaque), `no-cache` with an ETag; 404 once no published page shows it |
-| `GET /@/fonts/<name>.woff2` | | A face's file, by a fixed name from `lib/page-fonts.js` (read at start from the served page's embedded fonts): `font/woff2`, `nosniff`, `public, max-age=31536000, immutable`, `default-src 'none'; sandbox`, `Cross-Origin-Resource-Policy: cross-origin` and `Access-Control-Allow-Origin: *` (fonts are fetched with CORS, and the sandboxed page's origin is opaque); 404 for any other name |
-
-A page is `{ draftId, slug, path, title, state, hideFromSearch, publishedAt, updatedAt }`. One page per
-draft: a draft's first publish takes the `slug` it asks for, or is refused if a page of the writer's has
-it, or had it unless the publish says `takeOldSlug` (the app suggests a free one, shows it before publishing, and asks before taking an old one, ADR 0061), and every later publish keeps it until the writer changes it. The public page has its own Content-Security-Policy, `default-src 'none'`,
-its one inline stylesheet allowed by hash (one per typeface), `sandbox`, no script; its head says what a link preview
-needs (description, author, canonical, `og:` and `twitter:` tags, `og:image` from its first image, the feed's link while
-the index is on; ADR 0054); it follows the reader's light or
-dark setting, with a three-way switch that needs no script. `@handle` alone is 404 until the writer
-turns their index on. Handles, pages, their images, old addresses and old @names are deleted with the account; each @name it had is kept in
-`reserved_handles`, the name alone, so that no one can claim it again (ADR 0088). Tests named `security: ...` in
-`test/page-html.test.js` and `test/pages-routes.test.js` hold the allowlist, the policy and that no
-one publishes, lists or unpublishes as another.
-
-## Writers' subdomains
-
-With `WRITE_ON_PAGES_DOMAIN` set (issue #175; [ADR 0029](../docs/adr/0029-writers-subdomains.md)),
-`jane.<domain>` is @jane's site: `/` her index (404 while off), `/feed.xml`, `/sitemap.xml`, `/<slug>` a
-page, and `/@/images/…` and `/@/fonts/…` (only her own images), each under the same headers as on
-the main host. Nothing else answers there: no app, API or sign-in (404, whatever the method). An old
-@name's host answers 301 to the current one's, same path; an unknown, reserved or unused name 404s.
-On the main host, `/@name/…` answers 301 (`no-cache`) to the writer's subdomain, in one step from an
-old name or address; images and faces stay there too. A writer has a subdomain while they have any
-page (published or gone) or the index on, and their @name can be one (a host name label, not
-reserved: an older @name that isn't keeps its `/@name/…` addresses). `GET /api/pages` adds `site`
-and each page's `address`, and `PUT /api/pages/handle` adds `site`; before an @name is claimed `site`
-is `null` and `siteFor` (`{ before, after }`) says how one is written around a name. Redirects and routers are made
-from the stored @name and the configured domain, never from a request's `Host`.
-
-Traefik reads which hosts to route from `GET /traefik` on `WRITE_ON_PROVIDER_PORT` (its HTTP
-provider), a port no public router reaches: per-host, a router for each name in use, old names
-included, each with its own certificate; wildcard, one `HostRegexp` router with `*.<domain>`.
-Both at priority 1, so any other router of Traefik's for a host wins. Deploying it, and turning it on on the KVM4:
-[`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md), step 14.
+The server published writers' drafts as public pages until they were cut ([docs/CUT.md](../docs/CUT.md)).
+It serves none now: every old address is the ordinary 404. The rows stay in `handles`, `pages`,
+`page_images`, `slug_redirects`, `handle_redirects` and `reserved_handles`, and no migration was
+removed. `lib/kept-pages.js` reads them for "Export everything"; deleting an account deletes its
+rows (`ON DELETE CASCADE`) and keeps its @names in `reserved_handles`
+([ADR 0088](../docs/adr/0088-names-kept-containers-measured-and-a-compile-in-its-folder.md)).
+Backups carry all of it.
 
 ## Encryption at rest
 
@@ -632,7 +582,7 @@ id it needs (never a key).
 |---|---|
 | `main.js` | Starts the server from the environment; stops cleanly on SIGTERM and SIGINT: requests under way get five seconds to finish, then every connection is closed |
 | `lib/config.js` | The settings, checked |
-| `lib/app.js` | The request handler: the routes and prefix routes, the error responses, the request log |
+| `lib/app.js` | The request handler: the routes, the error responses, the request log |
 | `lib/headers.js` | The security headers on every response |
 | `lib/log.js` | JSON logging with secrets redacted |
 | `lib/http.js` | Errors with an HTTP status, the JSON body reader (64 KiB), the client's address |
@@ -654,7 +604,7 @@ id it needs (never a key).
 | `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
 | `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
 | `lib/latex-run.js`, `lib/latex.js`, `lib/latex-walls.pl` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
-| `lib/pages.js`, `lib/pages-routes.js`, `lib/page-html.js`, `lib/page-shell.js`, `lib/page-images.js`, `lib/page-drawings.js`, `lib/page-index.js`, `lib/page-fonts.js` | Published pages: @names, pages, their images and old addresses; their API and the public `/@name/slug`, `/@name`, `/@/images/` and `/@/fonts/`; the allowlist and the page around it (`page-shell.js`: the page's shell, stylesheet and typefaces' rules, which stands alone because the app's build copies it into `write_on.html` for the preview before publishing, ADR 0054: change how a page looks there, then run `npm run build:html` at the repository's root); images checked by their bytes; the index, its feed and sitemap; the typefaces and their files |
+| `lib/kept-pages.js` | Reads the pages published before the cut, for the account export |
 | `lib/zip.js` | Reads a zip in memory, refusing zip-slip, links, bombs and the rest before anything is written |
 | `invite.js` | Makes an invitation from the command line |
 | `rekey.js` | Reseals every version and picture, and every stored AI key, under the current key, after a rotation |

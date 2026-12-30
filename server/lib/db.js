@@ -65,6 +65,9 @@ var V7_WRITING_LOGS = [
   'CREATE INDEX writing_logs_key ON writing_logs (key_id)'
 ];
 
+// Published pages were cut (docs/CUT.md): pages.js and page-fonts.js, named below, are gone. The tables stay, read only
+// for the account export (kept-pages.js).
+//
 // Published pages (pages.js, ADR 0023): each person's @name, and their pages, public by their own
 // act so kept unsealed and ready to serve; a gone page keeps its address and no HTML. Deleted with the person.
 var V8_PAGES = [

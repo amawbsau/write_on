@@ -1,7 +1,7 @@
 'use strict';
 
 // Account settings and admin (docs/adr/0006, slice W8): a person's passkeys and recovery codes,
-// signing out everywhere, exporting every draft (and, from PP4, their published pages), and deleting the account with all its data; for
+// signing out everywhere, exporting every draft (and any pages they published before pages were cut), and deleting the account with all its data; for
 // admins, the invitations, listed without their tokens (only hashes are stored) and revoked.
 // Every query that reaches a person's data is by their own user id; another person's passkey or
 // an unknown invitation is simply not found.
@@ -154,7 +154,7 @@ function createAccount(options) {
       log.info('account deleted', { userId: user.id });
       return { deleted: true };
     },
-    /** The export's text, a piece at a time: every draft with every version, newest first, then the shelves, the AI choice and the goals (each null when none), every device's writing log, and the published pages. */
+    /** The export's text, a piece at a time: every draft with every version, newest first, then the shelves, the AI choice and the goals (each null when none), every device's writing log, and any pages once published (kept-pages.js). */
     exportChunks: function* (user) {
       var list = drafts.list(user.id);
       yield '{"format":"write_on-export","version":1,"exportedAt":' + JSON.stringify(iso(clock())) + ',"user":' + JSON.stringify({ name: user.name }) + ',"drafts":[';

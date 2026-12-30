@@ -2,7 +2,7 @@
 
 **Status: accepted, 24 December 2026.** The owner's decisions "FW-13: A", "FW-14: A" and "FW-15: A" on the decisions page of the focused writing review of 24 December 2026 (`docs/reviews/2026-12-24-focused-writing.md`) are recorded in stream #259. Slice F1 brings them. What is stored, under which names, and the order of the rules for the tab were left to the slice; they are decided here.
 
-**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. A publish no longer offers the end of a piece; a draft that was published still says so. The server still serves what was published, until removal 6 takes its routes; tables and migrations stay.
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. A publish no longer offers the end of a piece; a draft that was published still says so. The server's page routes are cut too (removal 6): nothing published is served. Tables and migrations stay.
 
 **The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer posts to Ghost or LinkedIn. Publish's file, blog and LinkedIn tabs and the choice of the tab it opens on are gone; the end of a piece stands, and "Save a file…" opens File.
 
