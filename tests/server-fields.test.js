@@ -17,7 +17,6 @@ var LogSync = require('../src/log-sync.js');
 var AiChoice = require('../src/ai-choice.js');
 var AiKeys = require('../src/ai-keys.js');
 var Readwise = require('../src/readwise.js');
-var Pages = require('../src/pages.js');
 var Azure = require('../src/azure-openai.js');
 var LatexBundle = require('../src/latex-bundle.js');
 var http = require('../server/lib/http.js');
@@ -29,8 +28,6 @@ var logsRoutes = require('../server/lib/writing-logs-routes.js');
 var serverChoice = require('../server/lib/ai-choice.js');
 var serverKeys = require('../server/lib/ai-keys.js');
 var authRoutes = require('../server/lib/auth-routes.js');
-var serverPages = require('../server/lib/pages.js');
-var pagesRoutes = require('../server/lib/pages-routes.js');
 var accountRoutes = require('../server/lib/account-routes.js');
 var serverRelay = require('../server/lib/ai-relay.js');
 var latex = require('../server/lib/latex.js');
@@ -46,12 +43,6 @@ var ROUTES = {
   'PUT /api/ai-keys': serverKeys.BODIES.key,
   'PUT /api/readwise': require('../server/lib/readwise.js').BODIES.connect,
   'POST /api/invitations': authRoutes.BODIES.invitation,
-  'POST /api/pages': serverPages.BODIES.publish,
-  'PUT /api/pages/page': serverPages.BODIES.change,
-  'PUT /api/pages/handle': pagesRoutes.BODIES.handle,
-  'PUT /api/pages/index': pagesRoutes.BODIES.index,
-  'PUT /api/pages/typeface': pagesRoutes.BODIES.typeface,
-  'PUT /api/pages/name': pagesRoutes.BODIES.name,
   'POST /api/auth/register/begin': authRoutes.BODIES.registration,
   'POST /api/auth/register/finish': authRoutes.BODIES.ceremony,
   'POST /api/auth/signin/finish': authRoutes.BODIES.ceremony,
@@ -107,12 +98,6 @@ async function everySender(api, fetchImpl) {
   await Readwise.connect(api, 'DUMMY-NOT-A-TOKEN-0123456789');
   await Account.invite(api, false);
   await Account.invite(api, true);
-  await Pages.claim(api, 'ada');
-  await Pages.setIndex(api, true);
-  await Pages.setTypeface(api, Pages.TYPEFACES[0].id);
-  await Pages.setName(api, 'Ada Lovelace');
-  await Pages.publish(api, Pages.body(doc, { html: '<p>One.</p>' }, 'S1', { hideFromSearch: true }));
-  await Pages.change(api, 'S1', { slug: 'essay-two', hideFromSearch: false });
   await Account.register(api, KEYS, 'invitation-token-0001', 'Ada');
   await Account.signIn(api, KEYS);
   await Account.recover(api, 'AAAA-BBBB-CCCC-DDDD');

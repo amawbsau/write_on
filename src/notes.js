@@ -381,13 +381,12 @@
 
   /**
    * The draft's article with its notes in the margin: { title, html }, the title '' when it has none.
-   * The HTML export wraps it in a page, its images embedded; a published page (src/pages.js) sends it
-   * to the server with `{ keepImageRefs: true }`, its images as the draft's wo-img://id, sent beside it.
+   * The HTML export wraps it in a page, its images embedded.
    */
-  function article(doc, Core, renderRuns, options) {
+  function article(doc, Core, renderRuns) {
     var parts = htmlParts(doc, Core);
     var blocks = parts.blocks;
-    var render = runsWith(Core, renderRuns, options && options.keepImageRefs ? {} : imageMap(doc));
+    var render = runsWith(Core, renderRuns, imageMap(doc));
     var runs = function (t) { return render(t).html; };
     var counter = { n: 0 };
     var inline = function (t, wide) { return htmlInline(t, runs, counter, wide); };

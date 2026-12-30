@@ -125,7 +125,7 @@
       var list = el('shortcutsList');
       if (!list) return;
       list.textContent = '';
-      Commands.shortcuts(Commands.offered(Commands.COMMANDS, { publishable: app.canPublish() })).forEach(function (item) {
+      Commands.shortcuts(Commands.offered(Commands.COMMANDS, {})).forEach(function (item) {
         var row = document.createElement('li');
         row.className = 'wo-shortcut-row';
         var label = document.createElement('span');

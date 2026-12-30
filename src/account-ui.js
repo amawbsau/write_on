@@ -12,7 +12,6 @@
   var Welcome = root.WriteOnWelcome;
   var Starting = root.WriteOnStarting;
   var Account = root.WriteOnAccount;
-  var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var SourceText = root.WriteOnSourceText;
   var ShelfSync = root.WriteOnShelfSync;
@@ -77,7 +76,7 @@
      * typeface, Sign out everywhere and the invitations, and one inside the confirmation, which stays open on a
      * refusal. The line at the top of the tab keeps signing in and out. One result shows at a time.
      */
-    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountPagesStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus',
+    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus',
       'accountSignInError', 'accountRecoveryCodeError', 'accountNameError', 'accountRegisterError'];
     // The fields a sign-in or join failure can be about (HO-07; Account's `field`): each with the line under it.
     var ACCOUNT_FIELDS = { name: { input: 'accountName', line: 'accountNameError' }, code: { input: 'accountRecoveryCode', line: 'accountRecoveryCodeError' } };
@@ -655,7 +654,6 @@
       account.renaming = null;
       renderPasskeys([]);
       el('accountCodesLeft').textContent = '';
-      hosted.loadPages();
       hosted.renderHolds();
       return loadAccountSettings();
     }
@@ -724,16 +722,8 @@
     var ACCOUNT_CONFIRMS = {
       passkey: { text: function (id) { return Account.removePasskeyQuestion(passkeyRowOf(id)); }, action: 'Remove it', run: removeAccountPasskey },
       codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
-      // Deleting says all that goes, the published pages among it (HO-11): without a count until sayPagesGoing has read them.
-      remove: { text: function () { return Account.deleteQuestion(null); }, action: 'Delete the account', run: deleteTheAccount, name: true }
+      remove: { text: Account.DELETE_QUESTION, action: 'Delete the account', run: deleteTheAccount, name: true }
     };
-
-    /** The deletion's question counts the pages and names the @name (HO-11): read as it is asked, and said if the question is still the one open. */
-    function sayPagesGoing(asked) {
-      return Pages.load(account.api).then(function (res) {
-        if (res.ok && account.confirm === asked) el('accountConfirmText').textContent = Account.deleteQuestion(res);
-      });
-    }
 
     function askAccountConfirm(kind, id) {
       var ask = ACCOUNT_CONFIRMS[kind];
@@ -750,7 +740,6 @@
       el('accountConfirmBtn').disabled = Boolean(ask.name);
       el('accountConfirm').classList.remove('wo-hidden');
       el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
-      if (ask.name) sayPagesGoing(account.confirm);
     }
 
     function hideAccountConfirm() {
@@ -1166,7 +1155,6 @@
       renderAccountButton: renderAccountButton,
       renderSaveTip: renderSaveTip,
       setAccountStatus: setAccountStatus,
-      sayPagesTypeface: function (message) { sayBeside('accountPagesStatus', message); },
       serverFailed: serverFailed,
       serverSignedOut: serverSignedOut,
       openWhatSyncNeeds: openWhatSyncNeeds,

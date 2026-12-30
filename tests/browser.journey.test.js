@@ -1455,9 +1455,9 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
   }
 });
 
-// Writing help, item 9 (issue #22): on a phone, the check before export and the list in Publish
+// Writing help, item 9 (issue #22): on a phone, the check before export
 // Studio fit the screen and read well in every theme, and the author can always go on.
-test('on a phone, the check before export and publish fits and reads well in all five themes', async function () {
+test('on a phone, the check before an export fits and reads well in all five themes', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   function look(page, rootId) {
     return page.evaluate(function (id) {
@@ -1479,7 +1479,7 @@ test('on a phone, the check before export and publish fits and reads well in all
         return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
       }
       var root = document.getElementById(id);
-      var nodes = Array.prototype.slice.call(root.querySelectorAll('h2, h3, .wo-setting-status, .wo-preflight-text, .wo-preflight-list button, #preflightGoBtn, #publishPreflightGoBtn'));
+      var nodes = Array.prototype.slice.call(root.querySelectorAll('h2, h3, .wo-setting-status, .wo-preflight-text, .wo-preflight-list button, #preflightGoBtn'));
       return {
         outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.textContent; }),
         contrasts: nodes.map(function (n) { return { id: n.textContent, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
@@ -1517,13 +1517,6 @@ test('on a phone, the check before export and publish fits and reads well in all
       assert.equal(await visible(page, 'preflightModal'), false);
       assert.equal(await page.evaluate(function () { return window.WriteOnApp.getLastExport().kind; }), 'clean-md', themes[t] + ': Export anyway exports');
 
-      await clickById(page, 'publishModalBtn');
-      assert.equal(await visible(page, 'publishPreflight'), true, themes[t] + ': Publish lists what is open');
-      await page.click('#publishPreflightReviewBtn');
-      check(themes[t], await look(page, 'publishPreflight'), 'Publish’s list');
-      await page.click('#publishPreflightGoBtn');
-      assert.equal(await visible(page, 'publishPreflight'), false);
-      assert.equal(await visible(page, 'publishModal'), true, themes[t] + ': Publish anyway leaves it open');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -1679,74 +1672,6 @@ test('on a phone, the jargon and comparison cards and the glossary fit and read 
   }
 });
 
-// Clear writing and marketing, CM8 (issue #42): with the checks on, Publish's channel
-// previews fit a phone and read well in every theme, and a long title is cut with its count.
-test('on a phone, the channel previews in Publish fit and read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await signedIn(page);
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await accountReady(page);
-      await page.fill('#docTitleInput', 'How we kept a Victorian terrace warm all winter on a fraction of the old heating bills');
-      await addParagraph(page, 'The terrace was cold, damp and expensive to heat until a Passivhaus retrofit kept it at 20 degrees all winter for a fraction of the old bills.');
-      await clickById(page, 'labToggleBtn');
-      await page.check('#labClearWritingToggle');
-      await clickById(page, 'labToggleBtn');
-      await page.evaluate(function () { window.WriteOnApp.openPublishModal(); });
-      await page.waitForSelector('#publishPreviews:not(.wo-hidden)');
-      await page.click('#publishPreviewsHeading');
-      await page.waitForSelector('#publishPreviewsList [data-channel="email"] [data-part="subject"] .wo-preview-text');
-      var look = await page.evaluate(function () {
-        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-        function lum(c) {
-          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-        }
-        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        function background(node) {
-          for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-          }
-          return 'rgb(255, 255, 255)';
-        }
-        function fits(node) {
-          var r = node.getBoundingClientRect();
-          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
-        }
-        var nodes = [document.getElementById('publishPreviewsHeading')].concat(Array.prototype.slice.call(
-          document.querySelectorAll('#publishPreviewsList h4, #publishPreviewsList .wo-preview-part > span, #publishPreviews .wo-preview-note')));
-        var subject = document.querySelector('#publishPreviewsList [data-channel="email"] [data-part="subject"]');
-        return {
-          outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.className || n.id; }),
-          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          contrasts: nodes.map(function (n) { return { id: n.className || n.id, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
-          subject: subject.querySelector('.wo-preview-count').textContent
-        };
-      });
-      assert.deepEqual(look.outside, [], themes[t] + ': inside the screen');
-      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-      look.contrasts.forEach(function (c) {
-        assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
-      });
-      assert.equal(look.subject, '86 characters: cut after about 60');
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
 /** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
 function appearanceLooks(page) {
   return page.evaluate(function () {
@@ -1823,57 +1748,6 @@ test('the text size sample follows the slider', async function () {
     }
   });
 });
-
-// DR5: on a phone and an iPad upright, by touch, its button is on the first screen when Publish
-// opens, with what is still open one line above it; Review unfolds the list and Show me still works.
-[{ name: 'a phone', viewport: PHONE, isMobile: true }, { name: 'an iPad upright', viewport: { width: 820, height: 1180 }, isMobile: false }]
-  .forEach(function (device) {
-    ['light', 'jason-midnight'].forEach(function (theme) {
-      test('on ' + device.name + ' in ' + theme + ', Publish opens with its button in view and the open items one line above it', async function () {
-        var context = await app.browser.newContext({ viewport: device.viewport, hasTouch: true, isMobile: device.isMobile });
-        var page = await context.newPage();
-        var errors = [];
-        page.on('pageerror', function (err) { errors.push(err.message); });
-        await page.addInitScript(function (t) {
-          if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
-        }, theme);
-        try {
-          await signedIn(page);
-          await page.goto(app.baseUrl);
-          await page.waitForSelector('.wo-editable');
-          await waitForBoot(page);
-          await accountReady(page);
-          await addParagraph(page, 'We could of gone on the day. The date is TK.');
-          await page.evaluate(function () { window.WriteOnApp.openPublishModal(); });
-          var g = await page.evaluate(function () {
-            function box(id) { var r = document.getElementById(id).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }
-            var send = box('pagePublishBtn');
-            var hit = document.elementFromPoint((send.left + send.right) / 2, (send.top + send.bottom) / 2);
-            return { send: send, line: box('publishPreflightSummary'), review: box('publishPreflightReviewBtn'), sendOnTop: hit && hit.id === 'pagePublishBtn', h: innerHeight, w: innerWidth };
-          });
-          assert.ok(g.send.top >= 0 && g.send.bottom <= g.h && g.send.left >= 0 && g.send.right <= g.w, 'Publish is in view: ' + JSON.stringify(g.send));
-          assert.ok(g.sendOnTop, 'nothing covers Publish');
-          assert.ok(g.line.bottom <= g.send.top && g.line.top >= 0, 'the line is above Publish, in view');
-          assert.ok(g.review.bottom <= g.send.top, 'Review is above Publish');
-          assert.equal(await visible(page, 'publishPreflightMore'), false);
-
-          await page.tap('#publishPreflightReviewBtn');
-          assert.equal(await visible(page, 'publishPreflightMore'), true, 'Review unfolds the list');
-          var after = await page.evaluate(function () {
-            var r = document.getElementById('pagePublishBtn').getBoundingClientRect();
-            return { top: r.top, bottom: r.bottom, h: innerHeight };
-          });
-          assert.ok(after.top >= 0 && after.bottom <= after.h, 'Publish stays in view with the list open');
-          await page.locator('#publishPreflightList button', { hasText: 'Show me' }).first().tap();
-          assert.equal(await visible(page, 'publishModal'), false, 'Show me closes Publish and goes to the paragraph');
-
-          assert.deepEqual(errors, []);
-        } finally {
-          await context.close();
-        }
-      });
-    });
-  });
 
 // Slice 9: the Lab opens on its scores and the findings worth a look; the rest is folded below.
 [DESKTOP, PHONE].forEach(function (viewport) {
@@ -2028,8 +1902,8 @@ function onScreen(b) {
   return b.shown && b.left >= 0 && b.right <= b.vw && b.top >= 0 && b.bottom <= b.vh;
 }
 
-test('on a phone, the top bar shows the whole title of a short draft and the save status\'s nib, and Publish is in More', async function () {
-  var s = await openApp(PHONE, { signedIn: true }); // Publish is only there for a signed-in writer
+test('on a phone, the top bar shows the whole title of a short draft and the save status\'s nib', async function () {
+  var s = await openApp(PHONE, { signedIn: true });
   try {
     await s.page.fill('#docTitleInput', 'A short essay on walking');
     await s.page.keyboard.press('Enter');
@@ -2042,13 +1916,6 @@ test('on a phone, the top bar shows the whole title of a short draft and the sav
     assert.ok(b[1].width >= 44 && b[1].height >= 44, 'the nib is a 44 px target (U12): ' + JSON.stringify(b[1]));
     assert.equal(await s.page.getAttribute('#saveStatus', 'aria-live'), 'polite', 'the status still says what it means');
     assert.equal(await s.page.getAttribute('#saveNib', 'aria-labelledby'), 'saveStatus', 'and names the nib');
-    assert.equal(await s.page.isVisible('#publishModalBtn'), false, 'Publish has left the top bar for More (slice phone-bar)');
-    await s.page.click('#mobileMoreBtn');
-    var publish = (await boxesOf(s.page, ['mobilePublishBtn']))[0];
-    assert.ok(onScreen(publish) && publish.hit, 'in view in the sheet: ' + JSON.stringify(publish));
-    assert.ok(publish.width >= 44 && publish.height >= 44, 'Publish is a 44 px target');
-    await s.page.click('#mobilePublishBtn');
-    assert.equal(await visible(s.page, 'publishModal'), true, 'Publish opens');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -3844,7 +3711,7 @@ test('every button takes its text colour from the theme, in every theme, keeping
           inPopover: plainButtonIn(document.getElementById('altPopover')),
           accent: accent.map(function (b) { return getComputedStyle(b).color; }),
           onAccent: ink('--wo-on-accent'),
-          topbar: Array.prototype.map.call(document.querySelectorAll('.wo-topbar .wo-btn:not(.wo-btn-accent):not(.wo-btn-publish):not(.is-active)'), function (b) { return getComputedStyle(b).color; })
+          topbar: Array.prototype.map.call(document.querySelectorAll('.wo-topbar .wo-btn:not(.wo-btn-accent):not(.is-active)'), function (b) { return getComputedStyle(b).color; })
         };
       });
       var theme = themes[t];

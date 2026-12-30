@@ -1,18 +1,4 @@
-/* The takes popover's held word, the publish button, the skip link and the screen-reader-only class. */
-
-/* File and Publish… are quiet like Tools; Publish… in the accent's ink, with no fill (2A). */
-.wo-topbar .wo-btn-publish {
-  color: var(--wo-accent-ink, var(--wo-accent));
-  border-color: transparent;
-  background: transparent;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-topbar .wo-btn-publish:hover {
-    background: var(--wo-chrome-hover);
-    color: var(--wo-accent-ink, var(--wo-accent));
-  }
-}
+/* The takes popover's held word, the skip link and the screen-reader-only class. */
 
 /* The word on the page keeps its longest take's width while the popover is open (5C1). */
 .wo-alt.is-held {

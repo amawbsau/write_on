@@ -1,11 +1,10 @@
 'use strict';
 
-// The check before export or publish (writing help, item 9, issue #22), in jsdom. Before an export
+// The check before an export (writing help, item 9, issue #22), in jsdom. Before an export
 // (File's Markdown, copy, Word, LaTeX and share items) the draft's open items are listed: a paragraph's or
 // a word's takes still open, ghosted words, TK/TODO/XXX, empty headings and likely slips, each with
 // Show me. It never blocks (the owner's decision of 13 December 2026): "Export anyway" exports, and
-// a settled draft exports at once. Publish lists the same items above Send (DR5), with "Publish
-// anyway"; its buttons work either way. The check never changes the draft.
+// a settled draft exports at once. The check never changes the draft.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -33,14 +32,6 @@ function draft(texts) {
 
 function open(texts) {
   return appDom.open({ drafts: { activeDocId: 'doc-a', docs: [draft(texts)] } });
-}
-
-/** Signed in on the hosted app, the one place Publish opens. */
-async function openSignedIn(texts) {
-  var server = require('./helpers/fake-drafts-server.js').fakeServer({ id: 'u1', name: 'Writer', admin: false });
-  var ctx = appDom.open({ drafts: { activeDocId: 'doc-a', docs: [draft(texts)] }, beforeParse: function (win) { win.fetch = server.fetch; } });
-  await ctx.App.getState().accountReady;
-  return ctx;
 }
 
 function lines(ctx, listId) {
@@ -144,43 +135,6 @@ test('the export command from the palette lists first too', async function () {
     byId(ctx, 'preflightGoBtn').click();
     await settle();
     assert.equal(ctx.App.getLastExport().kind, 'clean-md');
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('Publish lists the open items above its button; Publish anyway puts the list away', async function () {
-  var ctx = await openSignedIn(OPEN);
-  try {
-    byId(ctx, 'publishModalBtn').click();
-    assert.equal(shown(ctx, 'publishModal'), true, 'Publish opens: the check never blocks');
-    assert.equal(shown(ctx, 'publishPreflight'), true);
-    assert.equal(byId(ctx, 'publishPreflightHeading').textContent, 'Before you publish');
-    assert.equal(byId(ctx, 'publishPreflightSummary').textContent, '4 things still open');
-    assert.deepEqual(lines(ctx, 'publishPreflightList'), LISTED);
-    assert.equal(byId(ctx, 'pagePublishBtn').disabled, false, 'publishing is still there');
-
-    byId(ctx, 'publishPreflightGoBtn').click();
-    assert.equal(shown(ctx, 'publishPreflight'), false);
-    assert.equal(shown(ctx, 'publishModal'), true);
-
-    byId(ctx, 'closePublishModalBtn').click();
-    byId(ctx, 'publishModalBtn').click();
-    assert.equal(shown(ctx, 'publishPreflight'), true, 'listed again on the next publish');
-    showMe(ctx, 'publishPreflightList', 0);
-    assert.equal(shown(ctx, 'publishModal'), false, 'Show me closes Publish');
-    assert.ok(ctx.doc.querySelector('.wo-block[data-block-id="b1"]').classList.contains('is-pulse'), 'goes to ¶ 2');
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('a settled draft opens Publish with no list', async function () {
-  var ctx = await openSignedIn(SETTLED);
-  try {
-    byId(ctx, 'publishModalBtn').click();
-    assert.equal(shown(ctx, 'publishModal'), true);
-    assert.equal(shown(ctx, 'publishPreflight'), false);
   } finally {
     await appDom.closeApp(ctx.dom);
   }

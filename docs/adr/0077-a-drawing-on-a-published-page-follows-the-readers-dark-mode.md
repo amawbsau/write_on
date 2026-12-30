@@ -2,6 +2,8 @@
 
 **Status: decided by the owner, 25 December 2026 (OQ-15 B on the decisions page "Write_On open questions, 25 December": "follow the reader's dark mode (the SVG is sent: a change to what is sent, agreed)"; OQ-16 A: a chosen canvas colour is kept and, on dark, inverted with the ink; stream #259, slice Q6). What the owner's answer left open was decided by Claude in that slice, each marked "(Q6)". Amends [ADR 0024](0024-published-pages-images-addresses-and-search.md) (what a page's images may be), [ADR 0054](0054-pages-for-readers-and-writers.md) (the preview, the link preview's image), [ADR 0071](0071-a-drawing-on-the-themes-paper.md) (decision 5: "a published page keeps its PNG on white") and [ADR 0048](0048-figures-drawn-in-a-piece-in-a-place-of-their-own.md) (decision 4's table).**
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. The app sends no drawing to a page (`Drawings.forPage` is gone). The server still serves what was published, until removal 6 takes its routes; tables and migrations stay.
+
 A drawing reached a published page as a PNG on white (ADR 0048), so a reader whose page was dark saw a white block with dark ink in it. In the app a drawing sits on the theme's paper and, on a dark theme, is turned as Excalidraw's dark canvas turns it (ADR 0071). The owner asked for the same on the page.
 
 ![A reader on dark](0077-a-reader-on-dark.png)

@@ -8,7 +8,7 @@
  *
  * Built from the draft (its title, the Ghost excerpt, the LinkedIn post text and the opening
  * paragraphs) and the brief (its one thing, shown beside them to set them against). Pure:
- * src/app.js reads the fields and draws the previews in Publish Studio.
+ * src/channels-ui.js reads the fields and draws the previews on a linked copy's card.
  */
 (function (root) {
   'use strict';

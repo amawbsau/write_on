@@ -48,7 +48,7 @@
       proxyUrl: ''
     },
     linkedinContacts: [],
-    // The tab Publish… was last used on, '' until one is chosen (FW-13, ADR 0065): this device's.
+    // The tab the Publish dialog was last used on, before both were cut (docs/CUT.md): kept, read by nothing.
     publishTab: '',
     // Keep writing (issue #26): all off until the author turns them on.
     dailyGoal: 0,

@@ -637,8 +637,7 @@
       closePageTagsOutside: closePageTagsOutside,
       showNewFolderForm: showNewFolderForm,
       addFolder: addFolder,
-      showList: showList,
-      draftSpan: draftSpan
+      showList: showList
     };
   }
 

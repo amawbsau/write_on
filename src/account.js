@@ -505,22 +505,8 @@
     return String(typed || '').trim() && !namesAccount(typed, user) ? 'Doesn’t match yet' : '';
   }
 
-  // What deleting does to their addresses, and to the @name (docs/adr/0088).
-  var NAMES_GO = ': their addresses stop working at once, and no one, you included, can claim the @name again';
-
-  /** The writer's published pages as deleting the account takes them (HO-11); `kept` is { handle, pages } as the page last read them, null when it hasn't. */
-  function pagesGoing(kept) {
-    if (!kept) return ', and any published pages with their index, feed and @name' + NAMES_GO;
-    if (!kept.handle) return '';
-    var n = kept.pages.length;
-    var pages = n > 1 ? 'your ' + n + ' published pages, ' : 'your published page, ';
-    return ', and ' + (n ? pages : '') + 'your index, its feed and your @name, @' + kept.handle + NAMES_GO;
-  }
-
-  /** What deleting the account asks, saying all that goes (HO-11). */
-  function deleteQuestion(kept) {
-    return 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version' + pagesGoing(kept) + '. This can’t be undone.';
-  }
+  // What deleting asks, saying all that goes (HO-11): pages published before the cut are still up (docs/CUT.md).
+  var DELETE_QUESTION = 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and any published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again. This can’t be undone.';
 
   function passkeyDetail(item) {
     return 'made ' + day(item.createdAt) + '; ' + (item.usedAt ? 'last used ' + day(item.usedAt) : 'not used yet');
@@ -659,7 +645,7 @@
     namesAccount: namesAccount,
     confirmLabel: confirmLabel,
     confirmHint: confirmHint,
-    deleteQuestion: deleteQuestion,
+    DELETE_QUESTION: DELETE_QUESTION,
     DELETED: DELETED,
     passkeyRows: passkeyRows,
     codesLeftText: codesLeftText,

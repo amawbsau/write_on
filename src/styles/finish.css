@@ -1,4 +1,4 @@
-/* The end of a piece (FW-13 and FW-15, docs/adr/0065; src/finish-ui.js, src/publish-ui.js). */
+/* The end of a piece (FW-13 and FW-15, docs/adr/0065; src/finish-ui.js). */
 
 /* A finished draft's line: when, how long and where it went, then what can be done from here. */
 .wo-finished-note {
@@ -47,7 +47,7 @@
   display: none;
 }
 
-/* The message after a save, a copy or a publish: it stays until it is answered. */
+/* The message after a save or a copy: it stays until it is answered. */
 .wo-toast-stay {
   display: flex;
   flex-wrap: wrap;

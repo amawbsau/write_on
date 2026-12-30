@@ -49,15 +49,6 @@
     return (d.read ? draftsKept(d) : UNREAD) + waiting;
   }
 
-  /** `kept` as the server last said it: { handle, index, pages }; null until it has. A page taken down is not there. */
-  function pagesLine(kept) {
-    if (!kept) return UNREAD;
-    var live = kept.pages.filter(function (p) { return p.state === 'published'; }).length;
-    var name = kept.handle ? '@' + kept.handle : '';
-    if (!live) return 'None' + (name ? '; your @name is ' + name : '') + '.';
-    return counted(live, 'page', 'pages') + ' at ' + name + (kept.index ? ', listed on your index' : '') + '.';
-  }
-
   /** The names of what is kept, never more of it: the AI providers' and Readwise's. Null in either is not read yet. */
   function keysLine(keys, readwise) {
     if (!keys || !readwise) return UNREAD;
@@ -69,7 +60,6 @@
   function rows(held) {
     return [
       { label: 'Drafts', text: draftsLine(held.drafts) },
-      { label: 'Published pages', text: pagesLine(held.pages) },
       { label: 'Keys', text: keysLine(held.keys, held.readwise) }
     ];
   }

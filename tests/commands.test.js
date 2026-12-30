@@ -23,7 +23,7 @@ test('every command is registered once, in a known group, with a control to clic
   });
   var keys = Commands.COMMANDS.reduce(function (all, c) { return all.concat(Commands.allKeys(c)); }, []);
   assert.equal(new Set(keys).size, keys.length, 'no two commands share a shortcut');
-  assert.deepEqual(Commands.GROUPS, ['Actions', 'Library', 'Settings', 'Publish']);
+  assert.deepEqual(Commands.GROUPS, ['Actions', 'Library', 'Settings']);
 });
 
 test('a shortcut reads Ctrl+… on Windows and Linux, and as macOS symbols on a Mac', function () {
@@ -158,13 +158,13 @@ test('fuzzy matching takes letters in order, and ranks word starts and runs high
 
 test('search groups the matches in a fixed order, best first, with each command\'s words', function () {
   var list = [
-    { id: 'a', group: 'Publish', label: 'Post to LinkedIn', controls: ['x'] },
+    { id: 'a', group: 'Library', label: 'Post to LinkedIn', controls: ['x'] },
     { id: 'b', group: 'Actions', label: 'Save as…', keys: 'Mod+Shift+S', controls: ['x'] },
     { id: 'c', group: 'Actions', label: 'Save', keys: 'Mod+S', controls: ['x'] },
     { id: 'd', group: 'Settings', label: 'Spellcheck', words: 'spelling dictionary', controls: ['x'] }
   ];
   var all = Commands.search(list, '');
-  assert.deepEqual(all.map(function (g) { return g.group; }), ['Actions', 'Settings', 'Publish'], 'empty groups are left out');
+  assert.deepEqual(all.map(function (g) { return g.group; }), ['Actions', 'Library', 'Settings'], 'empty groups are left out');
   assert.deepEqual(all[0].items.map(function (c) { return c.id; }), ['b', 'c'], 'no query keeps the registry order');
 
   var saves = Commands.search(list, 'save');
@@ -252,18 +252,6 @@ test('"copy link" still finds the draft\'s link ahead of Copy for LinkedIn', fun
   assert.ok(found.indexOf('draft.copyLink') < found.indexOf('export.linkedin'), found.join());
 });
 
-test('"Publish…" keeps its shortcut and is listed only where a draft can be published', function () {
-  var publish = Commands.COMMANDS.filter(function (c) { return c.id === 'publish.page'; })[0];
-  assert.equal(publish.label, 'Publish…');
-  assert.equal(publish.keys, 'Mod+Shift+B');
-  assert.equal(publish.when, 'canPublish');
-  assert.deepEqual(publish.controls, ['publishModalBtn']);
-  assert.ok(Commands.paletteCommands(Commands.COMMANDS, { publishable: true }).indexOf(publish) !== -1);
-  assert.equal(Commands.paletteCommands(Commands.COMMANDS, { publishable: false }).indexOf(publish), -1);
-  assert.equal(Commands.offered(Commands.COMMANDS, { publishable: false }).indexOf(publish), -1);
-  assert.ok(Commands.offered(Commands.COMMANDS, {}).indexOf(publish) !== -1, 'a setting nobody named takes nothing away');
-});
-
 test('the commands that change the text are known, with their controls: a finished draft refuses them (OQ-09 B)', function () {
   var changing = Commands.COMMANDS.filter(Commands.changesText).map(function (c) { return c.id; });
   ['insert.image', 'insert.drawing', 'insert.table', 'insert.citation', 'insert.equation', 'notes.side', 'notes.margin', 'notes.fullwidth',
@@ -271,7 +259,7 @@ test('the commands that change the text are known, with their controls: a finish
     'block.menu', 'edit.replace', 'edit.undo', 'edit.redo', 'edit.ghost', 'edit.sweep', 'tools.typography'].forEach(function (id) {
     assert.ok(changing.indexOf(id) !== -1, id);
   });
-  ['edit.find', 'file.print', 'file.save', 'export.md', 'export.copy', 'tools.readAloud', 'view.source', 'publish.page', 'drafts.new', 'tools.timelapse'].forEach(function (id) {
+  ['edit.find', 'file.print', 'file.save', 'export.md', 'export.copy', 'tools.readAloud', 'view.source', 'drafts.new', 'tools.timelapse'].forEach(function (id) {
     assert.equal(changing.indexOf(id), -1, id + ' reads, or leaves the text as it is');
   });
   var controls = Commands.changingControls();

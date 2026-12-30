@@ -178,7 +178,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-draft-row.is-cu
 /* The highlighter mark on a place's name, as every screen title in Tock and the check-in has it:
  * heavy, on the highlighter, turned one degree. On drawers' and dialogs' titles and on the open
  * tab of Overflow and Sources; never on the draft's own title, which is the writer's. A block as
- * wide as its words, so what follows it (Publish's line of help) starts on a line of its own. */
+ * wide as its words, so what follows it (a dialog's line of help) starts on a line of its own. */
 html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-drawer-header h2:not(.wo-panel-tabs), .wo-modal-head h2, .wo-panel-tab[aria-selected="true"] > span) {
   display: block;
   width: fit-content;

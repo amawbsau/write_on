@@ -585,3 +585,14 @@ test('Test connection keeps the model the provider was really asked for, when a 
   assert.equal(byId(ctx, 'settingModelSelect').value, 'gpt-4o-mini');
   await close(ctx);
 });
+
+test('the AI model box says what to type without naming a model id', async function () {
+  var ctx = appDom.open({});
+  try {
+    var model = byId(ctx, 'settingModel').placeholder;
+    assert.equal(model, 'Or type a model’s exact id');
+    assert.doesNotMatch(model, /claude|gpt|gemini|\d/i);
+  } finally {
+    await appDom.closeApp(ctx.dom);
+  }
+});

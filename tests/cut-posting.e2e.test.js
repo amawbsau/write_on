@@ -1,8 +1,8 @@
 'use strict';
 
 // Posting to Ghost and LinkedIn is cut (stream #420, removal 1; docs/CUT.md), in jsdom: "Copy for
-// LinkedIn" is under File with the other exports, nothing posts or asks for a key, Publish shows only
-// where a drafti.ng page can be published, and what posting stored is carried untouched.
+// LinkedIn" is under File with the other exports, nothing posts or asks for a key, and what posting
+// stored is carried untouched.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -70,7 +70,7 @@ test('the palette names it, and no command posts', async function () {
     var commands = ctx.win.WriteOnCommands.COMMANDS;
     var copy = commands.filter(function (c) { return c.id === 'export.linkedin'; })[0];
     assert.equal(copy.label + ' ' + copy.controls.join(), 'Copy for LinkedIn menuCopyLinkedin');
-    assert.equal(commands.filter(function (c) { return c.group === 'Publish'; }).map(function (c) { return c.id; }).join(), 'publish.page');
+    assert.equal(commands.filter(function (c) { return c.group === 'Publish'; }).length, 0);
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -84,37 +84,6 @@ test('the page holds no field, button or settings tab for posting, and no key of
       assert.equal(ctx.doc.getElementById(id), null, id);
     });
     assert.doesNotMatch(byId(ctx, 'settingsModal').textContent, /Ghost blog|LinkedIn/);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('where no page can be published there is no Publish button, and its command and shortcut do nothing', async function () {
-  var ctx = open();
-  try {
-    assert.equal(shown(ctx, 'publishModalBtn'), false);
-    assert.equal(shown(ctx, 'mobilePublishBtn'), false);
-    ctx.win.document.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'B', ctrlKey: true, shiftKey: true, bubbles: true }));
-    ctx.App.openPublishModal();
-    assert.equal(shown(ctx, 'publishModal'), false);
-    var palette = ctx.win.WriteOnCommands.paletteCommands(ctx.win.WriteOnCommands.COMMANDS, {});
-    assert.equal(palette.filter(function (c) { return c.id === 'publish.page'; }).length, 0);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('signed in on the hosted app, the button opens the drafti.ng page tab alone', async function () {
-  var server = fakeServer(WRITER);
-  var ctx = open({ beforeParse: function (win) { win.fetch = server.fetch; } });
-  try {
-    await ctx.App.getState().accountReady;
-    assert.equal(shown(ctx, 'publishModalBtn'), true);
-    byId(ctx, 'publishModalBtn').click();
-    await tick();
-    assert.equal(shown(ctx, 'publishModal'), true);
-    assert.equal(shown(ctx, 'pubPanelPage'), true);
-    assert.equal(byId(ctx, 'publishModal').querySelectorAll('[role="tablist"]').length, 0);
   } finally {
     await appDom.closeApp(ctx.dom);
   }

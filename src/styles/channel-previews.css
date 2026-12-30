@@ -1,22 +1,4 @@
-/* Channel previews (issue #42, CM8) in Publish: each place's cut-off, with counts. Text in
-   full ink: the muted ink is under 4.5:1 in Midnight. */
-.wo-preview-panel {
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--wo-border);
-  color: var(--wo-ink);
-}
-
-.wo-preview-panel summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: calc(14px + var(--wo-chrome-step));
-}
-
-.wo-preview-panel p {
-  margin: 8px 0 0;
-  font-size: calc(13px + var(--wo-chrome-step));
-}
-
+/* Channel previews (issue #42, CM8) on a linked copy's card: each place's cut-off, with counts. */
 .wo-preview-list {
   display: grid;
   gap: 10px;

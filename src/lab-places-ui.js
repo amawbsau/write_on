@@ -35,7 +35,6 @@
     var pointFound = app.pointFound;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
-    var refreshChannelPreviewsIfOpen = app.refreshChannelPreviewsIfOpen;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var renderAiReaders = app.renderAiReaders;
     var renderBackedClaims = app.renderBackedClaims;
@@ -297,7 +296,6 @@
       setDraftKind(activeDoc(), el('briefKind').value);
       setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
       refreshStatsAndLabIndicators();
-      refreshChannelPreviewsIfOpen();
       refreshSkimIfShown();
     }
 
@@ -305,7 +303,6 @@
       var doc = activeDoc();
       setDraftBrief(doc, doc.meta.brief, checked);
       refreshStatsAndLabIndicators();
-      refreshChannelPreviewsIfOpen();
       refreshSkimIfShown();
     }
 
@@ -331,7 +328,6 @@
       fillBriefChoices(el('briefAwareness'), Brief.AWARENESS);
       fillBriefChoices(el('briefKind'), PieceKinds.KINDS);
       el('labBriefBtn').addEventListener('click', function () { openBrief(el('labBriefBtn')); });
-      el('publishBriefBtn').addEventListener('click', function () { openBrief(el('publishBriefBtn')); });
       el('closeBriefBtn').addEventListener('click', function () { closeAccessibleModal('briefModal'); });
       el('briefForm').addEventListener('input', onBriefEdited);
       el('briefForm').addEventListener('change', onBriefEdited);

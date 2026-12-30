@@ -289,7 +289,7 @@
     }
 
     /**
-     * The draft as an export takes it: itself, or, for Word, LaTeX and a published page (which take
+     * The draft as an export takes it: itself, or, for Word and LaTeX (which take
      * no SVG), a promise of a copy with each drawing as its PNG. The draft keeps its SVG.
      */
     function exportDoc(exportId, doc) {

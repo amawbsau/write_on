@@ -1,7 +1,7 @@
 'use strict';
 
 // The brief card and the draft's switch for the clear writing and marketing checks (issue #42,
-// slice CM1), in jsdom: opened from the Lab and from Publish Studio, saved with the draft, read
+// slice CM1), in jsdom: opened from the Lab, saved with the draft, read
 // back at boot, closed with Esc to the button that opened it. A draft starts with the checks off,
 // nothing of the stream shows while they are off, and turning them on in one draft leaves the
 // others off.
@@ -175,29 +175,6 @@ test('a brief and the switch are read back at boot; a draft without a brief, or 
     assert.equal(byId(ctx, 'briefChecksToggle').checked, false, id + ': off in the card');
     escape(ctx);
   });
-  await appDom.closeApp(ctx.dom);
-});
-
-test('Publish opens the brief; Esc closes the brief to its button and leaves Publish open', async function () {
-  var server = require('./helpers/fake-drafts-server.js').fakeServer({ id: 'u1', name: 'Writer', admin: false });
-  var ctx = appDom.open({ beforeParse: function (win) { win.fetch = server.fetch; } });
-  await ctx.App.getState().accountReady;
-  byId(ctx, 'publishModalBtn').click();
-  assert.equal(shown(ctx, 'publishModal'), true);
-  byId(ctx, 'publishBriefBtn').focus();
-  byId(ctx, 'publishBriefBtn').click();
-  assert.equal(shown(ctx, 'briefModal'), true);
-  assert.equal(byId(ctx, 'publishModal').hasAttribute('inert'), true, 'Publish waits behind the brief');
-  setField(ctx, 'briefCallToAction', 'Subscribe');
-  escape(ctx);
-  assert.equal(shown(ctx, 'briefModal'), false);
-  assert.equal(shown(ctx, 'publishModal'), true, 'Publish is still open');
-  assert.equal(byId(ctx, 'publishModal').hasAttribute('inert'), false);
-  assert.equal(ctx.doc.activeElement, byId(ctx, 'publishBriefBtn'), 'focus returns to the Brief button');
-  assert.equal(ctx.App.getDoc().meta.brief.callToAction, 'Subscribe');
-  escape(ctx);
-  assert.equal(shown(ctx, 'publishModal'), false, 'a second Esc closes Publish');
-  assert.equal(byId(ctx, 'appRoot').querySelectorAll('[inert]').length, 0, 'nothing is left inert');
   await appDom.closeApp(ctx.dom);
 });
 

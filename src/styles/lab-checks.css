@@ -238,7 +238,7 @@
   padding-bottom: 6px;
 }
 
-/* The check before export or publish (writing help, item 9): what is still open, each line with Show me. */
+/* The check before an export (writing help, item 9): what is still open, each line with Show me. */
 .wo-preflight-modal {
   width: 460px;
 }
@@ -276,30 +276,7 @@
   color: var(--wo-ink);
 }
 
-.wo-preflight-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--wo-border);
-}
-
-.wo-preflight-panel h3 {
-  margin: 0;
-  font-size: calc(14px + var(--wo-chrome-step));
-}
-
-.wo-preflight-panel p {
-  margin: 0;
-}
-
-.wo-preflight-panel .wo-preflight-list {
-  align-self: stretch;
-}
-
 /* The count of what is open in full ink: the muted status ink is under 4.5:1 in Midnight. */
-.wo-preflight-modal .wo-setting-status,
-.wo-preflight-panel .wo-setting-status {
+.wo-preflight-modal .wo-setting-status {
   color: var(--wo-ink);
 }
