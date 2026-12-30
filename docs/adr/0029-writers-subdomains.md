@@ -2,6 +2,8 @@
 
 **Status: accepted, 16 December 2026.** Builds on [ADR 0023](0023-published-pages-are-sanitised-html-served-with-no-script.md), [ADR 0024](0024-published-pages-images-addresses-and-search.md) and [ADR 0025](0025-a-writers-index-and-its-feed.md). The owner's decisions of 16 December 2026 (issue #175, "Owner decisions"): a subdomain per writer under drafti.ng itself, not a separate pages domain, safe because the app's session cookie is `__Host-write_on` (host-only, never sent to a subdomain) and pages run no script; one ordinary Let's Encrypt certificate per writer, got by the KVM4's Traefik with its existing resolver from a list of hosts Write_On gives it, no DNS API token anywhere; and able to move later to a wildcard certificate by a setting, with no change to addresses or stored data.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. Nothing in the app shows a subdomain's address. The server still serves what was published, until removal 6 takes its routes; tables and migrations stay.
+
 ## Context
 
 Until now a writer's pages are at `drafti.ng/@jane/…`. The brief (backlog #91, item 4) gives each writer an address of their own, `jane.drafti.ng`. Traefik, not Write_On, holds ports 80 and 443 and gets certificates (ADR 0006 as amended), and it finds the server by its Docker labels, which are fixed when the container starts; writers' names change while it runs. The subdomains share a registered domain with the app, so what they serve must never include the app, its API or its sign-in, and a reader's `Host` header must never steer where the server sends anyone.

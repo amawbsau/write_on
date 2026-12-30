@@ -3,7 +3,7 @@
 // Slice DR8 (issue #21, design review 2 of 14 December 2026, findings 1 and 2), in Chromium: in all
 // five themes every visible text in the top bar at 1366, the phone's bottom bar at 390, the Drafts
 // list (a draft holding takes and ghosts, a row's hover actions measured on hover), the Lab on the
-// welcome draft, the takes popover and Publish reads at 4.5:1 or more (3:1 at 24 px, or 18.66 px
+// welcome draft and the takes popover reads at 4.5:1 or more (3:1 at 24 px, or 18.66 px
 // bold). The ink is each text element's computed colour, faded by its opacity onto the stack of
 // backgrounds under it up to the first opaque one. The filled accent buttons keep 4.5:1 on hover.
 // WRITE_ON_CHROMIUM names a Chromium binary when Playwright's own build isn't installed.
@@ -32,7 +32,7 @@ async function open(theme, size) {
   await page.addInitScript(function (t) {
     if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
   }, theme);
-  await signedIn(page); // Publish is only there for a signed-in writer
+  await signedIn(page);
   await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await accountReady(page);
@@ -57,11 +57,10 @@ var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
 // blue, in the cream theme, in the Fizzy look]. Measured on the walk below, so it costs no page of its own.
 var CORNERS = {
   page: [['.wo-page-sheet', '10px', '10px', '20px', '4px'], ['#draftsMenuBtn', '6px', '6px', '999px', '999px'], ['.wo-mode-btn', '999px', '999px', '999px', '999px'],
-    ['.wo-block', '6px', '6px', '6px', '6px'], ['.wo-menu', '9px', '6px', '14px', '8px'], ['.wo-menu-item', '6px', '4px', '14px', '6px']],
+    ['.wo-block', '6px', '6px', '6px', '6px'], ['.wo-menu', '9px', '6px', '14px', '8px'], ['.wo-menu-item', '6px', '4px', '14px', '6px'], ['.wo-switch', '10px', '10px', '10px', '10px']],
   lab: [['#labDrawer .wo-finding-card', '8px', '8px', '20px', '4px'], ['#labDrawer .wo-lab-score', '8px', '8px', '20px', '4px']],
   library: [['.wo-drafts-search', '7px', '7px', '14px', '8px'], ['.wo-draft-row', '6px', '6px', '14px', '6px'], ['.wo-drafts-list-tab', '5px', '5px', '10px', '5px']],
-  takes: [['#altPopover', '10px', '0px', '20px', '4px'], ['.wo-alt-option-row', '7px', '7px', '14px', '8px']],
-  publish: [['#publishModal .wo-modal', '12px', '12px', '20px', '16px'], ['#publishModal .wo-btn-accent', '6px', '6px', '999px', '999px'], ['.wo-switch', '10px', '10px', '10px', '10px']]
+  takes: [['#altPopover', '10px', '0px', '20px', '4px'], ['.wo-alt-option-row', '7px', '7px', '14px', '8px']]
 };
 
 /** The corners of `place` that are not what the theme should have, as "theme selector: found, not wanted". */
@@ -80,7 +79,7 @@ function placeName(page, selector) {
   return page.evaluate(function (sel) {
     var name = document.querySelector(sel);
     var style = getComputedStyle(name);
-    // The line of words under it (Publish's help, the Lab's); the Library's buttons stand beside its name on purpose.
+    // The line of words under it (the Lab's); the Library's buttons stand beside its name on purpose.
     var next = name.parentElement.querySelector('.wo-setting-status, .wo-drawer-sub');
     return {
       ground: style.backgroundColor, ink: style.color, weight: style.fontWeight, turned: style.transform !== 'none',
@@ -117,7 +116,7 @@ async function lowIn(page, theme, where, root, onlyIn) {
   return low.map(function (l) { return theme + ' ' + where + ': ' + l; });
 }
 
-test('in every theme, the top bar, Drafts, the Lab, the takes popover and Publish read at 4.5:1 at 1366, their corners are the theme\'s, and only the cream theme and the Fizzy look mark a place\'s name', async function () {
+test('in every theme, the top bar, Drafts, the Lab and the takes popover read at 4.5:1 at 1366, their corners are the theme\'s, and only the cream theme and the Fizzy look mark a place\'s name', async function () {
   var low = [];
   var corners = [];
   var names = [];
@@ -164,20 +163,6 @@ test('in every theme, the top bar, Drafts, the Lab, the takes popover and Publis
       corners = corners.concat(await wrongCorners(page, theme, 'takes'));
       await page.keyboard.press('Escape');
 
-      // Publish.
-      await page.click('#publishModalBtn');
-      await page.waitForSelector('#publishModal:not(.wo-hidden)');
-      await page.mouse.move(2, 880);
-      low = low.concat(await lowIn(page, theme, 'Publish', '#publishModal'));
-      corners = corners.concat(await wrongCorners(page, theme, 'publish'));
-      names = names.concat(await wrongNames(page, theme, ['#publishHeading']));
-      var send = await page.$('#publishModal .wo-btn-accent:not(:disabled)');
-      if (send) {
-        await send.hover();
-        await page.waitForTimeout(250);
-        var id = await send.evaluate(function (b) { return b.id; });
-        low = low.concat(await lowIn(page, theme, 'Publish accent on hover', '#publishModal', '#' + id));
-      }
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
@@ -268,7 +253,7 @@ test('in the Fizzy look, the phone\'s take badge and ⋮, ghosted words, placeho
         });
         await page.waitForSelector('.wo-gutter-btn.has-alts');
         low = low.concat(await lowIn(page, where, 'the page', '#editorContainer'));
-        for (var place of [['draftsMenuBtn', '#draftsSidebar'], ['publishModalBtn', '#publishModal'], ['settingsBtn', '#settingsModal']]) {
+        for (var place of [['draftsMenuBtn', '#draftsSidebar'], ['settingsBtn', '#settingsModal']]) {
           await page.evaluate(function (id) { document.getElementById(id).click(); }, place[0]);
           await page.waitForSelector(place[1] + ':not(.wo-hidden)');
           var fields = await page.evaluate(FIELD_EDGES, place[1]);

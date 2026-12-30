@@ -1,6 +1,6 @@
 /* The phone and the iPad: what changes below 1280 px and by touch. The widths are the app's own:
  * 640 px and under is the phone (the bottom bar and the More sheet), 641–1099 px is the tablet
- * (places, Tools and Publish fold into More), 1100–1279 px keeps the bar but folds the view
+ * (places and Tools fold into More), 1100–1279 px keeps the bar but folds the view
  * switch, and 960 px is where the drawers stop sitting beside the page. By touch every control is a
  * 44 x 44 target at every width. Each width's rules sit after the base rule they change. */
 
@@ -97,15 +97,14 @@ html[data-pointer="touch"] #draftsSearchInput {
 
 /* Tablet widths (641–1099 px): the bar keeps what the app is built round, the Lab and Overflow
  * with their counts (ED-11, the owner's choice of 24 December); the view switch, Source, Tools,
- * Publish, Focus mode, Settings and File are in More, which leaves out its own Lab and Overflow. */
+ * Focus mode, Settings and File are in More, which leaves out its own Lab and Overflow. */
 @media (min-width: 641px) and (max-width: 1099px) {
   .wo-mode-switch,
   .wo-tools-wrap,
   #sourceToggleBtn,
   #chromeToggleBtn,
   #settingsBtn,
-  #fileMenuBtn,
-  #publishModalBtn { display: none !important; }
+  #fileMenuBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   .wo-mobile-group-label { display: block; }
@@ -138,8 +137,8 @@ html[data-pointer="touch"] #draftsSearchInput {
   }
 }
 
-/* The phone (640 px and under). The top bar is the logo, which is the save status, and the title;
- * Publish is in More's sheet. Every control is a 44 x 44 target. */
+/* The phone (640 px and under). The top bar is the logo, which is the save status, and the title.
+ * Every control is a 44 x 44 target. */
 @media (max-width: 640px) {
   .wo-page-sheet { padding: 28px 18px 36px 52px; }
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
@@ -177,8 +176,7 @@ html[data-pointer="touch"] #draftsSearchInput {
   #wordTargetText,
   #fileMenuBtn,
   #chromeToggleBtn,
-  #settingsBtn,
-  #publishModalBtn { display: none !important; }
+  #settingsBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: var(--wo-touch); }
   #mobileAccountBtn { min-height: var(--wo-touch); }
 
@@ -253,21 +251,11 @@ html[data-pointer="touch"] #draftsSearchInput {
     right: max(8px, env(safe-area-inset-right, 0px));
     bottom: calc(var(--wo-phone-bar-h) + 8px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
     width: auto;
-    scroll-padding-bottom: calc(var(--wo-touch) + 16px);
     max-height: calc(100dvh - var(--wo-phone-bar-h) - 76px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
   .wo-mobile-group-label { display: block; }
   #mobileOverflowBtn,
   #mobileLabBtn { display: none; }
-  /* Publish stays at the sheet's foot, nearest the thumb, while the entries scroll behind it: the
-   * sheet is taller than most phones, and this was one press from the page. Its ring of the sheet's
-   * ground keeps them off its edges, and an entry with the focus scrolls clear of it. */
-  #mobilePublishBtn {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    box-shadow: 0 0 0 8px var(--wo-sheet);
-  }
 }
 
 /* By touch, every control is a 44 x 44 target at every width. The rules above and the tablet

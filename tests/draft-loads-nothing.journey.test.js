@@ -13,8 +13,6 @@ var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
 var kit = require('./helpers/chromium.js');
 var elsewhere = require('./helpers/elsewhere-draft.js');
-var inFrame = require('./helpers/preview-frame.js').inFrame;
-var runInvite = require('../server/invite.js').run;
 
 var hosted = kit.hostedApp();
 var served = kit.staticPage();
@@ -142,46 +140,6 @@ test('opened as a file: every form of address, in every place, asks for nothing'
 
 test('served by the hosted app: the same', function () {
   return wholeDraft(hosted.browser, hosted.origin + '/', hosted.origin + '/');
-});
-
-test('the page preview draws only what the draft holds, and asks for nothing', async function () {
-  var w = await open(hosted.browser, 'about:blank');
-  try {
-    w.cdp = await w.context.newCDPSession(w.page);
-    await w.cdp.send('WebAuthn.enable');
-    await w.cdp.send('WebAuthn.addVirtualAuthenticator', {
-      options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
-    });
-    await w.page.goto(runInvite(hosted.env, [], function () {}).url);
-    await w.page.waitForSelector('.wo-editable');
-    await w.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
-    await w.page.fill('#accountName', 'Writer');
-    await w.page.click('#accountRegisterBtn');
-    await w.page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
-    await w.page.click('#accountCodesDoneBtn');
-    await w.page.keyboard.press('Escape');
-    await elsewhere.seed(w.page, ear.origin);
-    await w.page.click('#publishModalBtn');
-    await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-    await w.page.click('#pagePreviewBtn');
-    var found = await inFrame(w, async function (cdp, root) {
-      var out = { away: [], said: 0 };
-      (function walk(node) {
-        var src = (node.attributes || [])[(node.attributes || []).indexOf('src') + 1];
-        if (node.nodeName === 'IMG' && !/^data:image\//.test(src)) out.away.push(src);
-        if (node.nodeType === 3 && /not loaded here/.test(node.nodeValue)) out.said += 1;
-        (node.children || []).forEach(walk);
-      })(root);
-      return out;
-    });
-    assert.deepEqual(found.away, []);
-    assert.ok(found.said > 15, 'it says where they are (' + found.said + ')');
-    assert.deepEqual(ear.asked, []);
-    assert.deepEqual(w.seen.requests.filter(function (r) { return !r.startsWith(hosted.origin + '/'); }), []);
-    assert.deepEqual(w.seen.problems, []);
-  } finally {
-    await w.context.close();
-  }
 });
 
 test('a link on a shape opens as the draft’s own links do, and a picture put into a drawing still goes in', async function () {

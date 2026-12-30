@@ -30,10 +30,9 @@
 
   function install(app) {
     var el = app.el;
-    // The message that stays, where the keyboard was when it was said, and one waiting for Publish to close.
+    // The message that stays, and where the keyboard was when it was said.
     var message = null;
     var before = null;
-    var waiting = null;
     // The finished draft shown, as it was when it last stood unchanged (Finish.kept): what guard() holds it to.
     var held = null;
     var checking = false;
@@ -226,11 +225,6 @@
     function dismiss() {
       if (message && message.parentNode) message.parentNode.removeChild(message);
       message = null;
-      waiting = null;
-    }
-
-    function publishOpen() {
-      return !el('publishModal').classList.contains('wo-hidden');
     }
 
     /** Back to where the keyboard was, if that is still on the page. */
@@ -259,15 +253,9 @@
 
     /**
      * The message that stays until it is answered: what went out, then the step that ends the piece.
-     * A post or a publish leaves Publish open over the page, with its own line of what was sent: the
-     * message waits for the dialog to close, so nothing outside a dialog asks to be answered.
      */
     function say(text, doc) {
       dismiss();
-      if (publishOpen()) {
-        waiting = { text: text, doc: doc };
-        return;
-      }
       before = document.activeElement;
       message = document.createElement('div');
       message.id = 'wayOutMessage';
@@ -282,12 +270,6 @@
         message.appendChild(act('Close', handBack));
       }
       el('toastContainer').appendChild(message);
-    }
-
-    /** Publish has closed: say what was waiting. */
-    function sayWaiting() {
-      var held = waiting;
-      if (held && !publishOpen()) say(held.text, held.doc);
     }
 
     /** The open draft went out ({ kind, name }): keep the way with it, and offer the end. */
@@ -353,7 +335,6 @@
         ev.stopPropagation(); // a click elsewhere closes the menu
         app.openFileMenu(el('finishedSaveBtn'));
       });
-      new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
     }
 
     return {

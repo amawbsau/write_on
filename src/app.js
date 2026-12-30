@@ -320,11 +320,9 @@
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
     forgetPlace: function (id) { keepWriting.forgetPlace(id); },
     refreshBrief: function () { labPlacesUi.refreshBrief(); },
-    // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
+    // What account-ui.js calls on the hosted places: PDF stays here; the rest from hosted-ui.js.
     hosted: {
-      // With the account's PDF, whether the Publish… button shows (pages-ui.js, HO-12).
-      renderPdf: function () { renderPdfForAccount(); pagesUi.renderPublishButton(); settingsUi.renderShortcutsList(); },
-      loadPages: function () { return pagesUi.loadAccount(); }
+      renderPdf: function () { renderPdfForAccount(); settingsUi.renderShortcutsList(); }
     },
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     normalizeGoalSettings: normalizeGoalSettings,
@@ -340,7 +338,6 @@
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    refreshChannelPreviewsIfOpen: function () { publishUi.refreshChannelPreviewsIfOpen(); },
     renderBriefReaders: function () { labPlanUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
     renderLabLawWeek: function (on) { return starterUi.renderLabLawWeek(on); },
@@ -1041,9 +1038,7 @@
   var loadOpenedMarkdown = exportUi.loadOpenedMarkdown;
   var openWorkingMarkdown = exportUi.openWorkingMarkdown;
   var parseOpenedMarkdown = exportUi.parseOpenedMarkdown;
-  var preflightItems = exportUi.preflightItems;
   var renderPdfForAccount = exportUi.renderPdfForAccount;
-  var renderPreflightList = exportUi.renderPreflightList;
   var saveWorkingMarkdown = exportUi.saveWorkingMarkdown;
   var shareCleanMarkdown = exportUi.shareCleanMarkdown;
   var shareDocxFile = exportUi.shareDocxFile;
@@ -1076,7 +1071,6 @@
 
   // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
   var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
-  var draftSpan = draftsUi.draftSpan;
   // "Restore from a backup…" at the Library's foot (src/restore-ui.js, stream #259 slice Q4).
   globalThis.WriteOnRestoreUi.install(appContext);
 
@@ -1291,7 +1285,6 @@
   // Plan checks (src/lab-plan-ui.js) and channel copies (src/channels-ui.js). The drawer draws both, so they come first.
   Object.assign(appContext, {
     askAiReader: function (kind, row) { return askAiReader(kind, row); }, // the drawer's, installed next
-    channelPreviewNode: function (c) { return publishUi.channelPreviewNode(c); }, // Publish is installed later
     openBrief: openBrief
   });
   var labPlanUi = globalThis.WriteOnLabPlanUi.install(appContext);
@@ -1664,7 +1657,7 @@
     state.titleTyped = false;
   }
 
-  /** The count, the badges and the checks, right now if typing left them waiting: before a save to a file, an export, a publish, a view switch, the Lab. */
+  /** The count, the badges and the checks, right now if typing left them waiting: before a save to a file, an export, a view switch, the Lab. */
   function settleTyping() {
     return typingPause.now();
   }
@@ -2423,7 +2416,7 @@
     // rest of the page when that one opened: it is lifted while this one is open.
     var wasInert = modal.hasAttribute('inert');
     modal.removeAttribute('inert');
-    // A dialog opened from another (the brief from Publish) hands back to it when it closes.
+    // A dialog opened from another hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
     if (modalId === 'settingsModal') settingsUi.showSettingsFace('open');
@@ -2495,14 +2488,8 @@
     canRedo: function () { return undoIsThePages() && state.redoStack.length > 0; },
     canFormat: canFormat,
     canQuote: function () { return !state.sourceMode && canFormat(); },
-    canPublish: function () { return canPublish(); },
     altOpen: function () { return Boolean(state.altTarget); }
   };
-
-  /** Whether a draft can be published as a drafti.ng page here: the hosted app, signed in. */
-  function canPublish() {
-    return publishUi.offered();
-  }
 
   function commandHolds(name) {
     return Boolean(commandConditions[name] && commandConditions[name]());
@@ -2577,7 +2564,7 @@
   /** Whether Esc has nothing to close: no dialog, menu, popover, selection toolbar or blocks selected. */
   function nothingForEscape() {
     if (activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -2692,7 +2679,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered(), publishable: canPublish() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -3258,7 +3245,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Publish, Popovers & Edge Multi-Select
+   * Popovers & Edge Multi-Select
    * ------------------------------------------------------------------------*/
 
   function openExternalUrl(url) {
@@ -3269,17 +3256,14 @@
     }
   }
 
-  function bindImageMathAndPublishUi() {
+  function bindImageMathAndDialogUi() {
     mediaUi.bindImage();
 
     linksUi.bindLinkBox();
 
     mediaUi.bindMath();
 
-    // Publish
-    pagesUi.bind();
     accountHoldsUi.bind();
-    publishUi.bind();
     finishUi.bind();
     sourceCardsUi.bind();
   }
@@ -3326,7 +3310,6 @@
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
     el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); accountUi.openAccount(); });
-    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); el('mobileMoreBtn').focus(); openPublishModal(); }); // closing it gives More the focus: the sheet has gone
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
       closeAllPopoversExcept('statsPopover');
@@ -3473,11 +3456,6 @@
       el('insertMathBtn').addEventListener('click', function (ev) {
         ev.stopPropagation();
         insertOrWrapMathSelection();
-      });
-    }
-    if (el('publishModalBtn')) {
-      el('publishModalBtn').addEventListener('click', function () {
-        openPublishModal();
       });
     }
     el('saveStatus').addEventListener('keydown', function (ev) {
@@ -3709,7 +3687,7 @@
     contextMenuUi.bind();
     clipUi.bind();
     selectionUi.bindChoosing();
-    bindImageMathAndPublishUi();
+    bindImageMathAndDialogUi();
     dropUi.bind();
 
     document.addEventListener('pointerdown', draftsUi.closePageTagsOutside);
@@ -3788,7 +3766,6 @@
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
         if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
-        if (el('publishModal') && !activeModalContext) el('publishModal').classList.add('wo-hidden');
         state.blindState = null;
         el('selectionToolbar').classList.add('wo-hidden');
         return;
@@ -3880,27 +3857,16 @@
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
   // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the tour's offer (K1).
   Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, tourAnswered: startingUi.answered });
-  // Publish (src/publish-ui.js): the dialog that makes a draft a drafti.ng page.
+  // What the places installed below use of app.js: a draft going out.
   Object.assign(appContext, {
-    settleTyping: settleTyping,
     wentOut: finishUi.wentOut,
-    exportDoc: drawingUi.exportDoc,
-    preflightItems: preflightItems,
-    renderPreflightList: renderPreflightList,
-    openPagePanel: function () { return pagesUi.open(); },
-    canPublish: canPublish
+    exportDoc: drawingUi.exportDoc
   });
-  var publishUi = globalThis.WriteOnPublishUi.install(appContext);
-  var openPublishModal = publishUi.open;
   // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
   appContext.loadCanvas = drawingUi.loadBundle;
   var boardUi = globalThis.WriteOnBoardUi.install(appContext);
-  // Publish's Write_On page tab, and the account's typeface (src/pages-ui.js, ADR 0054).
   appContext.hostedUi = hostedUi;
-  appContext.draftSpan = draftSpan;
-  var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // What the account holds, and Sync now, in Settings' Account tab (src/account-holds-ui.js, HE-06).
-  appContext.pagesHeld = pagesUi.held;
   var accountHoldsUi = globalThis.WriteOnAccountHoldsUi.install(appContext);
   appContext.hosted.renderHolds = accountHoldsUi.render;
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
@@ -4387,7 +4353,6 @@
     openImagePopover: openImagePopover,
     openMathPopover: openMathPopover,
     insertOrWrapMathSelection: insertOrWrapMathSelection,
-    openPublishModal: openPublishModal,
     formatDocumentTypography: formatDocumentTypography,
     syncFaviconForColorScheme: syncFaviconForColorScheme
   };

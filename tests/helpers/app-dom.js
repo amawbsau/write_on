@@ -117,10 +117,8 @@ function openApp(options) {
   if (sourceMode()) {
     restoreStylesheet(dom.window.document);
     var context = dom.getInternalVMContext();
-    sourceScripts().forEach(function (file, i) {
+    sourceScripts().forEach(function (file) {
       new vm.Script(fs.readFileSync(file, 'utf8'), { filename: file }).runInContext(context);
-      // After KaTeX, as in the build: the pages' shell, the server's own file as the page carries it (ADR 0054).
-      if (i === 0) new vm.Script(build.pageShellJs(), { filename: build.PAGE_SHELL_PATH }).runInContext(context);
     });
   }
   return dom;

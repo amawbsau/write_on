@@ -14,7 +14,7 @@
 (function (root) {
   'use strict';
 
-  var GROUPS = ['Actions', 'Library', 'Settings', 'Publish'];
+  var GROUPS = ['Actions', 'Library', 'Settings'];
 
   function command(id, group, label, controls, extra) {
     var c = { id: id, group: group, label: label, controls: controls };
@@ -88,8 +88,6 @@
     command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice' }),
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list' }),
     command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'licence license fonts' }),
-    // Only where a draft can be published as a drafti.ng page: the hosted app, signed in.
-    command('publish.page', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'drafti.ng page share web', keys: 'Mod+Shift+B', when: 'canPublish', needs: 'publishable' }),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
     command('alt.inline', 'Actions', 'Add a take', [], { run: 'inlineAlt', words: 'alternative option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),

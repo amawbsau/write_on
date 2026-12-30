@@ -183,8 +183,6 @@ src/overflow-ui.js
 src/page-blocks-ui.js
 src/page-keys-ui.js
 src/page-keys.js
-src/pages-ui.js
-src/pages.js
 src/paragraph-breaks-ui.js
 src/paragraph-menu-ui.js
 src/part-format.js
@@ -196,7 +194,6 @@ src/positioning.js
 src/preflight.js
 src/problem-log.js
 src/prompt-cards.js
-src/publish-ui.js
 src/quiet-page-ui.js
 src/quiet-page.js
 src/quotes.js

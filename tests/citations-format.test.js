@@ -182,13 +182,11 @@ test('Word: (Author, year) in the text and the reference list as its last paragr
   assert.equal(xml.indexOf('@smith2020'), -1);
 });
 
-test('HTML with margin notes and a published page: the same, the list in plain paragraphs', function () {
+test('HTML with margin notes: the same, the list in plain paragraphs', function () {
   var page = Notes.html(parse(PIECE), Core, Publish.renderHtmlRuns);
   assert.ok(page.indexOf('<p>It is settled (Smith &amp; Jones, 2020, p. 12). As Doe (2019) says, not quite (see Doe, 2019; nobody?).</p>') !== -1, page);
   assert.ok(page.indexOf('<h2>References</h2>\n<p>Doe, J. (2019). <em>A Book</em>. Press.</p>') !== -1, page);
-  var article = Notes.article(parse(PIECE), Core, Publish.renderHtmlRuns, { keepImageRefs: true }).html;
-  assert.ok(article.indexOf('<h2>References</h2>') !== -1);
-  assert.doesNotMatch(article, /<[^>]+\s(?:id|style|class)=/, 'nothing the published page\'s allowlist would have to learn');
+
 });
 
 test('Copy for LinkedIn: (Author, year) and the list', function () {

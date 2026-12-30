@@ -3,9 +3,8 @@
 // The phone's two bars (stream #189, slice phone-bar; the owner's choice of 26 December 2026, from a
 // phone 384 px wide in Midnight blue with larger text). In real Chromium at a phone's sizes, by touch:
 //   the bottom bar's five words sit at equal gaps, by their own widths, each a 44 px target and the
-//   targets side by side; the Library's button says "Library", its count kept in its name; Publish is
-//   in More's sheet, in view without scrolling, and does all it did in the top bar; the title has the
-//   room it left. Wider than a phone (641 px and up) nothing of this applies.
+//   targets side by side; the Library's button says "Library", its count kept in its name; the title has
+//   the bar's room. Wider than a phone (641 px and up) nothing of this applies.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -14,7 +13,6 @@ var app = staticPage();
 var signedInHelper = require('./helpers/signed-in.js');
 var signedIn = signedInHelper.signedIn;
 var accountReady = signedInHelper.accountReady;
-var first = staticPage({ firstRun: true }); // real first launches, with the "New here?" line
 
 var OWNER = { width: 384, height: 685 }; // the owner's phone, in CSS px of page
 var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
@@ -34,7 +32,7 @@ async function open(size, options) {
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  if (opts.script !== false) await signedIn(page); // Publish is only there for a signed-in writer
+  if (opts.script !== false) await signedIn(page);
   await page.goto(app.baseUrl);
   if (opts.script !== false) await page.waitForSelector('.wo-editable');
   if (opts.script !== false) await accountReady(page);
@@ -128,8 +126,8 @@ test('before the app has started none of the bottom bar is on show, so nothing m
   try {
     var shown = await still.page.evaluate(function (ids) {
       return ids.filter(function (id) { return document.getElementById(id).getClientRects().length > 0; });
-    }, BAR.concat(['mobileBar', 'publishModalBtn']));
-    assert.deepEqual(shown, [], 'no button of the bar, nor the bar, nor Publish');
+    }, BAR.concat(['mobileBar']));
+    assert.deepEqual(shown, [], 'no button of the bar, nor the bar');
     assert.equal(await still.page.isVisible('#bootNote'), true, 'the note is what is shown');
   } finally {
     await still.context.close();
@@ -143,20 +141,18 @@ function topBar(page) {
     var status = document.getElementById('saveStatus').getBoundingClientRect();
     return {
       title: { left: t.left, right: t.right, width: t.width }, status: { left: status.left, right: status.right, width: status.width },
-      publish: document.getElementById('publishModalBtn').getClientRects().length > 0,
       scrolls: document.documentElement.scrollWidth > innerWidth
     };
   });
 }
 
-test('the title has the room Publish left, whatever its length, and gives way to a problem in words', async function () {
+test('the title has all the bar\'s room, whatever its length, and gives way to a problem in words', async function () {
   var s = await open(OWNER, { fontSize: 23 });
   try {
     await s.page.fill('#docTitleInput', 'What the damp wall in the back bedroom has been trying to tell you since the autumn');
     for (var width of WIDTHS) {
       await s.page.setViewportSize({ width: width, height: 685 });
       var look = await topBar(s.page);
-      assert.equal(look.publish, false, width + ' px: Publish has left the top bar');
       assert.ok(look.title.width >= width - 80, width + ' px: the title has all but the logo\'s room: ' + JSON.stringify(look));
       assert.ok(look.title.right <= width - 8 && !look.scrolls, width + ' px: and stays on the bar');
     }
@@ -184,113 +180,8 @@ async function openMore(page) {
   await page.waitForSelector('#mobileActions:not(.wo-hidden)');
 }
 
-/** Publish in the open sheet: whether it is wholly in view and on top there, unscrolled. */
-function publishInSheet(page) {
-  return page.evaluate(function () {
-    var sheet = document.getElementById('mobileActions');
-    var n = document.getElementById('mobilePublishBtn');
-    var s = sheet.getBoundingClientRect();
-    var r = n.getBoundingClientRect();
-    var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return { scrolled: sheet.scrollTop, whole: r.top >= s.top && r.bottom <= s.bottom && r.height >= 44, onTop: hit === n };
-  });
-}
 
-var IN_VIEW = { scrolled: 0, whole: true, onTop: true };
-
-function activeId(page) { return page.evaluate(function () { return document.activeElement.id; }); }
-
-test('Publish is in view in More, unscrolled, at every phone size, signed in or out', async function () {
-  for (var fontSize of TEXT_SIZES) {
-    var s = await open(OWNER, { fontSize: fontSize });
-    try {
-      await openMore(s.page);
-      for (var size of [OWNER, { width: 320, height: 568 }, { width: 360, height: 640 }, { width: 412, height: 800 }, { width: 640, height: 800 }]) {
-        await s.page.setViewportSize(size);
-        for (var signedIn of [false, true]) {
-          await s.page.evaluate(function (on) { document.getElementById('mobileAccountBtn').classList.toggle('wo-hidden', !on); }, signedIn);
-          assert.deepEqual(await publishInSheet(s.page), IN_VIEW, size.width + ' x ' + size.height + ', text ' + fontSize + (signedIn ? ', signed in' : ''));
-        }
-      }
-      assert.deepEqual(s.errors, []);
-    } finally {
-      await s.context.close();
-    }
-  }
-});
-
-test('on a first launch the "New here?" line at the foot doesn\'t cover Publish in More', async function () {
-  var context = await first.browser.newContext({ viewport: OWNER, hasTouch: true, isMobile: true });
-  try {
-    var page = await context.newPage();
-    await signedIn(page);
-    await page.goto(first.baseUrl);
-    await accountReady(page);
-    await page.waitForSelector('#startOffer:not(.wo-hidden)');
-    await openMore(page);
-    assert.equal(await page.isVisible('#startOffer'), true, 'the line is still there');
-    assert.deepEqual(await publishInSheet(page), IN_VIEW);
-    await page.tap('#mobilePublishBtn');
-    assert.equal(await page.isVisible('#publishModal'), true);
-  } finally {
-    await context.close();
-  }
-});
-
-test('nothing the keyboard reaches in More is left under Publish', async function () {
-  var s = await open({ width: 360, height: 640 });
-  try {
-    await openMore(s.page);
-    for (var i = 0; i < 20; i += 1) {
-      var under = await s.page.evaluate(function () {
-        var n = document.activeElement;
-        if (n.id === 'mobilePublishBtn' || !n.closest('#mobileActions')) return '';
-        var r = n.getBoundingClientRect();
-        return r.bottom > document.getElementById('mobilePublishBtn').getBoundingClientRect().top && r.top < document.getElementById('mobilePublishBtn').getBoundingClientRect().bottom ? n.id : '';
-      });
-      assert.equal(under, '', 'in view while it has the focus');
-      await s.page.keyboard.press('Tab');
-    }
-  } finally {
-    await s.context.close();
-  }
-});
-
-test('Publish from More opens as the top bar\'s did, and closing it gives More the focus', async function () {
-  var s = await open(OWNER);
-  try {
-    await openMore(s.page);
-    var titles = await s.page.evaluate(function () {
-      return ['publishModalBtn', 'mobilePublishBtn'].map(function (id) { return document.getElementById(id).title.replace(/ \([^)]*\)$/, ''); });
-    });
-    assert.equal(titles[1], titles[0], 'the same words say where it publishes');
-    await s.page.tap('#mobilePublishBtn');
-    assert.equal(await s.page.isVisible('#publishModal'), true, 'Publish opens');
-    assert.equal(await s.page.isVisible('#mobileActions'), false, 'and the sheet has closed');
-    assert.equal(await activeId(s.page), 'publishHeading');
-    await s.page.keyboard.press('Escape');
-    assert.equal(await activeId(s.page), 'mobileMoreBtn', 'Esc goes back to More');
-
-    await openMore(s.page);
-    await s.page.tap('#mobilePublishBtn');
-    await s.page.tap('#closePublishModalBtn');
-    assert.equal(await activeId(s.page), 'mobileMoreBtn', 'and so does ×');
-
-    // The other way in, with no Publish… in the top bar to press.
-    await openMore(s.page);
-    await s.page.keyboard.press('Escape');
-    await s.page.focus('.wo-editable');
-    await s.page.keyboard.press('Control+Shift+B');
-    assert.equal(await s.page.isVisible('#publishModal'), true, 'the shortcut opens it');
-    await s.page.keyboard.press('Escape');
-    assert.equal(await s.page.evaluate(function () { return Boolean(document.activeElement.closest('.wo-editable')); }), true, 'and the caret goes back to the text');
-    assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
-test('a finished draft\'s page: the words left in the bar are evenly spaced and Publish is in More', async function () {
+test('a finished draft\'s page: the words left in the bar are evenly spaced', async function () {
   var s = await open(OWNER);
   try {
     await openMore(s.page);
@@ -303,36 +194,7 @@ test('a finished draft\'s page: the words left in the bar are evenly spaced and 
     await s.page.click('#wayOutMessage button:has-text("Mark as finished")');
     await s.page.waitForSelector('.wo-finished-page');
     checkBar(await bar(s.page, ['draftsMenuBtn', 'mobileFormatBtn', 'mobileMoreBtn']), OWNER.width, 'finished');
-    await openMore(s.page);
-    var there = await publishInSheet(s.page);
-    assert.ok(there.whole && there.onTop, JSON.stringify(there));
-    await s.page.tap('#mobilePublishBtn');
-    assert.equal(await s.page.isVisible('#publishModal'), true, 'and still opens');
-    await s.page.keyboard.press('Escape');
-    assert.equal(await activeId(s.page), 'mobileMoreBtn');
     assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
-test('from 641 px nothing of this applies: the count shows, and Publish is where it was', async function () {
-  var s = await open({ width: 641, height: 800 });
-  try {
-    for (var width of [641, 1099, 1100, 1366]) {
-      await s.page.setViewportSize({ width: width, height: 800 });
-      var look = await s.page.evaluate(function () {
-        document.getElementById('mobileActions').classList.remove('wo-hidden');
-        return {
-          library: document.getElementById('draftsMenuBtn').innerText.trim(), bar: document.getElementById('mobileBar').getClientRects().length,
-          top: document.getElementById('publishModalBtn').getClientRects().length, sheet: getComputedStyle(document.getElementById('mobilePublishBtn')).position
-        };
-      });
-      assert.match(look.library, /^Library \(\d+\)$/, width + ' px');
-      assert.equal(look.bar, 0, width + ' px: no bottom bar');
-      assert.equal(look.top, width >= 1100 ? 1 : 0, width + ' px: the top bar\'s Publish…');
-      assert.equal(look.sheet, 'static', width + ' px: More\'s Publish isn\'t held at the foot');
-    }
   } finally {
     await s.context.close();
   }

@@ -141,12 +141,11 @@ test('LaTeX and both Tufte exports: a tabular with booktabs, its package asked f
   assert.doesNotMatch(Notes.tufteLatex(parse('# T\n\nNo table.\n'), Core, 'book'), /booktabs/);
 });
 
-test('HTML with margin notes and a published page: a real table, styled, in a container that scrolls', function () {
+test('HTML with margin notes: a real table, styled, in a container that scrolls', function () {
   var page = Notes.html(parse(PIECE), Core, Publish.renderHtmlRuns);
   assert.ok(page.indexOf('<div class="table-scroll">\n<table>\n<thead>\n<tr><th>Name</th><th align="center">Role</th><th align="right">Start</th></tr>') !== -1, page);
   assert.ok(page.indexOf('<tr><td>Ada</td><td align="center"><strong>Engineer</strong></td><td align="right">1843</td></tr>') !== -1);
   assert.match(page, /\.table-scroll\{overflow-x:auto\}/);
-  assert.ok(Notes.article(parse(PIECE), Core, Publish.renderHtmlRuns, { keepImageRefs: true }).html.indexOf('<table>') !== -1);
 });
 
 test('LinkedIn, which has no tables: a row a line', function () {

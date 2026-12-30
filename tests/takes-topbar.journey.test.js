@@ -1,7 +1,7 @@
 'use strict';
 
 // Slice U11a (issue #21; the owner's iPad feedback of 13 December 2026 and the decisions of that
-// day), in Chromium: File and Publish… as quiet buttons that still read in all five themes; the
+// day), in Chromium: File as a quiet button that still read in all five themes; the
 // text keeping still while ↑/↓ try a word's takes; More's plain items not covering Add; the
 // popover inside the window at 820 px tall; one focus ring on the add box; ⌘↩ drawn as text;
 // Left and Right across paragraphs; Midnight blue's larger headings and its takes sidebar beside
@@ -33,7 +33,7 @@ async function open(theme, viewport, opts) {
     if (a.mac) Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
     if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: a.theme }));
   }, { theme: theme, mac: Boolean(o.mac) });
-  if (o.signedIn) await signedIn(page); // Publish is only there for a signed-in writer
+  if (o.signedIn) await signedIn(page);
   await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
@@ -80,24 +80,15 @@ function inkContrast(page, selector) {
 }
 
 THEMES.forEach(function (theme) {
-  test('in ' + theme + ', File and Publish… are quiet buttons with no fill or outline, and read at 4.5:1 or more', async function () {
+  test('in ' + theme + ', File is a quiet button with no fill or outline, and reads at 4.5:1 or more', async function () {
     var s = await open(theme, { width: 1280, height: 800 }, { signedIn: true });
     try {
-      var accent = await s.page.evaluate(function () {
-        var probe = document.createElement('span');
-        probe.style.color = 'var(--wo-accent-ink, var(--wo-accent))';
-        document.body.appendChild(probe);
-        var c = getComputedStyle(probe).color;
-        probe.remove();
-        return c;
-      });
-      for (var id of ['#fileMenuBtn', '#publishModalBtn']) {
+      for (var id of ['#fileMenuBtn']) {
         var look = await inkContrast(s.page, id);
         assert.equal(look.fill, 0, id + ' has no fill');
         assert.equal(look.border, 'none', id + ' has no outline or dash');
         assert.ok(look.ratio >= 4.5, theme + ' ' + id + ' reads at ' + look.ratio.toFixed(2) + ':1');
       }
-      assert.equal((await inkContrast(s.page, '#publishModalBtn')).color, accent, 'Publish… in the accent\'s ink');
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();

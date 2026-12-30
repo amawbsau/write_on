@@ -1113,13 +1113,6 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-r
   display: none;
 }
 
-/* Publish… stays in the accent's ink with no fill in Midnight blue too. */
-html[data-theme="jason-midnight"] .wo-topbar .wo-btn-publish {
-  color: var(--wo-accent-ink, var(--wo-accent));
-  border-color: transparent;
-  background: transparent;
-}
-
 html[data-theme="jason-midnight"] .wo-brand-line {
   fill: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
 }

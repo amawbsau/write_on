@@ -2,23 +2,15 @@
 
 // H3 of stream #259 (the owner's choices of 23 December 2026, ADR 0054), in Chromium against the
 // real server. One writer joins and keeps their recovery codes as a downloaded file and a printed
-// sheet that shows nothing else (HE-05); names their pages, publishes a draft with a picture, and a
-// reader's page carries the name and what a link preview needs, image included (HE-02, HE-03); the
-// writer sees the draft as its page before publishing, in a frame that runs nothing, with nothing
-// of the draft sent (HE-04); and after an edit the tab says the page is behind the draft (HE-01).
-// jsdom and the stand-in server: december-h3.e2e.test.js.
+// sheet that shows nothing else (HE-05). The published pages' part of this journey was cut with the
+// pages (docs/CUT.md). jsdom and the stand-in server: december-h3.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
-var previewFrame = require('./helpers/preview-frame.js');
-
-var inFrame = previewFrame.inFrame;
-var frameTexts = previewFrame.frameTexts;
 var runInvite = require('../server/invite.js').run;
 
 var app = hostedApp();
-var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 /** The one writer of this file (its server limits sign-ins): arrived by an invitation, a passkey ready, not yet joined. */
 async function arrive() {
@@ -42,31 +34,7 @@ async function arrive() {
   return { context: context, page: page, seen: seen, cdp: cdp };
 }
 
-async function openPageTab(page) {
-  await page.click('#publishModalBtn');
-  await page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-}
-
-function sent(page) {
-  return page.evaluate(function () { return window.WriteOnApp.getState().pageSent; });
-}
-
-/**
- * Where the side note is beside its paragraph: { note, text }, each { x, right } from the browser's own boxes
- * (note null while it isn't shown). The same scale applies to both, so they compare whichever session read them.
- */
-function noteAndText(w) {
-  return inFrame(w, async function (cdp, root) {
-    async function box(selector) {
-      var found = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: selector });
-      var model = await cdp.send('DOM.getBoxModel', { nodeId: found.nodeId }).catch(function () { return null; });
-      return model ? { x: model.model.border[0], right: model.model.border[2] } : null;
-    }
-    return { note: await box('.sidenote'), text: await box('article > p') };
-  });
-}
-
-test('a writer keeps their codes as a file and on paper, names their pages, previews a draft with nothing sent, publishes, and is told when the page falls behind', async function () {
+test('a writer keeps their codes as a file and on paper', async function () {
   var w = await arrive();
   var page = w.page;
 
@@ -114,123 +82,6 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
   await page.emulateMedia({ media: 'screen' });
   await page.evaluate(function () { window.dispatchEvent(new Event('afterprint')); });
   assert.equal(await page.locator('#accountCodesSheet').count(), 0, 'printed: the sheet is taken away');
-  await page.click('#accountCodesDoneBtn');
-  await page.keyboard.press('Escape');
-
-  // A draft with a side note and a picture.
-  await page.evaluate(function (png) {
-    window.WriteOnApp.createNewDraft();
-    var doc = window.WriteOnApp.getDoc();
-    doc.title = 'On walking';
-    doc.blocks[0].type = 'h1';
-    doc.blocks[0].variants[0] = 'On walking';
-    doc.blocks[1].variants[0] = 'Steps taken slowly^[A side note in the margin.] add up. ![A step](wo-img://img_1)';
-    doc.meta.images = { img_1: { id: 'img_1', filename: 'step.png', dataUri: png } };
-  }, PNG);
-
-  // HE-04: a preview before anything is public, before an @name even.
-  await openPageTab(page);
-  assert.equal(await page.locator('#pagePreviewBtn').isVisible(), true);
-  var buttons = await page.locator('.wo-publish-dock:visible button:visible').allTextContents();
-  assert.deepEqual(buttons, ['Preview', 'Publish'], 'beside Publish');
-  var before = w.seen.requests.length;
-  await page.click('#pagePreviewBtn');
-  await sent(page);
-  await page.waitForSelector('#pagePreview:not(.wo-hidden)');
-  assert.deepEqual(w.seen.requests.slice(before), [], 'no request: the page is made here (stream #259 Q5, OQ-14; december-q5.journey.test.js)');
-  assert.equal(await page.getAttribute('#pagePreviewFrame', 'sandbox'), '');
-  assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'pagePreviewHeading', 'focus goes to the preview');
-  var box = await page.locator('#pagePreviewFrame').boundingBox();
-  assert.ok(box.width > 500 && box.height > 300, 'the frame has room: ' + JSON.stringify(box));
-  var shown = await frameTexts(w);
-  assert.ok(shown.indexOf('On walking') !== -1, 'the title: ' + shown.join(' | '));
-  assert.ok(shown.indexOf('A side note in the margin.') !== -1, 'the side note');
-  assert.ok(shown.indexOf('Published with drafti.ng.') !== -1, 'the page\'s own foot');
-  assert.ok(shown.some(function (t) { return /^\d+ [A-Z][a-z]+ \d{4}$/.test(t); }), 'before an @name the byline is the date');
-  var desk = await noteAndText(w);
-  assert.ok(desk.note && desk.note.x > desk.text.right - 1, 'as on a desk, the side note sits in the margin: ' + JSON.stringify(desk));
-  await page.click('#pagePreviewPhoneBtn');
-  assert.equal((await noteAndText(w)).note, null, 'as on a phone, it waits behind its number');
-  assert.ok((await page.locator('#pagePreviewFrame').boundingBox()).width <= 390);
-  await page.click('#pagePreviewDeskBtn');
-  assert.equal(await page.locator('#pubPanelPage .wo-settings-group:visible').count(), 0, 'the settings step aside');
-  assert.equal(await page.locator('#pagePublishBtn').isVisible(), true, 'Publish stays in reach');
-  await page.click('#pagePreviewCloseBtn');
-  assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'pagePreviewBtn', 'and focus comes back');
-  assert.equal(await page.locator('#pagePreview').isVisible(), false);
-
-  // Publish, then HE-02: a name on the pages, beside the typeface.
-  await page.fill('#pageHandleInput', 'hazel');
-  await page.click('#pagePublishBtn');
-  await page.waitForSelector('#pageAddressRow:not(.wo-hidden)');
-  var address = await page.textContent('#pageAddressLink');
-  assert.equal(address, app.origin + '/@hazel/on-walking');
-  assert.match(await page.textContent('#pageStatusLine'), /It changes only when you publish again\.$/);
-  await page.fill('#pageNameInput', 'Hazel Marsh');
-  await page.press('#pageNameInput', 'Enter');
-  await sent(page);
-  assert.equal(await page.textContent('#pagePublishResult'), 'Your pages now carry the name Hazel Marsh.');
-  var nameBox = await page.locator('#pageNameRow').boundingBox();
-  var faceBox = await page.locator('#pageTypefaceRow').boundingBox();
-  assert.ok(nameBox.y < faceBox.y && faceBox.y - (nameBox.y + nameBox.height) < 120, 'the name sits just above the typeface');
-  await page.click('#pageIndexCheck');
-  await sent(page);
-  await page.click('#pageTypefaceChoices input[value="alegreya-sans"]');
-  await sent(page);
-
-  // The preview again: the name and the chosen typeface.
-  await page.click('#pagePreviewBtn');
-  await sent(page);
-  await page.waitForSelector('#pagePreview:not(.wo-hidden)');
-  var named = await frameTexts(w);
-  assert.ok(named.indexOf('Hazel Marsh') !== -1, 'the byline is the name: ' + named.slice(0, 6).join(' | '));
-  assert.match(await page.getAttribute('#pagePreviewFrame', 'srcdoc'), /font-family:"Alegreya Sans"/);
-  // The face's files are the app's own, in the frame's document (OQ-14): it names none for the server to send.
-  assert.doesNotMatch(await page.getAttribute('#pagePreviewFrame', 'srcdoc'), /\/@\/fonts\//);
-  await page.click('#pagePreviewCloseBtn');
-
-  // HE-02 and HE-03: what a reader, and a service making a link preview, are given.
-  var read = await w.context.request.get(address);
-  assert.equal(read.status(), 200);
-  var html = await read.text();
-  assert.match(html, /<a href="\/@hazel">Hazel Marsh<\/a> · \d+ [A-Z][a-z]+ \d{4}/);
-  assert.match(html, /<meta name="author" content="Hazel Marsh" \/>/);
-  assert.match(html, /<meta name="description" content="Steps taken slowly add up\." \/>/);
-  assert.match(html, new RegExp('<link rel="canonical" href="' + address + '" />'));
-  assert.match(html, new RegExp('<meta property="og:url" content="' + address + '" />'));
-  assert.match(html, /<meta property="og:title" content="On walking" \/>/);
-  assert.match(html, /<meta property="og:type" content="article" \/>/);
-  assert.match(html, /<meta name="twitter:card" content="summary_large_image" \/>/);
-  assert.match(html, /<link rel="alternate" type="application\/rss\+xml" title="Hazel Marsh" href="\/@hazel\/feed\.xml" \/>/);
-  var image = /<meta property="og:image" content="([^"]+)" \/>/.exec(html)[1];
-  var picture = await w.context.request.get(image);
-  assert.equal(picture.status(), 200);
-  assert.equal(picture.headers()['content-type'], 'image/png');
-  var index = await (await w.context.request.get(app.origin + '/@hazel')).text();
-  assert.match(index, /<h1>Hazel Marsh<\/h1>/);
-  assert.match(await (await w.context.request.get(app.origin + '/@hazel/feed.xml')).text(), /<title>Hazel Marsh<\/title>/);
-
-  // A reader's browser shows the page as before, with no script and one request.
-  var reader = await app.browser.newContext({ viewport: { width: 1200, height: 900 } });
-  var readerPage = await reader.newPage();
-  var requests = [];
-  readerPage.on('request', function (req) { requests.push(req.url()); });
-  await readerPage.goto(address);
-  assert.equal(await readerPage.textContent('.wo-page-head a'), 'Hazel Marsh');
-  assert.equal(requests.filter(function (url) { return !/\/@\/(fonts|images)\//.test(url); }).length, 1, 'the metadata asks for nothing');
-  await reader.close();
-
-  // HE-01: the draft moves on; the tab says the page is behind, until it is published again.
-  await page.click('#closePublishModalBtn');
-  await page.evaluate(function () {
-    window.WriteOnApp.getDoc().blocks[1].variants[0] = 'Steps taken slowly add up, in the end.';
-  });
-  await openPageTab(page);
-  assert.match(await page.textContent('#pageStatusLine'), /^Published \d+ [A-Z][a-z]+ \d{4}\. The draft has changed since: Publish again to update the page\.$/);
-  await page.click('#pagePublishBtn');
-  await sent(page);
-  assert.match(await page.textContent('#pageStatusLine'), /It changes only when you publish again\.$/);
-
   assert.deepEqual(w.seen.elsewhere, []);
   assert.deepEqual(w.seen.problems, []);
   await w.context.close();

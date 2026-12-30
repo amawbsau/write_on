@@ -1,13 +1,10 @@
 'use strict';
 
-// K3 of stream #259 (the owner's answers of 27 December 2026), in Chromium against the real server with writers'
-// subdomains on (localhost). An invitation link is pasted into a tab that already shows the app, and is read
-// with no reload (fq-41). The writer sees their subdomain's address before their @name is claimed, and in the
-// preview, and a reader finds the page there; their index can be previewed as a link (fq-42). A drawing whose SVG
-// the server doesn't keep goes out as the plain PNG, and the tab says so (ADR 0077). The Account tab lists what
-// the account holds, and Sync now sends what is waiting (HE-06). And every button that can't be pressed looks it,
-// in all nine themes (fq-41). jsdom and the stand-in server: december-k3.e2e.test.js.
-var fs = require('node:fs');
+// K3 of stream #259 (the owner's answers of 27 December 2026), in Chromium against the real server. An
+// invitation link is pasted into a tab that already shows the app, and is read with no reload (fq-41). The
+// Account tab lists what the account holds, and Sync now sends what is waiting (HE-06). And every button
+// that can't be pressed looks it, in all nine themes (fq-41). The published pages' part of this journey
+// was cut with the pages (docs/CUT.md). jsdom and the stand-in server: december-k3.e2e.test.js.
 var path = require('node:path');
 var test = require('node:test');
 var lookSettled = require('./helpers/look-settled.js').lookSettled;
@@ -15,13 +12,9 @@ var assert = require('node:assert/strict');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
-var app = hostedApp({ env: { WRITE_ON_PAGES_DOMAIN: 'localhost' } });
+var app = hostedApp();
 var SHOTS = process.env.WRITE_ON_SHOTS || '';
 var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
-// A picture in the drawing that is itself an SVG: not one the server keeps (server/lib/page-drawings.js).
-var SVG_INSIDE = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>').toString('base64');
-var DRAWN = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8').replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/, SVG_INSIDE);
-
 function shot(page, name) {
   return SHOTS ? page.screenshot({ path: path.join(SHOTS, name) }) : null;
 }
@@ -43,17 +36,13 @@ async function openApp(viewport) {
   return { context: context, page: page, problems: problems };
 }
 
-function sent(page) {
-  return page.evaluate(function () { return window.WriteOnApp.getState().pageSent; });
-}
-
 function holds(page) {
   return page.$$eval('#accountHolds dt', function (terms) {
     return terms.reduce(function (out, dt) { out[dt.textContent] = dt.nextElementSibling.textContent; return out; }, {});
   });
 }
 
-test('a pasted invitation joins without a reload; the address shown is where the page is read; a drawing sent plain is said; the account lists what it holds', async function () {
+test('a pasted invitation joins without a reload; the account lists what it holds', async function () {
   var w = await openApp();
   var page = w.page;
 
@@ -69,48 +58,8 @@ test('a pasted invitation joins without a reload; the address shown is where the
   await page.click('#accountCodesDoneBtn');
   await page.keyboard.press('Escape');
 
-  // fq-42: the address before the @name is claimed is the subdomain.
-  await page.evaluate(function (svg) {
-    var piece = window.WriteOnCore.parseWorkingMarkdown('# Damp walls\n\nA figure.\n\n![Figure 1](wo-img://d1)\n', { title: 'Damp walls' });
-    piece.meta.images = { d1: { dataUri: window.WriteOnDrawings.dataUri(svg), filename: 'drawing-1.svg', alt: 'Figure 1' } };
-    window.WriteOnApp.getState().docs.unshift(piece);
-    window.WriteOnApp.switchDraft(piece.id);
-  }, DRAWN);
-  await page.click('#publishModalBtn');
-  await page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await page.fill('#pageHandleInput', 'hazel');
-  var site = app.origin.replace('//', '//hazel.');
-  assert.equal(await page.textContent('#pageNewAddressPrefix'), site + '/');
-  await page.click('#pagePreviewBtn');
-  await page.waitForSelector('#pagePreviewFrame');
-  assert.equal(await page.textContent('#pagePreviewAddress'), 'Will be published at ' + site + '/damp-walls');
-  var line = await page.locator('#pagePreviewAddress').boundingBox();
-  var stage = await page.locator('#pagePreviewStage').boundingBox();
-  assert.ok(line.height > 0 && line.y + line.height <= stage.y, 'above the frame');
-  await shot(page, 'k3-preview.png');
-  await page.click('#pagePreviewCloseBtn');
-
-  await page.click('#pagePublishBtn');
-  await sent(page);
-  assert.equal(await page.textContent('#pagePublishResult'), 'Published. Anyone with the address can read it. One drawing went as a plain picture, so it won’t follow a reader’s dark mode.');
-  assert.equal(await page.textContent('#pageAddressLink'), site + '/damp-walls', 'the address that was shown');
-  await shot(page, 'k3-published.png');
-  await page.check('#pageIndexCheck');
-  await sent(page);
-
-  var reader = await (await app.browser.newContext()).newPage();
-  assert.equal((await reader.goto(site + '/damp-walls')).status(), 200);
-  assert.equal(await reader.locator('article picture').count(), 0, 'the plain PNG');
-  assert.equal(await reader.locator('article img').count(), 1);
-  await reader.goto(site + '/');
-  function meta(name) { return reader.getAttribute('meta[property="' + name + '"]', 'content'); }
-  assert.deepEqual([await meta('og:title'), await meta('og:description'), await meta('og:url'), await meta('og:type')],
-    ['@hazel', 'Pieces by @hazel, published with drafti.ng.', site + '/', 'website']);
-  await reader.context().close();
-
   // HE-06: what the account holds, and Sync now.
-  await page.keyboard.press('Escape');
-  await page.evaluate(function () { window.WriteOnApp.getDoc().blocks[1].variants[0] = 'A figure, and a word since.'; });
+  await page.fill('#docTitleInput', 'Damp walls');
   await page.click('#settingsBtn');
   await page.click('#settingsTab-account');
   await page.click('#accountSyncBtn');
@@ -119,7 +68,6 @@ test('a pasted invitation joins without a reload; the address shown is where the
   assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'accountSyncBtn', 'the button keeps the focus');
   var held = await holds(page);
   assert.match(held.Drafts, /^\d drafts?\.$/);
-  assert.equal(held['Published pages'], '1 page at @hazel, listed on your index.');
   assert.equal(held.Keys, 'None.');
   await shot(page, 'k3-account.png');
 

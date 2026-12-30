@@ -191,7 +191,7 @@
     }
 
     /**
-     * The check before export or publish (writing help, item 9): what is still open in the draft,
+     * The check before an export (writing help, item 9): what is still open in the draft,
      * each with its paragraph. It lists and asks; it never changes the draft or stops an export.
      */
     function preflightItems(doc) {
@@ -200,9 +200,9 @@
       return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes) });
     }
 
-    /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
-    function renderPreflightList(listId, items, modalId) {
-      var list = el(listId);
+    /** The items as lines, each with Show me: it closes the check and goes to the paragraph. */
+    function renderPreflightList(items) {
+      var list = el('preflightList');
       var ids = Preflight.numbered(activeDoc().blocks); // ¶ numbers as the Lab's (DR4)
       list.innerHTML = '';
       items.forEach(function (item) {
@@ -216,7 +216,7 @@
         btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
         btn.textContent = 'Show me';
         btn.addEventListener('click', function () {
-          modal.close(modalId);
+          modal.close('preflightModal');
           focusAndPulseBlock(item.blockId);
         });
         li.appendChild(text);
@@ -236,7 +236,7 @@
         closePopovers();
         pendingExport = run;
         el('preflightSummary').textContent = Preflight.summary(items);
-        renderPreflightList('preflightList', items, 'preflightModal');
+        renderPreflightList(items);
         modal.open('preflightModal', document.activeElement);
         return null;
       };
@@ -419,9 +419,7 @@
       loadOpenedMarkdown: loadOpenedMarkdown,
       openWorkingMarkdown: openWorkingMarkdown,
       parseOpenedMarkdown: parseOpenedMarkdown,
-      preflightItems: preflightItems,
       renderPdfForAccount: renderPdfForAccount,
-      renderPreflightList: renderPreflightList,
       saveWorkingMarkdown: saveWorkingMarkdown,
       shareCleanMarkdown: shareCleanMarkdown,
       shareDocxFile: shareDocxFile,

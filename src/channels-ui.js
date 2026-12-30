@@ -18,7 +18,6 @@
     var activeDoc = app.activeDoc;
     var activeMeta = app.activeMeta;
     var bodyParagraphs = app.bodyParagraphs;
-    var channelPreviewNode = app.channelPreviewNode;
     var draftKind = app.draftKind;
     var el = app.el;
     var focusAndPulseBlock = app.focusAndPulseBlock;
@@ -112,6 +111,34 @@
         li.appendChild(btn);
       });
       return li;
+    }
+
+    function previewRow(p) {
+      var row = document.createElement('div');
+      row.className = 'wo-preview-part';
+      row.setAttribute('data-part', p.id);
+      row.setAttribute('data-cut', String(p.cut));
+      row.setAttribute('data-over', String(Boolean(p.over)));
+      [['wo-preview-label', p.label], ['wo-preview-text', p.shown], ['wo-preview-count', ChannelPreview.note(p)]]
+        .forEach(function (bit) {
+          var span = document.createElement('span');
+          span.className = bit[0];
+          span.textContent = bit[1];
+          row.appendChild(span);
+        });
+      return row;
+    }
+
+    /** One channel's places, as a linked copy's card shows them. */
+    function channelPreviewNode(channel) {
+      var section = document.createElement('section');
+      section.className = 'wo-preview-channel';
+      section.setAttribute('data-channel', channel.id);
+      var heading = document.createElement('h4');
+      heading.textContent = channel.label;
+      section.appendChild(heading);
+      channel.parts.forEach(function (p) { section.appendChild(previewRow(p)); });
+      return section;
     }
 
     /** What this draft shows in its channel's places (CM8): a LinkedIn post its fold, an email its inbox row. */

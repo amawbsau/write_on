@@ -112,7 +112,7 @@ test('every shortcut that names a control clicks it, as the palette does', async
   var ctx = open();
   var clicked = [];
   ctx.Commands.COMMANDS.forEach(function (cmd) {
-    if (cmd.run || !cmd.keys || cmd.needs === 'publishable') return; // Publish…: only where a page can be published
+    if (cmd.run || !cmd.keys) return;
     ctx.Commands.allKeys(cmd).forEach(function (k) {
       var first = ctx.doc.getElementById(cmd.controls[0]);
       var seen = false;
@@ -254,7 +254,7 @@ test('Settings lists every registered shortcut, each key once', async function (
   assert.ok(list, 'Settings has a Shortcuts list');
   assert.equal(list.closest('#settingsModal') !== null, true);
   var shownKeys = Array.prototype.map.call(list.querySelectorAll('kbd'), function (n) { return n.textContent; });
-  var registered = ctx.Commands.offered(ctx.Commands.COMMANDS, { publishable: false }).reduce(function (all, c) {
+  var registered = ctx.Commands.offered(ctx.Commands.COMMANDS, {}).reduce(function (all, c) {
     return all.concat(ctx.Commands.allKeys(c).map(function (k) { return ctx.Commands.keyLabel(k, false); }));
   }, []);
   assert.deepEqual(shownKeys.slice().sort(), registered.slice().sort(), 'every key, once');
@@ -274,7 +274,6 @@ test('the key labels in Tools, File and the toolbar tooltips come from the regis
   assert.equal(mac.doc.querySelector('#spineViewBtn kbd').textContent, '⇧⌘X', 'Tools on a Mac');
   assert.equal(mac.doc.querySelector('#menuFind kbd').textContent, '⌘F');
   assert.match(mac.doc.getElementById('labToggleBtn').title, /^Lab: \d+ findings? worth a look \(⇧⌘L\)$/, 'a toolbar tooltip');
-  assert.match(mac.doc.getElementById('publishModalBtn').title, /\(⇧⌘B\)$/);
   assert.doesNotMatch(mac.doc.getElementById('chromeToggleBtn').title, /Ctrl/);
   var shortcuts = mac.doc.getElementById('shortcutsList').textContent;
   assert.match(shortcuts, /⌥\]/, 'the Settings list on a Mac');

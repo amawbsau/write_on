@@ -60,13 +60,12 @@ test('each keystroke puts the count off again', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-test('the Lab opening, a view switch, an export and the Publish dialog count first', async function () {
+test('the Lab opening, a view switch, and an export count first', async function () {
   var ctx = openWith('# Harbour\n\nThe boats came home.');
   var needs = [
     function () { ctx.App.toggleLabDrawer(true); },
     function () { ctx.App.setViewMode('write'); },
-    function () { ctx.App.exportCleanMarkdown(); },
-    function () { ctx.App.openPublishModal(); } // it settles what was typed before it looks whether it may open
+    function () { ctx.App.exportCleanMarkdown(); }
   ];
   needs.forEach(function (need, i) {
     type(ctx, 1, 'The boats came home ' + new Array(i + 2).join('late '));

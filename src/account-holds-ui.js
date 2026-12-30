@@ -31,7 +31,7 @@
     /** Drawn as the Account tab shows, and as any of it changes while it does; never behind a closed Settings. */
     function render() {
       if (!account.user || account.view !== 'signedIn' || el('settingsModal').classList.contains('wo-hidden')) return;
-      var rows = Holds.rows({ drafts: draftsHeld(), pages: app.pagesHeld(), keys: app.hostedUi.keysHeld(), readwise: app.readwise.connection() });
+      var rows = Holds.rows({ drafts: draftsHeld(), keys: app.hostedUi.keysHeld(), readwise: app.readwise.connection() });
       el('accountHolds').replaceChildren.apply(el('accountHolds'), [].concat.apply([], rows.map(rowOf)));
     }
 

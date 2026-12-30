@@ -1,6 +1,6 @@
 'use strict';
 
-// Writing help, item 9 (issue #22): the check before export or publish. It lists what is still
+// Writing help, item 9 (issue #22): the check before an export. It lists what is still
 // open in the draft, each with its paragraph: open takes and alternatives, ghosted words, TK, TODO
 // and XXX markers, empty headings and likely slips. It lists and asks; it never changes the draft.
 var test = require('node:test');
@@ -141,13 +141,6 @@ test('the summary counts what is open, or says nothing is', function () {
   assert.equal(Preflight.summary([{ kind: 'heading', blockId: 'b1' }]), '1 thing is still open in this draft.');
   assert.equal(Preflight.summary([{ kind: 'heading', blockId: 'b1' }, { kind: 'ghosted', blockId: 'b2' }]),
     '2 things are still open in this draft.');
-});
-
-// DR5: Publish Studio's one line above Send, short enough for a phone.
-test('the line above Send counts what is open in a few words, or says nothing', function () {
-  assert.equal(Preflight.line([]), '');
-  assert.equal(Preflight.line([{ kind: 'heading', blockId: 'b1' }]), '1 thing still open');
-  assert.equal(Preflight.line([{ kind: 'heading', blockId: 'b1' }, { kind: 'ghosted', blockId: 'b2' }]), '2 things still open');
 });
 
 test('an empty side or margin note is listed before export (writing help 14)', function () {

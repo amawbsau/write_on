@@ -143,7 +143,6 @@ var LOGIC_MODULES = {
   'src/goals-sync.js': [], // the API client is passed in (Goals & habits kept with the account, ADR 0017)
   'src/whose.js': [], // whose the drafts on a device are, from the sync books (ADR 0086)
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
-  'src/pages.js': [], // the API client is passed in (publishing a draft as a Write_On page, ADR 0023)
   'src/storage-words.js': [],
   'src/drawings.js': [],
   'src/board.js': [],
@@ -226,18 +225,10 @@ test('the committed write_on.html is a fresh build of src/ (run npm run build:ht
   assert.ok(read('write_on.html') === build.buildHtmlString(), 'write_on.html is stale: run npm run build:html and commit it');
 });
 
-// The published pages' shell (docs/adr/0054 as amended, stream #259 Q5): one source, the server's file. The build
-// copies it whole, so the preview before publishing is made in the browser by the code the server makes pages with.
-test('the built page carries the server\'s own pages shell, byte for byte, and nothing else of the server\'s', function () {
-  var html = read('write_on.html');
-  var shell = read('server/lib/page-shell.js');
-  assert.equal(html.split(shell).length - 1, 1, 'server/lib/page-shell.js, whole, once: run npm run build:html after changing it');
-  assert.doesNotMatch(shell, /\brequire\(/, 'it stands alone: a copy of it runs in the page');
-  var build_ = read('scripts/build-single-html.js');
-  assert.deepEqual(build_.match(/'server'[^)]*\)/g), ["'server', 'lib', 'page-shell.js')"], 'the build reads that one file of the server\'s');
-  fs.readdirSync(path.join(ROOT, 'src')).filter(function (n) { return n.endsWith('.js'); }).forEach(function (name) {
-    assert.doesNotMatch(read('src/' + name), /require\([^)]*server/, name + ' never requires the server: the shell is passed in');
-  });
+// Published pages were cut from the page (docs/CUT.md): the build reads nothing of the server's.
+test('the built page carries nothing of the server\'s', function () {
+  assert.ok(read('write_on.html').indexOf(read('server/lib/page-shell.js')) === -1);
+  assert.doesNotMatch(read('scripts/build-single-html.js'), /'server'/);
 });
 
 test('the built page loads nothing from the network', function () {

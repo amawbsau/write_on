@@ -258,7 +258,6 @@
           </div>
         </div>
 
-        <button id="publishModalBtn" class="wo-btn wo-btn-plain wo-btn-publish wo-btn-sm wo-hidden" type="button" title="Publish this draft as a drafti.ng page">Publish…</button>
       </div>
     </header>
 
@@ -297,7 +296,6 @@
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
       <button id="mobileAccountBtn" class="wo-btn wo-btn-plain wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
-      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary wo-hidden" type="button" title="Publish this draft as a drafti.ng page">Publish</button>
       <div class="wo-mobile-group-label">Help</div>
       <button id="mobileTourBtn" class="wo-btn wo-btn-plain" type="button">Tour of the controls</button>
       <button id="mobileTutorialBtn" class="wo-btn wo-btn-plain" type="button">Tutorial draft</button>
@@ -1692,152 +1690,6 @@
       </div>
     </div>
 
-    <!-- Publish: a draft as a drafti.ng page (the hosted app, signed in; src/publish-ui.js, src/pages-ui.js) -->
-    <div id="publishModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
-      <div class="wo-modal wo-publish-modal">
-        <div class="wo-modal-head">
-          <div>
-            <h2 id="publishHeading">Publish</h2>
-            <span class="wo-setting-status">Make this draft a page on drafti.ng. Copies and files are under File.</span>
-          </div>
-          <span class="wo-modal-head-actions">
-            <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
-            <button id="closePublishModalBtn" class="wo-icon-btn" type="button" aria-label="Close Publish">×</button>
-          </span>
-        </div>
-
-        <!-- Channel previews (issue #42, CM8; src/channel-preview.js): only while the draft has the checks on -->
-        <details id="publishPreviews" class="wo-preview-panel wo-hidden">
-          <summary id="publishPreviewsHeading">Channel previews</summary>
-          <p id="publishPreviewsOneThing" class="wo-preview-one-thing wo-hidden"></p>
-          <div id="publishPreviewsList" class="wo-preview-list"></div>
-          <p class="wo-preview-note">Where each place typically cuts the text off, counted here. Nothing is fetched.</p>
-        </details>
-
-        <div id="pubPanelPage" class="wo-modal-body">
-          <!-- HE-04 (docs/adr/0054; src/pages-ui.js): the draft as its page, made here; the frame can run nothing -->
-          <section id="pagePreview" class="wo-page-preview wo-hidden" aria-labelledby="pagePreviewHeading">
-            <div class="wo-page-preview-head">
-              <h3 id="pagePreviewHeading" tabindex="-1">Preview</h3>
-              <button id="pagePreviewCloseBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Close preview</button>
-            </div>
-            <p id="pagePreviewAddress" class="wo-setting-status wo-page-preview-address wo-hidden"></p>
-            <p class="wo-setting-note">This draft as a reader would see it. Nothing has been sent: the page is made here, and is public only once you publish.</p>
-            <p id="pagePreviewFaceNote" class="wo-setting-note wo-hidden">The published page will be set in the typeface you chose. This copy of drafti.ng doesn’t hold it, so the preview shows the nearest one on this device.</p>
-            <div class="wo-page-preview-widths" role="group" aria-label="Show the page as on">
-              <button id="pagePreviewDeskBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="true">A desk</button>
-              <button id="pagePreviewPhoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="false">A phone</button>
-            </div>
-            <!-- The frame is made when a preview opens and taken out when it closes, so no other page of the app holds a frame -->
-            <div id="pagePreviewStage" class="wo-page-preview-stage"></div>
-          </section>
-          <section class="wo-settings-group">
-            <h3>A page of this draft</h3>
-            <p class="wo-setting-note">A public, read-only page in drafti.ng’s typography, notes in the margin: no tracking, no scripts. It changes only when you publish again. Its images are copied with it: PNG, JPEG, GIF or WebP, up to 5 MB each.</p>
-            <div id="pageHandleRow" class="wo-setting-row wo-hidden">
-              <label for="pageHandleInput">Your @name</label>
-              <input id="pageHandleInput" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageHandleNote" />
-            </div>
-            <p id="pageHandleNote" class="wo-setting-note wo-hidden">Chosen at your first page: every page’s address starts with it.</p>
-            <!-- HO-13 (docs/adr/0061; src/pages-ui.js): where the page will be, before the first publish; its last part can be changed -->
-            <div id="pageNewAddressRow" class="wo-setting-row wo-page-new-address wo-hidden">
-              <label for="pageNewSlugInput">Will be published at</label>
-              <span class="wo-page-new-address-field">
-                <span id="pageNewAddressPrefix"></span>
-                <input id="pageNewSlugInput" type="text" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="pageNewAddressPrefix pageNewSlugNote pageNewSlugProblem" />
-              </span>
-            </div>
-            <p id="pageNewSlugNote" class="wo-setting-note wo-hidden"></p>
-            <p id="pageNewSlugProblem" class="wo-field-error wo-hidden" role="alert"></p>
-            <!-- OQ-13 (docs/adr/0061 as amended; src/pages-ui.js): asked before a first publish at one of the writer's own old addresses, the safe answer first -->
-            <div id="pageOldAddressAsk" class="wo-page-list-ask wo-hidden" role="group" aria-labelledby="pageOldAddressQuestion">
-              <p id="pageOldAddressQuestion"></p>
-              <div class="wo-page-list-answers">
-                <button id="pageOldAddressNoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Choose another address</button>
-                <button id="pageOldAddressYesBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Use it here</button>
-              </div>
-            </div>
-            <p id="pageStatusLine" class="wo-setting-status"></p>
-            <div id="pageAddressRow" class="wo-setting-row wo-hidden">
-              <a id="pageAddressLink" target="_blank" rel="noopener"></a>
-              <button id="pageCopyBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Copy address</button>
-            </div>
-            <div class="wo-setting-row">
-              <label for="pageHideCheck">Hide from search engines</label>
-              <input id="pageHideCheck" type="checkbox" aria-describedby="pageHideNote" />
-            </div>
-            <p id="pageHideNote" class="wo-setting-note">Anyone with the address can still read it; search engines are asked not to list it. A published page changes at once.</p>
-            <details id="pageSlugDetails" class="wo-cors-details wo-cors-link wo-page-change wo-hidden">
-              <summary>Change this page’s address</summary>
-              <div class="wo-setting-row">
-                <label for="pageSlugInput">Address</label>
-                <input id="pageSlugInput" type="text" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="pageSlugNote" />
-                <button id="pageSlugBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Change address</button>
-              </div>
-              <p id="pageSlugNote" class="wo-setting-note">The old address sends readers to the new one.</p>
-            </details>
-            <details id="pageRenameDetails" class="wo-cors-details wo-cors-link wo-page-change wo-hidden">
-              <summary>Change your @name</summary>
-              <div class="wo-setting-row">
-                <label for="pageRenameInput">New @name</label>
-                <input id="pageRenameInput" type="text" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageRenameNote" />
-                <button id="pageRenameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Change @name</button>
-              </div>
-              <p id="pageRenameNote" class="wo-setting-note">Every page moves to the new @name; their old addresses send readers on, and no one else can take your old @name. You can do this three times once you have a page, and go back to an old @name whenever you like.</p>
-            </details>
-          </section>
-          <section class="wo-settings-group">
-            <h3>Your pages</h3>
-            <!-- PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account; built from WriteOnPages.TYPEFACES -->
-            <!-- HE-02 (docs/adr/0054; src/pages-ui.js): the name on every page and the index, kept with the account -->
-            <div id="pageNameRow" class="wo-setting-row wo-page-name wo-hidden">
-              <label for="pageNameInput">Name on your pages</label>
-              <input id="pageNameInput" type="text" autocomplete="name" spellcheck="false" maxlength="60" aria-describedby="pageNameNote" />
-              <button id="pageNameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Save name</button>
-            </div>
-            <p id="pageNameNote" class="wo-setting-note wo-hidden">Shown above each page, at the head of your index and as your feed’s title. Empty, your @name shows there. Every page changes at once.</p>
-            <fieldset id="pageTypefaceRow" class="wo-typeface wo-hidden" aria-describedby="pageTypefaceNote">
-              <legend>Typeface for your published pages</legend>
-              <div id="pageTypefaceChoices" class="wo-typeface-choices"></div>
-              <p id="pageTypefaceNote" class="wo-setting-note">Every page and your index change at once, with no need to publish again. Kept with your account, so it’s the same wherever you sign in.</p>
-            </fieldset>
-            <div id="pageIndexRow" class="wo-setting-row wo-hidden">
-              <label for="pageIndexCheck">An index of your pages</label>
-              <input id="pageIndexCheck" type="checkbox" aria-describedby="pageIndexNote" />
-            </div>
-            <p id="pageIndexNote" class="wo-setting-note wo-hidden">A public page at your @name’s own address: your published pages, newest first, each with its title, date and opening line, and an RSS feed. Off, your pages are reached only by their links. Pages hidden from search engines are left off it and its feed; they stay in your list here and readable by their links.</p>
-            <div id="pageIndexLinks" class="wo-setting-row wo-hidden">
-              <a id="pageIndexLink" target="_blank" rel="noopener"></a>
-              <a id="pageFeedLink" target="_blank" rel="noopener">RSS feed</a>
-            </div>
-            <p id="pageListEmpty" class="wo-setting-note">None yet.</p>
-            <ul id="pageList" class="wo-page-list"></ul>
-          </section>
-
-          <div class="wo-publish-dock">
-            <section id="publishPreflight" class="wo-preflight-panel wo-publish-preflight wo-hidden" aria-labelledby="publishPreflightHeading">
-              <p class="wo-publish-preflight-line">
-                <span id="publishPreflightSummary" class="wo-setting-status"></span>
-                <span class="wo-publish-preflight-dot" aria-hidden="true">·</span>
-                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
-              </p>
-              <div id="publishPreflightMore" class="wo-publish-preflight-more wo-hidden">
-                <h3 id="publishPreflightHeading">Before you publish</h3>
-                <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
-                <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
-              </div>
-            </section>
-            <div id="pagePublishResult" class="wo-pub-result wo-hidden" role="status"></div>
-            <div class="wo-modal-foot">
-              <button id="pagePreviewBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Preview</button>
-              <button id="pageUnpublishBtn" class="wo-btn wo-btn-outline wo-btn-sm wo-hidden" type="button">Unpublish</button>
-              <button id="pagePublishBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- Settings Modal: a section list and one section at a time; changes apply as they are made -->
     <div id="settingsModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
       <div class="wo-modal wo-settings-modal">
@@ -2325,15 +2177,6 @@
               <h4>Recovery codes</h4>
               <p id="accountCodesLeft"></p>
               <button id="accountNewCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Make new recovery codes</button>
-              <!-- PP5 (docs/adr/0028): the same setting as Publish › Write_On page, on the hosted app -->
-              <h4 id="accountPagesHeading" class="wo-hidden">Your published pages</h4>
-              <fieldset id="accountTypefaceRow" class="wo-typeface wo-hidden">
-                <legend>Typeface for your published pages</legend>
-                <div id="accountTypefaceChoices" class="wo-typeface-choices"></div>
-                <p class="wo-setting-note">Every page and your index change at once.</p>
-              </fieldset>
-              <p id="accountPagesStatus" class="wo-account-status" role="status"></p>
-              <p id="accountTypefaceNone" class="wo-hidden">Your pages’ typeface is chosen once you have an @name: claim it at your first page, in Publish › drafti.ng page.</p>
               <h4>Your drafts</h4>
               <p>Every draft kept on the server, with every version, and your published pages with their images, in one file.</p>
               <a id="accountExportLink" class="wo-btn wo-btn-outline wo-btn-sm" download>Export everything</a>
