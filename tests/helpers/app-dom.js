@@ -14,6 +14,7 @@ require('./selector-cache.js'); // before jsdom
 var JSDOM = require('jsdom').JSDOM;
 var VirtualConsole = require('jsdom').VirtualConsole;
 var build = require('../../scripts/build-single-html.js');
+var sampleFirst = require('./sample-first.js');
 
 var ROOT = path.resolve(__dirname, '..', '..');
 var HTML_PATH = path.join(ROOT, 'write_on.html');
@@ -90,6 +91,7 @@ function seedStorage(win, storage) {
  * options.storage     localStorage entries to seed before the app boots
  * options.beforeParse called with the window before the page parses, for stubs
  * options.firstRun    a real first launch: an empty draft in Write, the line offered (ADR 0067)
+ * options.appSample   sample-first on the app's own sample, for the tests that are about it
  */
 function openApp(options) {
   var opts = options || {};
@@ -101,7 +103,8 @@ function openApp(options) {
     beforeParse: function (win) {
       // Most tests were written on the sample draft, open, in Review (tests/helpers/sample-first.js);
       // the tests of the first launch itself ask for it.
-      if (!opts.firstRun) win.__WRITE_ON_SAMPLE_FIRST__ = true;
+      if (opts.appSample) win.__WRITE_ON_SAMPLE_FIRST__ = true;
+      else if (!opts.firstRun) sampleFirst.windowSampleFirst(win);
       // Every place the app runs has TextEncoder (src/bytes.js); jsdom's window alone doesn't.
       if (!win.TextEncoder) win.TextEncoder = TextEncoder;
       // Nor TextDecoder, which reads a stored drawing's SVG (src/drawings.js).
@@ -175,7 +178,7 @@ var KEYS = {
  * options.settings  an object stored as the settings
  * options.storage   other localStorage entries (name: string)
  * options.width     the window's innerWidth
- * options.url, options.firstRun, options.beforeParse  as for openApp (beforeParse runs after the stubs)
+ * options.url, options.firstRun, options.appSample, options.beforeParse  as for openApp (beforeParse runs after the stubs)
  */
 function open(options) {
   var opts = options || {};
@@ -188,6 +191,7 @@ function open(options) {
   var dom = openApp({
     url: opts.url,
     firstRun: opts.firstRun,
+    appSample: opts.appSample,
     storage: storage,
     beforeParse: function (win) {
       stubBrowserServices(win);

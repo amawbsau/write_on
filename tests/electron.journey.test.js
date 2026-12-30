@@ -12,6 +12,7 @@ var os = require('node:os');
 var path = require('node:path');
 var spawn = require('node:child_process').spawn;
 var startApp = require('./helpers/start-app.js').startApp;
+var sample = require('./helpers/sample-first.js');
 
 var APP = path.resolve(__dirname, '..', process.env.WRITE_ON_ELECTRON_APP || '.');
 var needsDisplay = process.platform === 'linux' && !process.env.DISPLAY;
@@ -36,17 +37,18 @@ async function launch(existingUserData, extraEnv, extraArgs) {
 
 /**
  * A fresh profile is a first launch: an empty draft in Write, the sample in the Library (ADR 0067).
- * The journeys written on the sample open it and choose Review, as a writer would.
+ * The journeys written on the sample put the tests' own words in it (helpers/sample-first.js), open
+ * it and choose Review, as a writer would.
  */
 async function onTheSample(win) {
-  await win.evaluate(function () {
+  var id = await win.evaluate(sample.fillSample, sample.FIXTURE);
+  await win.evaluate(function (sampleId) {
     var app = window.WriteOnApp;
-    var sample = app.getState().docs.filter(function (d) { return d.title === 'Settling Into the Right Words'; })[0];
-    app.switchDraft(sample.id);
+    app.switchDraft(sampleId);
     app.setViewMode('review', true);
     if (app.getState().labOpen) app.toggleLabDrawer(false); // entering Review opens the Lab (OQ-03 B): these journeys start with it closed
-  });
-  await win.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Settling Into the Right Words'; });
+  }, id);
+  await win.waitForFunction(function (title) { return window.WriteOnApp.getDoc().title === title; }, sample.FIXTURE.title);
 }
 
 /** The menu bar is the page's once the page has sent it (ADR 0060), a moment after it loads: wait for its Help. */
