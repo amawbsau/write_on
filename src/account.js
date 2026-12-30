@@ -55,7 +55,7 @@
   var FIELDS = { name_required: 'name', code_required: 'code', recovery_failed: 'code' };
   var DELETED = 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here and belong to no account: the next one to sign in here takes them.';
 
-  /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
+  /** Only a page served over http or https can be the hosted app; a file never is. */
   function mayBeHosted(protocol) {
     return protocol === 'http:' || protocol === 'https:';
   }

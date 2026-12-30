@@ -3,9 +3,9 @@
  * A draft opened from or saved to a file is kept in two places: the app's own storage, on every
  * save, and the file, only when the writer saves it. This module says which the words are in:
  * a fingerprint of the draft as its file last had it (meta.fileMark), what the save status says
- * for it (EL-02), the window title's mark, a failed open, save or export in plain words (EL-03),
- * a file that changed outside Write_On (EE-03, ADR 0057), and a file opened again when a draft
- * already has it (EL-05, ADR 0058). Pure: src/file-ui.js does the page's side.
+ * for it (EL-02), the window title's mark, a failed open or save in plain words (EL-03), a file
+ * that changed outside Write_On (EE-03), and a file opened again when a draft already has it
+ * (EL-05, ADR 0058). Pure: src/file-ui.js does the page's side.
  */
 (function (root) {
   'use strict';
@@ -13,26 +13,17 @@
   var MARK = '● '; // before the window's title while the file is behind, as editors mark unsaved changes
   var SAFE = ' Your draft is still safe in drafti.ng.';
 
-  // What main's reason codes (Node's, electron/ipc-guard.js fileFailure) mean to a writer; REFUSED and
-  // GONE are a browser's (src/browser-files.js).
+  // What a browser's reason codes (src/browser-files.js) mean to a writer.
   var READING = {
-    ENOENT: 'it is no longer there',
-    EACCES: 'drafti.ng isn\'t allowed to read it',
-    EPERM: 'drafti.ng isn\'t allowed to read it',
     EBUSY: 'another program is using it',
     EISDIR: 'it is a folder, not a file',
     REFUSED: 'the browser wasn\'t given leave to read it',
     GONE: 'it is no longer there'
   };
   var WRITING = {
-    ENOENT: 'its folder is no longer there',
-    EACCES: 'it can\'t be written to there',
-    EPERM: 'it can\'t be written to there',
-    EROFS: 'it can\'t be written to there',
     ENOSPC: 'the disk is full',
     EBUSY: 'another program is using it',
     EISDIR: 'a folder has that name',
-    ENAMETOOLONG: 'its name is too long',
     REFUSED: 'the browser wasn\'t given leave to write to it',
     GONE: 'it is no longer there'
   };
@@ -54,25 +45,9 @@
     return String(filePath || '').split(/[\\/]/).pop();
   }
 
-  /** Note that the draft's file now holds `text`: its fingerprint goes in the draft's meta. Gives the draft. */
-  function written(doc, text) {
-    if (!doc) return null;
-    if (!doc.meta) doc.meta = {};
-    doc.meta.fileMark = fingerprint(text);
-    return doc;
-  }
-
   /** True while the draft's file holds `text`, the draft's words: it has no changes of its own. Never guessed without a mark. */
   function holds(doc, text) {
     return Boolean(doc && doc.meta) && doc.meta.fileMark === fingerprint(text);
-  }
-
-  /** The draft kept in the file at `filePath`: the first with that path that is not deleted, or null (EL-05). */
-  function draftOf(docs, filePath) {
-    if (!filePath) return null;
-    return (docs || []).filter(function (doc) {
-      return doc.filePath === filePath && !(doc.meta && doc.meta.deletedAt);
-    })[0] || null;
   }
 
   /**
@@ -95,26 +70,18 @@
   }
 
   function why(words, reason) {
-    var code = typeof reason === 'string' && /^[A-Z0-9_]+$/.test(reason) ? reason : '';
-    if (Object.prototype.hasOwnProperty.call(words, code)) return words[code];
-    return code ? 'the system refused (' + code + ')' : 'the system refused';
+    return Object.prototype.hasOwnProperty.call(words, reason) ? words[reason] : 'the system refused';
   }
 
   /**
-   * A failed open, save or export in plain words (EL-03). `action` is 'open', 'save' or 'export';
-   * `failure` is main's reply, { ok: false, reason, filePath }.
+   * A failed open or save in plain words (EL-03). `action` is 'open' or 'save'; `failure` is the
+   * browser's reply, { ok: false, reason, filePath }.
    */
   function failureWords(action, failure) {
     var f = failure || {};
     var reading = action === 'open';
     var name = baseName(f.filePath) || 'the file';
     return 'Couldn\'t ' + action + ' ' + name + ': ' + why(reading ? READING : WRITING, f.reason) + '.' + (reading ? '' : SAFE);
-  }
-
-  /** The file no longer holds what the draft's mark says (it changed outside Write_On): the mark goes. Gives the draft. */
-  function stale(doc) {
-    if (doc && doc.meta) delete doc.meta.fileMark;
-    return doc || null;
   }
 
   var IN_PLACE = 'Load brings this draft up to date with it; Keep mine leaves the draft as it is.';
@@ -141,12 +108,9 @@
   var WriteOnFileStatus = {
     fingerprint: fingerprint,
     baseName: baseName,
-    written: written,
     status: status,
     windowTitle: windowTitle,
-    stale: stale,
     holds: holds,
-    draftOf: draftOf,
     changedWords: changedWords,
     openedWords: openedWords,
     failureWords: failureWords

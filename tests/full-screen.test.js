@@ -42,10 +42,6 @@ test('the home-screen app, already full screen, gets no tip', function () {
   assert.equal(FullScreen.tip(ipadSafari({ standaloneDisplay: true }), true), null);
 });
 
-test('the desktop app gets no tip', function () {
-  assert.equal(FullScreen.tip(ipadSafari({ electron: true }), true), null);
-});
-
 test('other browsers and devices get no tip', function () {
   assert.equal(FullScreen.tip({ navigator: { userAgent: CHROME_UA, platform: 'Win32', maxTouchPoints: 10 } }, true), null);
   assert.equal(FullScreen.tip({ navigator: { userAgent: IPHONE_UA, platform: 'iPhone', maxTouchPoints: 5 } }, true), null);

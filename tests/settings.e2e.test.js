@@ -160,7 +160,7 @@ test('the size slider has a live sample in the page\'s type', async function () 
 
 test('every on/off setting is a switch beside its label', async function () {
   var ctx = open();
-  ['settingAudio', 'settingHighContrast', 'settingSmartTypography', 'settingSpellcheck', 'settingMinimalChrome', 'settingFramelessWindow'].forEach(function (id) {
+  ['settingAudio', 'settingHighContrast', 'settingSmartTypography', 'settingSpellcheck', 'settingMinimalChrome'].forEach(function (id) {
     var input = ctx.doc.getElementById(id);
     assert.equal(input.getAttribute('role'), 'switch', id);
     assert.ok(input.classList.contains('wo-switch'), id);

@@ -2,7 +2,7 @@
 
 // The tour of the controls as drawn (slices T1 and T3 of issue #21's tutorial): where its card and
 // ring are and how readable its words are. Shared by the tour's journeys in Chromium
-// (tests/tour.journey.test.js, the iPad's and the hosted app's) and in Electron.
+// (tests/tour.journey.test.js, the iPad's and the hosted app's).
 
 /** The open step as drawn: where the card and ring are, and how readable its words and buttons are. */
 function lookAtStep(page) {

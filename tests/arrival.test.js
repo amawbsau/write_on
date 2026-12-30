@@ -198,7 +198,6 @@ test('a draft\'s link: this page with #draft=, and what it is worth where it was
     { href: 'http://localhost:8080/w/index.html#draft=a', note: Arrival.LINK.here });
   assert.deepEqual(Arrival.linkTo({ protocol: 'file:', origin: 'null', pathname: '/home/me/write_on.html' }, { id: 'a' }),
     { href: 'file:///home/me/write_on.html#draft=a', note: Arrival.LINK.file });
-  assert.equal(Arrival.linkTo({ protocol: 'file:', origin: 'null', pathname: '/x.html' }, { id: 'a', desktop: true }), null, 'the desktop app has no address');
   assert.equal(Arrival.linkTo({ protocol: 'about:', origin: 'null', pathname: 'blank' }, { id: 'a' }), null);
   assert.equal(Arrival.linkTo(hosted, { id: 'not an id' }), null);
 });

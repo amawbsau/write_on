@@ -5,7 +5,7 @@
 // each paragraph is a card under its heading, a moved card is said and can be applied to the draft
 // and undone, the board is stored with the draft and in no file, and a copy of the app without the
 // bundle says where the Board opens and keeps a stored board as it is. The real canvas, layout and
-// focus are checked in Chromium and Electron (tests/board.journey.test.js).
+// focus are checked in Chromium (tests/board.journey.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');

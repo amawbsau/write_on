@@ -300,11 +300,10 @@
     }
 
     /**
-     * A file went out (the desktop's save dialog says where): named in the message; a zip says what it
-     * holds. `how` is 'shared' or 'downloaded' where the share sheet was in question: the way kept says which.
+     * A file went out: named in the message; a zip says what it holds. `how` is 'shared' or 'downloaded' where the share sheet was in question: the way kept says which.
      */
-    function saved(file, path, how) {
-      var name = path ? String(path).split(/[\\/]/).pop() : file.filename;
+    function saved(file, how) {
+      var name = file.filename;
       var kind = how ? (how === 'shared' ? 'share-' : '') + file.kind.replace(/^share-/, '') : file.kind;
       wentOut({ kind: kind, name: file.format === 'zip' ? name + ' (' + file.label + ')' : name, downloaded: how === 'downloaded' });
     }

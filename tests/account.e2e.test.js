@@ -5,7 +5,7 @@
 // Write_On's; an invitation link opens registration, clears the link, and shows the recovery codes
 // once; the person signs out and in again, or in with a recovery code; an admin makes, copies and
 // revokes invitations; failures are said in Settings' Account tab, which holds the account in place
-// (U11c). Without fetch (a file, the iPad's and Electron's builds) nothing shows. The real server and
+// (U11c). Without fetch nothing shows. The real server and
 // Chromium's passkeys: account.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -75,7 +75,7 @@ async function openTab(ctx) {
 function settle() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }
 async function ready(ctx) { await ctx.App.getState().accountReady; await settle(); }
 
-test('without fetch (a file, the iPad\'s and Electron\'s builds) the account never shows and nothing is asked', async function () {
+test('without fetch the account never shows and nothing is asked', async function () {
   var ctx = open(null);
   assert.equal(ctx.App.getState().accountReady, null);
   assert.equal(shown(ctx, 'settingsTab-account'), false, 'no Account tab in Settings (U10)');

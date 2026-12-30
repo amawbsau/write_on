@@ -70,7 +70,7 @@ test('the canvas is one script beside the page, in the page\'s theme, worded by 
   assert.equal(Drawings.placeTitle('How takes work', true), 'Drawing · a figure in “How takes work”');
   assert.equal(Drawings.placeTitle('', true), 'Drawing · a figure in “Untitled”');
   assert.deepEqual(Drawings.labels(), { done: 'Done', cancel: 'Cancel', name: 'Drawing', canvas: 'Drawing canvas' });
-  assert.match(Drawings.WHERE, /desktop app and the hosted app/);
+  assert.match(Drawings.WHERE, /made and changed in the hosted app/);
 });
 
 test('exports that take no SVG are told so, and given a copy of the draft with each drawing as its PNG', function () {

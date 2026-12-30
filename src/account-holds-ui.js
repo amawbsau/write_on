@@ -3,7 +3,7 @@
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, then bind(). It asks the server for
  * nothing of its own: the drafts are the sync book's, the pages, keys and Readwise what their own parts last
  * read, and Sync now is the pass that runs by itself every minute, run at once. The words are
- * src/account-holds.js. Signed out, opened as a file, or as the desktop app or the iPad's build, it doesn't show.
+ * src/account-holds.js. Signed out or opened as a file, it doesn't show.
  */
 (function (root) {
   'use strict';

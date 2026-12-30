@@ -19,7 +19,6 @@ async function withBlocks(blocks, run) {
   show(page, blocks);
   await run(page);
   page.win.getSelection().removeAllRanges();
-  delete page.win.electronAPI;
 }
 
 function show(ctx, blocks) {
@@ -323,33 +322,36 @@ test('a finished draft can be copied from, words only, and not cut or pasted in'
   });
 });
 
-test('the menu\'s Cut, Copy and Paste by the desktop\'s clipboard, and where a browser refuses it', async function () {
+test('the menu\'s Cut, Copy and Paste by the browser\'s clipboard, and where the browser refuses it', async function () {
   await withBlocks([['p', 'One ' + HELD + '.'], ['p', 'End'], ['code', 'x = 1;']], async function (ctx) {
-    var desktop = '';
+    var held = '';
+    function clipboard(value) { Object.defineProperty(ctx.win.navigator, 'clipboard', { configurable: true, value: value }); }
+    var before = ctx.win.navigator.clipboard;
     async function choose(id, box) {
       var rect = { bubbles: true, cancelable: true, clientX: 0, clientY: 0 };
       box.dispatchEvent(new ctx.win.MouseEvent('contextmenu', rect));
       ctx.doc.getElementById(id).click();
       await new Promise(function (r) { setTimeout(r, 5); });
     }
-    ctx.win.electronAPI = { writeClipboardText: async function (t) { desktop = t; }, readClipboardText: async function () { return desktop; } };
+    clipboard({ writeText: async function (t) { held = t; }, readText: async function () { return held; } });
     selectAll(ctx, boxes(ctx)[0]);
     await choose('ctxCutBtn', boxes(ctx)[0]);
-    assert.match(desktop, /^One two now/);
-    assert.doesNotMatch(desktop, /later|e\.com/);
+    assert.match(held, /^One two now/);
+    assert.doesNotMatch(held, /later|e\.com/);
     select(ctx, boxes(ctx)[1], 0);
     await choose('ctxPasteBtn', boxes(ctx)[1]);
     assert.deepEqual(stored(ctx), ['p:', 'p:One ' + HELD + '.End', 'code:x = 1;']);
     select(ctx, boxes(ctx)[2], 0, 4);
     await choose('ctxCutBtn', boxes(ctx)[2]);
-    assert.deepEqual([desktop, stored(ctx)[2]], ['x = ', 'code:1;']);
-    ctx.win.electronAPI = { writeClipboardText: async function () { throw new Error('refused'); }, readClipboardText: async function () { throw new Error('refused'); } };
+    assert.deepEqual([held, stored(ctx)[2]], ['x = ', 'code:1;']);
+    clipboard({ writeText: async function () { throw new Error('refused'); }, readText: async function () { throw new Error('refused'); } });
     selectBlocks(ctx, 1, 2);
     await choose('ctxCopyBtn', boxes(ctx)[1]);
     ctx.App.getState().multiBlockSelection = null;
     select(ctx, boxes(ctx)[0], 0);
     await choose('ctxPasteBtn', boxes(ctx)[0]);
     assert.deepEqual(stored(ctx), ['p:One ' + HELD + '.End', 'code:1;', 'p:One ' + HELD + '.End', 'code:1;']);
+    clipboard(before);
   });
 });
 

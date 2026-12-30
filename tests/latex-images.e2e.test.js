@@ -178,17 +178,17 @@ test('a draft without images sends the LaTeX alone; a failed compile says where 
   await appDom.closeApp(ctx.dom);
 });
 
-test('in the desktop app the zip goes to the save dialog as bytes, named .zip', async function () {
+test('the zip is downloaded as bytes, named .zip', async function () {
   var ctx = open();
   openDraft(ctx, PICTURED);
-  var asked = [];
-  ctx.win.electronAPI = { exportFile: function (p) { asked.push(p); return Promise.resolve({ canceled: false }); } };
+  var blobs = [];
+  var names = [];
+  ctx.win.URL.createObjectURL = function (blob) { blobs.push(blob); return 'blob:zip'; };
+  ctx.win.HTMLAnchorElement.prototype.click = function () { names.push(this.download); };
   await exportFrom(ctx, 'menuExportTufteBook');
-  assert.equal(asked.length, 1);
-  assert.equal(asked[0].format, 'zip');
-  assert.equal(asked[0].defaultName, 'pictures.zip');
-  assert.equal(asked[0].content, undefined);
-  assert.ok(Array.isArray(asked[0].bytes) && asked[0].bytes[0] === 0x50, 'the zip’s bytes');
+  assert.deepEqual(names, ['pictures.zip']);
+  assert.equal(blobs[0].type, 'application/zip');
+  assert.equal(ctx.App.getLastExport().data[0], 0x50, 'the zip’s bytes');
   assert.match(ctx.doc.getElementById('toastContainer').textContent, /Saved pictures\.zip \(LaTeX, Tufte book with images\)/);
   await appDom.closeApp(ctx.dom);
 });

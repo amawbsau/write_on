@@ -64,16 +64,13 @@ test('File has Copy for LinkedIn beside the other exports: the text on the clipb
   }
 });
 
-test('the palette and the desktop menu bar name it, and no command posts', async function () {
+test('the palette names it, and no command posts', async function () {
   var ctx = open();
   try {
     var commands = ctx.win.WriteOnCommands.COMMANDS;
     var copy = commands.filter(function (c) { return c.id === 'export.linkedin'; })[0];
     assert.equal(copy.label + ' ' + copy.controls.join(), 'Copy for LinkedIn menuCopyLinkedin');
     assert.equal(commands.filter(function (c) { return c.group === 'Publish'; }).map(function (c) { return c.id; }).join(), 'publish.page');
-    var file = ctx.win.WriteOnMenuBar.describe(ctx.win.WriteOnCommands, {});
-    assert.ok(JSON.stringify(file).indexOf('export.linkedin') !== -1);
-    assert.equal(JSON.stringify(file).indexOf('publish.'), -1, 'the desktop app publishes nowhere');
   } finally {
     await appDom.closeApp(ctx.dom);
   }

@@ -121,8 +121,9 @@
   }
 
   /**
-   * "System" (slice 13, the desktop app only): Warm paper while the system is light, Dark paper
-   * while it is dark. Its swatch is the one paper with the other's ink.
+   * "System" (slice 13): Warm paper while the system is light, Dark paper while it is dark. Only
+   * the desktop app offered it; a stored choice of it is still followed. Its swatch is the one
+   * paper with the other's ink.
    */
   var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
 

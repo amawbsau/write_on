@@ -1,7 +1,7 @@
 'use strict';
 
 // Where drafts and keys are kept, in words true for each way the app runs (slice DR3, issue #21,
-// design review findings 1 and 10): opened as a file or in the desktop app, everything stays on
+// design review findings 1 and 10): opened as a file, everything stays on
 // the device; on the hosted app, signed in, drafts sync to the account and a key may be kept on
 // the server (ADR 0006, decision 7).
 var test = require('node:test');
@@ -16,7 +16,7 @@ function words(over) {
   return Words.words(Object.assign({}, FILE, over));
 }
 
-test('opened as a file or in the desktop app, the words are as before', function () {
+test('opened as a file, the words are as before', function () {
   var w = Words.words(FILE);
   assert.equal(w.drafts, 'Drafts are saved as you write, on this device only.');
   assert.equal(w.keys, 'Works 100% offline with built-in rules by default. Optional API credentials are kept in memory for this tab only and are not written to browser storage.');
@@ -59,11 +59,4 @@ test('a signed-in flag without the hosted app changes nothing', function () {
 
 test('no context at all reads as the file', function () {
   assert.deepEqual(Words.words(), Words.words(FILE));
-});
-
-test('in the desktop app the words name Write_On, not a tab or a browser (EL-14)', function () {
-  var w = Words.words({ desktop: true, provider: 'anthropic' });
-  assert.equal(w.credentials, 'Credentials are session-only. Closing drafti.ng forgets API secrets.');
-  assert.match(w.keys, /kept in memory until you close drafti.ng and are never written to this device\.$/);
-  assert.doesNotMatch(w.keys + w.credentials + w.drafts, /tab|browser/);
 });

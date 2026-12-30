@@ -322,8 +322,6 @@ test('a press on a control the resting bar hides brings the bar back and presses
   typeFor(ctx, 2400);
   assert.equal(pressAndClick($(ctx, 'docTitleInput')), false, 'the dimmed title still shows: its click is its own');
   typeFor(ctx, 2400);
-  assert.equal(pressAndClick($(ctx, 'minWinControls')), false, 'and so do the window\'s controls');
-  typeFor(ctx, 2400);
   press(ctx, $(ctx, 'draftsMenuBtn'));
   press(ctx, $(ctx, 'pageContainer'));
   $(ctx, 'draftsMenuBtn').click();

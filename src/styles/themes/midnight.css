@@ -1150,9 +1150,8 @@ html[data-theme="jason-midnight"] #overflowInput {
   }
 }
 
-/* Focus mode's way out sits level with the keyboard icon (its middle 32.25 px down), left of it,
- * unless the desktop app's window controls take the corner. */
-html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+/* Focus mode's way out sits level with the keyboard icon (its middle 32.25 px down), left of it. */
+html[data-theme="jason-midnight"] .wo-min-top-right .wo-min-leave {
   position: fixed;
   top: 32.25px;
   right: 60px;
@@ -1303,8 +1302,7 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
  * "Leave focus ×" (whose left edge is 164.5 px in from the right), so on an iPad upright they move
  * left of it rather than under it. With Overflow or the Lab open, "Leave focus ×" moves in by the
  * sidebar's width, staying left of the keyboard as it does without one, and the dots and M↓ with
- * it; in the desktop app, where the window controls hold the row's end in flow, the row's margin
- * does the same below 961 px (from 961 px the page narrows beside the sidebar). */
+ * it. */
 @media (min-width: 641px) {
   html[data-theme="jason-midnight"] .wo-mid-views {
     left: min(740px, calc(100vw - 256.5px));
@@ -1315,8 +1313,8 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
     left: min(740px, calc(100vw - var(--wo-mid-sidebar) - 256.5px));
   }
 
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right .wo-min-leave,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right .wo-min-leave {
     right: calc(var(--wo-mid-sidebar) + 60px);
   }
 }
@@ -1353,7 +1351,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
 }
 
 @media (max-width: 640px) {
-  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-min-top-right .wo-min-leave {
     right: 72px;
   }
 }

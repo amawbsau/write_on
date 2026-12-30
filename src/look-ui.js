@@ -1,7 +1,7 @@
 /*
  * Write_On's look and its window's chrome (ADR 0037; stream #188, app-split step 6 part 20): the
  * theme, font and marker on the page, the system's light and dark, focus mode, the frame, full screen
- * and the desktop window's title bar, and the Appearance choices in Settings.
+ * and the Appearance choices in Settings.
  * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
  * later that the look redraws (keepWriting, starterUi, quietUi, arrivalUi) are read from `app` when used.
  */
@@ -22,7 +22,6 @@
   function install(app) {
     var pending = null; // the look waiting for the browser to have pictured the old one
     var fade = null; // the view transition running
-    var launching = false; // the desktop app's first word on the system, which only puts the launch right
     var state = app.state;
     var el = app.el;
     var showToast = app.showToast;
@@ -61,9 +60,8 @@
       fav.setAttribute('data-active-scheme', isDark ? 'dark' : 'light');
     }
 
-    /** The system's dark: as the desktop app tells it, else as the page's media query says. */
+    /** The system's dark, as the page's media query says. */
     function systemPrefersDark() {
-      if (typeof state.systemDark === 'boolean') return state.systemDark;
       return hasMatchMedia() && systemDarkQuery().matches;
     }
 
@@ -121,7 +119,7 @@
 
     /** Whether this change of theme is faded: a drawn page, in view, with motion welcome and a browser that can. */
     function fades(html, theme) {
-      var page = { booted: html.hasAttribute('data-booted'), still: launching || prefersStill() };
+      var page = { booted: html.hasAttribute('data-booted'), still: prefersStill() };
       return typeof document.startViewTransition === 'function' && document.visibilityState !== 'hidden' &&
         SettingsView.eases(shownTheme(), theme, page);
     }
@@ -188,31 +186,19 @@
       node.spellcheck = on;
     }
 
-    /** The page's fields, and the desktop app's checker when its answer changes. */
+    /** The page's fields. */
     function applySpelling(on) {
       if (el('pageView')) el('pageView').setAttribute('spellcheck', on ? 'true' : 'false');
       if (el('docTitleInput')) setSpellcheckOn(el('docTitleInput'), on);
       if (el('editorContainer')) {
         Array.prototype.forEach.call(el('editorContainer').querySelectorAll('.wo-editable'), function (node) { setSpellcheckOn(node, on); });
       }
-      if (state._lastElectronSpellcheck !== on && desktopHas('setSpellcheck')) {
-        state._lastElectronSpellcheck = on;
-        window.electronAPI.setSpellcheck(on);
-      }
     }
 
-    function desktopHas(name) {
-      return Boolean(window.electronAPI && typeof window.electronAPI[name] === 'function');
-    }
-
-    function applyChrome(chrome, theme) {
+    function applyChrome(chrome) {
       var minimal = chrome === 'minimal';
-      var hasElectronWin = desktopHas('windowAction');
       if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', !minimal);
       app.keepFocusTimeTicking(minimal);
-      if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
-      placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), minimal);
-      syncTitleBarColors(theme);
     }
 
     function setActive(id, on) {
@@ -252,7 +238,7 @@
       syncOpenDrawersLayout();
       applySpelling(spellEnabled);
       if (el('themeColorMeta')) el('themeColorMeta').setAttribute('content', SettingsView.browserColour(look.theme));
-      applyChrome(chrome, look.theme);
+      applyChrome(chrome);
       if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
       setActive('chromeToggleBtn', chrome === 'minimal');
       setActive('spineViewBtn', Boolean(state.spineView));
@@ -266,66 +252,20 @@
       for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
     }
 
-    /**
-     * Without the window's frame, its minimise, maximise and close controls sit at the end of the
-     * toolbar, or of focus mode's top line, and the toolbar is where the window is dragged from.
-     */
-    function placeWindowControls(frameless, minimal) {
-      var controls = el('minWinControls');
-      if (!controls) return;
-      document.documentElement.classList.toggle('wo-frameless', frameless);
-      controls.classList.toggle('wo-hidden', !frameless);
-      var host = minimal ? document.querySelector('.wo-min-top-right') : document.querySelector('.wo-topbar-right');
-      if (host && controls.parentNode !== host) host.appendChild(controls);
-    }
-
-    /**
-     * The desktop window's look on Windows (slice 13): the system font for the chrome, the toolbar as
-     * the title bar under Windows' caption buttons, translucent over Mica, and the system accent.
-     */
-    function applyWindowLook(ws) {
-      var look = (ws && ws.look) || {};
-      var html = document.documentElement;
-      html.classList.toggle('wo-look-windows', Boolean(look.windows));
-      html.classList.toggle('wo-titlebar-overlay', Boolean(look.titleBarOverlay));
-      html.classList.toggle('wo-mica', Boolean(look.mica));
-      if (ws && ws.accent) html.style.setProperty('--wo-system-accent', ws.accent);
-      syncTitleBarColors(state.settings.theme);
-    }
-
-    /** The desktop app's word on the system's light or dark, which "System" follows. */
-    function followSystemScheme(dark) {
-      launching = typeof state.systemDark !== 'boolean';
-      if (typeof dark === 'boolean') state.systemDark = dark;
-      applySettingsToDom();
-      launching = false;
-    }
-
-    /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */
-    function syncTitleBarColors(themeId) {
-      if (!document.documentElement.classList.contains('wo-titlebar-overlay')) return;
-      var theme = SettingsView.THEMES.filter(function (t) { return t.id === themeId; })[0] || SettingsView.THEMES[0];
-      if (state._lastTitleBarInk === theme.ink) return;
-      state._lastTitleBarInk = theme.ink;
-      window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
-    }
-
-    /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
+    /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and how it was opened. */
     function fullScreenEnv() {
       var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
-      return { navigator: window.navigator, standaloneDisplay: standalone, electron: Boolean(window.electronAPI) };
+      return { navigator: window.navigator, standaloneDisplay: standalone };
     }
 
     /**
-     * Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. On an iPad
+     * Full screen, as a browser's F11, by the Fullscreen API. On an iPad
      * entering it also says how to get full screen that stays while typing (U13).
      */
     function toggleFullScreen() {
       var tip = FullScreen.tip(fullScreenEnv(), !document.fullscreenElement);
       if (tip) showToast(tip, null, FULL_SCREEN_TIP_MS);
-      if (desktopHas('windowAction')) {
-        window.electronAPI.windowAction('toggleFullScreen');
-      } else if (document.fullscreenElement && document.exitFullscreen) {
+      if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen();
       } else if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(function () {});
@@ -344,19 +284,6 @@
       app.quietUi.wake();
       app.holdWritingLine();
       return state.settings.chrome;
-    }
-
-    async function toggleFramelessWindow(force) {
-      var nextFrameless = typeof force === 'boolean' ? force : !state.settings.frameless;
-      state.settings.frameless = nextFrameless;
-      if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = nextFrameless;
-      app.saveSettings();
-      if (desktopHas('windowAction')) {
-        applySettingsToDom();
-        // The window is rebuilt with or without its frame, so this window may close before it answers.
-        await window.electronAPI.windowAction('setFramelessWindow', { frameless: nextFrameless });
-      }
-      return state.settings.frameless;
     }
 
     /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
@@ -414,8 +341,7 @@
 
     /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
     function buildAppearanceChoices() {
-      var desktop = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
-      (desktop ? [SettingsView.SYSTEM_THEME] : []).concat(SettingsView.THEMES).forEach(function (theme) {
+      SettingsView.THEMES.forEach(function (theme) {
         el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
       });
       SettingsView.MARKERS.forEach(function (marker) {
@@ -456,16 +382,13 @@
 
     return {
       applySettingsToDom: applySettingsToDom,
-      applyWindowLook: applyWindowLook,
       bindPhoneBar: bindPhoneBar,
       buildAppearanceChoices: buildAppearanceChoices,
       followDevice: followDevice,
-      followSystemScheme: followSystemScheme,
       shownTheme: shownTheme,
       shownThemeHas: shownThemeHas,
       syncFaviconForColorScheme: syncFaviconForColorScheme,
       syncOpenDrawersLayout: syncOpenDrawersLayout,
-      toggleFramelessWindow: toggleFramelessWindow,
       toggleFullScreen: toggleFullScreen,
       toggleMinimalChrome: toggleMinimalChrome
     };

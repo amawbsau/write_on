@@ -7,11 +7,11 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var onDisk = require('./helpers/disk-file.js');
 var byId = appDom.byId;
 var shown = appDom.shown;
 var KEYS = appDom.KEYS;
 
-var PATH = '/work/report.md';
 var OLD = Date.now() - 9 * 24 * 60 * 60 * 1000;
 
 function block(id, type, text, more) {
@@ -232,32 +232,20 @@ test('typed in Source, the words go to the draft Source shows, whatever has beco
 
 /* A file loaded into its draft (ADR 0058) -------------------------------------------------------- */
 
-/** The desktop app with the harbour draft in its file, that file then changed outside. */
+/** The harbour draft opened from a file in a browser that can write one, the file then changed outside. */
 async function openInFile(change) {
-  var desk = { files: {} };
-  var draft = harbour();
-  draft.filePath = PATH;
+  var file = onDisk.fileOf('harbour.md', '');
   var ctx = await open({
-    drafts: [draft, other()],
+    drafts: [harbour(), other()],
     beforeParse: function (win) {
-      win.electronAPI = {
-        isElectron: true, platform: 'win32', onMenuAction: function () {},
-        openFile: function () { return Promise.resolve({ canceled: true }); },
-        saveFile: function (payload) {
-          desk.files[PATH] = payload.content;
-          return Promise.resolve({ ok: true, canceled: false, filePath: PATH });
-        },
-        exportFile: function () { return Promise.resolve({ canceled: true }); },
-        activeFile: function () { return Promise.resolve({ known: true }); },
-        showInFolder: function () {},
-        loadChangedFile: function () { return Promise.resolve({ ok: true, canceled: false, filePath: PATH, content: desk.files[PATH] }); },
-        onFileChanged: function (cb) { desk.changed = cb; }
-      };
+      win.showOpenFilePicker = function () { return Promise.resolve([]); };
+      win.showSaveFilePicker = function () { return Promise.resolve(file.handle()); };
     }
   });
-  await ctx.App.saveWorkingMarkdown(false);
-  desk.files[PATH] = change(desk.files[PATH]);
-  desk.changed({ filePath: PATH });
+  await ctx.App.saveWorkingMarkdown(true);
+  file.outside(change(file.text));
+  ctx.win.dispatchEvent(new ctx.win.Event('focus'));
+  await appDom.settle(ctx);
   ctx.load = async function () {
     byId(ctx, 'fileAlert').querySelector('button').click();
     await appDom.settle(ctx);
@@ -279,7 +267,7 @@ test('a file loaded into its draft replaces only what the file says, with a snap
     assert.deepEqual(now.meta[key], was.meta[key], key + ' is kept');
   });
   assert.deepEqual(now.meta.tags, ['sea'], 'the file\'s tags are added');
-  assert.match(now.meta.fileMark, /^[0-9a-f]+$/);
+  assert.equal(now.meta.fileMark, undefined, 'a browser holds the file\'s mark itself: nothing is stored');
   var snaps = now.meta.historySnapshots;
   assert.equal(snaps[0].id, 'hist-1');
   assert.equal(snaps[snaps.length - 1].blocksJson, JSON.stringify(was.blocks));

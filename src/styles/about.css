@@ -1,7 +1,6 @@
-/* About Write_On, the version at the foot of Settings, the spelling languages and the line under
-   an empty key box (src/desktop-ui.js, ADR 0051). */
-.wo-settings-version {
-  margin-right: auto;
+/* About Write_On and the line under an empty key box (src/desktop-ui.js, ADR 0051). */
+.wo-about-btn {
+  margin-left: auto;
 }
 
 .wo-about-modal {
@@ -39,36 +38,6 @@
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.wo-spell-languages {
-  border: 0;
-  margin: 0;
-  padding: 6px 0;
-  min-width: 0;
-}
-
-.wo-spell-languages legend {
-  padding: 0;
-}
-
-.wo-spell-language-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 4px 12px;
-}
-
-.wo-spell-language {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  font-size: calc(13.5px + var(--wo-chrome-step));
-  font-weight: 400;
-}
-
-.wo-spell-languages:disabled .wo-spell-language {
-  color: var(--wo-ink-muted);
 }
 
 .wo-key-forgot {

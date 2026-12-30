@@ -227,7 +227,6 @@
           </button>
           <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="File">
             <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open .md…</span><kbd></kbd></button>
-            <button id="menuOpenRecent" class="wo-menu-item wo-hidden" type="button" aria-haspopup="menu" title="The files last opened and saved"><span>Open recent</span><svg class="wo-icon wo-menu-more" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save</span><kbd></kbd></button>
             <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save as…</span><kbd></kbd></button>
             <button id="menuCopyLink" class="wo-menu-item wo-hidden" type="button" role="menuitem"><span>Copy link</span></button>
@@ -317,17 +316,9 @@
           <button id="minMarksBtn" class="wo-mid-icon" type="button" data-command="view.mode" data-mode="review" aria-label="View"><svg viewBox="0 0 26 17" aria-hidden="true"><circle class="wo-mid-dot" data-dot="write" cx="4.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="edits" cx="13" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="review" cx="21.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><rect class="wo-mid-on" x="0" y="15.5" width="26" height="1.5" rx="0.75" fill="currentColor"/></svg></button>
           <button id="minSourceBtn" class="wo-mid-icon" type="button" data-command="view.source"><svg viewBox="0 0 25.5 18" aria-hidden="true"><rect x="0.8" y="0.8" width="23.9" height="16.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 13V5l3.2 4 3.2-4v8M17.8 5v7.6M15 10l2.8 2.8 2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </nav>
-        <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
           <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span class="wo-min-leave-word"> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
-          <!-- The frameless window's own buttons (EL-17; src/window-controls-ui.js), after a bare strip to drag the window by (fq-06) -->
-          <div id="minWinControls" class="wo-win-controls wo-hidden" role="group" aria-label="Window controls">
-            <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimise" aria-label="Minimise"><svg class="wo-win-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10"/></svg></button>
-            <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximise" aria-label="Maximise"><svg class="wo-win-icon wo-win-maximise" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5h9v9h-9z"/></svg><svg class="wo-win-icon wo-win-restore" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
-            <button id="minWinCloseBtn" class="wo-win-btn wo-win-close" type="button" title="Close" aria-label="Close window"><svg class="wo-win-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button>
-          </div>
         </div>
-        <div class="wo-caption-drag" aria-hidden="true"></div><!-- Windows' own buttons are over the corner: the strip beside them -->
       </div>
 
       <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
@@ -1944,11 +1935,6 @@
               </select>
             </div>
             <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
-            <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
-              <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" aria-describedby="framelessSettingNote" />
-              <label for="settingFramelessWindow">Hide window frame and menu bar</label>
-            </div>
-            <p id="framelessSettingNote" class="wo-setting-note">With them hidden, Alt brings the menu, and the bare part of the toolbar drags the window.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
@@ -1963,12 +1949,6 @@
               <input id="settingSpellcheck" class="wo-switch" type="checkbox" role="switch" checked />
               <label for="settingSpellcheck">Spellcheck (underline and right-click suggestions)</label>
             </div>
-            <!-- The desktop app only (src/desktop-ui.js, ADR 0051): the languages whose dictionaries it ships. -->
-            <fieldset id="spellLanguages" class="wo-setting-row wo-setting-choices wo-spell-languages wo-hidden" aria-describedby="spellLanguagesNote">
-              <legend class="wo-setting-choices-label">Spelling languages</legend>
-              <div id="spellLanguageList" class="wo-spell-language-list"></div>
-              <p id="spellLanguagesNote" class="wo-setting-note" role="status">Their dictionaries come with drafti.ng: nothing is downloaded.</p>
-            </fieldset>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingAudio" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingAudio">Typing sounds</label>
@@ -2395,27 +2375,24 @@
         </div>
 
         <div class="wo-modal-foot">
-          <!-- About, and in the desktop app its version (src/desktop-ui.js, EL-12). -->
-          <span id="settingsVersion" class="wo-setting-status wo-settings-version"></span>
+          <!-- About (src/desktop-ui.js). -->
           <button id="aboutBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-about-btn" type="button">About drafti.ng</button>
           <button id="saveSettingsBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>
         </div>
       </div>
     </div>
 
-    <!-- About Write_On (src/desktop-ui.js, EL-12, ADR 0051): Help › About in the desktop app, and the foot of Settings. -->
+    <!-- About Write_On (src/desktop-ui.js, EL-12, ADR 0051): from the palette, and the foot of Settings. -->
     <div id="aboutModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="aboutHeading">
       <div class="wo-modal wo-about-modal">
         <div class="wo-modal-head">
           <div>
             <h2 id="aboutHeading">About drafti.ng</h2>
-            <span id="aboutVersion" class="wo-setting-status"></span>
           </div>
           <button id="closeAboutBtn" class="wo-icon-btn" type="button" aria-label="Close">×</button>
         </div>
         <div class="wo-modal-body wo-about-body">
           <p class="wo-setting-note">drafti.ng is a writing app that works offline: your drafts stay on this device unless you send them somewhere.</p>
-          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="#" target="_blank" rel="noopener"></a>. drafti.ng never looks for them itself.</p>
           <h3>Licences</h3>
           <details id="aboutFonts" class="wo-about-licence">
             <summary>The fonts in the page</summary>
@@ -2538,7 +2515,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre>
           </details>
-          <div id="aboutShipped"></div>
         </div>
         <div class="wo-modal-foot">
           <button id="aboutDoneBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>

@@ -3,8 +3,7 @@
    room under the line being written, and the foot of a draft offers the ways to read it back. */
 
 /* The bar rests (FW-06): its controls fade out and the title stays, dimmed. Nothing leaves the Tab
-   order, and the focus moving into the bar brings it back. The desktop window's own controls stay,
-   and the bar is still where a frameless window drags from. */
+   order, and the focus moving into the bar brings it back. */
 /* It fades out and is back at once: the fade is the resting state's own, so nothing else that
    changes these (a theme, a view) is slowed by it. */
 html.wo-bar-resting .wo-topbar,
@@ -31,7 +30,7 @@ html.wo-bar-resting .wo-topbar {
 }
 
 html.wo-bar-resting .wo-topbar-left > :not(#docTitleInput):not(.wo-brand):not(.wo-save-wrap:has(.is-needs)),
-html.wo-bar-resting .wo-topbar-right > :not(#minWinControls) {
+html.wo-bar-resting .wo-topbar-right > * {
   opacity: 0;
 }
 
@@ -42,7 +41,7 @@ html.wo-bar-resting .wo-topbar-left > .wo-brand:not(:has(.wo-nib:not([data-look=
 }
 
 /* Focus mode (FW-07): while typing only the page shows; the corners and the dock return as the bar
-   does. The window's own controls stay. */
+   does. */
 html.wo-bar-resting #minimalHud .wo-min-line,
 html.wo-bar-resting #minimalHud .wo-mid-views,
 html.wo-bar-resting #minimalHud .wo-min-leave,

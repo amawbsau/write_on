@@ -3,7 +3,7 @@
  * Text as bytes and bytes as text, one way each (stream #187, slice bytes): UTF-8, base64 and its
  * URL form, base64 data URLs, the CRC-32 checksum and the stored (uncompressed) zip the exports
  * make. On the platform where every place the app runs has it: TextEncoder, atob and btoa exist in
- * the offline page, Electron, the hosted page and Node.
+ * the offline page, the hosted page and Node.
  * Pure: bytes and text in, bytes and text out.
  */
 (function (root) {

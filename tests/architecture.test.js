@@ -15,10 +15,10 @@ var read = function (rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8')
 var BROWSER_GLOBALS = ['document', 'window', 'navigator', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch', 'XMLHttpRequest', 'location'];
 
 // The logic modules: pure, so they run and are tested in Node. Only app.js (the UI) and audio.js
-// (Web Audio) work with the browser. The one exception is the network transport, which falls back to
-// window.electronAPI / fetch when no transport is passed in (ADR 0040).
+// (Web Audio) work with the browser. The one exception is the network transport, which calls
+// fetch (ADR 0040).
 var LOGIC_MODULES = {
-  'src/transport.js': ['window', 'fetch'], // AI providers
+  'src/transport.js': ['fetch'], // AI providers
   'src/core.js': [],
   'src/shown-images.js': [],
   'src/ai-providers.js': [], // the network is transport.js
@@ -161,19 +161,7 @@ var LOGIC_MODULES = {
   'src/bibtex.js': [], // a draft's references read from BibTeX (ADR 0055)
   'src/references.js': [], // (Author, year), the reference list and the .md's section (ADR 0055)
   'src/bytes.js': [],
-  'src/latex-bundle.js': [], // fetch and the API client are passed in (the hosted app's PDF, ADR 0006)
-  'electron/navigation.js': [],
-  'electron/window-options.js': [],
-  'electron/ipc-guard.js': [],
-  'electron/bridge-calls.js': [], // the calling frame is passed in (ADR 0087)
-  'electron/net-request.js': [], // http, https and the look-up of names are passed in (ADR 0087)
-  'electron/launch.js': [], // a launch's arguments are passed in (ADR 0043)
-  'electron/spelling.js': [], // the file system and the folders are passed in (ADR 0051)
-  'electron/about.js': [], // the version and a reader of the shipped files are passed in (ADR 0051)
-  'electron/recent-files.js': [], // the stored list is passed in (ADR 0057)
-  'electron/disk-check.js': [], // the file system is passed in (ADR 0057)
-  'electron/app-menu.js': [], // the page's menu, as data, and main's own items are passed in (ADR 0060)
-  'src/menu-bar.js': [] // the desktop app's menu bar, described from the registry (ADR 0060)
+  'src/latex-bundle.js': [] // fetch and the API client are passed in (the hosted app's PDF, ADR 0006)
 };
 
 /** The browser globals a module refers to (real references, not words in strings). */
@@ -227,12 +215,9 @@ test('the page\'s blocks are installed before every other part, which may keep r
 
 test('every logic module is listed above, so a new module gets a rule', function () {
   var ui = ['src/app.js', 'src/audio.js'].concat(UI_PARTS.map(function (n) { return 'src/' + n; }));
-  var wiring = ['electron/main.js', 'electron/preload.js'];
-  var all = ['src', 'electron'].reduce(function (acc, dir) {
-    return acc.concat(fs.readdirSync(path.join(ROOT, dir)).filter(function (n) { return n.endsWith('.js'); }).map(function (n) { return dir + '/' + n; }));
-  }, []);
+  var all = fs.readdirSync(path.join(ROOT, 'src')).filter(function (n) { return n.endsWith('.js'); }).map(function (n) { return 'src/' + n; });
   var unlisted = all.filter(function (rel) {
-    return !(rel in LOGIC_MODULES) && ui.indexOf(rel) === -1 && wiring.indexOf(rel) === -1;
+    return !(rel in LOGIC_MODULES) && ui.indexOf(rel) === -1;
   });
   assert.deepEqual(unlisted, []);
 });
@@ -262,12 +247,12 @@ test('the built page loads nothing from the network', function () {
 });
 
 // The drawing bundle (docs/adr/0044) is built apart from the page and loaded only when a drawing
-// is opened. The page stays plain JavaScript: nothing it is built from, nor the desktop app, the
+// is opened. The page stays plain JavaScript: nothing it is built from, nor the
 // server or the build of write_on.html, reaches React, Excalidraw or the bundle's sources.
-test('the page, the desktop app and the server never import the drawing bundle or what it is built from', function () {
+test('the page and the server never import the drawing bundle or what it is built from', function () {
   var FORBIDDEN = /(?:require\(\s*|from\s+|import\s*\(?\s*)['"](?:react|react-dom|@excalidraw|esbuild|[^'"]*drawing-src|[^'"]*write-on-drawing)[/'"]/;
   var problems = [];
-  ['src', 'electron', 'server', 'server/lib'].forEach(function (dir) {
+  ['src', 'server', 'server/lib'].forEach(function (dir) {
     fs.readdirSync(path.join(ROOT, dir)).filter(function (name) { return /\.(js|html)$/.test(name); }).forEach(function (name) {
       if (FORBIDDEN.test(read(dir + '/' + name))) problems.push(dir + '/' + name);
     });
@@ -293,50 +278,6 @@ test('the drawing bundle\'s sources import only React, Excalidraw and each other
     });
   });
   assert.deepEqual(problems, []);
-});
-
-test('the Electron window keeps the renderer isolated and its navigation limited', function () {
-  var main = read('electron/main.js');
-  assert.match(main, /contextIsolation:\s*true/);
-  assert.match(main, /nodeIntegration:\s*false/);
-  assert.doesNotMatch(main, /sandbox:\s*false|webSecurity:\s*false|enableRemoteModule|allowRunningInsecureContent:\s*true/);
-  assert.match(main, /setWindowOpenHandler\(/, 'new windows go through navigation.js');
-  assert.match(main, /'will-navigate'/, 'navigation goes through navigation.js');
-  // ADR 0087: the window's settings are stated, every call goes through bridge-calls.js, and every request through net-request.js.
-  assert.match(main, /sandbox:\s*true/);
-  assert.match(main, /webviewTag:\s*false/);
-  assert.match(main, /'will-frame-navigate'/);
-  assert.match(main, /setPermissionRequestHandler\(/);
-  assert.match(main, /setPermissionCheckHandler\(/);
-  assert.match(main, /'will-download'/);
-  assert.equal(main.split(/ipcMain\.(?:handle|on)\w*\(/).length, 2, 'main takes calls in one place, answerPage');
-  assert.match(main, /bridgeCalls\.refusal\(channel, ev\.senderFrame, payload, APP_URL\)/);
-  assert.doesNotMatch(main, /\bfetch\(|https?\.(?:request|get)\(/, 'main sends requests only through net-request.js');
-  assert.match(main, /app\.requestSingleInstanceLock\(\)/, 'one copy only (EL-01, ADR 0043)');
-  // ADR 0057: the page names no path to be shown in its folder or read again, and never touches Open Recent.
-  assert.match(main, /answerPage\('writeon:showInFolder', function \(\) \{/, 'Show in folder takes no path from the page');
-  assert.match(main, /answerPage\('writeon:loadChangedFile', function \(\) \{/, 'Load takes no path from the page');
-  assert.equal(main.split('shell.showItemInFolder(').length, 2, 'one place shows a file in its folder');
-  assert.match(main, /shell\.showItemInFolder\(filePath\)/);
-  assert.doesNotMatch(main, /answerPage\('writeon:[^']*[Rr]ecent/, 'no channel reads or changes Open Recent');
-  // ADR 0057's amendment of 25 December 2026: a listed path is trusted for reading, by main's own list, and never approved for Save by being read.
-  assert.match(main, /diskCheck\.createKnownFiles\(fs, function \(filePath\) \{\s*return recentFiles\.entry\(recentList\(\), filePath, FOLDS_CASE\);\s*\}\)/, 'what is listed is asked of main\'s own stored list');
-  assert.match(main, /if \(!readingOnly\) \{\s*approvedPaths\.approve\(filePath\);\s*noteFile\(filePath, content\);\s*\}/, 'a file read for reading only is not approved, and not noted as given');
-  assert.equal(main.split('approvedPaths.approve(').length, 3, 'a path is approved in two places: a read at the writer\'s choice, and the Save dialog');
-  assert.match(main, /readForPage\(changed\.filePath, !changed\.given\)/, 'Load of a listed file is for reading only');
-  assert.equal(main.split('readingOnly').length, 4, 'and nothing else decides it');
-  // ADR 0060: the page's menu bar reaches main as data, checked before it is drawn; main runs nothing of the page's.
-  assert.doesNotMatch(main, /require\(['"]\.\.\/src\//, 'main requires nothing from src/');
-  assert.match(main, /answerPage\('writeon:setMenu', function \(_ev, menu\) \{\s*pageMenu = appMenu\.clean\(menu\);/, 'the page\'s menu is cleaned as it arrives');
-  assert.equal(main.split('appMenu.template(').length, 2, 'one place draws the menu bar, from the cleaned menu');
-  assert.match(main, /appMenu\.template\(pageMenu, \{/);
-  assert.doesNotMatch(main, /role:\s*'(undo|redo|reload|toggleDevTools)'/, 'Undo and Redo are the app\'s (EL-10); Reload and Developer Tools are app-menu.js\'s to offer or not (EL-13)');
-  assert.doesNotMatch(read('electron/app-menu.js'), /role:\s*'(undo|redo)'/);
-  var preload = read('electron/preload.js');
-  assert.match(preload, /contextBridge\.exposeInMainWorld\('electronAPI'/);
-  assert.doesNotMatch(preload, /window\.\w+\s*=|globalThis\.\w+\s*=/, 'the preload exposes only through contextBridge');
-  assert.doesNotMatch(preload, /recent/i, 'the bridge has no way to Open Recent');
-  assert.match(preload, /invoke\('writeon:showInFolder'\)/, 'and passes no path to Show in folder');
 });
 
 test('Write_On\'s own packages grant no licence, and each lockfile says what its package file does', function () {

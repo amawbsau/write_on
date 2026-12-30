@@ -4,7 +4,7 @@
  * file's handle while the page is open, and Save writes the draft back to it. This module holds the
  * handles, in memory only, and the rules: a file is read before it is written, and one that isn't
  * as Write_On last read or wrote it is not written over until the writer has answered. Each answer
- * is shaped as the desktop bridge's (electron/main.js): { ok, canceled, filePath, content } or
+ * is { ok, canceled, filePath, content } or
  * { ok: false, reason, filePath }. Pure: the two pickers are passed in; src/file-ui.js is the page's side.
  */
 (function (root) {

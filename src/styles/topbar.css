@@ -25,11 +25,6 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   border-bottom-color: var(--wo-border);
 }
 
-/* Mica behind the window: the chrome is translucent over it. */
-html.wo-mica .wo-topbar {
-  background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
-}
-
 /* iPad portrait and Split View: the bar scrolls sideways rather than wrapping. */
 @media (max-width: 960px) {
   .wo-topbar {

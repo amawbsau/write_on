@@ -2473,40 +2473,6 @@
   ]
  },
  {
-  "name": "ai via electron",
-  "sent": [
-   {
-    "bridge": "aiRequest",
-    "url": "https://api.openai.com/v1/chat/completions",
-    "payload": {
-     "method": "POST",
-     "headers": {
-      "content-type": "application/json",
-      "authorization": "Bearer fixture-key-000000"
-     },
-     "body": "{\"model\":\"gpt-4o-mini\",\"temperature\":0.7,\"messages\":[{\"role\":\"system\",\"content\":\"S\"},{\"role\":\"user\",\"content\":\"U\"}]}"
-    }
-   }
-  ],
-  "out": {
-   "value": {
-    "parsedJson": {
-     "choices": [
-      {
-       "message": {
-        "content": "[\"crisp\", \"direct\", \"plain\"]"
-       },
-       "finish_reason": "stop"
-      }
-     ]
-    },
-    "contentText": "[\"crisp\", \"direct\", \"plain\"]",
-    "usedModel": "gpt-4o-mini",
-    "cutOff": false
-   }
-  }
- },
- {
   "name": "ai via fetch",
   "sent": [
    {

@@ -1,10 +1,4 @@
 {
-  "electron/main.js": {
-    "overComplexity": 4
-  },
-  "electron/preload.js": {
-    "overComplexity": 0
-  },
   "src/app.js": {
     "lines": 0.763,
     "branches": 0.606,

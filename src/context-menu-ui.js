@@ -201,7 +201,6 @@
     var toggleGhostBlock = app.toggleGhostBlock;
     var toggleStrike = app.toggleStrike;
     var triggerSuggestForCurrentAlt = app.triggerSuggestForCurrentAlt;
-    var nativeWanted = null; // where the desktop's own menu was asked for, until main has the word
 
     function clampContextMenuPosition(x, y) {
       var menu = el('contextMenu');
@@ -253,13 +252,6 @@
       return Boolean(target && target.spellTarget && !target.altSpan && !target.ghostSpan);
     }
 
-    /** What the desktop's own spellchecker reported for this word, just now; null when it did not. */
-    function nativeSpellFor(lowWord) {
-      var nativeSpell = state.pendingElectronSpell;
-      if (!nativeSpell || !nativeSpell.at || !(Date.now() - nativeSpell.at < 1500)) return null;
-      return plainApostrophes(nativeSpell.misspelledWord || nativeSpell.word || '') === lowWord ? nativeSpell : null;
-    }
-
     function checkSpelling(spellTarget) {
       var checker = globalThis.WriteOnSpellcheck;
       if (!checker || typeof checker.checkWord !== 'function') return { misspelled: false, suggestions: [] };
@@ -272,19 +264,16 @@
       });
     }
 
-    /** The desktop's suggestions first, then the page's, each once and none the word itself. */
-    function mergedSuggestions(lowWord, lists) {
+    /** The suggestions, each once and none the word itself. */
+    function distinctSuggestions(lowWord, list) {
       var suggestions = [];
       var seenSug = {};
-      lists.forEach(function (list) {
-        if (!Array.isArray(list)) return;
-        list.forEach(function (s) {
-          var val = String(s || '').trim();
-          var k = val.toLowerCase();
-          if (!val || k === lowWord || seenSug[k]) return;
-          seenSug[k] = true;
-          suggestions.push(val);
-        });
+      list.forEach(function (s) {
+        var val = String(s || '').trim();
+        var k = val.toLowerCase();
+        if (!val || k === lowWord || seenSug[k]) return;
+        seenSug[k] = true;
+        suggestions.push(val);
       });
       return suggestions;
     }
@@ -330,11 +319,10 @@
       }
 
       var lowWord = plainApostrophes(target.spellTarget.text);
-      var native = nativeSpellFor(lowWord);
       var checkRes = checkSpelling(target.spellTarget);
-      var suggestions = mergedSuggestions(lowWord, [native && native.suggestions, checkRes.suggestions]);
+      var suggestions = distinctSuggestions(lowWord, checkRes.suggestions || []);
 
-      if (!suggestions.length && !checkRes.misspelled && !native) {
+      if (!suggestions.length && !checkRes.misspelled) {
         sec.classList.add('wo-hidden');
         return;
       }
@@ -342,33 +330,6 @@
     }
 
     /* ---- Opening: whose words the menu is about ---- */
-
-    function nativeMenuApi() {
-      return Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
-    }
-
-    /**
-     * In the desktop app a right-click is left to go on: that is what has Chromium look the word up
-     * and main tell the page of it (`takeNativeSpelling`), and Electron draws no menu of its own
-     * for it (fq-08). In a browser the page's menu stands in for the browser's.
-     */
-    function reportsSpelling() {
-      return Boolean(window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function');
-    }
-
-    /**
-     * Shift asks for the desktop's own menu; in a browser, its own comes by itself. The desktop's is
-     * asked for once main has the word pointed at, or it would offer the last one's suggestions.
-     */
-    function openNativeMenu(ev) {
-      if (nativeMenuApi() && reportsSpelling()) nativeWanted = { x: ev.clientX, y: ev.clientY };
-    }
-
-    function showNativeMenu() {
-      var at = nativeWanted;
-      nativeWanted = null;
-      window.electronAPI.showNativeContextMenu(at);
-    }
 
     /** The paragraph under the pointer, or else the active one, or else the first. */
     function clickedBlockId(doc, targetNode) {
@@ -550,7 +511,7 @@
     }
 
     function openOnPage(ev) {
-      if (!reportsSpelling()) ev.preventDefault();
+      ev.preventDefault();
       closeAllPopoversExcept('contextMenu');
 
       var doc = activeDoc();
@@ -566,10 +527,7 @@
     }
 
     function openContextMenu(ev) {
-      if (ev.shiftKey) {
-        openNativeMenu(ev);
-        return;
-      }
+      if (ev.shiftKey) return; // the browser's own menu
       if (touchMode() && !ev.fromMore) {
         showToolbarInstead(ev);
         return;
@@ -598,9 +556,6 @@
         state.settings.customDictionary.push(norm);
       }
       saveSettings();
-      if (window.electronAPI && typeof window.electronAPI.addSpellWord === 'function') {
-        window.electronAPI.addSpellWord(norm);
-      }
       showToast('Added "' + w + '" to dictionary');
     }
 
@@ -611,38 +566,9 @@
       showToast('Ignored "' + w + '" for this session');
     }
 
-    /**
-     * Chromium selects a misspelt word as it is looked up. With nothing selected before, the caret
-     * goes back where the pointer put it: Esc and a key must not type over the word.
-     */
-    function keepCaret(target) {
-      if (el('contextMenu').classList.contains('wo-hidden') || !target || target.selectionInfo) return;
-      var caret = target.caretRange;
-      if (caret && caret.startContainer.isConnected) putCaretAfter(caret.startContainer, caret.startOffset);
-    }
-
-    function takeNativeSpelling(data) {
-      state.pendingElectronSpell = {
-        misspelledWord: (data && data.misspelledWord) || '',
-        suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : [],
-        at: Date.now()
-      };
-      if (nativeWanted) {
-        showNativeMenu();
-        return;
-      }
-      keepCaret(state.contextTarget);
-      if (state.contextTarget && !el('contextMenu').classList.contains('wo-hidden')) {
-        renderContextSpellSection(state.contextTarget);
-      }
-    }
-
     function bindSpelling() {
       if (el('ctxSpellAddDictBtn')) onChoose('ctxSpellAddDictBtn', addToDictionary);
       if (el('ctxSpellIgnoreBtn')) onChoose('ctxSpellIgnoreBtn', ignoreWord);
-      if (window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function') {
-        window.electronAPI.onSpellcheckContext(takeNativeSpelling);
-      }
     }
 
     function bindMenu() {

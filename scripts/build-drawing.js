@@ -2,7 +2,7 @@
 
 // `npm run build:drawing` (docs/adr/0044): the drawing bundle, built from the pinned
 // devDependencies (Excalidraw, React, esbuild) into drawing/, beside the page. One classic
-// script, so it loads from file:// in the desktop app as it does from the hosted app. The fonts it ships are inside it as data, and its only `fetch` refuses anything
+// script, so it loads from a file:// page as it does from the hosted app. The fonts it ships are inside it as data, and its only `fetch` refuses anything
 // else (drawing-src/fetch-shim.js), so it asks nothing of the network or of any other file.
 // drawing/ is committed, like write_on.html; tests/drawing-bundle.test.js fails a stale one.
 var fs = require('node:fs');

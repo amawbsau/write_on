@@ -291,13 +291,6 @@ function fakeFetch(log, answer) {
   };
 }
 
-function bridge(log, name, reply) {
-  return async function (url, payload) {
-    log.push({ bridge: name, url: url, payload: JSON.parse(JSON.stringify(payload)) });
-    return reply;
-  };
-}
-
 async function edgeCall(name, globals, fn) {
   var log = globals.log;
   var g = Object.assign({}, globals);
@@ -309,12 +302,8 @@ async function edgeCall(name, globals, fn) {
 async function aiDefaultTransportScenarios(ai) {
   var out = [];
   var p = params('openai');
-  var log1 = [];
-  out.push(await edgeCall('ai via electron', { log: log1, window: { electronAPI: { aiRequest: bridge(log1, 'aiRequest', { ok: true, status: 200, text: JSON.stringify(REPLIES.openai) }) } } }, function () {
-    return ai.executeProviderCall(p, 'S', 'U');
-  }));
   var log2 = [];
-  out.push(await edgeCall('ai via fetch', { log: log2, window: { electronAPI: {} }, fetch: fakeFetch(log2, function () { return { ok: true, status: 200, text: JSON.stringify(REPLIES.openai) }; }) }, function () {
+  out.push(await edgeCall('ai via fetch', { log: log2, window: {}, fetch: fakeFetch(log2, function () { return { ok: true, status: 200, text: JSON.stringify(REPLIES.openai) }; }) }, function () {
     return ai.executeProviderCall(p, 'S', 'U');
   }));
   var log3 = [];

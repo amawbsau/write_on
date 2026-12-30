@@ -5,7 +5,7 @@
 // draft steps aside, Done puts the figure in the text as an image that carries its scene, "Edit
 // drawing" opens it again, Cancel leaves the draft as it was, and a copy of the app without the
 // bundle says where drawings are made. Word takes the figure as a PNG. The real canvas, layout
-// and focus are checked in Chromium and Electron (tests/drawing-place.journey.test.js).
+// and focus are checked in Chromium (tests/drawing-place.journey.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -277,7 +277,7 @@ test('a copy of the app without the bundle shows the figure and says where drawi
   assert.equal(ctx.doc.body.classList.contains('wo-drawing-open'), false);
   assert.equal(bundleScript(ctx), null, 'the failed script is taken away, so another try asks again');
   assert.deepEqual(toasts(ctx).slice(-1), [Drawings.WHERE]);
-  assert.match(Drawings.WHERE, /made and changed in the desktop app and the hosted app/);
+  assert.match(Drawings.WHERE, /made and changed in the hosted app/);
 
   ctx.App.openImagePopover(made.blockId, figure);
   assert.equal(shown(ctx, 'imgEditDrawingBtn'), true, 'the page knows a drawing without the bundle');

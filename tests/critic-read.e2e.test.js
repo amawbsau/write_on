@@ -445,19 +445,19 @@ test('one settled by hand and undone is the reviewer\'s again', async function (
 });
 
 test('a save, a failed save and another notice leave the review\'s notice to come back', async function () {
-  var answer = { ok: true, canceled: false, filePath: '/home/ann/kept.md' };
-  var menu;
+  var kept = require('./helpers/disk-file.js').fileOf('kept.md', '');
   var ctx = await open({
     beforeParse: function (win) {
-      win.electronAPI = { onMenuAction: function (cb) { menu = cb; }, saveFile: function () { return Promise.resolve(answer); } };
+      win.showOpenFilePicker = function () { return Promise.resolve([]); };
+      win.showSaveFilePicker = function () { return Promise.resolve(kept.handle()); };
     }
   });
   await openFile(ctx, REVIEWED);
-  menu('save-md-as');
+  await ctx.App.saveWorkingMarkdown(true);
   await wait(80);
   assert.match(said(ctx), /3 changes/, 'after a save');
-  answer = { ok: false, reason: 'ENOSPC', filePath: '/home/ann/kept.md' };
-  menu('save-md');
+  kept.fail.write = 'QuotaExceededError';
+  await ctx.App.saveWorkingMarkdown(false);
   await wait(80);
   assert.match(said(ctx), /the disk is full/);
   assert.deepEqual(labels(ctx), ['Save as…', 'Dismiss']);
@@ -565,34 +565,5 @@ test('a tagged paragraph pasted comes in as the writer\'s; one with a note of th
   await paste(ctx, ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable'), ' ' + ctx.win.WriteOnCritic.markdown(doc, Core, { paragraphNotes: [{ blockId: doc.blocks[0].id, note: 'its job' }] }).trim());
   assert.match(variants(ctx)[1], /plan\. \[its job\]\{\.marginnote\}$/);
   assert.match(said(ctx), /^Marks in what you pasted: 1 change and 1 comment\..*couldn’t be told apart in it/);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('in the desktop app a draft\'s file that came back reviewed opens beside it, and the draft\'s own file is not written', async function () {
-  var file = '/home/ann/report.md';
-  var disk = { text: '# Report\n\nMine.\n', saves: [] };
-  var ctx = await open({
-    beforeParse: function (win) {
-      win.electronAPI = {
-        onMenuAction: function (cb) { disk.menu = cb; },
-        openFile: function () { return Promise.resolve({ ok: true, canceled: false, filePath: file, content: disk.text }); },
-        saveFile: function (p) { disk.saves.push(p); return Promise.resolve({ canceled: true }); }
-      };
-    }
-  });
-  disk.menu('open-md');
-  await wait(80);
-  var mine = ctx.App.getDoc();
-  disk.text = '# Report\n\n{++Not ++}Mine.\n';
-  disk.menu('open-md');
-  await wait(80);
-  await press(ctx, 'Load');
-  assert.notEqual(ctx.App.getDoc().id, mine.id);
-  assert.equal(variants(ctx)[1], '{Mine. || >Not Mine.}');
-  assert.match(said(ctx), /1 change\./);
-  disk.menu('save-md');
-  await wait(80);
-  assert.equal(disk.saves[0].filePath, null, 'Save asks where');
-  assert.equal(ctx.App.getState().docs.filter(function (d) { return d.id === mine.id; })[0].blocks[1].variants[0], 'Mine.');
   await appDom.closeApp(ctx.dom);
 });

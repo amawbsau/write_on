@@ -180,13 +180,6 @@ html[data-chrome="minimal"] .wo-min-hud {
   pointer-events: auto;
 }
 
-.wo-frameless-drag {
-  flex: 1;
-  height: 26px;
-  -webkit-app-region: drag;
-  pointer-events: auto;
-}
-
 .wo-min-chip {
   border: 1px solid transparent;
   background: transparent;
@@ -221,29 +214,6 @@ html[data-chrome="minimal"] .wo-min-hud {
     min-height: var(--wo-touch);
     justify-content: center;
   }
-}
-
-/* The desktop app on Windows (slice 13). The chrome takes the system font (Segoe UI Variable on
- * Windows 11; no font file shipped); the writing keeps its own, which html resolved already. */
-html.wo-look-windows body {
-  --wo-font-sans: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
-  --wo-meta-font: var(--wo-font-sans);
-}
-
-html.wo-look-windows .wo-btn-accent {
-  background: var(--wo-system-accent, var(--wo-accent-fill));
-}
-
-/* Windows' own accent is a deep colour drawn with white words, whatever the theme. */
-html.wo-look-windows[style*="--wo-system-accent"] .wo-btn-accent {
-  color: #ffffff;
-}
-
-/* Mica behind the window: the page lets it through and the chrome is translucent over it. The
- * writing sheet stays solid. */
-html.wo-mica,
-html.wo-mica body {
-  background: transparent;
 }
 
 /* The view modes (slice 16): one class on the root. Hiding never removes anything.

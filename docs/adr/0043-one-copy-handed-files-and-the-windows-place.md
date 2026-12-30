@@ -2,6 +2,8 @@
 
 **Status: decided by the owner, 23 December 2026 (stream #259, slice D1: EL-01 A, EL-06 A, EL-15 B on the decisions page of the full review); the detail below decided by Claude and easy to undo.** Amends [ADR 0003](0003-electron-window-shows-only-the-app.md): main reads a file no dialog chose, and `window-prefs.json` stores two more things.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the desktop app is gone, and this decision with it.
+
 ## Context
 
 The full review of 23 December 2026 found three faults at the desktop app's edges:

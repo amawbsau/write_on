@@ -507,7 +507,7 @@
       var items = [];
       if (folders.length) items.push({ label: 'Folder ▸', items: function () { return folderMenuItems(r, folders); } });
       items.push({ label: 'Tags…', run: function () { toggleRowTags(r.id); } });
-      if (app.draftLinkOffered()) items.push({ label: 'Copy link', run: function () { app.copyDraftLink(r.id); } }); // not in the desktop app (ADR 0072)
+      if (app.draftLinkOffered()) items.push({ label: 'Copy link', run: function () { app.copyDraftLink(r.id); } }); // only where a link would open something (ADR 0072)
       items.push(listName === 'finished'
         ? { label: 'Move back', run: function () { app.moveDraftBack(r.id); } }
         : { label: 'Mark as finished', run: function () { app.markDraftFinished(r.id); } });

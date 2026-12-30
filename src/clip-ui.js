@@ -47,8 +47,7 @@
       kept = null;
       state.internalClipboard = val; // for readClipboard, where the browser refuses
       try {
-        if (window.electronAPI && typeof window.electronAPI.writeClipboardText === 'function') await window.electronAPI.writeClipboardText(val);
-        else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') await navigator.clipboard.writeText(val);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') await navigator.clipboard.writeText(val);
       } catch (_) {
         // the browser refuses: a paste from the menu still has it
       }
@@ -57,7 +56,6 @@
 
     async function readClipboard() {
       try {
-        if (window.electronAPI && typeof window.electronAPI.readClipboardText === 'function') return await window.electronAPI.readClipboardText();
         if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
           var txt = await navigator.clipboard.readText();
           if (txt !== undefined && txt !== null) return txt;
@@ -152,7 +150,7 @@
       return html;
     }
 
-    /** The selected paragraphs, by the keys or the desktop's menu. Whether there were any. */
+    /** The selected paragraphs, by the keys or a menu. Whether there were any. */
     function copySelected(ev, cut) {
       var over = app.getMultiSelectedBlockRange();
       if (!over || inField()) return false;
@@ -369,7 +367,7 @@
       return kept.given ? html.indexOf(kept.given) !== -1 : Clips.samePictures(kept.words || '', html);
     }
 
-    /** "Paste as plain text" from the desktop's Edit menu: the page is told only of the text. */
+    /** "Paste as plain text" from a browser's Edit menu: the page is told only of the text. */
     function lacksHtml(data) { return Boolean(data.types) && Array.prototype.indexOf.call(data.types, 'text/html') === -1; }
 
     /** The clipboard's text when a paste event is of what was kept, and not of its words alone; else null. */
@@ -382,7 +380,7 @@
       return stillKept(clip, data.getData('text/html')) && !(kept.html && lacksHtml(data)) ? clip : null;
     }
 
-    /** A paste by the keys or the desktop's menu, ahead of the paste of words (src/links-ui.js, src/table-ui.js). */
+    /** A paste by the keys or a menu, ahead of the paste of words (src/links-ui.js, src/table-ui.js). */
     function onPaste(ev) {
       var clip = clipOf(ev);
       if (clip === null) return;

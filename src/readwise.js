@@ -4,7 +4,7 @@
  * stream #293, slice C3). Signed in there, a writer gives their Readwise access token once; the
  * server checks it with Readwise, keeps it encrypted, and makes every call to Readwise itself.
  * The page talks only to its own origin and learns only whether the account is connected and two
- * counts: the token never comes back. The offline page and the desktop app show none of it.
+ * counts: the token never comes back. The offline page shows none of it.
  * Here too (slice C3b) the picker's rules: the two reads of the writer's library through the
  * server, the words for each thing that can go wrong with one, what the picker says of a search, a
  * source and a highlight, and what a chosen highlight becomes: a source card (src/source-cards.js,

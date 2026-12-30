@@ -2,7 +2,7 @@
 
 // Every file export and share, in jsdom (stream #188, slice 6 `exports`). One table of formats
 // and one exportDraft(id, { share }) carry them all: each leaves Source view, builds the file,
-// records it as the last export and hands it to the one writer (Electron's save dialog, the
+// records it as the last export and hands it to the one writer (the
 // share sheet in the installed app, or a download). These pin what each one does today: its
 // file name, its kind, the type it is written as, and the words of the message that stays (ADR 0065).
 var test = require('node:test');
@@ -13,7 +13,7 @@ var DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.
 var MD_MIME = 'text/markdown;charset=utf-8';
 var TEX_MIME = 'application/x-tex;charset=utf-8';
 
-// menu item, desktop action, kind, file name, type
+// menu item, export id, kind, file name, type
 var FORMATS = [
   ['menuExportCleanMd', 'export-clean-md', 'clean-md', 'pinned.clean.md', MD_MIME],
   ['menuExportDocx', 'export-docx', 'docx', 'pinned.docx', DOCX_MIME],
@@ -79,29 +79,6 @@ FORMATS.forEach(function (f) {
     assert.equal(made.filename, f[3]);
     assert.deepEqual(ctx.downloads, [{ name: f[3], type: f[4] }]);
     assert.ok(toast(ctx).indexOf('Saved ' + f[3] + ' · 3 words') === 0, toast(ctx));
-    await appDom.closeApp(ctx.dom);
-  });
-
-  test('desktop menu, ' + f[1] + ': out of Source view, to the save dialog, and says so', async function () {
-    var menu = null;
-    var saved = [];
-    var ctx = open(function (win) {
-      win.electronAPI = {
-        onMenuAction: function (cb) { menu = cb; },
-        exportFile: function (payload) { saved.push(payload); return Promise.resolve({ canceled: false }); }
-      };
-    });
-    ctx.App.toggleSourceMode();
-    menu(f[1]);
-    await settle();
-    assert.equal(ctx.App.getState().sourceMode, false, 'Source view is left first');
-    assert.equal(saved.length, 1);
-    assert.equal(saved[0].format, f[3].split('.').pop());
-    assert.equal(saved[0].defaultName, f[3]);
-    assert.equal(f[2] === 'docx' ? Array.isArray(saved[0].bytes) : typeof saved[0].content === 'string', true, 'text as content, Word as bytes');
-    assert.equal(ctx.App.getLastExport().kind, f[2]);
-    assert.ok(toast(ctx).indexOf('Saved ' + f[3] + ' · 3 words') === 0, toast(ctx)); // this stand-in main names no path: the name offered
-    assert.equal(ctx.downloads.length, 0);
     await appDom.closeApp(ctx.dom);
   });
 

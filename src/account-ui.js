@@ -3,8 +3,7 @@
  * stream #188): signing in, registering from an invitation, recovery codes, the account's settings, and the
  * sync of drafts, shelves and the writing log that runs while someone is signed in. A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app) once; the
- * rules live in src/account.js, src/sync.js and src/shelf-sync.js. Opened as a file, or as the iPad's or the
- * desktop app's build, none of this shows and nothing is fetched.
+ * rules live in src/account.js, src/sync.js and src/shelf-sync.js. Opened as a file, none of this shows and nothing is fetched.
  */
 (function (root) {
   'use strict';
@@ -47,7 +46,7 @@
     /* --------------------------------------------------------------------------
      * The hosted app: sign-in, registration from an invitation, recovery codes,
      * signing out and an admin's invitations (docs/adr/0006, W4a; logic in src/account.js).
-     * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and
+     * Opened as a file, none of this shows and
      * nothing is fetched.
      * ------------------------------------------------------------------------*/
 

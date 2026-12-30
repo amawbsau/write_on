@@ -10,13 +10,6 @@
  * `needs` names the setting that must be on for the palette to list it; `moreKeys` gives a
  * command a second shortcut. `labels` names controls that show its shortcut without being
  * clicked by it (the right-click and paragraph menus' items).
- *
- * `menu` is a command's name in a menu, where the palette's label says more than a menu item
- * should: the page's menus and the desktop app's menu bar (src/menu-bar.js, ADR 0060) both show
- * it. `desktopKeys` are shortcuts only the desktop window answers (a browser keeps Ctrl+N, Ctrl+P
- * and the zoom keys for itself); `tick` names the state that ticks a command in the menu bar;
- * `menuKeys` is the shortcut a menu shows for the one command whose key is answered ahead of the
- * registry (the palette's own Ctrl+K, `isPaletteKey`).
  */
 (function (root) {
   'use strict';
@@ -32,71 +25,68 @@
   var COMMANDS = [
     command('edit.find', 'Actions', 'Find…', ['menuFind'], { words: 'search', keys: 'Mod+F' }),
     command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
-    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L', menu: 'Lab', tick: 'lab' }),
-    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D', menu: 'Overflow', tick: 'overflow' }),
-    command('view.sources', 'Actions', 'Sources: passages from your reading', [], { run: 'sources', words: 'source cards excerpts quotations highlights readwise', menu: 'Sources', tick: 'sources' }),
+    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L' }),
+    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D' }),
+    command('view.sources', 'Actions', 'Sources: passages from your reading', [], { run: 'sources', words: 'source cards excerpts quotations highlights readwise' }),
     command('overflow.extras', 'Actions', 'Overflow: new card and scratch notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes margin' }),
-    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U', menu: 'Source', tick: 'source' }),
-    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X', tick: 'outline' }),
+    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
+    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X' }),
     command('tools.readersReport', 'Actions', 'Reader’s report from your AI', [], { run: 'readersReport', words: 'ai comments' }),
-    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags', menu: 'Paragraph notes', tick: 'notes' }),
-    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch', menu: 'Board…' }),
-    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P', tick: 'readAloud' }),
+    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags' }),
+    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch' }),
+    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P' }),
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { words: 'read aloud listen speak caret spoken ear' }),
-    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions', menu: 'Time-Lapse' }),
+    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
     command('tools.revisionPass', 'Actions', 'Start a revision pass: name a snapshot', [], { run: 'revisionPass', words: 'time-lapse history snapshot compare before after milestone' }),
     command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
-    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn'], { menu: 'Image…' }),
-    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas', menu: 'Drawing…' }),
-    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe', menu: 'Table' }),
-    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography', menu: 'Citation…' }),
+    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
+    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
+    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe' }),
+    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography' }),
     command('tools.references', 'Actions', 'References…', ['menuReferences'], { words: 'bibliography bibtex bib sources citations cite' }),
-    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math', menu: 'Equation' }),
-    command('tools.reviewMarks', 'Actions', 'Reviewer’s marks: take or refuse what is left', [], { run: 'reviewMarks', words: 'criticmarkup changes accept reject take refuse all file', menu: 'Reviewer’s marks' }),
+    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
+    command('tools.reviewMarks', 'Actions', 'Reviewer’s marks: take or refuse what is left', [], { run: 'reviewMarks', words: 'criticmarkup changes accept reject take refuse all file' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
-    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M', tick: 'focus' }),
-    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide', desktopKeys: ['F11'] }),
+    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
+    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide' }),
     command('view.mode', 'Actions', 'View: next mode', [], { run: 'viewModeNext', words: 'write edits review marks plain cycle', keys: 'Mod+.' }),
-    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks', menu: 'Write', tick: 'modeWrite' }),
-    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes', menu: 'Edits', tick: 'modeEdits' }),
-    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab', menu: 'Review', tick: 'modeReview' }),
-    command('view.zoomIn', 'Actions', 'Zoom in', [], { run: 'zoomIn', words: 'bigger larger text size magnify', desktopKeys: ['Mod+=', 'Mod+Shift+='], needs: 'desktop' }),
-    command('view.zoomOut', 'Actions', 'Zoom out', [], { run: 'zoomOut', words: 'smaller text size', desktopKeys: ['Mod+-'], needs: 'desktop' }),
-    command('view.zoomReset', 'Actions', 'Actual size', [], { run: 'zoomReset', words: 'zoom reset 100 normal text size', desktopKeys: ['Mod+0'], needs: 'desktop' }),
-    command('tools.palette', 'Actions', 'Command palette', ['minPaletteBtn'], { menuKeys: 'Mod+K', palette: false, menu: 'Command palette…' }),
+    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks' }),
+    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes' }),
+    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab' }),
+    command('tools.palette', 'Actions', 'Command palette', ['minPaletteBtn'], { palette: false }),
     command('view.labGuide', 'Actions', 'Lab guide: lenses and word budget', [], { run: 'labGuide', words: 'target cap trim' }),
     command('file.open', 'Actions', 'Open .md…', ['menuOpenMd'], { words: 'file', keys: 'Mod+O' }),
     command('file.save', 'Actions', 'Save', ['menuSaveMd'], { words: 'file', keys: 'Mod+S' }),
     command('file.saveAs', 'Actions', 'Save as…', ['menuSaveMdAs'], { words: 'file', keys: 'Mod+Shift+S' }),
-    command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf', desktopKeys: ['Mod+P'] }),
-    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E', menu: 'Markdown (.md)' }),
+    command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf' }),
+    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
     command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share social paste update feed' }), // longer than Copy link's, which "copy link" should find first
-    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx'], { menu: 'Word (.docx)' }),
-    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex'], { menu: 'LaTeX (.tex)' }),
-    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin', menu: 'LaTeX, Tufte book (.tex)' }),
-    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin', menu: 'LaTeX, Tufte handout (.tex)' }),
-    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes', menu: 'HTML with margin notes (.html)' }),
-    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes', menu: 'CriticMarkup for review (.md)' }),
+    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx']),
+    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex']),
+    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin' }),
+    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin' }),
+    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes' }),
+    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes' }),
     command('notes.side', 'Actions', 'Add a side note', [], { run: 'sideNote', words: 'footnote tufte numbered' }),
     command('notes.margin', 'Actions', 'Add a margin note', [], { run: 'marginNote', words: 'tufte unnumbered' }),
     command('notes.fullwidth', 'Actions', 'Full width on or off (Tufte layout)', [], { run: 'fullWidth', words: 'wide block' }),
-    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list', menu: 'Library' }),
-    command('drafts.new', 'Library', 'New draft', ['newDraftBtn'], { desktopKeys: ['Mod+N'] }),
+    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list' }),
+    command('drafts.new', 'Library', 'New draft', ['newDraftBtn']),
     command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
     command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
-    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences', menu: 'Settings…', desktopKeys: ['Mod+,'] }),
+    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
     command('draft.copyLink', 'Actions', 'Copy link to this draft', [], { run: 'copyDraftLink', words: 'address url share open check-in', needs: 'linkable' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
-    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough', menu: 'Tour of the controls' }),
-    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
-    command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
-    command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'version licence license fonts release' }),
+    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough' }),
+    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice' }),
+    command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list' }),
+    command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'licence license fonts' }),
     // Only where a draft can be published as a drafti.ng page: the hosted app, signed in.
     command('publish.page', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'drafti.ng page share web', keys: 'Mod+Shift+B', when: 'canPublish', needs: 'publishable' }),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
@@ -153,16 +143,6 @@
     return (c.keys ? [c.keys] : []).concat(c.moreKeys || []);
   }
 
-  /** A command's name in a menu: the page's menus and the desktop app's menu bar show the same one. */
-  function menuLabel(c) {
-    return c.menu || c.label;
-  }
-
-  /** The shortcut a menu shows beside a command: its own, else the one named for menus, else the desktop window's first. */
-  function shownKeys(c) {
-    return c.keys || c.menuKeys || (c.desktopKeys || [])[0] || '';
-  }
-
   /**
    * The key as the registry writes it: brackets by their place on the keyboard (Option+[ types
    * a quote on a Mac), Shift+/ as /, other characters in capitals, named keys as they are.
@@ -200,13 +180,6 @@
     return list.filter(function (c) {
       return allKeys(c).indexOf(pressed) !== -1 && (!c.when || holds(c.when));
     })[0] || null;
-  }
-
-  /** The command a key press runs in the desktop window alone (`desktopKeys`), or null. */
-  function forDesktopKey(list, ev) {
-    var pressed = chord(ev);
-    if (!pressed) return null;
-    return list.filter(function (c) { return (c.desktopKeys || []).indexOf(pressed) !== -1; })[0] || null;
   }
 
   /** Whether the palette lists a command: all but the keyboard-only ones. */
@@ -256,15 +229,10 @@
     });
   }
 
-  /**
-   * The Shortcuts list: every command with a shortcut, in registry order, with all its keys; in the
-   * desktop app (`desktop`) also the ones only its window answers. Ctrl+Shift+= is Ctrl+= with the
-   * hand still on Shift: answered, not listed.
-   */
-  function shortcuts(list, desktop) {
+  /** The Shortcuts list: every command with a shortcut, in registry order, with all its keys. */
+  function shortcuts(list) {
     return list.map(function (c) {
-      var own = desktop ? (c.desktopKeys || []).filter(function (k) { return k !== 'Mod+Shift+='; }) : [];
-      return { id: c.id, label: c.label, keys: allKeys(c).concat(own) };
+      return { id: c.id, label: c.label, keys: allKeys(c) };
     }).filter(function (s) { return s.keys.length; });
   }
 
@@ -363,10 +331,7 @@
     isMac: isMac,
     keyLabel: keyLabel,
     allKeys: allKeys,
-    menuLabel: menuLabel,
-    shownKeys: shownKeys,
     forKey: forKey,
-    forDesktopKey: forDesktopKey,
     inPalette: inPalette,
     offered: offered,
     paletteCommands: paletteCommands,

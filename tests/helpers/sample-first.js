@@ -47,20 +47,6 @@ function windowSampleFirst(win) {
 
 var FLAG_SCRIPT = '(' + markSampleFirst + ')(window, ' + JSON.stringify(MARKDOWN) + ', ' + JSON.stringify(TITLE) + ');';
 
-/**
- * For the desktop app's journeys, whose window has booted before a script could be given to it:
- * after a real first launch, put the fixture's words into the sample that launch left behind the
- * empty draft. Runs in the page (win.evaluate(fillSample, FIXTURE)); returns the draft's id.
- */
-function fillSample(fixture) {
-  var state = window.WriteOnApp.getState();
-  var behind = state.docs.filter(function (doc) { return doc.id !== state.activeDocId; });
-  if (behind.length !== 1) throw new Error('fillSample() expects a first launch: the empty draft open and the sample behind it');
-  var fixtureDoc = window.WriteOnCore.parseWorkingMarkdown(fixture.markdown, { title: fixture.title });
-  Object.assign(behind[0], fixtureDoc, { id: behind[0].id });
-  return behind[0].id;
-}
-
 /** Mark one context's pages as journeys written on the sample. */
 function contextSampleFirst(context) {
   return context.addInitScript(FLAG_SCRIPT).then(function () { return context; });
@@ -79,8 +65,6 @@ module.exports = {
   sampleFirst: sampleFirst,
   contextSampleFirst: contextSampleFirst,
   windowSampleFirst: windowSampleFirst,
-  fillSample: fillSample,
-  FIXTURE: { markdown: MARKDOWN, title: TITLE },
   FLAG_SCRIPT: FLAG_SCRIPT,
   MARKDOWN: MARKDOWN
 };

@@ -7,7 +7,7 @@ at rest; since W8, account settings (passkeys, recovery codes, signing out every
 deleting the account) and, for admins, invitations listed and revoked; since W6s, stored AI keys,
 encrypted under a key of their own; since W9s, PDF from the page's LaTeX exports, compiled by a
 walled-off worker. The page uses them from W4 onwards. It has its
-own `package.json` and lockfile: the page and the desktop app ship nothing of it.
+own `package.json` and lockfile: the page ships nothing of it.
 
 ```bash
 node server/main.js                     # http://localhost:8080, the repository's write_on.html
@@ -310,7 +310,7 @@ What they do, and why:
 
 A signed-in person may keep their AI provider keys on the server ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md),
 section 7), one per provider: `anthropic`, `azure`, `gemini` or `openai`, the providers the page asks a key
-for (Ollama runs on the person's own machine and needs none). The offline page and the desktop app
+for (Ollama runs on the person's own machine and needs none). The offline page
 keep keys for the session only, as before. All JSON, every route signed in (401 `not_signed_in`
 otherwise), and changes need this origin and `X-Write-On: 1` like every other.
 
@@ -384,7 +384,7 @@ every change, with this origin and `X-Write-On: 1`.
   Redirects are refused. **Ollama is not relayed**: it runs on the writer's own machine at a URL
   they give, which the server can't reach and mustn't be told to fetch. The hosted page doesn't
   offer Ollama (the owner's decision of 13 December 2026; `connect-src 'self'` refuses a direct
-  call); the offline page and the desktop app keep it.
+  call); the offline page keeps it.
 - **The page's side** (slice W6, `src/ai-keys.js`): signed in, while a key is kept for the chosen
   provider, every AI call the page makes comes here as `{ provider, call, model, body }`, built
   from the call it would have made to the provider; otherwise a key typed in the session is used
@@ -452,7 +452,7 @@ What they do, and why:
 
 The hosted app turns the page's LaTeX exports (the article, the Tufte handout and the Tufte book)
 into a PDF ([ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md), amendment "PDF from
-LaTeX"; the owner's decision of 13 December 2026). The offline page and the desktop app don't get
+LaTeX"; the owner's decision of 13 December 2026). The offline page doesn't get
 it. The server hands the source to a **compile worker** (`pdf-worker.js`, `lib/pdf-worker.js`) over
 a Unix socket; in the deploy the worker runs in a container of its own (`deploy/compose.yaml`, the
 `pdf` service) with TeX Live from Debian's packages.

@@ -17,8 +17,8 @@
   /** Where a tap or the focus brings the bar back: the bar itself and focus mode's corners and dock. */
   var CHROME = '.wo-topbar, #minimalHud';
   /** The empty page under a draft: the sheet, its foot and the scroll area themselves, never something on them. */
-  /** What the resting bar still shows, so still takes a press: the dimmed title and nib, a save that needs the writer, the window's controls. */
-  var SHOWN_AT_REST = '#docTitleInput, .wo-brand, .wo-save-wrap, #minWinControls';
+  /** What the resting bar still shows, so still takes a press: the dimmed title and nib, a save that needs the writer. */
+  var SHOWN_AT_REST = '#docTitleInput, .wo-brand, .wo-save-wrap';
   var UNDER_THE_TEXT = ['pageContainer', 'pageView', 'pageFootArea'];
 
   function install(app) {

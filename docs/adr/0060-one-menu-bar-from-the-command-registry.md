@@ -2,6 +2,8 @@
 
 **Status: decided by the owner, 24 December 2026 (stream #259, slice D6: EL-10 A, EL-11 A, EL-13 A, EL-16 B, EE-05 A on the decisions page of the full review, second round); how the one list reaches both menus, and the detail below, decided by Claude and easy to undo.** Amends [ADR 0003](0003-electron-window-shows-only-the-app.md) (one new channel, three new or changed window actions).
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the desktop app is gone, and this menu bar with it (`src/menu-bar.js`, the desktop keys and zoom commands).
+
 ## Context
 
 The full review of 23 December 2026 found the desktop app with two sets of menus. The menu bar was a hand-written template in `electron/main.js`; the page's menus, palette and shortcuts come from the command registry (`src/commands.js`). So the same action had two names ("Toggle Minimal Chrome" and "Focus mode"), Redo two keys, and the bar had no Help, Find, Print or Settings, no access keys and no ticks (EL-11). Its Undo and Redo were Electron's roles, the browser's own text undo, not the app's history: after ghosting a paragraph Edit › Undo did nothing (EL-10). Reload and Developer Tools sat in the writer's View menu, and Reload forgot the session's keys without a word (EL-13). Ctrl+= did not zoom in, and nothing said the level reached (EL-16). And the day's goal, a 2 px bar in the page, could be on the taskbar icon (EE-05).

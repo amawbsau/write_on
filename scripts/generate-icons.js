@@ -1,8 +1,6 @@
 'use strict';
 
 var zlib = require('zlib');
-var fs = require('fs');
-var path = require('path');
 
 // PNG's chunk checksum is the zip's CRC-32 (src/bytes.js).
 var crc32 = require('../src/bytes.js').crc32;
@@ -348,48 +346,6 @@ function generateIconPngBuffer(size, variant) {
   return encodeRgbaPng(s, s, rgba);
 }
 
-function generateIconIcoBuffer() {
-  var sizes = [16, 32, 48, 256];
-  var frames = sizes.map(function (sz) {
-    return { size: sz, data: generateIconPngBuffer(sz) };
-  });
-  var header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0);
-  header.writeUInt16LE(1, 2);
-  header.writeUInt16LE(frames.length, 4);
-
-  var dirEntries = [];
-  var offset = 6 + frames.length * 16;
-  frames.forEach(function (f) {
-    var entry = Buffer.alloc(16);
-    var dim = f.size >= 256 ? 0 : f.size;
-    entry[0] = dim;
-    entry[1] = dim;
-    entry[2] = 0;
-    entry[3] = 0;
-    entry.writeUInt16LE(1, 4);
-    entry.writeUInt16LE(32, 6);
-    entry.writeUInt32LE(f.data.length, 8);
-    entry.writeUInt32LE(offset, 12);
-    offset += f.data.length;
-    dirEntries.push(entry);
-  });
-
-  return Buffer.concat(
-    [header].concat(dirEntries).concat(frames.map(function (f) { return f.data; }))
-  );
-}
-
-function ensureElectronIcons(electronDir) {
-  var targetDir = electronDir || path.resolve(__dirname, '..', 'electron');
-  fs.mkdirSync(targetDir, { recursive: true });
-  var pngPath = path.join(targetDir, 'icon.png');
-  var icoPath = path.join(targetDir, 'icon.ico');
-  fs.writeFileSync(pngPath, generateIconPngBuffer(256));
-  fs.writeFileSync(icoPath, generateIconIcoBuffer());
-  return { pngPath: pngPath, icoPath: icoPath };
-}
-
 function getInlineTouchIconDataUri() {
   return 'data:image/png;base64,' + generateIconPngBuffer(180).toString('base64');
 }
@@ -400,7 +356,5 @@ module.exports = {
   getIconSvgString: getIconSvgString,
   getInlineSvgFaviconDataUri: getInlineSvgFaviconDataUri,
   generateIconPngBuffer: generateIconPngBuffer,
-  generateIconIcoBuffer: generateIconIcoBuffer,
-  ensureElectronIcons: ensureElectronIcons,
   getInlineTouchIconDataUri: getInlineTouchIconDataUri
 };

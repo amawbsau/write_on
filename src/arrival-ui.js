@@ -213,7 +213,7 @@
     /* A draft's own link ------------------------------------------------------------------------- */
 
     function linkTo(docId) {
-      return Arrival.linkTo(location, { id: docId, synced: Arrival.syncedId(books(), docId), desktop: app.isDesktop() });
+      return Arrival.linkTo(location, { id: docId, synced: Arrival.syncedId(books(), docId) });
     }
 
     function copyLink(docId) {
@@ -237,7 +237,7 @@
         decline();
         backToThePage();
       });
-      el('menuCopyLink').classList.toggle('wo-hidden', !linkTo('x')); // the desktop app has no address
+      el('menuCopyLink').classList.toggle('wo-hidden', !linkTo('x'));
       el('menuCopyLink').addEventListener('click', function () {
         app.modal.closePopovers();
         copyLink(state.activeDocId);

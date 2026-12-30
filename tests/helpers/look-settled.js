@@ -4,7 +4,7 @@
 // `wo-look-easing` leaves <html>, and one cut short by the page being redrawn is started again, so
 // a journey that measures colours waits until the class is gone and no transition is left.
 
-/** Resolves once the change of look has finished. Takes a page or an Electron window. */
+/** Resolves once the change of look has finished. Takes a page. */
 function lookSettled(page) {
   return page.waitForFunction(function () {
     return !document.documentElement.classList.contains('wo-look-easing') &&

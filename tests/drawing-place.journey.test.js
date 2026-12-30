@@ -20,7 +20,7 @@ var app = kit.hostedApp();
 var PAGE = path.resolve(__dirname, '..', 'write_on.html');
 var FILE = pathToFileURL(PAGE).href;
 var BUNDLE = new URL('drawing/write-on-drawing.js', FILE).href;
-var WHERE = /Drawings are made and changed in the desktop app and the hosted app\./;
+var WHERE = /Drawings are made and changed in the hosted app\./;
 
 /** The page at `url`, watched: every request that isn't data, everything that went wrong, every question asked. */
 async function openPage(url, home, viewport) {

@@ -1,19 +1,7 @@
-# CRAP <= 15, every module >= 90 % line and branch coverage. Sorted, one per line. Add a module
-# Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
 # Modules held to the quality gates (docs/QUALITY.md): every function complexity <= 10 and
-# New modules start here. electron/main.js and electron/preload.js only wire modules to
+# CRAP <= 15, every module >= 90 % line and branch coverage. Sorted, one per line. Add a module
 # in the pull request that brings it within the gates; once listed, it stays within them.
-electron/about.js
-electron/app-menu.js
-electron/bridge-calls.js
-electron/disk-check.js
-electron/ipc-guard.js
-electron/launch.js
-electron/navigation.js
-electron/net-request.js
-electron/recent-files.js
-electron/spelling.js
-electron/window-options.js
+# New modules start here.
 server/backup.js
 server/invite.js
 server/lib/account-routes.js
@@ -183,7 +171,6 @@ src/md-formats.js
 src/md-import.js
 src/md-sections.js
 src/media-ui.js
-src/menu-bar.js
 src/milestones.js
 src/notes-ui.js
 src/notes.js
@@ -278,7 +265,6 @@ src/watch-list.js
 src/welcome.js
 src/whose-ui.js
 src/whose.js
-src/window-controls-ui.js
 src/windows-ui.js
 src/windows.js
 src/word-places.js

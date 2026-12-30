@@ -1,8 +1,8 @@
 /*
  * Write_On's files in and out (ADR 0037; stream #188, app-split step 6 part 15): opening and saving
  * the working .md, the check before an export, every file export and share, and the hosted app's PDF.
- * Downloads, the share sheet and the desktop bridge are used from here. What the desktop app does
- * with a draft's file once it has one is src/file-ui.js.
+ * Downloads and the share sheet are used from here. What becomes of a draft's file once it has one
+ * is src/file-ui.js.
  * A UI part: app.js builds the app context and calls install(app) once, before the other parts'.
  */
 (function (root) {
@@ -272,27 +272,19 @@
         var made = latexMade(doc, kind);
         if (!made.zip) return { data: made.tex };
         var zipLabel = label + ' with ' + made.holds;
-        return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, saved: zipLabel, data: made.zip };
+        return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, data: made.zip };
       };
     }
 
     /**
-     * Writes text or bytes out as a file: the share sheet when asked to share, else Electron's save
-     * dialog, the share sheet in the installed app, or a download. file.saved, when given, is what the
-     * toast names after the save dialog (it has no file name to add).
+     * Writes text or bytes out as a file: the share sheet when asked to share or in the installed app,
+     * else a download.
      */
     async function exportTextFile(file) {
       state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
-      var desktop = !file.share && window.electronAPI && typeof window.electronAPI.exportFile === 'function';
-      if (desktop) {
-        var payload = { format: file.format, defaultName: file.filename };
-        if (typeof file.data === 'string') payload.content = file.data;
-        else payload.bytes = Array.from(file.data);
-        var res = await app.fileUi.exportFile(payload);
-        if (res && !res.canceled) app.finishUi.saved(file, res.filePath);
-      } else if (file.share || isStandaloneWebApp()) {
+      if (file.share || isStandaloneWebApp()) {
         var how = await shareFileOrDownload(file.filename, file.data, file.mime, file.share);
-        if (how) app.finishUi.saved(file, null, how);
+        if (how) app.finishUi.saved(file, how);
       } else {
         triggerBrowserDownload(file.filename, file.data, file.mime);
         app.finishUi.saved(file);
@@ -301,9 +293,8 @@
     }
 
     /**
-     * Every file export, keyed by the desktop menu's action id: its kind (recorded as the last
-     * export), file extension, the format Electron's dialog filters by, its type, what the toast calls
-     * it (saved: after the save dialog, when that differs), the File menu item (and Share item) that
+     * Every file export, by id: its kind (recorded as the last export), file extension, format (a zip
+     * is named with what it holds), its type, what the toast calls it, the File menu item (and Share item) that
      * runs it, what it hands back with no draft open, and make(doc), the file's pieces ({ data } at
      * least; LaTeX with images replaces the name, format, type and label with the zip's).
      */
@@ -313,11 +304,11 @@
         make: function (doc) { return { data: Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc) }; }
       },
       'export-docx': {
-        kind: 'docx', ext: 'docx', format: 'docx', mime: DOCX_MIME, label: 'Microsoft Word', saved: 'Microsoft Word (.docx)', menu: 'menuExportDocx', shareMenu: 'menuShareDocx', none: null,
+        kind: 'docx', ext: 'docx', format: 'docx', mime: DOCX_MIME, label: 'Microsoft Word', menu: 'menuExportDocx', shareMenu: 'menuShareDocx', none: null,
         make: function (doc) { return { data: Docx.exportDocxBytes(doc) }; }
       },
       'export-tex': {
-        kind: 'tex', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX', saved: 'LaTeX (.tex)', menu: 'menuExportLatex', none: '',
+        kind: 'tex', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX', menu: 'menuExportLatex', none: '',
         make: latexFile('article', 'LaTeX')
       },
       'export-tufte-book': {
@@ -375,7 +366,7 @@
      * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
      * while GET /api/pdf says a compile worker answers, File offers PDF beside the LaTeX exports. The
      * page sends the same export (the .tex, or the zip with images/) and saves the PDF it gets back.
-     * Opened as a file, signed out, or as the desktop app, none of it shows or is asked.
+     * Opened as a file or signed out, none of it shows or is asked.
      */
     var pdfOffer = { userId: null, available: false };
 

@@ -1,7 +1,7 @@
 'use strict';
 
 // The policy the page carries (ADR 0084): what it may load, said in the page itself, so the page
-// opened as a file and the desktop app are held to it as the hosted app is.
+// opened as a file is held to it as the hosted app is.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var crypto = require('node:crypto');

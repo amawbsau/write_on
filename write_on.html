@@ -629,11 +629,6 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   border-bottom-color: var(--wo-border);
 }
 
-/* Mica behind the window: the chrome is translucent over it. */
-html.wo-mica .wo-topbar {
-  background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
-}
-
 /* iPad portrait and Split View: the bar scrolls sideways rather than wrapping. */
 @media (max-width: 960px) {
   .wo-topbar {
@@ -4963,20 +4958,6 @@ input[aria-invalid="true"] {
   }
 }
 
-/* Where the draft's file is, in the save status's popout (EE-02): the whole path, broken anywhere. */
-.wo-save-tip > .wo-save-tip-path {
-  overflow-wrap: anywhere;
-  user-select: text;
-}
-
-.wo-save-tip > .wo-save-tip-path + div {
-  margin-top: 4px;
-}
-
-.wo-save-tip-path + div > .wo-save-tip-action {
-  min-height: 24px;
-}
-
 @media (pointer: coarse) {
   .wo-file-alert .wo-btn {
     min-width: 44px;
@@ -5166,13 +5147,6 @@ html[data-chrome="minimal"] .wo-min-hud {
   pointer-events: auto;
 }
 
-.wo-frameless-drag {
-  flex: 1;
-  height: 26px;
-  -webkit-app-region: drag;
-  pointer-events: auto;
-}
-
 .wo-min-chip {
   border: 1px solid transparent;
   background: transparent;
@@ -5207,29 +5181,6 @@ html[data-chrome="minimal"] .wo-min-hud {
     min-height: var(--wo-touch);
     justify-content: center;
   }
-}
-
-/* The desktop app on Windows (slice 13). The chrome takes the system font (Segoe UI Variable on
- * Windows 11; no font file shipped); the writing keeps its own, which html resolved already. */
-html.wo-look-windows body {
-  --wo-font-sans: system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif;
-  --wo-meta-font: var(--wo-font-sans);
-}
-
-html.wo-look-windows .wo-btn-accent {
-  background: var(--wo-system-accent, var(--wo-accent-fill));
-}
-
-/* Windows' own accent is a deep colour drawn with white words, whatever the theme. */
-html.wo-look-windows[style*="--wo-system-accent"] .wo-btn-accent {
-  color: #ffffff;
-}
-
-/* Mica behind the window: the page lets it through and the chrome is translucent over it. The
- * writing sheet stays solid. */
-html.wo-mica,
-html.wo-mica body {
-  background: transparent;
 }
 
 /* The view modes (slice 16): one class on the root. Hiding never removes anything.
@@ -6741,11 +6692,6 @@ html[data-high-contrast="on"] {
 
 .wo-overflow-form textarea:focus {
   border-color: var(--wo-accent);
-}
-
-/* The system accent, where Windows gives one, for focus rings and primary buttons. */
-html.wo-look-windows :focus-visible {
-  outline-color: var(--wo-system-accent, var(--wo-accent));
 }
 
 .wo-editable:focus-visible {
@@ -8584,9 +8530,8 @@ html[data-theme="jason-midnight"] #overflowInput {
   }
 }
 
-/* Focus mode's way out sits level with the keyboard icon (its middle 32.25 px down), left of it,
- * unless the desktop app's window controls take the corner. */
-html[data-theme="jason-midnight"] .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+/* Focus mode's way out sits level with the keyboard icon (its middle 32.25 px down), left of it. */
+html[data-theme="jason-midnight"] .wo-min-top-right .wo-min-leave {
   position: fixed;
   top: 32.25px;
   right: 60px;
@@ -8737,8 +8682,7 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
  * "Leave focus ×" (whose left edge is 164.5 px in from the right), so on an iPad upright they move
  * left of it rather than under it. With Overflow or the Lab open, "Leave focus ×" moves in by the
  * sidebar's width, staying left of the keyboard as it does without one, and the dots and M↓ with
- * it; in the desktop app, where the window controls hold the row's end in flow, the row's margin
- * does the same below 961 px (from 961 px the page narrows beside the sidebar). */
+ * it. */
 @media (min-width: 641px) {
   html[data-theme="jason-midnight"] .wo-mid-views {
     left: min(740px, calc(100vw - 256.5px));
@@ -8749,8 +8693,8 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
     left: min(740px, calc(100vw - var(--wo-mid-sidebar) - 256.5px));
   }
 
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right .wo-min-leave,
+  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right .wo-min-leave {
     right: calc(var(--wo-mid-sidebar) + 60px);
   }
 }
@@ -8787,7 +8731,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
 }
 
 @media (max-width: 640px) {
-  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave {
+  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-min-top-right .wo-min-leave {
     right: 72px;
   }
 }
@@ -11474,15 +11418,14 @@ html[data-pointer="touch"] #draftsSearchInput {
  * title. More shows there, and its sheet is the View row alone, opened under More (app.js records
  * the button's left edge as --wo-more-left when it opens). */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  /* Where the bar is the window's title bar these steps come at wider windows: window-bar.css. */
-  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
-  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-actions {
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
+  .wo-mobile-actions {
     top: calc(52px + env(safe-area-inset-top, 0px));
     left: var(--wo-more-left, auto);
     right: auto;
     width: 260px;
   }
-  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
+  .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
 }
 
 /* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px, Midnight's
@@ -11736,194 +11679,6 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 :where(html[data-pointer="touch"]) .wo-type-chip { min-height: var(--wo-touch); }
 :where(html[data-pointer="touch"]) .wo-type-chip { min-width: var(--wo-touch); }
 :where(html[data-pointer="touch"]) .wo-lab-sources > summary { padding-block: 13px; }
-
-/* The toolbar as the desktop window's title bar: with the window's frame hidden (html.wo-frameless,
-   the page's own window buttons) and in Windows' look (html.wo-titlebar-overlay, Windows' buttons
-   drawn over the bar's end). The bar drags the window, and 120 px beside the window's buttons are
-   always bare to take hold of, at every width (fq-06, ADR 0058's amendment). */
-html:is(.wo-frameless, .wo-titlebar-overlay) {
-  --wo-drag-strip: 120px;
-  --wo-win-btn: 46px;
-}
-
-html.wo-frameless { --wo-win-buttons: calc(3 * var(--wo-win-btn)); }
-html.wo-titlebar-overlay { --wo-win-buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
-
-/* The strip and the buttons are the bar's right border, not its padding: what the bar holds is cut
-   off before a border where the bar scrolls (960 px and under), so nothing slides under them. The
-   line under the bar is drawn as a border image, which a wide right border does not slant. */
-html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar {
-  -webkit-app-region: drag;
-  padding-right: 8px;
-  border-right: calc(var(--wo-win-buttons) + var(--wo-drag-strip)) solid transparent;
-  border-image: linear-gradient(var(--wo-bar-line, var(--wo-border)), var(--wo-bar-line, var(--wo-border))) 0 0 1 / 0 0 1px;
-}
-
-html[data-theme="jason-midnight"],
-html.wo-bar-resting { --wo-bar-line: transparent; }
-
-html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar :is(button, input, .wo-menu) {
-  -webkit-app-region: no-drag;
-}
-
-/* The title is only as wide as its words (EL-08), so the bar beside it is bare too: it drags the
-   window, and a double-click there maximises it. */
-html:is(.wo-frameless, .wo-titlebar-overlay) .wo-title-input {
-  field-sizing: content;
-  flex: 0 1 auto;
-}
-
-/* What Settings says under "Hide window frame" goes with its row, which only the desktop app shows. */
-#framelessSettingRow.wo-hidden + #framelessSettingNote { display: none; }
-
-/* The window's own buttons (EL-17), as large as Windows' at the corner of the window, after the
-   strip. In focus mode they end its top line, the strip with them. */
-.wo-win-controls {
-  display: flex;
-  flex: 0 0 auto;
-  padding-left: var(--wo-drag-strip);
-  -webkit-app-region: drag;
-  pointer-events: auto;
-}
-
-.wo-topbar .wo-win-controls {
-  position: fixed;
-  top: 0;
-  right: 0;
-}
-
-.wo-win-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--wo-win-btn);
-  height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--wo-ink-muted);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-}
-
-.wo-topbar .wo-win-btn { height: 51px; } /* the bar's height, without its line */
-html[data-pointer="touch"] .wo-win-btn { min-height: var(--wo-touch); }
-
-.wo-win-icon {
-  width: 10px;
-  height: 10px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1;
-  pointer-events: none;
-}
-
-.wo-win-btn .wo-win-restore,
-.wo-win-btn.is-maximised .wo-win-maximise { display: none; }
-.wo-win-btn.is-maximised .wo-win-restore { display: inline; }
-
-.wo-win-btn:focus-visible { outline-offset: -3px; } /* at the window's edge an outline outside is cut off */
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-win-btn:hover {
-    background: var(--wo-chrome-hover);
-    color: var(--wo-ink);
-  }
-
-  .wo-win-btn.wo-win-close:hover {
-    background: #c42b1c;
-    color: #ffffff;
-  }
-}
-
-/* The strip and the buttons take some 250 px. What gives way for them is what is least missed, so the
-   view switch, one move into Review, stays in the bar as far down as elsewhere (1280 px; here 1260,
-   a window of the first launch's 1280 px less Windows' own borders). Under 1620 px the Library's
-   button is its icon (its words are still its name) and the controls stand closer; under 1460 px
-   the count of words and Source are in More, and Sources is Overflow's tab, as on an iPad. */
-@media (min-width: 641px) and (max-width: 1619px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay) #draftsCountLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-
-@media (min-width: 1260px) and (max-width: 1619px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right { gap: 2px; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right .wo-btn-sm { padding-inline: 5px; }
-}
-
-@media (min-width: 1260px) and (max-width: 1459px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mode-switch { display: inline-flex; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) #statsPillBtn,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #sourcesToggleBtn,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #sourceToggleBtn { display: none; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 6px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions {
-    top: 52px;
-    left: var(--wo-more-left, auto);
-    right: auto;
-    width: 260px;
-  }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions > :not(#mobileStatsBtn, #mobileSourceBtn) { display: none; }
-}
-
-@media (min-width: 641px) and (max-width: 1259px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mode-switch,
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-tools-wrap,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #sourceToggleBtn,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #chromeToggleBtn,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #settingsBtn,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #fileMenuBtn,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #publishModalBtn { display: none !important; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions { top: 52px; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-group-label { display: block; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileOverflowBtn,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileLabBtn,
-  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileStatsBtn { display: none; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-places-group { border-right: 0; }
-}
-
-/* The narrower windows: the count of words is in More as well, with the target. */
-@media (min-width: 641px) and (max-width: 960px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay) #statsPillBtn { display: none; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileStatsBtn { display: flex; }
-}
-
-/* Focus mode, with Windows' buttons over the page's corner: "Leave focus" stands clear of them, the
-   strip between, as it does beside the frameless window's own. Beside an open panel it already is. */
-.wo-caption-drag { display: none; }
-
-html.wo-titlebar-overlay:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-caption-drag {
-  display: block;
-  flex: 0 0 auto;
-  width: calc(var(--wo-win-buttons) + var(--wo-drag-strip) - 16px); /* the line ends 16 px in already */
-  height: 32px;
-  -webkit-app-region: drag;
-  pointer-events: auto;
-}
-
-/* Midnight blue's corner is its own (themes/midnight.css): the keyboard icon at the very end, "Leave
-   focus" fixed left of it, the view's two icons left of that. Here each moves in by what the
-   window's buttons and the strip take, and the row's own margin goes. */
-html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-top-right { margin-right: 0; }
-html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave { right: calc(var(--wo-win-buttons) + var(--wo-drag-strip) + 46px); }
-html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-dock #minPaletteBtn { right: calc(var(--wo-win-buttons) + var(--wo-drag-strip) + 8px); }
-html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-mid-views { left: min(740px, calc(100vw - var(--wo-win-buttons) - var(--wo-drag-strip) - 248px)); }
-
-/* An open panel starts under Windows' buttons, which would cover its own Close. */
-html.wo-titlebar-overlay[data-chrome="minimal"] .wo-drawer:not(.wo-drafts-sidebar) { margin-top: 52px; }
-
-@media (min-width: 641px) {
-  html.wo-frameless[data-theme="jason-midnight"] .wo-mid-views { left: min(740px, calc(100vw - 510px)); }
-  html.wo-frameless[data-theme="jason-midnight"]:has(:is(#overflowDrawer, #labDrawer):not(.wo-hidden)) .wo-mid-views { left: min(740px, calc(100vw - var(--wo-mid-sidebar) - 570px)); }
-}
-
-/* Beside an open panel under 961 px (drawers.css) the top line ends where the panel begins, as it
-   does in wider windows, so the window's own buttons are not under the panel; Midnight's row
-   already does, and its view icons give up the little room there is. */
-@media (min-width: 641px) and (max-width: 960px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay):not([data-theme="jason-midnight"], [data-open-drawers="0"]) .wo-min-hud { right: 280px; }
-  html.wo-frameless[data-theme="jason-midnight"]:has(:is(#overflowDrawer, #labDrawer):not(.wo-hidden)) :is(.wo-mid-views, .wo-min-leave-word) { display: none; }
-}
 
 /* The Library on a phone (stream #259, slice L1; the owner's request of 26 December 2026: a phone
  * in Midnight blue showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
@@ -12837,10 +12592,9 @@ html[data-boot="failed"] .wo-boot-late { display: none; }
   }
 }
 
-/* About Write_On, the version at the foot of Settings, the spelling languages and the line under
-   an empty key box (src/desktop-ui.js, ADR 0051). */
-.wo-settings-version {
-  margin-right: auto;
+/* About Write_On and the line under an empty key box (src/desktop-ui.js, ADR 0051). */
+.wo-about-btn {
+  margin-left: auto;
 }
 
 .wo-about-modal {
@@ -12878,36 +12632,6 @@ html[data-boot="failed"] .wo-boot-late { display: none; }
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.wo-spell-languages {
-  border: 0;
-  margin: 0;
-  padding: 6px 0;
-  min-width: 0;
-}
-
-.wo-spell-languages legend {
-  padding: 0;
-}
-
-.wo-spell-language-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 4px 12px;
-}
-
-.wo-spell-language {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  font-size: calc(13.5px + var(--wo-chrome-step));
-  font-weight: 400;
-}
-
-.wo-spell-languages:disabled .wo-spell-language {
-  color: var(--wo-ink-muted);
 }
 
 .wo-key-forgot {
@@ -13144,8 +12868,7 @@ html.wo-mode-write #minOverflowCount {
    room under the line being written, and the foot of a draft offers the ways to read it back. */
 
 /* The bar rests (FW-06): its controls fade out and the title stays, dimmed. Nothing leaves the Tab
-   order, and the focus moving into the bar brings it back. The desktop window's own controls stay,
-   and the bar is still where a frameless window drags from. */
+   order, and the focus moving into the bar brings it back. */
 /* It fades out and is back at once: the fade is the resting state's own, so nothing else that
    changes these (a theme, a view) is slowed by it. */
 html.wo-bar-resting .wo-topbar,
@@ -13172,7 +12895,7 @@ html.wo-bar-resting .wo-topbar {
 }
 
 html.wo-bar-resting .wo-topbar-left > :not(#docTitleInput):not(.wo-brand):not(.wo-save-wrap:has(.is-needs)),
-html.wo-bar-resting .wo-topbar-right > :not(#minWinControls) {
+html.wo-bar-resting .wo-topbar-right > * {
   opacity: 0;
 }
 
@@ -13183,7 +12906,7 @@ html.wo-bar-resting .wo-topbar-left > .wo-brand:not(:has(.wo-nib:not([data-look=
 }
 
 /* Focus mode (FW-07): while typing only the page shows; the corners and the dock return as the bar
-   does. The window's own controls stay. */
+   does. */
 html.wo-bar-resting #minimalHud .wo-min-line,
 html.wo-bar-resting #minimalHud .wo-mid-views,
 html.wo-bar-resting #minimalHud .wo-min-leave,
@@ -14467,7 +14190,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           </button>
           <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="File">
             <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open .md…</span><kbd></kbd></button>
-            <button id="menuOpenRecent" class="wo-menu-item wo-hidden" type="button" aria-haspopup="menu" title="The files last opened and saved"><span>Open recent</span><svg class="wo-icon wo-menu-more" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save</span><kbd></kbd></button>
             <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save as…</span><kbd></kbd></button>
             <button id="menuCopyLink" class="wo-menu-item wo-hidden" type="button" role="menuitem"><span>Copy link</span></button>
@@ -14557,17 +14279,9 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <button id="minMarksBtn" class="wo-mid-icon" type="button" data-command="view.mode" data-mode="review" aria-label="View"><svg viewBox="0 0 26 17" aria-hidden="true"><circle class="wo-mid-dot" data-dot="write" cx="4.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="edits" cx="13" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="review" cx="21.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><rect class="wo-mid-on" x="0" y="15.5" width="26" height="1.5" rx="0.75" fill="currentColor"/></svg></button>
           <button id="minSourceBtn" class="wo-mid-icon" type="button" data-command="view.source"><svg viewBox="0 0 25.5 18" aria-hidden="true"><rect x="0.8" y="0.8" width="23.9" height="16.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 13V5l3.2 4 3.2-4v8M17.8 5v7.6M15 10l2.8 2.8 2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </nav>
-        <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
           <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span class="wo-min-leave-word"> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
-          <!-- The frameless window's own buttons (EL-17; src/window-controls-ui.js), after a bare strip to drag the window by (fq-06) -->
-          <div id="minWinControls" class="wo-win-controls wo-hidden" role="group" aria-label="Window controls">
-            <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimise" aria-label="Minimise"><svg class="wo-win-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10"/></svg></button>
-            <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximise" aria-label="Maximise"><svg class="wo-win-icon wo-win-maximise" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5h9v9h-9z"/></svg><svg class="wo-win-icon wo-win-restore" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
-            <button id="minWinCloseBtn" class="wo-win-btn wo-win-close" type="button" title="Close" aria-label="Close window"><svg class="wo-win-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button>
-          </div>
         </div>
-        <div class="wo-caption-drag" aria-hidden="true"></div><!-- Windows' own buttons are over the corner: the strip beside them -->
       </div>
 
       <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
@@ -16184,11 +15898,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               </select>
             </div>
             <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
-            <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
-              <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" aria-describedby="framelessSettingNote" />
-              <label for="settingFramelessWindow">Hide window frame and menu bar</label>
-            </div>
-            <p id="framelessSettingNote" class="wo-setting-note">With them hidden, Alt brings the menu, and the bare part of the toolbar drags the window.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
@@ -16203,12 +15912,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <input id="settingSpellcheck" class="wo-switch" type="checkbox" role="switch" checked />
               <label for="settingSpellcheck">Spellcheck (underline and right-click suggestions)</label>
             </div>
-            <!-- The desktop app only (src/desktop-ui.js, ADR 0051): the languages whose dictionaries it ships. -->
-            <fieldset id="spellLanguages" class="wo-setting-row wo-setting-choices wo-spell-languages wo-hidden" aria-describedby="spellLanguagesNote">
-              <legend class="wo-setting-choices-label">Spelling languages</legend>
-              <div id="spellLanguageList" class="wo-spell-language-list"></div>
-              <p id="spellLanguagesNote" class="wo-setting-note" role="status">Their dictionaries come with drafti.ng: nothing is downloaded.</p>
-            </fieldset>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingAudio" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingAudio">Typing sounds</label>
@@ -16635,27 +16338,24 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
         </div>
 
         <div class="wo-modal-foot">
-          <!-- About, and in the desktop app its version (src/desktop-ui.js, EL-12). -->
-          <span id="settingsVersion" class="wo-setting-status wo-settings-version"></span>
+          <!-- About (src/desktop-ui.js). -->
           <button id="aboutBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-about-btn" type="button">About drafti.ng</button>
           <button id="saveSettingsBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>
         </div>
       </div>
     </div>
 
-    <!-- About Write_On (src/desktop-ui.js, EL-12, ADR 0051): Help › About in the desktop app, and the foot of Settings. -->
+    <!-- About Write_On (src/desktop-ui.js, EL-12, ADR 0051): from the palette, and the foot of Settings. -->
     <div id="aboutModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="aboutHeading">
       <div class="wo-modal wo-about-modal">
         <div class="wo-modal-head">
           <div>
             <h2 id="aboutHeading">About drafti.ng</h2>
-            <span id="aboutVersion" class="wo-setting-status"></span>
           </div>
           <button id="closeAboutBtn" class="wo-icon-btn" type="button" aria-label="Close">×</button>
         </div>
         <div class="wo-modal-body wo-about-body">
           <p class="wo-setting-note">drafti.ng is a writing app that works offline: your drafts stay on this device unless you send them somewhere.</p>
-          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="#" target="_blank" rel="noopener"></a>. drafti.ng never looks for them itself.</p>
           <h3>Licences</h3>
           <details id="aboutFonts" class="wo-about-licence">
             <summary>The fonts in the page</summary>
@@ -16778,7 +16478,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre>
           </details>
-          <div id="aboutShipped"></div>
         </div>
         <div class="wo-modal-foot">
           <button id="aboutDoneBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>
@@ -17259,7 +16958,7 @@ module.exports = {
  * Text as bytes and bytes as text, one way each (stream #187, slice bytes): UTF-8, base64 and its
  * URL form, base64 data URLs, the CRC-32 checksum and the stored (uncompressed) zip the exports
  * make. On the platform where every place the app runs has it: TextEncoder, atob and btoa exist in
- * the offline page, Electron, the hosted page and Node.
+ * the offline page, the hosted page and Node.
  * Pure: bytes and text in, bytes and text out.
  */
 (function (root) {
@@ -17500,22 +17199,14 @@ module.exports = {
 ;
 /*
  * Write_On network transport (stream #187, core-split; ADR 0040): the one logic module that
- * touches the page's network. An AI provider's request goes through Electron's aiRequest bridge
- * when the desktop app gives one, else fetch. What is sent is the caller's: this module never adds,
- * logs or keeps a header, key or body.
+ * touches the page's network. An AI provider's request goes through fetch. What is sent is the
+ * caller's: this module never adds, logs or keeps a header, key or body.
  */
 (function (root) {
   'use strict';
 
   /** An AI provider's request, answered as { ok, status, text }. */
   async function aiRequest(url, options) {
-    if (
-      typeof window !== 'undefined' &&
-      window.electronAPI &&
-      typeof window.electronAPI.aiRequest === 'function'
-    ) {
-      return window.electronAPI.aiRequest(url, options);
-    }
     var res = await fetch(url, options);
     var text = await res.text();
     return { ok: res.ok, status: res.status, text: text };
@@ -17529,7 +17220,7 @@ module.exports = {
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnTransport;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);
 
 ;
 /*
@@ -20334,7 +20025,7 @@ module.exports = {
 /*
  * Write_On Offline Spellcheck Engine
  * Provides fast, deterministic spelling verification, typo suggestions,
- * and case-matched replacements across both browser and Electron builds.
+ * and case-matched replacements.
  */
 (function () {
   'use strict';
@@ -33022,9 +32713,9 @@ module.exports = {
  * A draft opened from or saved to a file is kept in two places: the app's own storage, on every
  * save, and the file, only when the writer saves it. This module says which the words are in:
  * a fingerprint of the draft as its file last had it (meta.fileMark), what the save status says
- * for it (EL-02), the window title's mark, a failed open, save or export in plain words (EL-03),
- * a file that changed outside Write_On (EE-03, ADR 0057), and a file opened again when a draft
- * already has it (EL-05, ADR 0058). Pure: src/file-ui.js does the page's side.
+ * for it (EL-02), the window title's mark, a failed open or save in plain words (EL-03), a file
+ * that changed outside Write_On (EE-03), and a file opened again when a draft already has it
+ * (EL-05, ADR 0058). Pure: src/file-ui.js does the page's side.
  */
 (function (root) {
   'use strict';
@@ -33032,26 +32723,17 @@ module.exports = {
   var MARK = '● '; // before the window's title while the file is behind, as editors mark unsaved changes
   var SAFE = ' Your draft is still safe in drafti.ng.';
 
-  // What main's reason codes (Node's, electron/ipc-guard.js fileFailure) mean to a writer; REFUSED and
-  // GONE are a browser's (src/browser-files.js).
+  // What a browser's reason codes (src/browser-files.js) mean to a writer.
   var READING = {
-    ENOENT: 'it is no longer there',
-    EACCES: 'drafti.ng isn\'t allowed to read it',
-    EPERM: 'drafti.ng isn\'t allowed to read it',
     EBUSY: 'another program is using it',
     EISDIR: 'it is a folder, not a file',
     REFUSED: 'the browser wasn\'t given leave to read it',
     GONE: 'it is no longer there'
   };
   var WRITING = {
-    ENOENT: 'its folder is no longer there',
-    EACCES: 'it can\'t be written to there',
-    EPERM: 'it can\'t be written to there',
-    EROFS: 'it can\'t be written to there',
     ENOSPC: 'the disk is full',
     EBUSY: 'another program is using it',
     EISDIR: 'a folder has that name',
-    ENAMETOOLONG: 'its name is too long',
     REFUSED: 'the browser wasn\'t given leave to write to it',
     GONE: 'it is no longer there'
   };
@@ -33073,25 +32755,9 @@ module.exports = {
     return String(filePath || '').split(/[\\/]/).pop();
   }
 
-  /** Note that the draft's file now holds `text`: its fingerprint goes in the draft's meta. Gives the draft. */
-  function written(doc, text) {
-    if (!doc) return null;
-    if (!doc.meta) doc.meta = {};
-    doc.meta.fileMark = fingerprint(text);
-    return doc;
-  }
-
   /** True while the draft's file holds `text`, the draft's words: it has no changes of its own. Never guessed without a mark. */
   function holds(doc, text) {
     return Boolean(doc && doc.meta) && doc.meta.fileMark === fingerprint(text);
-  }
-
-  /** The draft kept in the file at `filePath`: the first with that path that is not deleted, or null (EL-05). */
-  function draftOf(docs, filePath) {
-    if (!filePath) return null;
-    return (docs || []).filter(function (doc) {
-      return doc.filePath === filePath && !(doc.meta && doc.meta.deletedAt);
-    })[0] || null;
   }
 
   /**
@@ -33114,26 +32780,18 @@ module.exports = {
   }
 
   function why(words, reason) {
-    var code = typeof reason === 'string' && /^[A-Z0-9_]+$/.test(reason) ? reason : '';
-    if (Object.prototype.hasOwnProperty.call(words, code)) return words[code];
-    return code ? 'the system refused (' + code + ')' : 'the system refused';
+    return Object.prototype.hasOwnProperty.call(words, reason) ? words[reason] : 'the system refused';
   }
 
   /**
-   * A failed open, save or export in plain words (EL-03). `action` is 'open', 'save' or 'export';
-   * `failure` is main's reply, { ok: false, reason, filePath }.
+   * A failed open or save in plain words (EL-03). `action` is 'open' or 'save'; `failure` is the
+   * browser's reply, { ok: false, reason, filePath }.
    */
   function failureWords(action, failure) {
     var f = failure || {};
     var reading = action === 'open';
     var name = baseName(f.filePath) || 'the file';
     return 'Couldn\'t ' + action + ' ' + name + ': ' + why(reading ? READING : WRITING, f.reason) + '.' + (reading ? '' : SAFE);
-  }
-
-  /** The file no longer holds what the draft's mark says (it changed outside Write_On): the mark goes. Gives the draft. */
-  function stale(doc) {
-    if (doc && doc.meta) delete doc.meta.fileMark;
-    return doc || null;
   }
 
   var IN_PLACE = 'Load brings this draft up to date with it; Keep mine leaves the draft as it is.';
@@ -33160,12 +32818,9 @@ module.exports = {
   var WriteOnFileStatus = {
     fingerprint: fingerprint,
     baseName: baseName,
-    written: written,
     status: status,
     windowTitle: windowTitle,
-    stale: stale,
     holds: holds,
-    draftOf: draftOf,
     changedWords: changedWords,
     openedWords: openedWords,
     failureWords: failureWords
@@ -33184,7 +32839,7 @@ module.exports = {
  * file's handle while the page is open, and Save writes the draft back to it. This module holds the
  * handles, in memory only, and the rules: a file is read before it is written, and one that isn't
  * as Write_On last read or wrote it is not written over until the writer has answered. Each answer
- * is shaped as the desktop bridge's (electron/main.js): { ok, canceled, filePath, content } or
+ * is { ok, canceled, filePath, content } or
  * { ok: false, reason, filePath }. Pure: the two pickers are passed in; src/file-ui.js is the page's side.
  */
 (function (root) {
@@ -35733,13 +35388,6 @@ module.exports = {
  * `needs` names the setting that must be on for the palette to list it; `moreKeys` gives a
  * command a second shortcut. `labels` names controls that show its shortcut without being
  * clicked by it (the right-click and paragraph menus' items).
- *
- * `menu` is a command's name in a menu, where the palette's label says more than a menu item
- * should: the page's menus and the desktop app's menu bar (src/menu-bar.js, ADR 0060) both show
- * it. `desktopKeys` are shortcuts only the desktop window answers (a browser keeps Ctrl+N, Ctrl+P
- * and the zoom keys for itself); `tick` names the state that ticks a command in the menu bar;
- * `menuKeys` is the shortcut a menu shows for the one command whose key is answered ahead of the
- * registry (the palette's own Ctrl+K, `isPaletteKey`).
  */
 (function (root) {
   'use strict';
@@ -35755,71 +35403,68 @@ module.exports = {
   var COMMANDS = [
     command('edit.find', 'Actions', 'Find…', ['menuFind'], { words: 'search', keys: 'Mod+F' }),
     command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
-    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L', menu: 'Lab', tick: 'lab' }),
-    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D', menu: 'Overflow', tick: 'overflow' }),
-    command('view.sources', 'Actions', 'Sources: passages from your reading', [], { run: 'sources', words: 'source cards excerpts quotations highlights readwise', menu: 'Sources', tick: 'sources' }),
+    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L' }),
+    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D' }),
+    command('view.sources', 'Actions', 'Sources: passages from your reading', [], { run: 'sources', words: 'source cards excerpts quotations highlights readwise' }),
     command('overflow.extras', 'Actions', 'Overflow: new card and scratch notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes margin' }),
-    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U', menu: 'Source', tick: 'source' }),
-    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X', tick: 'outline' }),
+    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
+    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X' }),
     command('tools.readersReport', 'Actions', 'Reader’s report from your AI', [], { run: 'readersReport', words: 'ai comments' }),
-    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags', menu: 'Paragraph notes', tick: 'notes' }),
-    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch', menu: 'Board…' }),
-    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P', tick: 'readAloud' }),
+    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags' }),
+    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch' }),
+    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P' }),
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { words: 'read aloud listen speak caret spoken ear' }),
-    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions', menu: 'Time-Lapse' }),
+    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
     command('tools.revisionPass', 'Actions', 'Start a revision pass: name a snapshot', [], { run: 'revisionPass', words: 'time-lapse history snapshot compare before after milestone' }),
     command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
-    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn'], { menu: 'Image…' }),
-    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas', menu: 'Drawing…' }),
-    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe', menu: 'Table' }),
-    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography', menu: 'Citation…' }),
+    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
+    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
+    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe' }),
+    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography' }),
     command('tools.references', 'Actions', 'References…', ['menuReferences'], { words: 'bibliography bibtex bib sources citations cite' }),
-    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math', menu: 'Equation' }),
-    command('tools.reviewMarks', 'Actions', 'Reviewer’s marks: take or refuse what is left', [], { run: 'reviewMarks', words: 'criticmarkup changes accept reject take refuse all file', menu: 'Reviewer’s marks' }),
+    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
+    command('tools.reviewMarks', 'Actions', 'Reviewer’s marks: take or refuse what is left', [], { run: 'reviewMarks', words: 'criticmarkup changes accept reject take refuse all file' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
-    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M', tick: 'focus' }),
-    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide', desktopKeys: ['F11'] }),
+    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
+    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide' }),
     command('view.mode', 'Actions', 'View: next mode', [], { run: 'viewModeNext', words: 'write edits review marks plain cycle', keys: 'Mod+.' }),
-    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks', menu: 'Write', tick: 'modeWrite' }),
-    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes', menu: 'Edits', tick: 'modeEdits' }),
-    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab', menu: 'Review', tick: 'modeReview' }),
-    command('view.zoomIn', 'Actions', 'Zoom in', [], { run: 'zoomIn', words: 'bigger larger text size magnify', desktopKeys: ['Mod+=', 'Mod+Shift+='], needs: 'desktop' }),
-    command('view.zoomOut', 'Actions', 'Zoom out', [], { run: 'zoomOut', words: 'smaller text size', desktopKeys: ['Mod+-'], needs: 'desktop' }),
-    command('view.zoomReset', 'Actions', 'Actual size', [], { run: 'zoomReset', words: 'zoom reset 100 normal text size', desktopKeys: ['Mod+0'], needs: 'desktop' }),
-    command('tools.palette', 'Actions', 'Command palette', ['minPaletteBtn'], { menuKeys: 'Mod+K', palette: false, menu: 'Command palette…' }),
+    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks' }),
+    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes' }),
+    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab' }),
+    command('tools.palette', 'Actions', 'Command palette', ['minPaletteBtn'], { palette: false }),
     command('view.labGuide', 'Actions', 'Lab guide: lenses and word budget', [], { run: 'labGuide', words: 'target cap trim' }),
     command('file.open', 'Actions', 'Open .md…', ['menuOpenMd'], { words: 'file', keys: 'Mod+O' }),
     command('file.save', 'Actions', 'Save', ['menuSaveMd'], { words: 'file', keys: 'Mod+S' }),
     command('file.saveAs', 'Actions', 'Save as…', ['menuSaveMdAs'], { words: 'file', keys: 'Mod+Shift+S' }),
-    command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf', desktopKeys: ['Mod+P'] }),
-    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E', menu: 'Markdown (.md)' }),
+    command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf' }),
+    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
     command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share social paste update feed' }), // longer than Copy link's, which "copy link" should find first
-    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx'], { menu: 'Word (.docx)' }),
-    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex'], { menu: 'LaTeX (.tex)' }),
-    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin', menu: 'LaTeX, Tufte book (.tex)' }),
-    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin', menu: 'LaTeX, Tufte handout (.tex)' }),
-    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes', menu: 'HTML with margin notes (.html)' }),
-    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes', menu: 'CriticMarkup for review (.md)' }),
+    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx']),
+    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex']),
+    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin' }),
+    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin' }),
+    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes' }),
+    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes' }),
     command('notes.side', 'Actions', 'Add a side note', [], { run: 'sideNote', words: 'footnote tufte numbered' }),
     command('notes.margin', 'Actions', 'Add a margin note', [], { run: 'marginNote', words: 'tufte unnumbered' }),
     command('notes.fullwidth', 'Actions', 'Full width on or off (Tufte layout)', [], { run: 'fullWidth', words: 'wide block' }),
-    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list', menu: 'Library' }),
-    command('drafts.new', 'Library', 'New draft', ['newDraftBtn'], { desktopKeys: ['Mod+N'] }),
+    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list' }),
+    command('drafts.new', 'Library', 'New draft', ['newDraftBtn']),
     command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
     command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
-    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences', menu: 'Settings…', desktopKeys: ['Mod+,'] }),
+    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
     command('draft.copyLink', 'Actions', 'Copy link to this draft', [], { run: 'copyDraftLink', words: 'address url share open check-in', needs: 'linkable' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
-    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough', menu: 'Tour of the controls' }),
-    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
-    command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
-    command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'version licence license fonts release' }),
+    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough' }),
+    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice' }),
+    command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list' }),
+    command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'licence license fonts' }),
     // Only where a draft can be published as a drafti.ng page: the hosted app, signed in.
     command('publish.page', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'drafti.ng page share web', keys: 'Mod+Shift+B', when: 'canPublish', needs: 'publishable' }),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
@@ -35876,16 +35521,6 @@ module.exports = {
     return (c.keys ? [c.keys] : []).concat(c.moreKeys || []);
   }
 
-  /** A command's name in a menu: the page's menus and the desktop app's menu bar show the same one. */
-  function menuLabel(c) {
-    return c.menu || c.label;
-  }
-
-  /** The shortcut a menu shows beside a command: its own, else the one named for menus, else the desktop window's first. */
-  function shownKeys(c) {
-    return c.keys || c.menuKeys || (c.desktopKeys || [])[0] || '';
-  }
-
   /**
    * The key as the registry writes it: brackets by their place on the keyboard (Option+[ types
    * a quote on a Mac), Shift+/ as /, other characters in capitals, named keys as they are.
@@ -35923,13 +35558,6 @@ module.exports = {
     return list.filter(function (c) {
       return allKeys(c).indexOf(pressed) !== -1 && (!c.when || holds(c.when));
     })[0] || null;
-  }
-
-  /** The command a key press runs in the desktop window alone (`desktopKeys`), or null. */
-  function forDesktopKey(list, ev) {
-    var pressed = chord(ev);
-    if (!pressed) return null;
-    return list.filter(function (c) { return (c.desktopKeys || []).indexOf(pressed) !== -1; })[0] || null;
   }
 
   /** Whether the palette lists a command: all but the keyboard-only ones. */
@@ -35979,15 +35607,10 @@ module.exports = {
     });
   }
 
-  /**
-   * The Shortcuts list: every command with a shortcut, in registry order, with all its keys; in the
-   * desktop app (`desktop`) also the ones only its window answers. Ctrl+Shift+= is Ctrl+= with the
-   * hand still on Shift: answered, not listed.
-   */
-  function shortcuts(list, desktop) {
+  /** The Shortcuts list: every command with a shortcut, in registry order, with all its keys. */
+  function shortcuts(list) {
     return list.map(function (c) {
-      var own = desktop ? (c.desktopKeys || []).filter(function (k) { return k !== 'Mod+Shift+='; }) : [];
-      return { id: c.id, label: c.label, keys: allKeys(c).concat(own) };
+      return { id: c.id, label: c.label, keys: allKeys(c) };
     }).filter(function (s) { return s.keys.length; });
   }
 
@@ -36086,10 +35709,7 @@ module.exports = {
     isMac: isMac,
     keyLabel: keyLabel,
     allKeys: allKeys,
-    menuLabel: menuLabel,
-    shownKeys: shownKeys,
     forKey: forKey,
-    forDesktopKey: forDesktopKey,
     inPalette: inPalette,
     offered: offered,
     paletteCommands: paletteCommands,
@@ -36105,126 +35725,6 @@ module.exports = {
   root.WriteOnCommands = WriteOnCommands;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnCommands;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On Menu Bar
- * The desktop app's menu bar, described from the command registry (stream #259, slice D6: EL-11;
- * docs/adr/0060): which command sits in which menu, each under the one name and the one shortcut
- * the registry gives it, with a tick where it is a toggle that is on. The page sends the
- * description to the desktop app (src/desktop-ui.js), which draws it (electron/app-menu.js). It
- * is data only: labels, shortcuts as the registry writes them, command ids, ticks, and the names
- * of the items the desktop app itself owns (`main`: Open Recent, Quit, the clipboard's, and the
- * developer's items it adds only when it is not the packaged app).
- */
-(function (root) {
-  'use strict';
-
-  var SEPARATOR = '-';
-
-  /** A view mode: one of three, so its tick is a radio's. */
-  function radio(id) {
-    return { id: id, radio: true };
-  }
-
-  /** An item the desktop app owns; `named` is the browser key whose name it carries. */
-  function own(main, named) {
-    return { main: main, named: named };
-  }
-
-  // File, Edit, View, then the app's own, then Help: the platform's order.
-  var MENUS = [
-    { label: 'File', items: [
-      'drafts.new', 'file.open', own('recent'), 'file.save', 'file.saveAs', SEPARATOR,
-      { label: 'Export', items: ['export.md', 'export.copy', 'export.linkedin', 'export.docx', 'export.latex', 'export.tufteBook', 'export.tufteHandout', 'export.html', SEPARATOR, 'export.critic'] },
-      SEPARATOR,
-      'file.print', SEPARATOR,
-      'settings.open', SEPARATOR,
-      own('quit')
-    ] },
-    { label: 'Edit', items: [
-      'edit.undo', 'edit.redo', SEPARATOR,
-      own('cut', 'Cut'), own('copy', 'Copy'), own('paste', 'Paste'), own('pastePlain', 'Paste as plain text'), own('selectAll', 'Select all'), SEPARATOR,
-      'edit.find', 'edit.replace', SEPARATOR,
-      'format.bold', 'format.italic', 'format.quote', 'format.link', SEPARATOR,
-      'alt.inline', 'alt.paragraph', 'edit.ghost', 'edit.sweep', SEPARATOR,
-      'block.menu'
-    ] },
-    { label: 'View', items: [
-      radio('view.modeWrite'), radio('view.modeEdits'), radio('view.modeReview'), SEPARATOR,
-      'drafts.show', 'view.lab', 'view.overflow', 'view.sources', 'view.source', 'tools.outline', 'tools.outlinePanel', SEPARATOR,
-      'view.focus', 'view.fullScreen', SEPARATOR,
-      'view.zoomIn', 'view.zoomOut', 'view.zoomReset',
-      own('developer')
-    ] },
-    { label: 'Tools', items: [
-      'tools.palette', SEPARATOR,
-      'tools.board', 'tools.readAloud', 'tools.readFromHere', 'tools.timelapse', SEPARATOR,
-      { label: 'Insert', items: ['insert.image', 'insert.equation', 'insert.drawing', 'insert.table', 'insert.citation'] },
-      'tools.references', 'tools.reviewMarks', 'tools.typography'
-    ] },
-    { label: 'Help', items: ['help.tour', 'help.tutorial', 'help.shortcuts', SEPARATOR, 'help.about'] }
-  ];
-
-  function byId(list, id) {
-    return list.filter(function (c) { return c.id === id; })[0];
-  }
-
-  function ownItem(spec, browserKeys) {
-    var named = browserKeys.filter(function (k) { return k.label === spec.named; })[0];
-    return named ? { main: spec.main, label: named.label, keys: named.keys } : { main: spec.main };
-  }
-
-  function commandItem(spec, c, registry, ticks) {
-    var item = { id: c.id, label: registry.menuLabel(c) };
-    var keys = registry.shownKeys(c);
-    if (keys) item.keys = keys;
-    if (c.tick) item.checked = Boolean(ticks[c.tick]);
-    if (spec.radio) item.radio = true;
-    return item;
-  }
-
-  function describeItem(spec, registry, ticks) {
-    if (spec === SEPARATOR) return { separator: true };
-    if (spec.main) return ownItem(spec, registry.BROWSER_KEYS);
-    if (spec.items) return describeMenu(spec, registry, ticks);
-    var plain = typeof spec === 'string' ? { id: spec } : spec;
-    return commandItem(plain, byId(registry.COMMANDS, plain.id), registry, ticks);
-  }
-
-  function describeMenu(menu, registry, ticks) {
-    return { label: menu.label, items: menu.items.map(function (spec) { return describeItem(spec, registry, ticks); }) };
-  }
-
-  /**
-   * The menu bar as data, from the registry (`WriteOnCommands`) and which ticks are on
-   * (`{ lab: true, … }`, named by each command's `tick`).
-   */
-  function describe(registry, ticks) {
-    return MENUS.map(function (menu) { return describeMenu(menu, registry, ticks || {}); });
-  }
-
-  /** Every command id the menu bar holds, in order. */
-  function commandIds() {
-    var ids = [];
-    function walk(items) {
-      items.forEach(function (spec) {
-        if (spec.items) walk(spec.items);
-        else if (typeof spec === 'string' && spec !== SEPARATOR) ids.push(spec);
-        else if (spec.id) ids.push(spec.id);
-      });
-    }
-    MENUS.forEach(function (menu) { walk(menu.items); });
-    return ids;
-  }
-
-  var WriteOnMenuBar = { MENUS: MENUS, describe: describe, commandIds: commandIds };
-
-  root.WriteOnMenuBar = WriteOnMenuBar;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnMenuBar;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -37129,8 +36629,9 @@ module.exports = {
   }
 
   /**
-   * "System" (slice 13, the desktop app only): Warm paper while the system is light, Dark paper
-   * while it is dark. Its swatch is the one paper with the other's ink.
+   * "System" (slice 13): Warm paper while the system is light, Dark paper while it is dark. Only
+   * the desktop app offered it; a stored choice of it is still followed. Its swatch is the one
+   * paper with the other's ink.
    */
   var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
 
@@ -37242,6 +36743,7 @@ module.exports = {
     font: 'serif',
     highlight: 'squiggle',
     chrome: 'full',
+    // The desktop app's, which was cut: no control sets it, and a stored value is carried untouched.
     frameless: false,
     fontSize: 19,
     audio: false,
@@ -46170,7 +45672,7 @@ module.exports = {
   var FIELDS = { name_required: 'name', code_required: 'code', recovery_failed: 'code' };
   var DELETED = 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here and belong to no account: the next one to sign in here takes them.';
 
-  /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
+  /** Only a page served over http or https can be the hosted app; a file never is. */
   function mayBeHosted(protocol) {
     return protocol === 'http:' || protocol === 'https:';
   }
@@ -49633,7 +49135,7 @@ module.exports = {
  * provider: `transport` takes the call the page would have made (src/ai-providers.js, buildProviderHttpCall
  * and fetchProviderModels) and posts { provider, call, model, body } to the relay, which answers
  * { ok, status, text } as the page's own transport does, so the page's parsing is unchanged.
- * The key never comes to the page. The offline page and the desktop app never use this: their keys
+ * The key never comes to the page. The offline page never uses this: its keys
  * stay session-only. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
@@ -49996,7 +49498,7 @@ module.exports = {
  * stream #293, slice C3). Signed in there, a writer gives their Readwise access token once; the
  * server checks it with Readwise, keeps it encrypted, and makes every call to Readwise itself.
  * The page talks only to its own origin and learns only whether the account is connected and two
- * counts: the token never comes back. The offline page and the desktop app show none of it.
+ * counts: the token never comes back. The offline page shows none of it.
  * Here too (slice C3b) the picker's rules: the two reads of the writer's library through the
  * server, the words for each thing that can go wrong with one, what the picker says of a search, a
  * source and a highlight, and what a chosen highlight becomes: a source card (src/source-cards.js,
@@ -50300,7 +49802,7 @@ module.exports = {
  * is applied here, or, when the account has none yet, this device's is sent up; a change made here
  * is sent. So a key kept on the server (src/ai-keys.js) is used on every device without choosing
  * the provider again. Never a key: only the provider and the model leave the page. The offline page
- * and the desktop app never use this. Pure: the page passes in the API client
+ * never uses this. Pure: the page passes in the API client
  * (WriteOnAccount.client).
  */
 (function (root) {
@@ -50394,7 +49896,7 @@ module.exports = {
  * device signed in to it follows it, as the AI choice does (src/ai-choice.js): at sign-in the
  * account's goals are applied here, or, when the account has none yet, this device's are sent up; a
  * change made here is sent. Only these fields leave the page; the look and feel and every other
- * setting stay on the device. The offline page and the desktop app never use this.
+ * setting stay on the device. The offline page never uses this.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
@@ -50483,7 +49985,7 @@ module.exports = {
  * the latest), and the latest day the goal was celebrated and the recap shown. Since a device only
  * ever sends its own part, nothing is counted twice. Draft ids are this device's; what is sent uses
  * the server's (from the sync book), and a draft not yet synced keeps only its words in the day's
- * total. The offline page and the desktop app never use this.
+ * total. The offline page never uses this.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
@@ -51110,7 +50612,7 @@ module.exports = {
   var ADDRESS_NOTE = 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.';
   var UNTITLED_NOTE = 'This draft has no title yet, so its page would be headed “Untitled”. Give the draft a title, or choose the address here. ';
 
-  /** Only on the hosted app, signed in: the offline page and the desktop app never publish. */
+  /** Only on the hosted app, signed in: the offline page never publishes. */
   function available(account) {
     return Boolean(account && account.hosted && account.user);
   }
@@ -51553,12 +51055,11 @@ module.exports = {
 /*
  * Write_On storage words
  * Where drafts and keys are kept, said truly for each way the app runs (slice DR3, issue #21;
- * the design review's findings 1 and 10). Opened as a file, as the iPad's build or in the desktop
- * app, drafts stay on the device and keys in the tab. On the hosted app (ADR 0006), signed in,
+ * the design review's findings 1 and 10). Opened as a file, drafts stay on the device and keys in
+ * the tab. On the hosted app (ADR 0006), signed in,
  * drafts sync to the account, and a key may be kept on the server, encrypted, and used from there
- * (decision 7). The desktop app has no tab and no browser: there the words name Write_On itself
- * (EL-14, ADR 0051). Pure: the page passes in { hosted, signedIn, keptKey, provider, desktop } and
- * shows the words.
+ * (decision 7). Pure: the page passes in { hosted, signedIn, keptKey, provider } and shows the
+ * words.
  */
 (function (root) {
   'use strict';
@@ -51576,14 +51077,12 @@ module.exports = {
 
   var KEYS = {
     tab: 'Optional API credentials are kept in memory for this tab only and are not written to browser storage.',
-    app: 'Optional API credentials are kept in memory until you close drafti.ng and are never written to this device.',
     server: 'A key you type is kept for this tab only, unless you choose Save to your account: then it is kept there, encrypted, and used from the server, never sent back to this page.',
     kept: 'Keys kept on your account are encrypted on drafti.ng’s server and never sent back to this page: AI calls go through the server with them.'
   };
 
   var CREDENTIALS = {
     tab: 'Credentials are session-only. Closing this tab forgets API secrets.',
-    app: 'Credentials are session-only. Closing drafti.ng forgets API secrets.',
     server: 'Closing this tab forgets the API secrets typed here. A key kept on the server stays there until you delete it.',
     kept: 'Closing this tab forgets any key typed here. Your key kept on the server stays there, encrypted, until you delete it.'
   };
@@ -51602,12 +51101,11 @@ module.exports = {
     var account = Boolean(ctx.hosted && ctx.signedIn);
     var drafts = DRAFTS.device;
     if (ctx.hosted) drafts = account ? DRAFTS.signedIn : DRAFTS.signedOut;
-    var own = ctx.desktop ? 'app' : 'tab';
     var offline = ctx.provider && ctx.provider !== 'none' ? OFFLINE.withProvider : OFFLINE.alone;
     return {
       drafts: drafts,
-      keys: offline + ' ' + (account ? keys(ctx) : KEYS[own]),
-      credentials: account ? credentials(ctx) : CREDENTIALS[own]
+      keys: offline + ' ' + (account ? keys(ctx) : KEYS.tab),
+      credentials: account ? credentials(ctx) : CREDENTIALS.tab
     };
   }
 
@@ -51643,7 +51141,7 @@ module.exports = {
   // One drawing at most: the hosted app holds a draft's images, all together, to 24 MiB.
   var MAX_BYTES = 2 * 1024 * 1024;
   var BUNDLE = 'drawing/write-on-drawing.js';
-  var WHERE = 'Drawings are made and changed in the desktop app and the hosted app. This copy of drafti.ng shows them as they are.';
+  var WHERE = 'Drawings are made and changed in the hosted app. This copy of drafti.ng shows them as they are.';
   // Said once when a drawing opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. drafti.ng loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
   var LEFT_OUT_MS = 12000;
@@ -51907,7 +51405,7 @@ module.exports = {
   var NEW_TAG = 'new · not written yet';
   // Said once when a board opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This board held another page, or a picture that is not in the draft. drafti.ng loads neither, so it is left out here. The stored board stays as it was until you change it.';
-  var WHERE = 'The Board opens in the desktop app and the hosted app. In this copy of drafti.ng, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
+  var WHERE = 'The Board opens in the hosted app. In this copy of drafti.ng, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
 
   function heading(id, text, title) {
     return { id: id, kind: 'heading', text: text, title: title, lead: Outline.lead(title), faded: false };
@@ -52685,7 +52183,7 @@ module.exports = {
   }
 
   function settingsHolds(ctx) {
-    return 'themes' + (ctx.desktop ? ' (or Match the system)' : '') + ', shortcuts' + (ctx.hosted ? ' and your account' : '');
+    return 'themes, shortcuts' + (ctx.hosted ? ' and your account' : '');
   }
 
   function viewsText(ctx, via) {
@@ -53056,7 +52554,7 @@ module.exports = {
  * tap brings up the keyboard, so on an iPad the Full screen button keeps working and also says how
  * to get full screen that stays: the home-screen app. Every browser on an iPad is Safari's engine,
  * so the tip goes by the device. iPadOS reports a Mac (`MacIntel`) with touch points; older iPads
- * name themselves in the user agent. The home-screen app and the desktop app get no tip.
+ * name themselves in the user agent. The home-screen app gets no tip.
  */
 (function (root) {
   'use strict';
@@ -53069,12 +52567,12 @@ module.exports = {
   }
 
   function apart(env) {
-    return Boolean(env.electron || env.standaloneDisplay);
+    return Boolean(env.standaloneDisplay);
   }
 
   /**
    * The tip to show as the Full screen button is pressed, or null. `env` is
-   * { navigator, standaloneDisplay, electron }; `entering` is true unless the press
+   * { navigator, standaloneDisplay }; `entering` is true unless the press
    * leaves full screen.
    */
   function tip(env, entering) {
@@ -53762,14 +53260,13 @@ module.exports = {
 
   /**
    * A draft's link from this page ({ protocol, origin, pathname }) and what it is worth: { href,
-   * note }. `draft` is { id, synced, desktop }: the id the account knows it by once synced, which
-   * every device signed in can open; else this device's. null where a link would open nothing:
-   * the desktop app, which has no address.
+   * note }. `draft` is { id, synced }: the id the account knows it by once synced, which
+   * every device signed in can open; else this device's. null where a link would open nothing.
    */
   function linkTo(loc, draft) {
     var page = LINKS[loc.protocol];
     var id = draft.synced || draft.id;
-    if (!page || draft.desktop || !DRAFT_ID.test(id)) return null;
+    if (!page || !DRAFT_ID.test(id)) return null;
     var note = loc.protocol === 'file:' ? LINK.file : draft.synced ? LINK.account : LINK.here;
     return { href: page(loc) + '#draft=' + id, note: note };
   }
@@ -54327,16 +53824,14 @@ module.exports = {
 
 ;
 /*
- * Write_On's side of a draft's file in the desktop app (stream #259, slice D2: EL-02, EL-03; ADR
- * 0043's amendment). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app)
- * once. It asks the bridge to open, save and export, shows a refusal in #fileAlert (role=alert,
- * until dismissed), tells the save status whether the file holds the draft's words, and keeps the
- * mark for unsaved changes on the window's title. Slice D4 (ADR 0057) adds where the file is, with
- * Show in folder, in the save status's popout (EE-02), and a file that changed outside Write_On,
- * with Load and Keep mine (EE-03). Slice D5 (ADR 0058): a file opened again goes to the draft that
- * has it (EL-05), and Load brings a draft with no changes of its own up to date in place. Slice K5
- * (ADR 0078): the same in a browser that can write a file, for a draft opened with its picker or saved
- * with Save as…, while the page is open. The rules are src/file-status.js and src/browser-files.js.
+ * Write_On's side of a draft's file (stream #259, slice D2: EL-02, EL-03). A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once. In a browser that can
+ * write a file, a draft opened with its picker or saved with Save as… is kept in it while the page
+ * is open (slice K5, ADR 0078): it asks to open and save, shows a refusal in #fileAlert
+ * (role=alert, until dismissed), tells the save status whether the file holds the draft's words,
+ * keeps the mark for unsaved changes on the window's title, and says when the file changed outside
+ * Write_On, with Load and Keep mine (EE-03), or is opened again (EL-05). The rules are
+ * src/file-status.js and src/browser-files.js.
  */
 (function (root) {
   'use strict';
@@ -54349,28 +53844,12 @@ module.exports = {
     var el = app.el;
     var failed = {}; // draft id: the name its last write failed for, until a write works (this session)
     var behind = {}; // draft id: whether its file is behind, as last worked out
-    var told = { path: null, known: false }; // the file main was last told is shown, and whether main knows it
-    var tipFocused = false; // Show in folder held the focus when the popout was last drawn
 
-    /** The files of a browser that can write them, held while the page is open; none in the desktop app. */
-    var files = BrowserFiles.create(window.electronAPI ? {} : {
+    /** The files of a browser that can write them, held while the page is open. */
+    var files = BrowserFiles.create({
       open: window.showOpenFilePicker && function (options) { return window.showOpenFilePicker(options); },
       save: window.showSaveFilePicker && function (options) { return window.showSaveFilePicker(options); }
     });
-
-    function bridge() {
-      return window.electronAPI || {};
-    }
-
-    /** The desktop app writes every draft's file itself. */
-    function keepsFiles() {
-      return typeof bridge().saveFile === 'function';
-    }
-
-    /** Only where the app writes a draft's file itself is there a file to be behind. */
-    function keepsFileOf(doc) {
-      return keepsFiles() || files.holds(doc.id);
-    }
 
     /** The draft as src/file-status.js reads it: in a browser the file's name and its mark are held here, not stored. */
     function filed(doc) {
@@ -54379,8 +53858,7 @@ module.exports = {
 
     /** Whether the draft has changes its file never had: words typed since it was last read or written. */
     function hasOwn(doc) {
-      if (files.holds(doc.id)) return files.mark(doc.id) !== FileStatus.fingerprint(textOf(doc));
-      return Boolean(statusOf(doc).fileBehind);
+      return files.mark(doc.id) !== FileStatus.fingerprint(textOf(doc));
     }
 
     /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
@@ -54394,12 +53872,12 @@ module.exports = {
 
     function statusOf(doc) {
       if (!doc) return { file: '', fileBehind: '' };
-      if (!keepsFileOf(doc)) return { file: '', fileBehind: '', fileElsewhere: Boolean(doc.filePath) };
+      if (!files.holds(doc.id)) return { file: '', fileBehind: '', fileElsewhere: Boolean(doc.filePath) };
       return FileStatus.status(filed(doc), textOf(doc), failed[doc.id] || '');
     }
 
     function isBehind(doc) {
-      if (!doc || !keepsFileOf(doc)) return false;
+      if (!doc || !files.holds(doc.id)) return false;
       if (!(doc.id in behind)) behind[doc.id] = Boolean(statusOf(doc).fileBehind);
       return behind[doc.id];
     }
@@ -54420,16 +53898,9 @@ module.exports = {
 
     /** The draft's file now holds `text`, its words when not given: opened from it, or written to it. */
     function written(doc, text) {
-      if (!keepsFileOf(doc) || !filed(doc).filePath) return;
+      if (!files.holds(doc.id)) return;
       delete failed[doc.id];
-      var words = text === undefined ? textOf(doc) : text;
-      if (files.holds(doc.id)) files.mark(doc.id, FileStatus.fingerprint(words));
-      else FileStatus.written(doc, words);
-    }
-
-    /** The draft's file no longer holds its words. In a browser src/browser-files.js knows. */
-    function stale(doc) {
-      if (!files.holds(doc.id)) FileStatus.stale(doc);
+      files.mark(doc.id, FileStatus.fingerprint(text === undefined ? textOf(doc) : text));
     }
 
     var notices = []; // other parts' news, { text, actions }, the last in front; behind a word about a file
@@ -54502,23 +53973,23 @@ module.exports = {
       say(FileStatus.failureWords(action, failure), (action === 'save' ? [saveAs] : []).concat(alertButton('Dismiss', dismiss)), false);
     }
 
-    /** The bridge's answer; a call that throws (an older main, a fault nobody named) is a refusal too. */
+    /** The browser's answer; a call that throws (a fault nobody named) is a refusal too. */
     function attempt(call) {
       return Promise.resolve().then(call).catch(function () {
         return { ok: false, reason: '', filePath: '' };
       });
     }
 
-    /** True when `res` is a refusal, which is then shown; `name` stands in when main named no file. */
+    /** True when `res` is a refusal, which is then shown; `name` stands in when it named no file. */
     function refused(action, res, name) {
       if (!res || res.ok !== false) return false;
       showAlert(action, { reason: res.reason, filePath: res.filePath || name });
       return true;
     }
 
-    /** Whether File › Open is the app's own: the desktop's dialog, or the picker of a browser that can write files. */
+    /** Whether File › Open is the app's own: the picker of a browser that can write files. */
     function opens() {
-      return typeof bridge().openFile === 'function' || files.offered();
+      return files.offered();
     }
 
     /**
@@ -54526,7 +53997,7 @@ module.exports = {
      * Where the browser won't show its picker (a page framed in another), `otherwise` opens one its own way.
      */
     function open(otherwise) {
-      return attempt(function () { return files.offered() ? files.open() : bridge().openFile(); }).then(function (res) {
+      return attempt(function () { return files.open(); }).then(function (res) {
         if (res === null) otherwise();
         return refused('open', res, '') ? null : res;
       });
@@ -54534,17 +54005,16 @@ module.exports = {
 
     /** Whether Save writes the draft to a file here, and doesn't download it. */
     function writes(doc, saveAs) {
-      return keepsFiles() || files.holds(doc.id) || (saveAs && files.offered());
+      return files.holds(doc.id) || (saveAs && files.offered());
     }
 
-    /** The draft put in its file: main's reply, or the browser's in the same shape. */
+    /** The draft put in its file: the browser's reply. */
     function putInFile(doc, payload, saveAs) {
-      if (keepsFiles()) return bridge().saveFile(payload);
       return !saveAs && files.holds(doc.id) ? files.save(doc.id, payload.content) : files.saveAs(doc.id, payload.defaultName, payload.content);
     }
 
     /**
-     * Save the draft to its file: main's reply, with the draft marked as in its file; or null when
+     * Save the draft to its file: the browser's reply, with the draft marked as in its file; or null when
      * the file could not be written, which is said, and the save status says it was not written; or
      * null when a browser's file had changed, so nothing was written and the writer is asked. Where the
      * browser won't show where to save, `otherwise` saves its own way.
@@ -54577,87 +54047,10 @@ module.exports = {
       doc.filePath = filePath;
       written(doc, text);
       dismiss();
-      told.path = null; // main knows the file now, whatever it said before: ask again
-    }
-
-    /** Export: main's reply, or null when the file could not be written (and that has been said). */
-    function exportFile(payload) {
-      return attempt(function () { return bridge().exportFile(payload); }).then(function (res) {
-        return refused('export', res, payload.defaultName) ? null : res;
-      });
-    }
-
-    /** Main can show the shown draft's file and watch it (ADR 0057); an older main can't. */
-    function showsFiles() {
-      return typeof bridge().activeFile === 'function';
     }
 
     /**
-     * Tell main which file the draft shown is kept in, when that has changed. Main keeps it only
-     * if it read or wrote that file this session, or the file is still in its Open Recent list (ADR
-     * 0057's amendment, OQ-30 B), and its answer decides whether Show in folder is offered.
-     */
-    function tellMain(filePath) {
-      if (!showsFiles() || told.path === filePath) return;
-      told = { path: filePath, known: false };
-      attempt(function () { return bridge().activeFile(filePath); }).then(function (res) {
-        if (told.path !== filePath || !res || !res.known) return;
-        told.known = true;
-        app.renderSaveStatus();
-      });
-    }
-
-    function showInFolder(ev) {
-      ev.stopPropagation();
-      attempt(function () { return bridge().showInFolder(); }); // no path: main shows the active file, or nothing
-    }
-
-    function folderButton(tip) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-save-tip-action';
-      btn.textContent = 'Show in folder';
-      btn.addEventListener('focus', function () { tipFocused = true; });
-      // Leaving the button lets the popout go; being drawn again from under the focus does not.
-      // Chromium blurs a button as it is taken out, while it still looks connected: so look a moment later.
-      btn.addEventListener('blur', function () {
-        setTimeout(function () {
-          if (!btn.isConnected) return;
-          tipFocused = false;
-          tip.parentNode.classList.remove('is-open');
-        }, 0);
-      });
-      btn.addEventListener('click', showInFolder);
-      return btn;
-    }
-
-    /**
-     * The save status's popout, as app.js draws it (EE-02): where the draft's file is, in full, and
-     * Show in folder when main knows the file. Drawn again at every save: the button keeps the focus it had.
-     */
-    function renderSaveTip(tip) {
-      var doc = app.activeDoc();
-      var filePath = doc && keepsFiles() && doc.filePath ? doc.filePath : '';
-      tellMain(filePath);
-      if (!filePath) return;
-      var row = document.createElement('div');
-      row.className = 'wo-save-tip-path';
-      row.textContent = filePath;
-      tip.insertBefore(row, tip.querySelector('.wo-save-tip-foot'));
-      if (!told.known) return;
-      var btn = folderButton(tip);
-      var act = document.createElement('div');
-      act.appendChild(btn);
-      tip.insertBefore(act, row.nextSibling);
-      tip.classList.add('has-action');
-      if (tipFocused && document.activeElement === document.body) {
-        tip.parentNode.classList.add('is-open');
-        btn.focus();
-      }
-    }
-
-    /**
-     * The file's words shown as a draft, new or `into`: in a browser it is then kept in that file. A
+     * The file's words shown as a draft, new or `into`, which is then kept in that file. A
      * reviewer's marked copy is a draft of its own, kept in no file (ADR 0079).
      */
     function show(res, into) {
@@ -54677,7 +54070,6 @@ module.exports = {
     function ask(doc, filePath, words, fetch) {
       var own = hasOwn(doc);
       var asked = FileStatus.fingerprint(textOf(doc));
-      stale(doc);
       function load() {
         dismiss();
         fetch().then(function (res) {
@@ -54697,22 +54089,6 @@ module.exports = {
       app.saveToStorage();
     }
 
-    /**
-     * Main noticed that a draft's file changed outside Write_On (EE-03). The drafts kept in it no
-     * longer have their words in it, so their marks go; then the writer chooses. Main hands the
-     * file's words over only at Load.
-     */
-    function fileChanged(data) {
-      var filePath = data && data.filePath;
-      var kept = app.state.docs.filter(function (doc) { return Boolean(filePath) && doc.filePath === filePath; });
-      if (!kept.length) return;
-      var shown = kept.indexOf(app.activeDoc()) !== -1 ? app.activeDoc() : kept[0];
-      kept.forEach(function (doc) { if (doc !== shown) stale(doc); });
-      ask(shown, filePath, FileStatus.changedWords, function () {
-        return attempt(function () { return bridge().loadChangedFile(); });
-      });
-    }
-
     /** A browser's draft whose file changed outside Write_On, noticed as it was about to be written or on coming back (ADR 0078). */
     function browserFileChanged(doc) {
       ask(doc, files.nameOf(doc.id), FileStatus.changedWords, function () { return files.read(doc.id); });
@@ -54726,9 +54102,8 @@ module.exports = {
       });
     }
 
-    /** The draft kept in the file `res` was read from, not deleted; null when none is. A browser's file is known by its handle: two can share a name. */
+    /** The draft kept in the file `res` was read from, not deleted; null when none is. A file is known by its handle: two can share a name. */
     async function draftIn(res) {
-      if (!res.handle) return FileStatus.draftOf(app.state.docs, res.filePath);
       var ids = await files.draftsIn(res.handle);
       return app.state.docs.filter(function (doc) { return ids.indexOf(doc.id) !== -1 && !(doc.meta && doc.meta.deletedAt); })[0] || null;
     }
@@ -54741,15 +54116,13 @@ module.exports = {
     }
 
     /**
-     * A file main read for File › Open, a launch or Open Recent, or a browser's picker
-     * gave. A file no draft is kept in opens as a new draft. One a draft already has shows that draft,
+     * A file the browser's picker gave. A file no draft is kept in opens as a new draft. One a draft already has shows that draft,
      * with no second draft of it (EL-05):
      * when its words are the file's that is all; when they differ, the writer chooses.
      */
     async function opened(res) {
       var doc = await draftIn(res);
       if (!doc) return show(res, null);
-      told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
       if (res.handle) files.found(doc.id, res);
       if (app.activeDoc() !== doc) app.switchDraft(doc.id);
       if (!sameWords(res, doc)) {
@@ -54763,19 +54136,10 @@ module.exports = {
     }
 
     // Whoever sets the title (a draft shown, its title typed), the mark is put back before it is drawn.
-    if (keepsFiles() || files.offered()) {
+    if (files.offered()) {
       new MutationObserver(syncTitle).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
     }
     if (files.offered()) window.addEventListener('focus', lookAgain);
-    if (showsFiles()) {
-      bridge().onFileChanged(fileChanged);
-      // Tab from the nib reaches Show in folder: the popout is held open as the focus crosses.
-      el('saveNib').addEventListener('keydown', function (ev) {
-        var wrap = el('saveNib').parentNode;
-        if (ev.key === 'Tab' && !ev.shiftKey && el('saveStatusTip').classList.contains('has-action') && !wrap.classList.contains('is-shut')) wrap.classList.add('is-open');
-      });
-    }
-
     /** News in the alert's place, until closed, whatever is said of a file meanwhile: `actions` are its buttons, { label, run }. Gives { say(text), close }: other words for it, and its end. */
     function notice(text, actions) {
       var news = { text: text, actions: actions };
@@ -54795,8 +54159,8 @@ module.exports = {
     }
 
     return {
-      opens: opens, open: open, opened: opened, writes: writes, save: save, exportFile: exportFile,
-      saved: saved, written: written, renderSaveTip: renderSaveTip, notice: notice
+      opens: opens, open: open, opened: opened, writes: writes, save: save,
+      saved: saved, written: written, notice: notice
     };
   }
 
@@ -55023,73 +54387,24 @@ module.exports = {
 
 ;
 /*
- * What Write_On says about itself and its spelling (stream #259, slice D3: EL-12, EL-14, EE-04;
- * docs/adr/0051). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once.
- * It draws About Write_On (the desktop app's Help menu, and the foot of Settings), the version at
- * the foot of Settings, the spelling languages beside the Spellcheck switch (the desktop app's
- * shipped dictionaries), and, where keys are session-only, the line under an empty key box that
- * the first ?? without a key leads to. The desktop app's side is electron/spelling.js and about.js.
- * Slice D5 (EL-09, ADR 0058) adds what Esc does in the desktop window: the page uses it first, and
- * only an Esc nothing used asks the window to leave full screen.
- * Slice D6 (ADR 0060) adds the menu bar, described from the command registry (src/menu-bar.js) and
- * sent to the desktop app with its ticks (EL-11), a command chosen there run here, Undo and Redo
- * among them (EL-10); the keys only the desktop window answers and zoom said in a toast (EL-16);
- * the day's goal as a fraction for the taskbar icon (EE-05); and Reload and Inspect left out of the
- * right-click menu in the packaged app (EL-13).
+ * About Write_On and the line under an empty key box (stream #259, slice D3: EL-12, EL-14). A UI
+ * part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once. It opens About (the
+ * palette, and the foot of Settings), says under an empty key box, where keys are session-only,
+ * that they are never kept, leads the first ?? without a key to that box, and prints. The name is
+ * from the desktop app, which was cut (docs/CUT.md).
  */
 (function (root) {
   'use strict';
 
-  var ONE_LANGUAGE = 'Spelling is checked in at least one language. To stop the underlines, turn Spellcheck off.';
-  var SHIPPED = 'Their dictionaries come with drafti.ng: nothing is downloaded.';
   var NOT_ASKED = 'The AI was not asked: its key is not typed in.';
 
   function install(app) {
     var el = app.el;
     var told = false; // the first ?? without a key has been said, this session
 
-    function bridge() {
-      return window.electronAPI || {};
-    }
+    /* ---- About Write_On (EL-12) ---- */
 
-    function offers(name) {
-      return typeof bridge()[name] === 'function';
-    }
-
-    /* ---- About Write_On, and the version at the foot of Settings (EL-12) ---- */
-
-    function licenceFold(licence) {
-      var fold = document.createElement('details');
-      fold.className = 'wo-about-licence';
-      var summary = document.createElement('summary');
-      summary.textContent = licence.title;
-      var text = document.createElement('pre');
-      text.className = 'wo-about-text';
-      text.tabIndex = 0;
-      text.textContent = licence.text;
-      fold.appendChild(summary);
-      fold.appendChild(text);
-      return fold;
-    }
-
-    /** Where new versions are published: said only when the desktop app gives an https address (this repository's Releases page, ADR 0051). */
-    function showReleases(address) {
-      el('aboutReleasesLink').href = address || '#';
-      el('aboutReleasesLink').textContent = address.replace(/^https:\/\//, '');
-      el('aboutReleases').classList.toggle('wo-hidden', !address);
-    }
-
-    /** What the desktop app told: its version, where new ones are (if anywhere), the licences of its shipped files. */
-    function showAbout(info) {
-      el('settingsVersion').textContent = 'drafti.ng ' + info.version;
-      el('aboutVersion').textContent = 'Version ' + info.version;
-      showReleases(typeof info.releases === 'string' && /^https:\/\//.test(info.releases) ? info.releases : '');
-      var shipped = el('aboutShipped');
-      shipped.textContent = '';
-      info.licences.forEach(function (licence) { shipped.appendChild(licenceFold(licence)); });
-    }
-
-    /** Open About; when it closes, focus goes back to `opener` (the Help menu has none: where it was). */
+    /** Open About; when it closes, focus goes back to `opener` (the palette has none: where it was). */
     function openAbout(opener) {
       if (!el('aboutModal').classList.contains('wo-hidden')) return;
       app.modal.open('aboutModal', opener || document.activeElement);
@@ -55110,59 +54425,6 @@ module.exports = {
         ev.stopPropagation();
         closeAbout();
       });
-      if (offers('about')) bridge().about().then(showAbout);
-    }
-
-    /* ---- The spelling languages (EE-04): the desktop app's shipped dictionaries ---- */
-
-    function languageBoxes() {
-      return Array.prototype.slice.call(el('spellLanguageList').querySelectorAll('input'));
-    }
-
-    function tickChosen(chosen) {
-      languageBoxes().forEach(function (box) { box.checked = chosen.indexOf(box.value) !== -1; });
-    }
-
-    function languageRow(language) {
-      var label = document.createElement('label');
-      label.className = 'wo-spell-language';
-      var box = document.createElement('input');
-      box.type = 'checkbox';
-      box.value = language.code;
-      label.appendChild(box);
-      label.appendChild(document.createTextNode(language.name));
-      return label;
-    }
-
-    function showLanguages(spelling) {
-      var list = el('spellLanguageList');
-      list.textContent = '';
-      spelling.offered.forEach(function (language) { list.appendChild(languageRow(language)); });
-      tickChosen(spelling.chosen);
-      el('spellLanguages').classList.toggle('wo-hidden', spelling.offered.length === 0);
-    }
-
-    /** A box ticked or cleared: the languages now ticked are checked from here on; the last one stays. */
-    function chooseLanguages(ev) {
-      var codes = languageBoxes().filter(function (box) { return box.checked; }).map(function (box) { return box.value; });
-      el('spellLanguagesNote').textContent = codes.length ? SHIPPED : ONE_LANGUAGE;
-      if (!codes.length) {
-        ev.target.checked = true;
-        return;
-      }
-      bridge().setSpellLanguages(codes).then(tickChosen);
-    }
-
-    /** With Spellcheck off the languages can't be changed: they would change nothing seen. */
-    function syncLanguagesOffered() {
-      el('spellLanguages').disabled = !el('settingSpellcheck').checked;
-    }
-
-    function wireLanguages() {
-      if (!offers('spelling') || !offers('setSpellLanguages')) return;
-      el('spellLanguageList').addEventListener('change', chooseLanguages);
-      el('settingSpellcheck').addEventListener('change', syncLanguagesOffered);
-      bridge().spelling().then(showLanguages);
     }
 
     /* ---- The line under an empty key box, and the first ?? that needed the key (EL-14) ---- */
@@ -55186,11 +54448,6 @@ module.exports = {
       else el('settingApiKey').removeAttribute('aria-describedby');
     }
 
-    function syncSettings() {
-      syncKeyLine();
-      syncLanguagesOffered();
-    }
-
     function showKeyBox() {
       el('settingsBtn').click();
       el('settingsTab-ai').click();
@@ -55211,7 +54468,7 @@ module.exports = {
     function wireKeyLine() {
       // The key box is shown, hidden and filled by Settings as it opens and by the provider chosen
       // (src/hosted-ui.js): the line follows what is on screen, whoever changed it.
-      var watcher = new MutationObserver(syncSettings);
+      var watcher = new MutationObserver(syncKeyLine);
       ['settingsModal', 'aiKeyRow', 'aiStoredRow', 'settingsTab-account'].forEach(function (id) {
         watcher.observe(el(id), { attributes: true, attributeFilter: ['class'] });
       });
@@ -55219,274 +54476,25 @@ module.exports = {
       el('forgetCredentialsBtn').addEventListener('click', function () { setTimeout(syncKeyLine, 0); });
     }
 
-    /* ---- Esc in full screen (EL-09) ---- */
-
-    var ESC_ATTRIBUTES = ['class', 'hidden', 'open', 'style', 'aria-expanded'];
-
-    function isElement(node) {
-      return node.nodeType === 1;
-    }
-
-    /**
-     * A change Esc made to the page: an element put in or taken out, or one of the attributes that
-     * show and hide things given another value. Words drawn again, a class set to what it was and
-     * a control first said to be shut (aria-expanded from nothing to false) are not changes.
-     */
-    function changed(record) {
-      if (record.type === 'childList') {
-        return Array.prototype.some.call(record.addedNodes, isElement) || Array.prototype.some.call(record.removedNodes, isElement);
-      }
-      var now = record.target.getAttribute(record.attributeName);
-      if (record.attributeName === 'aria-expanded') return record.oldValue === 'true' && now !== 'true';
-      return now !== record.oldValue;
-    }
-
-    /** A dialog, drawing place or Board on screen: Esc is its key while it is. */
-    function dialogOpen() {
-      return Array.prototype.some.call(document.querySelectorAll('[role="dialog"]'), function (node) {
-        return !node.closest('.wo-hidden') && !node.hidden;
-      });
-    }
-
-    /**
-     * Watch one Esc from before the page hears it until its handlers have run. The page used it if
-     * something on it changed, the focus moved, or a dialog is still open. Unused, the window is
-     * asked to leave full screen: a window not in full screen is left as it is (electron/main.js).
-     */
-    function watchEscape(ev) {
-      if (ev.key !== 'Escape') return;
-      app.settleTyping(); // the counts that were waiting are drawn now, so they are not taken for Esc's doing
-      var used = false;
-      var focused = document.activeElement;
-      var watcher = new MutationObserver(function (records) { used = used || records.some(changed); });
-      watcher.observe(document.documentElement, { subtree: true, childList: true, attributeFilter: ESC_ATTRIBUTES, attributeOldValue: true });
-      setTimeout(function () {
-        watcher.disconnect();
-        if (used || document.activeElement !== focused || dialogOpen()) return;
-        bridge().windowAction('leaveFullScreen');
-      }, 0);
-    }
-
-    /* ---- The menu bar (EL-10, EL-11): described from the registry, sent as data ---- */
-
-    var Commands = root.WriteOnCommands;
-    var sentMenu = '';
-
-    function viewMode() {
-      var on = document.querySelector('#viewModeSwitch [aria-checked="true"]');
-      return on ? on.getAttribute('data-mode') : '';
-    }
-
-    /** Which toggles are on, by the name each command's `tick` gives (src/commands.js). */
-    function ticks() {
-      var s = app.state;
-      var mode = viewMode();
-      var onSources = s.settings.panelTab === 'sources';
-      return {
-        lab: s.labOpen,
-        overflow: Boolean(s.overflowOpen) && !onSources, // one panel, two tabs: each is ticked on its own (ADR 0069)
-        sources: Boolean(s.overflowOpen) && onSources,
-        source: s.sourceMode,
-        outline: s.spineView,
-        notes: s.outlineOpen,
-        focus: s.settings.chrome === 'minimal',
-        readAloud: s.earState.active,
-        modeWrite: mode === 'write',
-        modeEdits: mode === 'edits',
-        modeReview: mode === 'review'
-      };
-    }
-
-    /** Send the menu bar when it is not the one last sent: at the start, and when a tick changes. */
-    function sendMenu() {
-      var menu = root.WriteOnMenuBar.describe(Commands, ticks());
-      var text = JSON.stringify(menu);
-      if (text === sentMenu) return;
-      sentMenu = text;
-      bridge().setMenu(menu);
-    }
-
-    /** After whatever is happening now (a click, a key, a command) has changed what it changes. */
-    function menuSoon() {
-      setTimeout(sendMenu, 0);
-    }
-
-    function inField() {
-      return /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
-    }
-
-    /**
-     * A command chosen in the menu bar or the native right-click menu, by its id. One whose
-     * condition does not hold does nothing, as its key does nothing; but Undo and Redo chosen in a
-     * text box are that box's own, as Ctrl+Z is there.
-     */
-    function chosen(id) {
-      var cmd = Commands.COMMANDS.filter(function (c) { return c.id === id; })[0];
-      if (!cmd) return; // main's own actions (a file handed over) are app.js's to hear
-      if (!cmd.when || app.commandHolds(cmd.when)) app.runCommand(cmd);
-      else if ((cmd.run === 'undo' || cmd.run === 'redo') && inField()) document.execCommand(cmd.run);
-      menuSoon();
-    }
-
-    function wireMenu() {
-      if (!offers('setMenu')) return;
-      bridge().onMenuAction(chosen);
-      // A tick changes by a click, a key or a command; the view mode and focus mode also when the
-      // stored settings are read, which shows in the root's and the body's classes.
-      window.addEventListener('click', menuSoon, true);
-      window.addEventListener('keydown', menuSoon, true);
-      var watcher = new MutationObserver(menuSoon);
-      watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-      watcher.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-      menuSoon();
-    }
-
-    /* ---- The desktop window's keys, zoom and Print (EL-16) ---- */
-
-    /** Zoom a step; the desktop app answers the level reached, which is said. */
-    function zoom(action) {
-      if (!offers('windowAction')) return;
-      Promise.resolve(bridge().windowAction(action)).then(function (reached) {
-        if (reached && reached.zoom) app.showToast('Zoom ' + reached.zoom + ' %');
-      });
-    }
-
     function print() {
-      if (offers('windowAction')) bridge().windowAction('print');
-      else window.print();
-    }
-
-    /** Ctrl+N, Ctrl+comma, Ctrl+P, F11 and the zoom keys: a browser keeps these, the desktop window has none of its own. */
-    function onDesktopKey(ev) {
-      var cmd = Commands.forDesktopKey(Commands.COMMANDS, ev);
-      if (!cmd || ev.defaultPrevented) return;
-      ev.preventDefault();
-      app.runCommand(cmd);
-    }
-
-    /* ---- The day's goal on the taskbar icon (EE-05) ---- */
-
-    var saidGoal = -1;
-
-    /** The goal bar's fraction, to a hundredth; -1 when it is not shown or the goal is met. */
-    function goalFraction() {
-      var bar = el('goalBar');
-      var goal = Number(bar.getAttribute('aria-valuemax'));
-      var words = Number(bar.getAttribute('aria-valuenow'));
-      if (bar.classList.contains('wo-hidden') || !(goal > 0) || words >= goal) return -1;
-      return Math.round(words / goal * 100) / 100;
-    }
-
-    /** Tell the window the fraction when it is not the one last told. The fraction is all that is said. */
-    function syncGoal() {
-      var fraction = goalFraction();
-      if (fraction === saidGoal) return;
-      saidGoal = fraction;
-      bridge().windowAction('goalProgress', { fraction: fraction });
-    }
-
-    function wireGoal() {
-      // Whatever draws the goal bar (src/keep-writing-ui.js), the icon follows what it shows.
-      new MutationObserver(syncGoal).observe(el('goalBar'), { attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-valuemax'] });
-    }
-
-    function wireWindow() {
-      if (!offers('windowAction')) return;
-      window.addEventListener('keydown', watchEscape, true);
-      window.addEventListener('keydown', onDesktopKey);
-      wireGoal();
+      window.print();
     }
 
     wireAbout();
-    wireLanguages();
     wireKeyLine();
-    wireMenu();
-    wireWindow();
 
     return {
       openAbout: openAbout,
       askedAi: askedAi,
-      /** Whether this is the desktop window: the palette lists zoom only there. */
-      isDesktop: function () { return offers('windowAction'); },
       /** The command actions this part answers (src/commands.js `run`); app.js adds them to its own. */
       actions: {
         about: function () { openAbout(); },
-        print: print,
-        zoomIn: function () { zoom('zoomIn'); },
-        zoomOut: function () { zoom('zoomOut'); },
-        zoomReset: function () { zoom('resetZoom'); }
+        print: print
       }
     };
   }
 
   root.WriteOnDesktopUi = { install: install };
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * The desktop window's own controls in the page (stream #259, slice K2). A UI part
- * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once. Without the window's frame,
- * minimise, maximise and close are the page's (EL-17; src/look-ui.js places them), named for a
- * screen reader, maximise as what a press would do now. And the File menu's Open Recent (fq-43),
- * whose list the desktop app draws and answers itself: the page never has it (ADR 0057).
- */
-(function (root) {
-  'use strict';
-
-  function install(app) {
-    var el = app.el;
-    var closeAllPopoversExcept = app.closeAllPopoversExcept;
-
-    function act(action, payload) {
-      return window.electronAPI.windowAction(action, payload);
-    }
-
-    /** "Maximise", or "Restore" while the window is maximised. */
-    function nameMaximise(maximised) {
-      var btn = el('minWinMaxBtn');
-      var name = maximised ? 'Restore' : 'Maximise';
-      btn.classList.toggle('is-maximised', maximised);
-      if (btn.title === name) return;
-      btn.title = name;
-      btn.setAttribute('aria-label', name);
-    }
-
-    function readState() {
-      if (el('minWinControls').classList.contains('wo-hidden')) return;
-      Promise.resolve(act('getWindowState')).then(function (ws) { nameMaximise(Boolean(ws && ws.isMaximized)); });
-    }
-
-    function wireButtons() {
-      el('minWinMinBtn').addEventListener('click', function () { act('minimize'); });
-      el('minWinMaxBtn').addEventListener('click', function () { act('maximize'); });
-      el('minWinCloseBtn').addEventListener('click', function () { act('close'); });
-      // Whoever maximises it (this button, a double-click on the bar, the system's keys), its size changes.
-      window.addEventListener('resize', readState);
-    }
-
-    /** The list opens where the row was; the File menu closes, and its button has the focus when the list goes. */
-    function openRecent() {
-      var row = el('menuOpenRecent').getBoundingClientRect();
-      closeAllPopoversExcept(null);
-      el(el('fileMenuBtn').getClientRects().length ? 'fileMenuBtn' : 'mobileMoreBtn').focus();
-      act('openRecent', { x: row.left, y: row.top });
-    }
-
-    function wireRecent() {
-      el('menuOpenRecent').classList.remove('wo-hidden');
-      el('menuOpenRecent').addEventListener('click', openRecent);
-    }
-
-    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      wireButtons();
-      wireRecent();
-    }
-
-    /** The state the window has at the start, which app.js asks for once, is handed to nameMaximise. */
-    return { nameMaximise: nameMaximise };
-  }
-
-  root.WriteOnWindowControlsUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -57079,7 +56087,7 @@ module.exports = {
       var items = [];
       if (folders.length) items.push({ label: 'Folder ▸', items: function () { return folderMenuItems(r, folders); } });
       items.push({ label: 'Tags…', run: function () { toggleRowTags(r.id); } });
-      if (app.draftLinkOffered()) items.push({ label: 'Copy link', run: function () { app.copyDraftLink(r.id); } }); // not in the desktop app (ADR 0072)
+      if (app.draftLinkOffered()) items.push({ label: 'Copy link', run: function () { app.copyDraftLink(r.id); } }); // only where a link would open something (ADR 0072)
       items.push(listName === 'finished'
         ? { label: 'Move back', run: function () { app.moveDraftBack(r.id); } }
         : { label: 'Mark as finished', run: function () { app.markDraftFinished(r.id); } });
@@ -57504,8 +56512,7 @@ module.exports = {
  * stream #188): signing in, registering from an invitation, recovery codes, the account's settings, and the
  * sync of drafts, shelves and the writing log that runs while someone is signed in. A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app) once; the
- * rules live in src/account.js, src/sync.js and src/shelf-sync.js. Opened as a file, or as the iPad's or the
- * desktop app's build, none of this shows and nothing is fetched.
+ * rules live in src/account.js, src/sync.js and src/shelf-sync.js. Opened as a file, none of this shows and nothing is fetched.
  */
 (function (root) {
   'use strict';
@@ -57548,7 +56555,7 @@ module.exports = {
     /* --------------------------------------------------------------------------
      * The hosted app: sign-in, registration from an invitation, recovery codes,
      * signing out and an admin's invitations (docs/adr/0006, W4a; logic in src/account.js).
-     * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and
+     * Opened as a file, none of this shows and
      * nothing is fetched.
      * ------------------------------------------------------------------------*/
 
@@ -58694,7 +57701,7 @@ module.exports = {
  * habits that follow the account (W11, W12a) and the writing log added up across devices (W12b). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app) once; the
  * rules live in src/history.js, src/ai-keys.js, src/ai-choice.js, src/goals-sync.js and src/log-sync.js.
- * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and nothing is fetched.
+ * Opened as a file, none of this shows and nothing is fetched.
  */
 (function (root) {
   'use strict';
@@ -58971,7 +57978,7 @@ module.exports = {
      * calls go through POST /api/ai/relay and the key never comes to the page. A key typed in this
      * session works as before. The hosted page doesn't offer Ollama (the owner's decision of
      * 13 December 2026: its relay can't reach the writer's machine and the page talks only to its own
-     * origin). Opened as a file, as the desktop app or the iPad's build, nothing here changes anything.
+     * origin). Opened as a file, nothing here changes anything.
      * ------------------------------------------------------------------------*/
 
     var AiKeys = globalThis.WriteOnAiKeys;
@@ -59001,7 +58008,7 @@ module.exports = {
     /** Where drafts and keys are kept, in words true for how the app runs now (DR3, src/storage-words.js). */
     function renderStorageWords() {
       var prov = state.settings.provider;
-      var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov, desktop: Boolean(window.electronAPI) });
+      var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov });
       el('settingsDraftsWhere').textContent = words.drafts;
       el('aiKeysNote').textContent = words.keys;
       el('aiCredentialsNote').textContent = words.credentials;
@@ -59159,8 +58166,8 @@ module.exports = {
      * account, and every device signed in to it follows them, so a key kept on the server is used on
      * each without choosing the provider again. At sign-in the account's choice is applied here (or,
      * when it has none, this device's is sent up); a change made here is sent a moment later. Never a
-     * key. A failure says so quietly and keeps this device's choice. Signed out, opened as a file, as
-     * the desktop app or the iPad's build, nothing here runs and nothing is fetched.
+     * key. A failure says so quietly and keeps this device's choice. Signed out or opened as a file,
+     * nothing here runs and nothing is fetched.
      * ------------------------------------------------------------------------*/
 
     var AiChoice = globalThis.WriteOnAiChoice;
@@ -59192,8 +58199,8 @@ module.exports = {
      * device signed in to it follows it, the AI choice's way: at sign-in the account's goals are
      * applied here (or, when it has none, this device's are sent up); a change made here is sent a
      * moment later. Only the goals' fields leave the page; look and feel and every other setting stay
-     * here. A failure says so quietly and keeps this device's goals. Signed out, opened as a file, as
-     * the desktop app or the iPad's build, nothing here runs and nothing is fetched.
+     * here. A failure says so quietly and keeps this device's goals. Signed out or opened as a file,
+     * nothing here runs and nothing is fetched.
      * ------------------------------------------------------------------------*/
 
     var GoalsSync = globalThis.WriteOnGoalsSync;
@@ -59235,7 +58242,7 @@ module.exports = {
      * changed) under a random device id kept here, then reads every device's; the goal bar, confetti,
      * chain calendar, milestones and recap show them added up (shownLog). This device still writes
      * only its own log, so nothing is counted twice. A failure leaves the last logs read in place.
-     * Signed out, opened as a file, as the desktop app or the iPad's build, nothing here runs.
+     * Signed out or opened as a file, nothing here runs.
      * ------------------------------------------------------------------------*/
 
     var logSync = { sent: null };
@@ -68056,7 +67063,7 @@ module.exports = {
  * page will be, its last part the writer's to change (HO-13); and a draft is synced once before its first
  * publish, so its page is kept under the id every device knows it by. Slice Q5: the preview asks the server nothing
  * (the pages' shell is in the build, WriteOnPageShell: OQ-14), and a first publish at one of the writer's own old
- * addresses is asked about first (OQ-13). Opened as a file, as the desktop app or signed out, the tab doesn't show
+ * addresses is asked about first (OQ-13). Opened as a file or signed out, the tab doesn't show
  * and nothing is asked. A UI part (docs/adr/0037): app.js calls install(app) once, then bind().
  */
 (function (root) {
@@ -68604,7 +67611,7 @@ module.exports = {
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, then bind(). It asks the server for
  * nothing of its own: the drafts are the sync book's, the pages, keys and Readwise what their own parts last
  * read, and Sync now is the pass that runs by itself every minute, run at once. The words are
- * src/account-holds.js. Signed out, opened as a file, or as the desktop app or the iPad's build, it doesn't show.
+ * src/account-holds.js. Signed out or opened as a file, it doesn't show.
  */
 (function (root) {
   'use strict';
@@ -68970,11 +67977,10 @@ module.exports = {
     }
 
     /**
-     * A file went out (the desktop's save dialog says where): named in the message; a zip says what it
-     * holds. `how` is 'shared' or 'downloaded' where the share sheet was in question: the way kept says which.
+     * A file went out: named in the message; a zip says what it holds. `how` is 'shared' or 'downloaded' where the share sheet was in question: the way kept says which.
      */
-    function saved(file, path, how) {
-      var name = path ? String(path).split(/[\\/]/).pop() : file.filename;
+    function saved(file, how) {
+      var name = file.filename;
       var kind = how ? (how === 'shared' ? 'share-' : '') + file.kind.replace(/^share-/, '') : file.kind;
       wentOut({ kind: kind, name: file.format === 'zip' ? name + ' (' + file.label + ')' : name, downloaded: how === 'downloaded' });
     }
@@ -69473,8 +68479,7 @@ module.exports = {
  * where a signed-in writer on the hosted app gives their Readwise access token, sees that the
  * account is connected and how much is there, and disconnects. A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app)
- * once; the rules and every word are src/readwise.js. Opened as a file, as the desktop app or the
- * iPad's build, or signed out, the section is not there and nothing is fetched. The token goes to
+ * once; the rules and every word are src/readwise.js. Opened as a file or signed out, the section is not there and nothing is fetched. The token goes to
  * Write_On's own server and nowhere else: this page never talks to Readwise.
  */
 (function (root) {
@@ -70200,8 +69205,8 @@ module.exports = {
   /** Where a tap or the focus brings the bar back: the bar itself and focus mode's corners and dock. */
   var CHROME = '.wo-topbar, #minimalHud';
   /** The empty page under a draft: the sheet, its foot and the scroll area themselves, never something on them. */
-  /** What the resting bar still shows, so still takes a press: the dimmed title and nib, a save that needs the writer, the window's controls. */
-  var SHOWN_AT_REST = '#docTitleInput, .wo-brand, .wo-save-wrap, #minWinControls';
+  /** What the resting bar still shows, so still takes a press: the dimmed title and nib, a save that needs the writer. */
+  var SHOWN_AT_REST = '#docTitleInput, .wo-brand, .wo-save-wrap';
   var UNDER_THE_TEXT = ['pageContainer', 'pageView', 'pageFootArea'];
 
   function install(app) {
@@ -70617,7 +69622,7 @@ module.exports = {
     /* A draft's own link ------------------------------------------------------------------------- */
 
     function linkTo(docId) {
-      return Arrival.linkTo(location, { id: docId, synced: Arrival.syncedId(books(), docId), desktop: app.isDesktop() });
+      return Arrival.linkTo(location, { id: docId, synced: Arrival.syncedId(books(), docId) });
     }
 
     function copyLink(docId) {
@@ -70641,7 +69646,7 @@ module.exports = {
         decline();
         backToThePage();
       });
-      el('menuCopyLink').classList.toggle('wo-hidden', !linkTo('x')); // the desktop app has no address
+      el('menuCopyLink').classList.toggle('wo-hidden', !linkTo('x'));
       el('menuCopyLink').addEventListener('click', function () {
         app.modal.closePopovers();
         copyLink(state.activeDocId);
@@ -71689,8 +70694,7 @@ module.exports = {
       kept = null;
       state.internalClipboard = val; // for readClipboard, where the browser refuses
       try {
-        if (window.electronAPI && typeof window.electronAPI.writeClipboardText === 'function') await window.electronAPI.writeClipboardText(val);
-        else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') await navigator.clipboard.writeText(val);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') await navigator.clipboard.writeText(val);
       } catch (_) {
         // the browser refuses: a paste from the menu still has it
       }
@@ -71699,7 +70703,6 @@ module.exports = {
 
     async function readClipboard() {
       try {
-        if (window.electronAPI && typeof window.electronAPI.readClipboardText === 'function') return await window.electronAPI.readClipboardText();
         if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
           var txt = await navigator.clipboard.readText();
           if (txt !== undefined && txt !== null) return txt;
@@ -71794,7 +70797,7 @@ module.exports = {
       return html;
     }
 
-    /** The selected paragraphs, by the keys or the desktop's menu. Whether there were any. */
+    /** The selected paragraphs, by the keys or a menu. Whether there were any. */
     function copySelected(ev, cut) {
       var over = app.getMultiSelectedBlockRange();
       if (!over || inField()) return false;
@@ -72011,7 +71014,7 @@ module.exports = {
       return kept.given ? html.indexOf(kept.given) !== -1 : Clips.samePictures(kept.words || '', html);
     }
 
-    /** "Paste as plain text" from the desktop's Edit menu: the page is told only of the text. */
+    /** "Paste as plain text" from a browser's Edit menu: the page is told only of the text. */
     function lacksHtml(data) { return Boolean(data.types) && Array.prototype.indexOf.call(data.types, 'text/html') === -1; }
 
     /** The clipboard's text when a paste event is of what was kept, and not of its words alone; else null. */
@@ -72024,7 +71027,7 @@ module.exports = {
       return stillKept(clip, data.getData('text/html')) && !(kept.html && lacksHtml(data)) ? clip : null;
     }
 
-    /** A paste by the keys or the desktop's menu, ahead of the paste of words (src/links-ui.js, src/table-ui.js). */
+    /** A paste by the keys or a menu, ahead of the paste of words (src/links-ui.js, src/table-ui.js). */
     function onPaste(ev) {
       var clip = clipOf(ev);
       if (clip === null) return;
@@ -75649,7 +74652,6 @@ module.exports = {
     var toggleGhostBlock = app.toggleGhostBlock;
     var toggleStrike = app.toggleStrike;
     var triggerSuggestForCurrentAlt = app.triggerSuggestForCurrentAlt;
-    var nativeWanted = null; // where the desktop's own menu was asked for, until main has the word
 
     function clampContextMenuPosition(x, y) {
       var menu = el('contextMenu');
@@ -75701,13 +74703,6 @@ module.exports = {
       return Boolean(target && target.spellTarget && !target.altSpan && !target.ghostSpan);
     }
 
-    /** What the desktop's own spellchecker reported for this word, just now; null when it did not. */
-    function nativeSpellFor(lowWord) {
-      var nativeSpell = state.pendingElectronSpell;
-      if (!nativeSpell || !nativeSpell.at || !(Date.now() - nativeSpell.at < 1500)) return null;
-      return plainApostrophes(nativeSpell.misspelledWord || nativeSpell.word || '') === lowWord ? nativeSpell : null;
-    }
-
     function checkSpelling(spellTarget) {
       var checker = globalThis.WriteOnSpellcheck;
       if (!checker || typeof checker.checkWord !== 'function') return { misspelled: false, suggestions: [] };
@@ -75720,19 +74715,16 @@ module.exports = {
       });
     }
 
-    /** The desktop's suggestions first, then the page's, each once and none the word itself. */
-    function mergedSuggestions(lowWord, lists) {
+    /** The suggestions, each once and none the word itself. */
+    function distinctSuggestions(lowWord, list) {
       var suggestions = [];
       var seenSug = {};
-      lists.forEach(function (list) {
-        if (!Array.isArray(list)) return;
-        list.forEach(function (s) {
-          var val = String(s || '').trim();
-          var k = val.toLowerCase();
-          if (!val || k === lowWord || seenSug[k]) return;
-          seenSug[k] = true;
-          suggestions.push(val);
-        });
+      list.forEach(function (s) {
+        var val = String(s || '').trim();
+        var k = val.toLowerCase();
+        if (!val || k === lowWord || seenSug[k]) return;
+        seenSug[k] = true;
+        suggestions.push(val);
       });
       return suggestions;
     }
@@ -75778,11 +74770,10 @@ module.exports = {
       }
 
       var lowWord = plainApostrophes(target.spellTarget.text);
-      var native = nativeSpellFor(lowWord);
       var checkRes = checkSpelling(target.spellTarget);
-      var suggestions = mergedSuggestions(lowWord, [native && native.suggestions, checkRes.suggestions]);
+      var suggestions = distinctSuggestions(lowWord, checkRes.suggestions || []);
 
-      if (!suggestions.length && !checkRes.misspelled && !native) {
+      if (!suggestions.length && !checkRes.misspelled) {
         sec.classList.add('wo-hidden');
         return;
       }
@@ -75790,33 +74781,6 @@ module.exports = {
     }
 
     /* ---- Opening: whose words the menu is about ---- */
-
-    function nativeMenuApi() {
-      return Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
-    }
-
-    /**
-     * In the desktop app a right-click is left to go on: that is what has Chromium look the word up
-     * and main tell the page of it (`takeNativeSpelling`), and Electron draws no menu of its own
-     * for it (fq-08). In a browser the page's menu stands in for the browser's.
-     */
-    function reportsSpelling() {
-      return Boolean(window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function');
-    }
-
-    /**
-     * Shift asks for the desktop's own menu; in a browser, its own comes by itself. The desktop's is
-     * asked for once main has the word pointed at, or it would offer the last one's suggestions.
-     */
-    function openNativeMenu(ev) {
-      if (nativeMenuApi() && reportsSpelling()) nativeWanted = { x: ev.clientX, y: ev.clientY };
-    }
-
-    function showNativeMenu() {
-      var at = nativeWanted;
-      nativeWanted = null;
-      window.electronAPI.showNativeContextMenu(at);
-    }
 
     /** The paragraph under the pointer, or else the active one, or else the first. */
     function clickedBlockId(doc, targetNode) {
@@ -75998,7 +74962,7 @@ module.exports = {
     }
 
     function openOnPage(ev) {
-      if (!reportsSpelling()) ev.preventDefault();
+      ev.preventDefault();
       closeAllPopoversExcept('contextMenu');
 
       var doc = activeDoc();
@@ -76014,10 +74978,7 @@ module.exports = {
     }
 
     function openContextMenu(ev) {
-      if (ev.shiftKey) {
-        openNativeMenu(ev);
-        return;
-      }
+      if (ev.shiftKey) return; // the browser's own menu
       if (touchMode() && !ev.fromMore) {
         showToolbarInstead(ev);
         return;
@@ -76046,9 +75007,6 @@ module.exports = {
         state.settings.customDictionary.push(norm);
       }
       saveSettings();
-      if (window.electronAPI && typeof window.electronAPI.addSpellWord === 'function') {
-        window.electronAPI.addSpellWord(norm);
-      }
       showToast('Added "' + w + '" to dictionary');
     }
 
@@ -76059,38 +75017,9 @@ module.exports = {
       showToast('Ignored "' + w + '" for this session');
     }
 
-    /**
-     * Chromium selects a misspelt word as it is looked up. With nothing selected before, the caret
-     * goes back where the pointer put it: Esc and a key must not type over the word.
-     */
-    function keepCaret(target) {
-      if (el('contextMenu').classList.contains('wo-hidden') || !target || target.selectionInfo) return;
-      var caret = target.caretRange;
-      if (caret && caret.startContainer.isConnected) putCaretAfter(caret.startContainer, caret.startOffset);
-    }
-
-    function takeNativeSpelling(data) {
-      state.pendingElectronSpell = {
-        misspelledWord: (data && data.misspelledWord) || '',
-        suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : [],
-        at: Date.now()
-      };
-      if (nativeWanted) {
-        showNativeMenu();
-        return;
-      }
-      keepCaret(state.contextTarget);
-      if (state.contextTarget && !el('contextMenu').classList.contains('wo-hidden')) {
-        renderContextSpellSection(state.contextTarget);
-      }
-    }
-
     function bindSpelling() {
       if (el('ctxSpellAddDictBtn')) onChoose('ctxSpellAddDictBtn', addToDictionary);
       if (el('ctxSpellIgnoreBtn')) onChoose('ctxSpellIgnoreBtn', ignoreWord);
-      if (window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function') {
-        window.electronAPI.onSpellcheckContext(takeNativeSpelling);
-      }
     }
 
     function bindMenu() {
@@ -76361,8 +75290,8 @@ module.exports = {
 /*
  * Write_On's files in and out (ADR 0037; stream #188, app-split step 6 part 15): opening and saving
  * the working .md, the check before an export, every file export and share, and the hosted app's PDF.
- * Downloads, the share sheet and the desktop bridge are used from here. What the desktop app does
- * with a draft's file once it has one is src/file-ui.js.
+ * Downloads and the share sheet are used from here. What becomes of a draft's file once it has one
+ * is src/file-ui.js.
  * A UI part: app.js builds the app context and calls install(app) once, before the other parts'.
  */
 (function (root) {
@@ -76632,27 +75561,19 @@ module.exports = {
         var made = latexMade(doc, kind);
         if (!made.zip) return { data: made.tex };
         var zipLabel = label + ' with ' + made.holds;
-        return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, saved: zipLabel, data: made.zip };
+        return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, data: made.zip };
       };
     }
 
     /**
-     * Writes text or bytes out as a file: the share sheet when asked to share, else Electron's save
-     * dialog, the share sheet in the installed app, or a download. file.saved, when given, is what the
-     * toast names after the save dialog (it has no file name to add).
+     * Writes text or bytes out as a file: the share sheet when asked to share or in the installed app,
+     * else a download.
      */
     async function exportTextFile(file) {
       state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
-      var desktop = !file.share && window.electronAPI && typeof window.electronAPI.exportFile === 'function';
-      if (desktop) {
-        var payload = { format: file.format, defaultName: file.filename };
-        if (typeof file.data === 'string') payload.content = file.data;
-        else payload.bytes = Array.from(file.data);
-        var res = await app.fileUi.exportFile(payload);
-        if (res && !res.canceled) app.finishUi.saved(file, res.filePath);
-      } else if (file.share || isStandaloneWebApp()) {
+      if (file.share || isStandaloneWebApp()) {
         var how = await shareFileOrDownload(file.filename, file.data, file.mime, file.share);
-        if (how) app.finishUi.saved(file, null, how);
+        if (how) app.finishUi.saved(file, how);
       } else {
         triggerBrowserDownload(file.filename, file.data, file.mime);
         app.finishUi.saved(file);
@@ -76661,9 +75582,8 @@ module.exports = {
     }
 
     /**
-     * Every file export, keyed by the desktop menu's action id: its kind (recorded as the last
-     * export), file extension, the format Electron's dialog filters by, its type, what the toast calls
-     * it (saved: after the save dialog, when that differs), the File menu item (and Share item) that
+     * Every file export, by id: its kind (recorded as the last export), file extension, format (a zip
+     * is named with what it holds), its type, what the toast calls it, the File menu item (and Share item) that
      * runs it, what it hands back with no draft open, and make(doc), the file's pieces ({ data } at
      * least; LaTeX with images replaces the name, format, type and label with the zip's).
      */
@@ -76673,11 +75593,11 @@ module.exports = {
         make: function (doc) { return { data: Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc) }; }
       },
       'export-docx': {
-        kind: 'docx', ext: 'docx', format: 'docx', mime: DOCX_MIME, label: 'Microsoft Word', saved: 'Microsoft Word (.docx)', menu: 'menuExportDocx', shareMenu: 'menuShareDocx', none: null,
+        kind: 'docx', ext: 'docx', format: 'docx', mime: DOCX_MIME, label: 'Microsoft Word', menu: 'menuExportDocx', shareMenu: 'menuShareDocx', none: null,
         make: function (doc) { return { data: Docx.exportDocxBytes(doc) }; }
       },
       'export-tex': {
-        kind: 'tex', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX', saved: 'LaTeX (.tex)', menu: 'menuExportLatex', none: '',
+        kind: 'tex', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX', menu: 'menuExportLatex', none: '',
         make: latexFile('article', 'LaTeX')
       },
       'export-tufte-book': {
@@ -76735,7 +75655,7 @@ module.exports = {
      * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
      * while GET /api/pdf says a compile worker answers, File offers PDF beside the LaTeX exports. The
      * page sends the same export (the .tex, or the zip with images/) and saves the PDF it gets back.
-     * Opened as a file, signed out, or as the desktop app, none of it shows or is asked.
+     * Opened as a file or signed out, none of it shows or is asked.
      */
     var pdfOffer = { userId: null, available: false };
 
@@ -76806,7 +75726,7 @@ module.exports = {
 /*
  * Write_On's look and its window's chrome (ADR 0037; stream #188, app-split step 6 part 20): the
  * theme, font and marker on the page, the system's light and dark, focus mode, the frame, full screen
- * and the desktop window's title bar, and the Appearance choices in Settings.
+ * and the Appearance choices in Settings.
  * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
  * later that the look redraws (keepWriting, starterUi, quietUi, arrivalUi) are read from `app` when used.
  */
@@ -76827,7 +75747,6 @@ module.exports = {
   function install(app) {
     var pending = null; // the look waiting for the browser to have pictured the old one
     var fade = null; // the view transition running
-    var launching = false; // the desktop app's first word on the system, which only puts the launch right
     var state = app.state;
     var el = app.el;
     var showToast = app.showToast;
@@ -76866,9 +75785,8 @@ module.exports = {
       fav.setAttribute('data-active-scheme', isDark ? 'dark' : 'light');
     }
 
-    /** The system's dark: as the desktop app tells it, else as the page's media query says. */
+    /** The system's dark, as the page's media query says. */
     function systemPrefersDark() {
-      if (typeof state.systemDark === 'boolean') return state.systemDark;
       return hasMatchMedia() && systemDarkQuery().matches;
     }
 
@@ -76926,7 +75844,7 @@ module.exports = {
 
     /** Whether this change of theme is faded: a drawn page, in view, with motion welcome and a browser that can. */
     function fades(html, theme) {
-      var page = { booted: html.hasAttribute('data-booted'), still: launching || prefersStill() };
+      var page = { booted: html.hasAttribute('data-booted'), still: prefersStill() };
       return typeof document.startViewTransition === 'function' && document.visibilityState !== 'hidden' &&
         SettingsView.eases(shownTheme(), theme, page);
     }
@@ -76993,31 +75911,19 @@ module.exports = {
       node.spellcheck = on;
     }
 
-    /** The page's fields, and the desktop app's checker when its answer changes. */
+    /** The page's fields. */
     function applySpelling(on) {
       if (el('pageView')) el('pageView').setAttribute('spellcheck', on ? 'true' : 'false');
       if (el('docTitleInput')) setSpellcheckOn(el('docTitleInput'), on);
       if (el('editorContainer')) {
         Array.prototype.forEach.call(el('editorContainer').querySelectorAll('.wo-editable'), function (node) { setSpellcheckOn(node, on); });
       }
-      if (state._lastElectronSpellcheck !== on && desktopHas('setSpellcheck')) {
-        state._lastElectronSpellcheck = on;
-        window.electronAPI.setSpellcheck(on);
-      }
     }
 
-    function desktopHas(name) {
-      return Boolean(window.electronAPI && typeof window.electronAPI[name] === 'function');
-    }
-
-    function applyChrome(chrome, theme) {
+    function applyChrome(chrome) {
       var minimal = chrome === 'minimal';
-      var hasElectronWin = desktopHas('windowAction');
       if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', !minimal);
       app.keepFocusTimeTicking(minimal);
-      if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
-      placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), minimal);
-      syncTitleBarColors(theme);
     }
 
     function setActive(id, on) {
@@ -77057,7 +75963,7 @@ module.exports = {
       syncOpenDrawersLayout();
       applySpelling(spellEnabled);
       if (el('themeColorMeta')) el('themeColorMeta').setAttribute('content', SettingsView.browserColour(look.theme));
-      applyChrome(chrome, look.theme);
+      applyChrome(chrome);
       if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
       setActive('chromeToggleBtn', chrome === 'minimal');
       setActive('spineViewBtn', Boolean(state.spineView));
@@ -77071,66 +75977,20 @@ module.exports = {
       for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
     }
 
-    /**
-     * Without the window's frame, its minimise, maximise and close controls sit at the end of the
-     * toolbar, or of focus mode's top line, and the toolbar is where the window is dragged from.
-     */
-    function placeWindowControls(frameless, minimal) {
-      var controls = el('minWinControls');
-      if (!controls) return;
-      document.documentElement.classList.toggle('wo-frameless', frameless);
-      controls.classList.toggle('wo-hidden', !frameless);
-      var host = minimal ? document.querySelector('.wo-min-top-right') : document.querySelector('.wo-topbar-right');
-      if (host && controls.parentNode !== host) host.appendChild(controls);
-    }
-
-    /**
-     * The desktop window's look on Windows (slice 13): the system font for the chrome, the toolbar as
-     * the title bar under Windows' caption buttons, translucent over Mica, and the system accent.
-     */
-    function applyWindowLook(ws) {
-      var look = (ws && ws.look) || {};
-      var html = document.documentElement;
-      html.classList.toggle('wo-look-windows', Boolean(look.windows));
-      html.classList.toggle('wo-titlebar-overlay', Boolean(look.titleBarOverlay));
-      html.classList.toggle('wo-mica', Boolean(look.mica));
-      if (ws && ws.accent) html.style.setProperty('--wo-system-accent', ws.accent);
-      syncTitleBarColors(state.settings.theme);
-    }
-
-    /** The desktop app's word on the system's light or dark, which "System" follows. */
-    function followSystemScheme(dark) {
-      launching = typeof state.systemDark !== 'boolean';
-      if (typeof dark === 'boolean') state.systemDark = dark;
-      applySettingsToDom();
-      launching = false;
-    }
-
-    /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */
-    function syncTitleBarColors(themeId) {
-      if (!document.documentElement.classList.contains('wo-titlebar-overlay')) return;
-      var theme = SettingsView.THEMES.filter(function (t) { return t.id === themeId; })[0] || SettingsView.THEMES[0];
-      if (state._lastTitleBarInk === theme.ink) return;
-      state._lastTitleBarInk = theme.ink;
-      window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
-    }
-
-    /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
+    /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and how it was opened. */
     function fullScreenEnv() {
       var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
-      return { navigator: window.navigator, standaloneDisplay: standalone, electron: Boolean(window.electronAPI) };
+      return { navigator: window.navigator, standaloneDisplay: standalone };
     }
 
     /**
-     * Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. On an iPad
+     * Full screen, as a browser's F11, by the Fullscreen API. On an iPad
      * entering it also says how to get full screen that stays while typing (U13).
      */
     function toggleFullScreen() {
       var tip = FullScreen.tip(fullScreenEnv(), !document.fullscreenElement);
       if (tip) showToast(tip, null, FULL_SCREEN_TIP_MS);
-      if (desktopHas('windowAction')) {
-        window.electronAPI.windowAction('toggleFullScreen');
-      } else if (document.fullscreenElement && document.exitFullscreen) {
+      if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen();
       } else if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(function () {});
@@ -77149,19 +76009,6 @@ module.exports = {
       app.quietUi.wake();
       app.holdWritingLine();
       return state.settings.chrome;
-    }
-
-    async function toggleFramelessWindow(force) {
-      var nextFrameless = typeof force === 'boolean' ? force : !state.settings.frameless;
-      state.settings.frameless = nextFrameless;
-      if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = nextFrameless;
-      app.saveSettings();
-      if (desktopHas('windowAction')) {
-        applySettingsToDom();
-        // The window is rebuilt with or without its frame, so this window may close before it answers.
-        await window.electronAPI.windowAction('setFramelessWindow', { frameless: nextFrameless });
-      }
-      return state.settings.frameless;
     }
 
     /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
@@ -77219,8 +76066,7 @@ module.exports = {
 
     /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
     function buildAppearanceChoices() {
-      var desktop = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
-      (desktop ? [SettingsView.SYSTEM_THEME] : []).concat(SettingsView.THEMES).forEach(function (theme) {
+      SettingsView.THEMES.forEach(function (theme) {
         el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
       });
       SettingsView.MARKERS.forEach(function (marker) {
@@ -77261,16 +76107,13 @@ module.exports = {
 
     return {
       applySettingsToDom: applySettingsToDom,
-      applyWindowLook: applyWindowLook,
       bindPhoneBar: bindPhoneBar,
       buildAppearanceChoices: buildAppearanceChoices,
       followDevice: followDevice,
-      followSystemScheme: followSystemScheme,
       shownTheme: shownTheme,
       shownThemeHas: shownThemeHas,
       syncFaviconForColorScheme: syncFaviconForColorScheme,
       syncOpenDrawersLayout: syncOpenDrawersLayout,
-      toggleFramelessWindow: toggleFramelessWindow,
       toggleFullScreen: toggleFullScreen,
       toggleMinimalChrome: toggleMinimalChrome
     };
@@ -77923,7 +76766,7 @@ module.exports = {
       var list = el('shortcutsList');
       if (!list) return;
       list.textContent = '';
-      Commands.shortcuts(Commands.offered(Commands.COMMANDS, { publishable: app.canPublish() }), Boolean(window.electronAPI)).forEach(function (item) {
+      Commands.shortcuts(Commands.offered(Commands.COMMANDS, { publishable: app.canPublish() })).forEach(function (item) {
         var row = document.createElement('li');
         row.className = 'wo-shortcut-row';
         var label = document.createElement('span');
@@ -78025,7 +76868,6 @@ module.exports = {
       app.syncPhraseSettingsFields();
       app.earPassUi.fillVoiceSelects();
       put('settingMinimalChrome', 'checked', state.settings.chrome === 'minimal');
-      put('settingFramelessWindow', 'checked', Boolean(state.settings.frameless));
     }
 
     function syncAiFields() {
@@ -78159,7 +77001,6 @@ module.exports = {
     function bindWindowControls() {
       listen('formatDraftTypographyBtn', 'click', function () { app.formatDocumentTypography(); });
       listen('settingMinimalChrome', 'change', function (e) { app.toggleMinimalChrome(Boolean(e.target.checked)); });
-      listen('settingFramelessWindow', 'change', function (e) { app.toggleFramelessWindow(Boolean(e.target.checked)); });
     }
 
     function chooseModel(e) {
@@ -83155,9 +81996,7 @@ module.exports = {
     aiTransport: aiTransport,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
-    settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
-    runCommand: runCommand, // a command chosen in the desktop app's menu bar (ADR 0060, src/desktop-ui.js)
-    commandHolds: commandHolds,
+    settleTyping: settleTyping,
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -83392,7 +82231,6 @@ module.exports = {
   var syncFaviconForColorScheme = lookUi.syncFaviconForColorScheme;
   var toggleFullScreen = lookUi.toggleFullScreen;
   var toggleMinimalChrome = lookUi.toggleMinimalChrome;
-  var toggleFramelessWindow = lookUi.toggleFramelessWindow;
   var currentViewMode = viewModesUi.currentViewMode;
   var renderViewMode = viewModesUi.renderViewMode;
   var setViewMode = viewModesUi.setViewMode;
@@ -83445,7 +82283,6 @@ module.exports = {
     syncPhraseSettingsFields: syncPhraseSettingsFields,
     openModalId: function () { return activeModalContext && activeModalContext.id; },
     toggleMinimalChrome: toggleMinimalChrome,
-    toggleFramelessWindow: toggleFramelessWindow,
     setSkimView: function (on) { setSkimView(on); },
     setReviewNotes: function (notes, pen) { setReviewNotes(notes, pen); },
     applySnapshotLimit: function () { applySnapshotLimit(); },
@@ -83573,7 +82410,6 @@ module.exports = {
     });
     tip.appendChild(saveTipFoot());
     if (accountUi) accountUi.renderSaveTip(tip, shown); // signed out on the hosted app: "Sign in to sync" (HO-05, src/account-ui.js)
-    if (fileUi) fileUi.renderSaveTip(tip); // the desktop app: where the draft's file is, and Show in folder (EE-02, src/file-ui.js)
     statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
     statusEl.classList.toggle('is-error', save.state === 'failed');
     statusEl.classList.toggle('is-recovery', save.state === 'recovery');
@@ -83944,16 +82780,14 @@ module.exports = {
   // sprints and the nudge, milestones and the weekly recap, and where you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
 
-  // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
+  // A draft's file (src/file-ui.js): open and save where the browser can write a file, a
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
   appContext.fileUi = fileUi;
   // A reviewer's CriticMarkup, opened or pasted (src/review-ui.js, ADR 0079).
   appContext.reviewUi = globalThis.WriteOnReviewUi.install(appContext);
-  // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
+  // About and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
-  // The desktop window's own buttons, and Open Recent in the File menu (src/window-controls-ui.js, EL-17, fq-43).
-  var windowControlsUi = globalThis.WriteOnWindowControlsUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -84713,14 +83547,6 @@ module.exports = {
     var bytes = Bytes.buildStoredZip(files);
     var filename = Drafts.backupName(now);
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
-    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
-      if (res && !res.canceled) {
-        showToast(Whose.backedUp(state.docs.length, 0));
-        noteBackedUp();
-      }
-      return bytes;
-    }
     var went = true;
     if (isStandaloneWebApp()) {
       went = await shareAndSay(filename, bytes, 'application/zip', Whose.backedUp(state.docs.length, state.apart.length, filename));
@@ -85464,7 +84290,7 @@ module.exports = {
     tour: replayTour,
     tutorial: openTutorialDraft
   };
-  // About, Print and the desktop window's zoom (src/desktop-ui.js, ADR 0060).
+  // About and Print (src/desktop-ui.js).
   Object.assign(commandActions, desktopUi.actions);
 
   /** Whether Esc has nothing to close: no dialog, menu, popover, selection toolbar or blocks selected. */
@@ -85585,7 +84411,7 @@ module.exports = {
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered(), publishable: canPublish() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered(), publishable: canPublish() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -86157,10 +84983,6 @@ module.exports = {
   function openExternalUrl(url) {
     var safeUrl = String(url || '').trim();
     if (!safeUrl) return;
-    if (window.electronAPI && typeof window.electronAPI.openExternal === 'function') {
-      window.electronAPI.openExternal(safeUrl);
-      return;
-    }
     if (typeof window.open === 'function') {
       window.open(safeUrl, '_blank', 'noopener');
     }
@@ -86715,29 +85537,6 @@ module.exports = {
       }
       handleParagraphHoverArrows(ev);
     });
-
-    if (window.electronAPI && typeof window.electronAPI.onSystemScheme === 'function') {
-      window.electronAPI.onSystemScheme(function (data) { lookUi.followSystemScheme(Boolean(data && data.dark)); });
-    }
-
-    // Electron native menu IPC events
-    if (window.electronAPI && typeof window.electronAPI.onMenuAction === 'function') {
-      window.electronAPI.onMenuAction(function (action) {
-        if (action === 'new-draft') createNewDraft();
-        else if (action === 'open-md') openWorkingMarkdown();
-        else if (action === 'save-md') saveWorkingMarkdown(false);
-        else if (action === 'save-md-as') saveWorkingMarkdown(true);
-        else if (Object.prototype.hasOwnProperty.call(EXPORTS, action)) exportAfterCheck(exportFor(action))();
-        else if (action === 'toggle-source') toggleSourceMode();
-        else if (action === 'toggle-overflow') toggleOverflowDrawer();
-        else if (action === 'toggle-lab') toggleLabDrawer();
-        else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
-        else if (action === 'toggle-spine') toggleSpineView();
-        else if (action === 'about') desktopUi.openAbout();
-        else if (action === 'format-bold') toggleFormatOnSelection('**');
-        else if (action === 'format-italic') toggleFormatOnSelection('*');
-      });
-    }
   }
 
   // The hosted app's account and sync places (src/account-ui.js): sign-in, the account's settings and the
@@ -86788,7 +85587,7 @@ module.exports = {
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   appContext.quietUi = quietUi;
   // Arriving by a link (src/arrival-ui.js, ADR 0072): a sprint offered, a draft opened, a theme and a way back for the visit.
-  Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
+  Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest });
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
   appContext.arrivalUi = arrivalUi;
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
@@ -86878,7 +85677,6 @@ module.exports = {
     return {
       touch: touchMode(),
       hosted: account.hosted,
-      desktop: Boolean(window.electronAPI),
       file: location.protocol === 'file:',
       mac: Commands.isMac(navigator.platform),
       canShare: Toolbar.canShare(navigator),
@@ -87194,22 +85992,6 @@ module.exports = {
     state.recoveryReady.then(offerOnFirstRun, function () {});
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
     state.accountReady = accountUi.startAccount();
-
-    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      try {
-        Promise.resolve(window.electronAPI.windowAction('getWindowState')).then(function (ws) {
-          if (ws && typeof ws.frameless === 'boolean') {
-            state.settings.frameless = ws.frameless;
-            if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
-            lookUi.applyWindowLook(ws);
-            windowControlsUi.nameMaximise(Boolean(ws.isMaximized));
-            lookUi.followSystemScheme(ws.systemDark);
-          }
-        }).catch(function () {});
-      } catch (_) {
-        // ignore
-      }
-    }
   }
 
   // Expose API for keyboard/menu integration and automated E2E testing
@@ -87277,7 +86059,6 @@ module.exports = {
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
     openGlossarySetting: settingsUi.openGlossarySetting,
-    toggleFramelessWindow: toggleFramelessWindow,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
