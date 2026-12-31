@@ -102,7 +102,7 @@ test('in all four themes, Today’s Ink is a thin bar in the margin, joined acro
 });
 
 test('on a phone, with reduced motion, the bar is on screen and still', async function () {
-  var s = await openInked('light', PHONE, 'reduce');
+  var s = await openInked('tock-light', PHONE, 'reduce');
   try {
     var bars = await lookAtBars(s.page);
     bars.forEach(function (b, i) {

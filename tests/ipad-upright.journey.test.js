@@ -101,7 +101,7 @@ test('on an iPad held upright, at 820 and 900 px in every theme, no side panel c
 });
 
 test('on a phone the panels still take the whole width', async function () {
-  var opened = await openIn('light', PHONE);
+  var opened = await openIn('tock-light', PHONE);
   try {
     var look = await togglePanel(opened.page, PANELS[0]);
     assert.ok(look.drawer, 'the Lab opens');

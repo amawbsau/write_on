@@ -142,7 +142,7 @@ PLACES.forEach(function (place) {
 });
 
 test('the nib\'s focus ring shows on keyboard focus only, and its popout opens on focus, closing with Esc', async function () {
-  var s = await open('light', PLACES[0]);
+  var s = await open('tock-light', PLACES[0]);
   try {
     await s.page.click('#saveNib');
     var clicked = await s.page.$eval('#saveNib', function (n) { return getComputedStyle(n).outlineStyle; });
@@ -183,7 +183,7 @@ test('by touch a tap on the nib opens its popout with the status, and a tap outs
 
 [{ width: 390, height: 844 }, { width: 320, height: 1024 }].forEach(function (viewport) {
   test('at ' + viewport.width + ' px the top bar still fits with the nib, and the title keeps its room', async function () {
-    var s = await open('light', { viewport: viewport, touch: true });
+    var s = await open('tock-light', { viewport: viewport, touch: true });
     try {
       var fit = await s.page.evaluate(function () {
         var shown = Array.prototype.filter.call(document.querySelectorAll('.wo-topbar button, .wo-topbar input'), function (n) { return n.checkVisibility(); });

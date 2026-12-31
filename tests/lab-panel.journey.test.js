@@ -129,7 +129,7 @@ test('with the Lab open, at 1180 and 1366 px in every theme, no text and no marg
 });
 
 test('the margin notes move as the window narrows or widens with the Lab open', async function () {
-  var opened = await openIn('dark', { width: 1366, height: 900 });
+  var opened = await openIn('tock-dark', { width: 1366, height: 900 });
   try {
     var page = opened.page;
     await openReviewByHand(page);

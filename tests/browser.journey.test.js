@@ -3133,7 +3133,7 @@ test('beside a wide page, the notes stack down the margin, clear of the text and
   var opened = await openApp({ width: 1600, height: 900 });
   try {
     var page = opened.page;
-    await openHandDraft(page, 'light');
+    await openHandDraft(page, 'tock-light');
     var look = await page.evaluate(function () {
       var text = document.getElementById('editorContainer').getBoundingClientRect();
       var notes = Array.prototype.map.call(document.querySelectorAll('#handInk .wo-hand-note'), function (n) { return n.getBoundingClientRect(); });

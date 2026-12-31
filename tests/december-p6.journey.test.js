@@ -185,7 +185,7 @@ async function visitPlaces(page, look) {
   await esc();
 }
 
-['light'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('ED-10: at 390 px by touch in ' + theme + ', no control is under 24 px in any place', async function () {
     var s = await open(theme, PHONE, true);
     try {
@@ -205,7 +205,7 @@ async function visitPlaces(page, look) {
 });
 
 test('ED-10: at 390 px by touch the rows the review lists are 44 px tall, in the type they had', async function () {
-  var s = await open('light', PHONE, true);
+  var s = await open('tock-light', PHONE, true);
   try {
     var page = s.page;
     function tall(found, where, least) {
@@ -370,7 +370,7 @@ TABLET_CASES.forEach(function (c) {
 });
 
 test('ED-11: at 1100 px the bar is as it was (File, Settings and Focus mode in it), and a phone\'s More has Focus mode too', async function () {
-  var wide = await open('light', { width: 1100, height: 800 }, false);
+  var wide = await open('tock-light', { width: 1100, height: 800 }, false);
   try {
     var look = await barLook(wide.page);
     ['labToggleBtn', 'overflowToggleBtn', 'sourceToggleBtn', 'chromeToggleBtn', 'settingsBtn', 'fileMenuBtn', 'toolsMenuBtn'].forEach(function (id) {
@@ -379,7 +379,7 @@ test('ED-11: at 1100 px the bar is as it was (File, Settings and Focus mode in i
   } finally {
     await wide.context.close();
   }
-  var phone = await open('light', PHONE, true);
+  var phone = await open('tock-light', PHONE, true);
   try {
     await phone.page.tap('#mobileMoreBtn');
     await phone.page.tap('#mobileFocusBtn');
@@ -417,7 +417,7 @@ function settingsLook(page) {
   });
 }
 
-['light'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('ED-12: at 390 px in ' + theme + ' Settings is a list of all its sections; a tap opens one, Back returns', async function () {
     var s = await open(theme, PHONE, true);
     try {
@@ -470,7 +470,7 @@ function settingsLook(page) {
 });
 
 test('ED-12: turned from a phone\'s width to a tablet\'s with the list showing, Settings shows the section beside it', async function () {
-  var s = await open('light', PHONE, true);
+  var s = await open('tock-light', PHONE, true);
   try {
     var page = s.page;
     await page.tap('#mobileMoreBtn');

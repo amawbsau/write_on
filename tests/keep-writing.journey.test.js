@@ -811,7 +811,7 @@ async function withAiKey(page) {
   });
 }
 
-['light'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('in ' + theme + ', with a key set, a fourth card asks AI in the ink colour; its three come in with the first focused', async function () {
     var app = await openWith({ theme: theme, starter: true });
     await withAiKey(app.page);

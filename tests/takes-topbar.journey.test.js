@@ -112,7 +112,7 @@ function afterAlt(page) {
 }
 
 test('while ↑/↓ try a word\'s takes, the text after it keeps still; on close the word lets go of its room', async function () {
-  var s = await open('light', IPAD, { blocks: [['p', 'Short {go || >wander off || amble} and the rest of the line stays where it is.']] });
+  var s = await open('tock-light', IPAD, { blocks: [['p', 'Short {go || >wander off || amble} and the rest of the line stays where it is.']] });
   try {
     var before = await afterAlt(s.page);
     await s.page.click('.wo-alt');
@@ -146,7 +146,7 @@ function overlaps(a, b) {
 }
 
 test('More\'s items read in plain words with a note each, and the menu never covers Add; the popover stays in the window', async function () {
-  var s = await open('light', IPAD);
+  var s = await open('tock-light', IPAD);
   try {
     await s.page.click('.wo-editable .wo-alt');
     await s.page.click('#altMoreBtn');
@@ -171,7 +171,7 @@ test('at 820 px tall a paragraph\'s takes stay inside the window, the keys line 
   var blocks = [];
   for (var i = 0; i < 6; i += 1) blocks.push(['p', 'Filler paragraph ' + i + ' to push the last one down the page.']);
   blocks.push(['p', long + long]);
-  var s = await open('light', IPAD, { blocks: blocks });
+  var s = await open('tock-light', IPAD, { blocks: blocks });
   try {
     await s.page.evaluate(function () {
       var doc = window.WriteOnApp.getDoc();
@@ -193,7 +193,7 @@ test('at 820 px tall a paragraph\'s takes stay inside the window, the keys line 
 });
 
 test('in the light theme the add box has one focus ring, not the accent and an outline', async function () {
-  var s = await open('light', IPAD);
+  var s = await open('tock-light', IPAD);
   try {
     await s.page.click('.wo-editable .wo-alt');
     await s.page.focus('#altNewInput');
@@ -213,7 +213,7 @@ test('in the light theme the add box has one focus ring, not the accent and an o
 });
 
 test('on a Mac the keys line draws ⌘↩ as text: the Return arrow as a line, never an emoji keycap', async function () {
-  var s = await open('light', IPAD, { mac: true });
+  var s = await open('tock-light', IPAD, { mac: true });
   try {
     await s.page.click('.wo-editable .wo-alt');
     var key = await s.page.evaluate(function () {
@@ -257,7 +257,7 @@ async function caretAt(page, block, atEnd) {
 }
 
 test('Left at a paragraph\'s start goes to the end of the one before, Right at its end to the next, over a rule; by word too', async function () {
-  var s = await open('light', IPAD, { blocks: [['p', 'First one.'], ['hr', ''], ['p', 'Second one.'], ['p', 'Third.']] });
+  var s = await open('tock-light', IPAD, { blocks: [['p', 'First one.'], ['hr', ''], ['p', 'Second one.'], ['p', 'Third.']] });
   try {
     var word = process.platform === 'darwin' ? 'Alt' : 'Control';
     await caretAt(s.page, 1, false);
@@ -303,7 +303,7 @@ test('Left at a paragraph\'s start goes to the end of the one before, Right at i
 });
 
 test('focus mode on a phone: the dock lies over the text, no notice over it', async function () {
-  var s = await open('dark', PHONE, { touch: true, mobile: true });
+  var s = await open('tock-dark', PHONE, { touch: true, mobile: true });
   try {
     await s.page.evaluate(function () { document.getElementById('chromeToggleBtn').click(); });
     await s.page.waitForSelector('#minimalHud:not(.wo-hidden)');
@@ -331,7 +331,7 @@ test('focus mode on a phone: the dock lies over the text, no notice over it', as
 // The owner's decision of 14 December 2026 ("the sentence-length bars line up", slice U11a): in
 // Review an indented list item's text steps in, but its sentence-length rail stays in the column
 // of the paragraphs' rails, at every indent level and in every theme.
-['light'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('in Review in ' + theme + ', every block\'s sentence-length rail has the same left edge, list items at indent 0, 1 and 2 included', async function () {
     var s = await open(theme, { width: 1280, height: 900 });
     try {

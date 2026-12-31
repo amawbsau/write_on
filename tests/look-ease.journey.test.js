@@ -212,7 +212,7 @@ test('a browser with no view transitions changes the theme at once', async funct
 test('a theme chosen again, or the look applied again, fades nothing', async function () {
   var s = await open('tock-light');
   try {
-    await choose(s.page, 'light');
+    await choose(s.page, 'tock-light');
     assert.equal(await eased(s.page), 0);
     assert.deepEqual(s.errors, []);
   } finally {
@@ -246,7 +246,7 @@ function lostTime(page, theme) {
 async function stutter(page) {
   var seen = [];
   for (var i = 0; i < 5; i += 1) {
-    seen.push(await lostTime(page, (await shown(page)) === 'dark' ? 'light' : 'dark')); // always a change
+    seen.push(await lostTime(page, (await shown(page)) === 'tock-dark' ? 'tock-light' : 'tock-dark')); // always a change
     await page.waitForTimeout(300);
   }
   return seen.sort(function (a, b) { return a - b; })[2];

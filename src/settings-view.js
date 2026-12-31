@@ -123,8 +123,9 @@
     var next = pairsFor(nextId);
     var keys = Object.keys(next);
     if (keys.some(function (k) { return was[k] !== next[k]; })) return next;
-    var brought = isGone(settings.theme) ? GONE_THEMES[settings.theme].pairs : {};
     var gives = {};
+    if (!isGone(settings.theme)) return gives;
+    var brought = GONE_THEMES[settings.theme].pairs;
     keys.forEach(function (k) { if (settings[k] === brought[k]) gives[k] = next[k]; });
     return gives;
   }

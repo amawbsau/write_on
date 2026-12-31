@@ -137,7 +137,7 @@ test('by touch, in every theme, the Overflow card\'s Use, Edit, Copy and Delete 
 });
 
 test('by touch, on an iPad and a phone, every Lab card\'s buttons are quiet with a 44 px hit area, a one-row card no taller than two lines', async function () {
-  var setups = [['light', IPAD], ['light', PHONE]];
+  var setups = [['tock-light', IPAD], ['tock-light', PHONE]];
   for (var s = 0; s < setups.length; s += 1) {
     var app = await openIn(setups[s][0], setups[s][1], true);
     try {
@@ -167,7 +167,7 @@ test('by touch, on an iPad and a phone, every Lab card\'s buttons are quiet with
 });
 
 test('the Lab\'s header is in rows: the switch, then Brief… and Ideas… side by side, left-aligned, above the sections, in light at 1180 and on a phone', async function () {
-  var setups = [['light', IPAD, false], ['light', PHONE, true]];
+  var setups = [['tock-light', IPAD, false], ['tock-light', PHONE, true]];
   for (var s = 0; s < setups.length; s += 1) {
     var app = await openIn(setups[s][0], setups[s][1], setups[s][2]);
     try {
@@ -235,7 +235,7 @@ test('in every theme, no checkbox is drawn in the browser\'s own blue: each take
 // where a note is written before "+ Stash card" has the cards' face, size and line height, and grows
 // with its text so the whole note shows; once the card is stashed it is back to its starting height.
 test('in light, Overflow\'s writing box is in the cards\' face, grows with the note and shrinks back once stashed', async function () {
-  var setups = [['light', IPAD, false], ['light', IPAD, true]];
+  var setups = [['tock-light', IPAD, false], ['tock-light', IPAD, true]];
   for (var s = 0; s < setups.length; s += 1) {
     var app = await openIn(setups[s][0], setups[s][1], setups[s][2]);
     var where = setups[s][0] + (setups[s][2] ? ' by touch' : '');

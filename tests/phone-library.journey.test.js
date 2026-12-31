@@ -188,7 +188,7 @@ function overlap(a, b) {
   return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 }
 
-['light'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('the count, ' + theme + ' at 384 × 685 with fourteen drafts: ' + ROWS_FLOOR + ' rows or more are wholly in view', async function () {
     var s = await open(OWNER, { theme: theme });
     try {

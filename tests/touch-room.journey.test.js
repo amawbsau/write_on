@@ -13,7 +13,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light'];
+var THEMES = ['tock-light'];
 var SIZES = [
   { width: 390, height: 844, touch: true },
   { width: 820, height: 1180, touch: true },

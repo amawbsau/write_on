@@ -324,7 +324,7 @@ async function walk(page, places, touch) {
 
 // In the plain light theme, the cream theme (rounder corners,
 // Inter): Q2.
-var THEMES = ['light', 'tock-light'];
+var THEMES = ['gwilym-light', 'tock-light'];
 
 THEMES.forEach(function (theme) {
   test('in ' + theme + ', wide, with a mouse: every menu, popover, dialog and drawer takes the step, and holds at the largest text', async function () {

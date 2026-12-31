@@ -179,7 +179,7 @@ test('a note too wide for the margin is never drawn off the page: it fits, or th
 });
 
 test('a word used often is marked in each paragraph, B, and the marks follow a resize to A', async function () {
-  var s = await openDraft('light', { width: 1280, height: 860 }, HARBOUR);
+  var s = await openDraft('tock-light', { width: 1280, height: 860 }, HARBOUR);
   try {
     await showMe(s.page, '“harbour”');
     var m = await lookAtMarks(s.page, 'harbour');
@@ -200,7 +200,7 @@ test('a word used often is marked in each paragraph, B, and the marks follow a r
 });
 
 test('on a phone, Show me draws A, on screen, without scrolling the page sideways; the marks go after a few seconds', async function () {
-  var s = await openDraft('dark', { width: 390, height: 844 }, OPENER, { hasTouch: true, isMobile: true });
+  var s = await openDraft('tock-dark', { width: 390, height: 844 }, OPENER, { hasTouch: true, isMobile: true });
   try {
     await s.page.evaluate(function () {
       window.WriteOnApp.toggleLabDrawer(false);
