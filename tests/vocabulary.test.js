@@ -39,11 +39,6 @@ test('Time-Lapse keeps snapshots, never versions', function () {
   assert.match(template, />Restore this snapshot</);
 });
 
-test('the Lab\'s hand-drawn findings are its ink; a margin note is a Tufte note', function () {
-  assert.match(template, /id="handInk"[^>]*aria-label="The Lab’s ink, by hand"/);
-  assert.doesNotMatch(app, /'[^'\n]*the margin notes \(hidden/);
-});
-
 test('the hooks use the new words: lists, takes, the blog and the plain button', function () {
   var css = fs.readdirSync(path.join(ROOT, 'src/styles')).map(function (f) {
     var p = path.join(ROOT, 'src/styles', f);

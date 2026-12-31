@@ -82,8 +82,3 @@ html[data-high-contrast="on"] select:focus-visible {
   outline: 2px solid var(--wo-accent);
   outline-offset: 1px;
 }
-
-.wo-hand-note:focus-visible {
-  outline: 2px solid var(--wo-pen);
-  outline-offset: 2px;
-}

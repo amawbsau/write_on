@@ -113,7 +113,7 @@
     aiSendShelves: false,
     // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
     skimView: false,
-    // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
+    // The cut choice of Review's notes and their pen (docs/CUT.md): kept as stored, read by nothing.
     reviewNotes: 'tidy',
     reviewPen: 'red',
     // Backups (EN-01, ADR 0049; src/backups.js): when the drafts were last backed up, the days since on

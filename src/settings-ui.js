@@ -10,7 +10,6 @@
   var AiProviders = root.WriteOnAiProviders;
   var Azure = root.WriteOnAzureOpenAI;
   var Commands = root.WriteOnCommands;
-  var ReviewInk = root.WriteOnReviewInk;
   var Settings = root.WriteOnSettings;
   var SettingsView = root.WriteOnSettingsView;
   var Snapshots = root.WriteOnSnapshots;
@@ -200,8 +199,6 @@
       el('settingSnapshotKeep').value = String(s.snapshotKeepDays);
       el('settingAiFeedbackOnly').checked = s.aiFeedbackOnly;
       el('settingSkimView').checked = s.skimView;
-      el('settingReviewNotes').value = s.reviewNotes;
-      el('settingReviewPen').value = s.reviewPen;
     }
 
     /** The fields other parts draw, then the window's own two. */
@@ -317,12 +314,6 @@
       keeps('settingAiFeedbackOnly', 'change', 'aiFeedbackOnly', ticked);
       el('settingSkimView').addEventListener('change', function (e) {
         app.setSkimView(Boolean(e.target.checked));
-      });
-      el('settingReviewNotes').addEventListener('change', function (e) {
-        app.setReviewNotes(ReviewInk.style(e.target.value), state.settings.reviewPen);
-      });
-      el('settingReviewPen').addEventListener('change', function (e) {
-        app.setReviewNotes(state.settings.reviewNotes, ReviewInk.pen(e.target.value));
       });
       el('settingSnapshotKeep').addEventListener('change', function (e) {
         state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);

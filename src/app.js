@@ -40,11 +40,9 @@
   var FocusView = globalThis.WriteOnFocusView;
   var FocusLoop = globalThis.WriteOnFocusLoop;
   var ViewMode = globalThis.WriteOnViewMode;
-  var ReviewInk = globalThis.WriteOnReviewInk;
   var WritingLog = globalThis.WriteOnWritingLog;
   var Sprints = globalThis.WriteOnSprints;
   var LogSync = globalThis.WriteOnLogSync;
-  var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
@@ -76,14 +74,10 @@
     otherLogs: [],
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
     sprint: null,
-    // Review ink (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
-    handCard: null,
-    handInkHidden: false,
     sprintResult: '',
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
     focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
-    todaysInk: false,
     craftCadence: false,
     craftAbstract: false,
     craftEcho: true,
@@ -313,10 +307,8 @@
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
-    // What the Lab's tools (src/lab-tools-ui.js: the idea tools and Review ink) still use of app.js.
-    popoverIds: function () { return POPOVER_IDS; },
+    // What the Lab's tools (src/lab-tools-ui.js: the idea tools) still use of app.js.
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
-    labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
     findBlockIndex: findBlockIndex
   };
 
@@ -484,7 +476,6 @@
   var openLabOnReview = viewModesUi.openLabOnReview;
   var viewModeForLab = viewModesUi.viewModeForLab;
   var toggleSpineView = viewModesUi.toggleSpineView;
-  var toggleTodaysInk = viewModesUi.toggleTodaysInk;
   Object.assign(appContext, {
     applySettingsToDom: applySettingsToDom,
     shownTheme: lookUi.shownTheme,
@@ -528,7 +519,6 @@
     openModalId: function () { return activeModalContext && activeModalContext.id; },
     toggleMinimalChrome: toggleMinimalChrome,
     setSkimView: function (on) { setSkimView(on); },
-    setReviewNotes: function (notes, pen) { setReviewNotes(notes, pen); },
     applySnapshotLimit: function () { applySnapshotLimit(); },
     formatDocumentTypography: function () { formatDocumentTypography(); }
   });
@@ -550,7 +540,6 @@
   var recordHistorySnapshot = timelapseUi.recordHistorySnapshot;
   var markSessionActivity = timelapseUi.markSessionActivity;
   var ensureStartOfDay = timelapseUi.ensureStartOfDay;
-  var todaysInkBlocks = timelapseUi.todaysInkBlocks;
   var warnOnce = timelapseUi.warnOnce;
   var checkStorageSpace = timelapseUi.checkStorageSpace;
   var applySnapshotLimit = timelapseUi.applySnapshotLimit;
@@ -881,8 +870,6 @@
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
     state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
-    state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
-    state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
     state.settings.backup = Backups.stored(state.settings.backup);
     Object.assign(state.settings, Typewriter.options(state.settings));
     Object.assign(state.settings, QuietPage.options(state.settings));
@@ -1056,9 +1043,11 @@
   var makeAllWalkthroughCuts = labPlacesUi.makeAllWalkthroughCuts;
   var stopTrimWalkthrough = labPlacesUi.stopTrimWalkthrough;
 
-  // The Lab's tools (src/lab-tools-ui.js): the idea tools and Review ink.
+  // Marks drawn on the page (src/drawn-marks-ui.js): measuring a paragraph and adding a path.
+  Object.assign(appContext, globalThis.WriteOnDrawnMarksUi.install(appContext));
+
+  // The Lab's tools (src/lab-tools-ui.js): the idea tools.
   var labToolsUi = globalThis.WriteOnLabToolsUi.install(appContext);
-  appContext.renderHandInk = labToolsUi.renderHandInk;
   var ideas = labToolsUi.ideas;
   var openIdeas = labToolsUi.openIdeas;
   var renderIdeas = labToolsUi.renderIdeas;
@@ -1070,15 +1059,6 @@
   var workshopBlock = labToolsUi.workshopBlock;
   var renderWorkshop = labToolsUi.renderWorkshop;
   var addTake = labToolsUi.addTake;
-  var SVG_NS = labToolsUi.SVG_NS;
-  var renderHandInk = labToolsUi.renderHandInk;
-  var setReviewNotes = labToolsUi.setReviewNotes;
-  var escapeHandInk = labToolsUi.escapeHandInk;
-  var textNodesOf = labToolsUi.textNodesOf;
-  var relRect = labToolsUi.relRect;
-  var gutterLeft = labToolsUi.gutterLeft;
-  var svgPath = labToolsUi.svgPath;
-  var bindHandInk = labToolsUi.bindHandInk;
 
   // The takes popover (src/takes-popover-ui.js): opening, placing and cycling. The list's parts install later.
   Object.assign(appContext, {
@@ -1119,20 +1099,15 @@
     applyStyleFindingAsAlt: applyStyleFindingAsAlt,
     consistencyClashes: consistencyClashes,
     craftLensReport: craftLensReport,
-    gutterLeft: gutterLeft,
     isHeading: isHeading,
     likelySlips: likelySlips,
     listedPhrases: listedPhrases,
     openBlockAltPopover: openBlockAltPopover,
     openInlineAltPopover: openInlineAltPopover,
     refreshStyleReport: refreshStyleReport,
-    relRect: relRect,
     shortcutLabel: shortcutLabel,
     showLabFinding: showLabFinding,
-    SVG_NS: SVG_NS,
     stumblesFound: stumblesFound,
-    svgPath: svgPath,
-    textNodesOf: textNodesOf,
     usedOftenFound: usedOftenFound,
     writeAnotherVersion: function () { takesListUi.writeAnotherVersion(); }
   });
@@ -1241,7 +1216,6 @@
     appendGhostDisplayRuns: appendGhostDisplayRuns,
     onlyPanelWhenNarrow: onlyPanelWhenNarrow,
     syncOpenDrawersLayout: syncOpenDrawersLayout,
-    renderHandInk: renderHandInk,
     movingWords: function () { return dropUi.moving(); }, // installed later
     toggleSidePanel: function (tab, force) { sourceCardsUi.toggle(tab, force); }
   });
@@ -1592,7 +1566,6 @@
     }
     sourceCardsUi.render();
     applyLabMarkersToBlocks();
-    renderHandInk();
   }
 
   function applyLabMarkersToBlocks() {
@@ -1609,37 +1582,12 @@
       });
     }
     var nodes = container.querySelectorAll('.wo-block');
-    var ink = todaysInkBlocks();
-    var inkFlags = [];
-    for (var t = 0; t < nodes.length; t += 1) {
-      inkFlags.push(Boolean(ink[nodes[t].getAttribute('data-block-id')]));
-    }
-    var inkRuns = TodaysInk.runs(inkFlags);
     for (var i = 0; i < nodes.length; i += 1) {
       var bid = nodes[i].getAttribute('data-block-id');
       var sev = severityByBlock[bid];
-      var run = inkRuns[i];
       nodes[i].classList.toggle('is-lab-high', sev === 'high');
       nodes[i].classList.toggle('is-lab-warn', sev === 'warn');
       nodes[i].classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[bid]));
-      nodes[i].classList.toggle('is-todays-ink', Boolean(run));
-      nodes[i].classList.toggle('is-ink-start', Boolean(run && run.start));
-      nodes[i].classList.toggle('is-ink-mid', Boolean(run && run.mid));
-      nodes[i].classList.toggle('is-ink-end', Boolean(run && run.end));
-      if (
-        run &&
-        !run.end &&
-        typeof nodes[i].getBoundingClientRect === 'function' &&
-        typeof nodes[i + 1].getBoundingClientRect === 'function'
-      ) {
-        var curRect = nodes[i].getBoundingClientRect();
-        var nextRect = nodes[i + 1].getBoundingClientRect();
-        var rawGap = nextRect.top - curRect.bottom;
-        var gapPx = rawGap > 0 ? Math.round(rawGap + 2) + 'px' : '18px';
-        nodes[i].style.setProperty('--wo-ink-gap', gapPx);
-      } else {
-        nodes[i].style.removeProperty('--wo-ink-gap');
-      }
     }
   }
 
@@ -2038,7 +1986,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Target Budget, Minimal Chrome, Plain Mode, Spine View, Today's Ink,
+   * Target Budget, Minimal Chrome, Plain Mode, Spine View,
    * Spoken-Ear Pass & Time-Lapse Scrubber
    * ------------------------------------------------------------------------*/
 
@@ -2850,7 +2798,6 @@
     }
     applyLabMarkersToBlocks();
     // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
-    renderHandInk();
   }
 
   /*
@@ -2874,7 +2821,6 @@
     el('outlinePanelBtn').classList.toggle('is-active', state.outlineOpen);
     syncOpenDrawersLayout();
     if (state.outlineOpen) renderOutlinePanel();
-    renderHandInk();
     return state.outlineOpen;
   }
 
@@ -3149,11 +3095,6 @@
         runBudgetTrim();
       });
     }
-    if (el('todaysInkToggleBtn')) {
-      el('todaysInkToggleBtn').addEventListener('click', function () {
-        toggleTodaysInk();
-      });
-    }
     ['openTimelapseBtn', 'menuTimelapse'].forEach(function (id) {
       el(id).addEventListener('click', function () {
         closeAllPopoversExcept(null);
@@ -3316,7 +3257,6 @@
 
     settingsUi.bind();
     keepWriting.bind();
-    bindHandInk();
     bindShownWords();
     starterUi.bind();
     drawingUi.bind();
@@ -3413,12 +3353,6 @@
         toggleSpineView(Boolean(e.target.checked));
       });
     }
-    if (el('craftTodaysInkToggle')) {
-      el('craftTodaysInkToggle').addEventListener('change', function (e) {
-        toggleTodaysInk(Boolean(e.target.checked));
-      });
-    }
-
     earPassUi.bind();
 
     timelapseUi.bind();
@@ -3500,7 +3434,6 @@
           if (!escapeStopsReading(ev)) toggleMinimalChrome(false);
           return;
         }
-        if (!activeModalContext && escapeHandInk()) return;
         if (escapeStopsReading(ev)) return;
         dropUntouchedTake();
         var popoverWasOpen = anyPopoverOpen();
@@ -3789,7 +3722,6 @@
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
-    toggleTodaysInk: toggleTodaysInk,
     moveBlock: moveBlock,
     startEarPass: startEarPass,
     readFromHere: readFromHere,

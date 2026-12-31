@@ -298,7 +298,6 @@
       if (el('craftEchoToggle')) el('craftEchoToggle').checked = Boolean(state.craftEcho);
       el('craftRepeatsToggle').checked = Boolean(state.craftRepeats);
       if (el('craftSpineToggle')) el('craftSpineToggle').checked = Boolean(state.spineView);
-      if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = Boolean(state.todaysInk);
 
       if (!state.craftEcho || !Guides.analyzeEchoRadar) return;
       var echoes = Guides.analyzeEchoRadar(activeDoc(), 60);

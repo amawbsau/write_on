@@ -214,7 +214,7 @@
   text-decoration: line-through;
 }
 
-/* Inline Craft Overlays: Cadence, Abstraction, Spine View, Lens Marks, Today's Ink */
+/* Inline Craft Overlays: Cadence, Abstraction, Spine View, Lens Marks */
 .wo-cadence-rail {
   display: flex;
   flex-direction: column;
@@ -492,32 +492,6 @@ html[data-scheme="dark"] {
   border: 1px solid var(--wo-accent);
   cursor: pointer;
   margin-right: 4px;
-}
-
-/* Today's Ink (slice U3): a thin bar in the left margin beside each paragraph changed today,
-   neighbours joined into one bar (--wo-ink-gap spans the space between them). No ticks, no motion. */
-html[data-todays-ink="on"] .wo-block.is-todays-ink::after {
-  content: "";
-  position: absolute;
-  left: -12px;
-  top: 2px;
-  bottom: 2px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--wo-accent);
-  pointer-events: none;
-}
-
-html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-start)::after {
-  top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
-  bottom: calc(-1 * var(--wo-ink-gap, 18px));
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
 }
 
 /* Multi-Block Selection (Cross-bullet / Cross-paragraph in Edge & Desktop Browsers) */

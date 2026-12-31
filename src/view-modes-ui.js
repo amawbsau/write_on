@@ -1,7 +1,6 @@
 /*
  * Write_On's view modes (ADR 0037; stream #188, app-split step 6 part 20): the mode on the page, its
- * switches, the Lab that opens on Review, and the two views beside them, Outline & reorder
- * and Today's Ink. The rules are src/view-mode.js.
+ * switches, the Lab that opens on Review, and Outline & reorder beside them. The rules are src/view-mode.js.
  * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
  * later that a view redraws (arrivalUi, pageKeysUi, finishUi, the Lab's) are read from `app` when used.
  */
@@ -36,7 +35,6 @@
       app.pageKeysUi.syncRadios();
       app.tuckedNotesUi.follow();
       if (mode === ViewMode.SKIM) app.renderSkimView();
-      app.renderHandInk();
     }
 
     /**
@@ -104,15 +102,6 @@
       return state.spineView;
     }
 
-    function toggleTodaysInk(force) {
-      state.todaysInk = typeof force === 'boolean' ? force : !state.todaysInk;
-      app.applySettingsToDom();
-      if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = state.todaysInk;
-      app.renderPageBlocks();
-      showToast(state.todaysInk ? "Today's Ink highlights ON" : "Today's Ink highlights OFF");
-      return state.todaysInk;
-    }
-
     return {
       VIEW_MODE_RADIOS: VIEW_MODE_RADIOS,
       chooseViewMode: chooseViewMode,
@@ -121,7 +110,6 @@
       renderViewMode: renderViewMode,
       setViewMode: setViewMode,
       toggleSpineView: toggleSpineView,
-      toggleTodaysInk: toggleTodaysInk,
       viewModeForLab: viewModeForLab
     };
   }

@@ -81,7 +81,7 @@ var SOURCE_SCRIPTS = [
   'marketing-laws.js',
   'prompt-cards.js',
   'skim.js',
-  'review-ink.js',
+  'show-paths.js',
   'show-words.js',
   'rhythm.js',
   'readability.js',
@@ -99,7 +99,6 @@ var SOURCE_SCRIPTS = [
   'sprints.js',
   'left-off.js',
   'starting.js',
-  'todays-ink.js',
   'starter.js',
   'account.js',
   'sync.js',
@@ -142,6 +141,7 @@ var SOURCE_SCRIPTS = [
   'hosted-ui.js',
   'lab-ui.js',
   'lab-places-ui.js',
+  'drawn-marks-ui.js',
   'lab-tools-ui.js',
   'lab-findings-ui.js',
   'lab-drawer-ui.js',
@@ -209,7 +209,7 @@ var CSS_FILES = [
   'bars.css', 'figures.css', 'drawing.css', 'tables.css', 'citations.css',
   'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/tock.css',
   'lab-checks.css', 'side-notes.css', 'flow-marks.css', 'account.css', 'versions.css', 'read-aloud.css',
-  'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
+  'outline.css', 'readers-report.css', 'skim.css', 'show-me.css',
   'ideas.css', 'laws.css', 'lab-beside-page.css',
   'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
 ];

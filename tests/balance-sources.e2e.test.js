@@ -101,19 +101,3 @@ test('a heading names a topic: its words are not asked about, nor is it the firs
     await appDom.closeApp(ctx.dom);
   }
 });
-
-test('by hand, the margin notes credit GOV.UK, the Heaths, Sugarman and Gowers', async function () {
-  var ctx = open(ON, { reviewNotes: 'hand', viewMode: 'review' });
-  try {
-    var tags = Array.from(byId(ctx, 'handInk').querySelectorAll('.wo-hand-note .wo-hand-tag'), function (t) { return t.textContent; });
-    ['GOV.UK style guide', 'Heath, Made to Stick', 'Sugarman, the first sentence', 'Gowers, Plain Words'].forEach(function (tag) {
-      assert.ok(tags.indexOf(tag) !== -1, tag + ' in ' + tags.join(' | '));
-    });
-    var long = Array.from(byId(ctx, 'handInk').querySelectorAll('.wo-hand-note')).filter(function (n) {
-      return /26 words\. Two sentences\?/.test(n.textContent);
-    })[0];
-    assert.equal(long.querySelector('.wo-hand-tag').textContent, 'Gowers, Plain Words', 'the long sentence is Gowers’s, not Orwell’s');
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});

@@ -39,7 +39,6 @@
     var phoneWidth = app.phoneWidth;
     var onlyPanelWhenNarrow = app.onlyPanelWhenNarrow;
     var syncOpenDrawersLayout = app.syncOpenDrawersLayout;
-    var renderHandInk = app.renderHandInk;
 
     /** Overflow's tab of the panel it shares with Sources (src/source-cards-ui.js, ADR 0069). */
     function toggleOverflowDrawer(force) {
@@ -53,7 +52,6 @@
       el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
       syncOpenDrawersLayout();
       if (state.overflowOpen) renderOverflowDrawer();
-      renderHandInk();
     }
 
     /** Overflow with the caret in its note box: the palette's "new card and scratch notes". */

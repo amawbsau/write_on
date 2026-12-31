@@ -95,6 +95,7 @@ src/drafts-ui.js
 src/drafts.js
 src/drawing-ui.js
 src/drawings.js
+src/drawn-marks-ui.js
 src/drop-ui.js
 src/drops.js
 src/ear-pass-ui.js
@@ -181,7 +182,6 @@ src/recovery-ui.js
 src/references.js
 src/repeats.js
 src/restore-ui.js
-src/review-ink.js
 src/rhythm.js
 src/selection-ui.js
 src/settings-ui.js
@@ -189,6 +189,7 @@ src/settings-view.js
 src/settings.js
 src/shelf-sync.js
 src/shorter-take-ui.js
+src/show-paths.js
 src/show-words.js
 src/shown-images.js
 src/skim.js
@@ -217,7 +218,6 @@ src/takes-ui.js
 src/thesaurus-data.js
 src/thesaurus.js
 src/timelapse-ui.js
-src/todays-ink.js
 src/toolbar.js
 src/transport.js
 src/tucked-notes-ui.js
