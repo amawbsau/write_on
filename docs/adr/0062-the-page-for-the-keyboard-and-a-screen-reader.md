@@ -4,6 +4,8 @@
 
 **The cut, 31 December 2026** ([CUT.md](../CUT.md)): the Board is gone, so no button stands beside the view switch (decision 6) and the drawing place is the one place decision 9 names outside the dialogs.
 
+**Amended 31 December 2026** ([ADR 0097](0097-notes-to-develop-and-terms-typed-in-the-flow.md), decision 8): in Write, a draft with notes to develop out of sight has one more stop, the dot of the next one after the caret's paragraph.
+
 ## Context
 
 Each block of the page is its own `contenteditable` text box with a handle (`⋮`) beside it. Tab went handle, paragraph, handle, paragraph: two stops a paragraph, and every handle a button named "⋮". Headings were text boxes like any other, so a screen reader had no headings to list. The view switch said "radio" and ignored the arrows. The Up and Down arrows already move the caret from one paragraph to the next ([`src/line-nav.js`](../../src/line-nav.js)).
