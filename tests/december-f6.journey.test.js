@@ -187,10 +187,6 @@ function laterPlaces(page, press, touch) {
       await run(page, 'tools.outlinePanel');
       await show(page, 'outlineDrawer');
     } },
-    { name: 'the calendar', sel: '#chainModal .wo-modal', open: async function () {
-      await page.evaluate(function () { document.getElementById('chainCalendarBtn').click(); });
-      await show(page, 'chainModal');
-    } },
     { name: 'the find bar', sel: '#findBar', open: async function () {
       await run(page, 'edit.replace');
       await show(page, 'findBar');
@@ -426,22 +422,16 @@ THEMES.forEach(function (theme) {
   });
 });
 
-// The two places that are there from the launch: the weekly recap's card and the line a link arrives with.
+// The place that is there from the launch: the line a link arrives with.
 THEMES.forEach(function (theme) {
   [{ width: 1440, height: 900, touch: false }, { width: 390, height: 844, touch: true }].forEach(function (v) {
-    test('in ' + theme + ' at ' + v.width + ' px: the weekly recap and the arrival line take the step and hold', async function () {
+    test('in ' + theme + ' at ' + v.width + ' px: the arrival line takes the step and holds', async function () {
       var context = await app.browser.newContext({ viewport: { width: v.width, height: v.height }, hasTouch: v.touch, isMobile: v.touch });
       await context.addInitScript(function (name) {
         if (localStorage.getItem('writeon_settings_v1')) return;
-        var now = new Date();
-        var lastWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - 6, 12);
-        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-        var log = { days: {}, celebrated: '' };
-        log.days[lastWeek.getFullYear() + '-' + pad(lastWeek.getMonth() + 1) + '-' + pad(lastWeek.getDate())] = { words: 1200, drafts: { a: 1200 }, goal: 0, sprints: [{ minutes: 25, words: 400, endedAt: 1 }] };
         var d = { id: 'd1', title: 'Kept', blocks: [{ id: 'b0', type: 'h1', variants: ['Kept'], activeVariant: 0 }, { id: 'b1', type: 'p', variants: ['A line kept from before.'], activeVariant: 0 }] };
         localStorage.setItem('writeon_docs_v1', JSON.stringify({ activeDocId: 'd1', docs: [d] }));
-        localStorage.setItem('writeon_log_v1', JSON.stringify(log));
-        localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: name, viewMode: 'write', writeFirstTold: true, weeklyRecap: true }));
+        localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: name, viewMode: 'write', writeFirstTold: true }));
       }, theme);
       var page = await context.newPage();
       page.setDefaultTimeout(10000);
@@ -453,9 +443,6 @@ THEMES.forEach(function (theme) {
         await show(page, 'arrivalOffer');
         var wrong = await wrongWith(page, 'the arrival line', '#arrivalOffer', v.touch);
         await shot(page, { name: 'the arrival line' });
-        await page.waitForSelector('#recapCard:not(.wo-hidden)');
-        wrong = wrong.concat(await wrongWith(page, 'the weekly recap', '#recapCard', v.touch));
-        await shot(page, { name: 'the weekly recap' });
         assert.deepEqual(wrong, []);
         assert.deepEqual(errors, []);
       } finally {

@@ -57,7 +57,8 @@
     dailyGoal: 0,
     goalBar: false,
     goalConfetti: false,
-    // The chain calendar (slice K2): off until turned on; rest days Saturday and Sunday.
+    // The chain calendar's, cut (docs/CUT.md), as are milestones and the weekly recap below: kept as
+    // stored and read by nothing. They stay in the account's goals (src/goals-sync.js).
     chainCalendar: false,
     chainRestDays: [0, 6],
     chainFreezes: 1,
@@ -67,7 +68,6 @@
     sprints: false,
     nudge: false,
     nudgeAfter: 60,
-    // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
     milestones: false,
     weeklyRecap: false,
     // Where you left off (slice K5): on until turned off (FW-02, ADR 0067); `leftOffChosen` once the

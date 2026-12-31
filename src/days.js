@@ -35,11 +35,6 @@
     return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n, 12);
   }
 
-  /** The Monday of the week a date is in. */
-  function monday(date) {
-    return addDays(date, -((date.getDay() + 6) % 7));
-  }
-
   /** The local time of a moment, as HH:MM. */
   function clock(date) {
     return pad(date.getHours()) + ':' + pad(date.getMinutes());
@@ -113,7 +108,6 @@
     dayKey: dayKey,
     dateOf: dateOf,
     addDays: addDays,
-    monday: monday,
     clock: clock,
     sameDay: sameDay,
     dateLabel: dateLabel,

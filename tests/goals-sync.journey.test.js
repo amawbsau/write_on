@@ -11,6 +11,15 @@ var runInvite = require('../server/invite.js').run;
 
 var app = hostedApp();
 
+// Every cut field, set to something other than its default.
+var CUT = { chainCalendar: true, chainRestDays: [6, 0, 3], chainFreezes: 2, chainBy: 'week', chainWeekDays: 3, milestones: true, weeklyRecap: true };
+
+function cutOf(goals) {
+  var out = {};
+  Object.keys(CUT).forEach(function (name) { out[name] = goals[name]; });
+  return out;
+}
+
 async function device(width) {
   var context = await app.browser.newContext({ viewport: { width: width || 1200, height: 900 } });
   var page = await context.newPage();
@@ -38,6 +47,18 @@ test('a goal set on one device shows on another signed in to the same account', 
   await laptop.page.click('#accountCodesDoneBtn');
   await laptop.page.click('#settingsTab-goals');
   assert.match(await laptop.page.textContent('#goalsAccountNote'), /follow your account/);
+  // The account's record also holds the cut chain calendar's and recap's fields (docs/CUT.md), as an
+  // earlier page left them: the server keeps them through every later save.
+  var put = await laptop.page.evaluate(function (cut) {
+    return fetch('/api/settings/goals', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Write-On': '1' }, body: JSON.stringify({ goals: cut }) })
+      .then(function (r) { return r.status; });
+  }, CUT);
+  assert.equal(put, 200);
+  await laptop.page.reload();
+  await laptop.page.waitForSelector('.wo-editable');
+  await laptop.page.waitForFunction(function () { return window.WriteOnApp.getState().settings.chainBy === 'week'; });
+  await laptop.page.evaluate(function () { document.getElementById('settingsBtn').click(); });
+  await laptop.page.click('#settingsTab-goals');
   await laptop.page.fill('#settingDailyGoal', '300');
   await laptop.page.press('#settingDailyGoal', 'Tab');
   await laptop.page.check('#settingGoalBar');
@@ -49,6 +70,7 @@ test('a goal set on one device shows on another signed in to the same account', 
   }
   assert.equal(kept.goals.dailyGoal, 300);
   assert.equal(kept.goals.goalBar, true);
+  assert.deepEqual(cutOf(kept.goals), CUT, 'a goal changed here leaves them');
 
   // Another device, at a phone's width, signed in with a recovery code: no goal until it follows the account.
   var phone = await device(390);
@@ -73,6 +95,18 @@ test('a goal set on one device shows on another signed in to the same account', 
   assert.ok(note.x >= 0 && note.x + note.width <= 390, JSON.stringify(note));
   await phone.page.click('#closeSettingsBtn');
   assert.equal(await phone.page.isVisible('#goalBar'), true, 'the goal bar shows on the other device');
+  assert.deepEqual(cutOf(await phone.page.evaluate(function () { return window.WriteOnApp.getState().settings; })), CUT);
+
+  // A goal changed there leaves them in the account too.
+  var sent = phone.page.waitForResponse(function (r) { return r.request().method() === 'PUT' && /\/api\/settings\/goals$/.test(r.url()); });
+  await phone.page.evaluate(function () {
+    var input = document.getElementById('settingDailyGoal');
+    input.value = '450';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  var saved = await (await sent).json();
+  assert.equal(saved.goals.dailyGoal, 450);
+  assert.deepEqual(cutOf(saved.goals), CUT);
 
   [laptop, phone].forEach(function (d) {
     assert.deepEqual(d.seen.problems, []);

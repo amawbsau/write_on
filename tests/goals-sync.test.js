@@ -38,6 +38,24 @@ test('the goals are Settings › Goals & habits only: never the look and feel, a
   assert.deepEqual(GoalsSync.of(null), {});
 });
 
+test('a cut field the server would refuse takes a new writer\'s value; any it would accept is left as stored', function () {
+  var fresh = require('../src/settings.js').defaults();
+  var sound = Object.assign({}, GOALS, { chainRestDays: [6, 0, 3], chainFreezes: 0, chainBy: 'week', chainWeekDays: 7, milestones: true });
+  var kept = JSON.parse(JSON.stringify(sound));
+  GoalsSync.mend(kept, fresh);
+  assert.deepEqual(kept, sound);
+  var damaged = { chainCalendar: 'yes', chainRestDays: [1, 1], chainFreezes: '2', chainBy: 'month', chainWeekDays: 8, milestones: null, weeklyRecap: 1, dailyGoal: 'x' };
+  GoalsSync.mend(damaged, fresh);
+  assert.deepEqual(damaged, {
+    chainCalendar: false, chainRestDays: [0, 6], chainFreezes: 1, chainBy: 'day', chainWeekDays: 5, milestones: false, weeklyRecap: false, dailyGoal: 'x'
+  }, 'only the cut fields: the others have their own rules');
+  [[7], [-1], 'mon'].forEach(function (days) {
+    var one = Object.assign({}, fresh, { chainRestDays: days });
+    GoalsSync.mend(one, fresh);
+    assert.deepEqual(one.chainRestDays, [0, 6]);
+  });
+});
+
 test('two sets of goals are the same when every field is', function () {
   assert.equal(GoalsSync.same(GOALS, Object.assign({}, GOALS)), true);
   assert.equal(GoalsSync.same(GOALS, Object.assign({}, GOALS, { dailyGoal: 501 })), false);

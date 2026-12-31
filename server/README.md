@@ -221,9 +221,10 @@ one person never reads or changes another's, and that no key is taken or kept.
 
 A signed-in person's Settings › Goals & habits (issue #23, W12a;
 [ADR 0017](../docs/adr/0017-goals-follow-the-account.md)), kept with the account so every device
-they sign in on follows it: the daily goal, goal bar, confetti, chain calendar with its rest days,
-freezes and how it counts, sprints, the nudge and its pause, milestones, the weekly recap, where
-you left off and the starter. Look and feel and the other settings stay on each device. Both routes
+they sign in on follows it: the daily goal, goal bar, confetti, sprints, the nudge and its pause,
+where you left off and the starter. The record also holds the fields of the chain calendar,
+milestones and the weekly recap, cut from the page ([CUT.md](../docs/CUT.md)) and kept as stored.
+Look and feel and the other settings stay on each device. Both routes
 need a session and reach only the signed-in person's own goals.
 
 | Route | Body | Gives |

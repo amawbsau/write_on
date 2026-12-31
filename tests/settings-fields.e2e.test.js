@@ -186,30 +186,24 @@ test('goals coming from the account while a watch list is typed leave the field 
 
 /* Ticks ---------------------------------------------------------------------------------------- */
 
-test('the phrase lists’ ticks and the rest days: a tick changes its own entry, and both windows show it', async function () {
-  await two({ chainRestDays: [0, 6] }, async function (a, b, at) {
+test('the phrase lists’ ticks: a tick changes its own entry, and both windows show it', async function () {
+  await two({}, async function (a, b, at) {
     openSettings(a);
     openSettings(b);
     function boxes(ctx) { return ctx.doc.querySelectorAll('#settingPhraseListChecks [data-phrase-list]'); }
-    function day(ctx, n) { return ctx.doc.querySelector('[data-rest-day="' + n + '"]'); }
     click(b, boxes(b)[0]);
-    click(b, day(b, 5));
     await pause();
-    assert.deepEqual([boxes(a)[0].checked, day(a, 5).checked], [false, true]);
+    assert.equal(boxes(a)[0].checked, false);
     // The same, before the other window's have come: its boxes are still the old ones.
     boxes(a)[0].checked = true;
-    day(a, 5).checked = false;
     click(a, boxes(a)[1]);
-    click(a, day(a, 3));
     await pause();
     var ids = Array.from(boxes(a)).map(function (n) { return n.getAttribute('data-phrase-list'); });
     assert.deepEqual(stored(at, 'phraseListsOff'), [ids[0], ids[1]]);
-    assert.deepEqual(stored(at, 'chainRestDays'), [0, 3, 5, 6]);
     click(a, boxes(a)[0]);
-    click(a, day(a, 0));
     await pause();
-    assert.deepEqual([stored(at, 'phraseListsOff'), stored(at, 'chainRestDays')], [[ids[1]], [3, 5, 6]]);
-    assert.deepEqual([boxes(b)[0].checked, boxes(b)[1].checked, day(b, 0).checked, day(b, 3).checked], [true, false, false, true]);
+    assert.deepEqual(stored(at, 'phraseListsOff'), [ids[1]]);
+    assert.deepEqual([boxes(b)[0].checked, boxes(b)[1].checked], [true, false]);
   });
 });
 

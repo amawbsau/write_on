@@ -168,7 +168,6 @@
       app.starterUi.putAway();
       app.fields.drop();
       if (app.openModalId() && app.openModalId() !== 'settingsModal') app.modal.close(app.openModalId()); // a form of the last draft's
-      el('recapCard').classList.add('wo-hidden');
       el('leftOffBtn').removeAttribute('aria-label');
       ['leftOffLine', 'toastContainer'].forEach(function (id) { el(id).textContent = ''; });
       ['draftsSearchInput', 'findInput'].forEach(function (id) { el(id).value = ''; });

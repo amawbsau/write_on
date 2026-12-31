@@ -4,6 +4,8 @@
 
 **Amended 14 December 2026 (slice W12b): the writing log added up across devices**, decisions 7 to 11 below, by the same decision of the owner.
 
+**Amended 31 December 2026 (the cut, removal 21; [CUT.md](../CUT.md)):** the chain calendar, its rest days, freezes and counting, milestones and the weekly recap are gone from the page. Their seven fields (`chainCalendar`, `chainRestDays`, `chainFreezes`, `chainBy`, `chainWeekDays`, `milestones`, `weeklyRecap`) stay in the record, with the server's checks, and are carried as stored: nothing reads them. The record is replaced whole on each save, so a page that dropped them would delete them. A value the server would refuse (a damaged store) takes a new writer's, so it can't stop the other goals being saved. The writing log is unchanged: it records each day as before, and keeps a `recapShown` it already has, though nothing marks one now.
+
 ## Context
 
 Goals & habits are fifteen settings (`dailyGoal`, `goalBar`, `goalConfetti`, `chainCalendar`, `chainRestDays`, `chainFreezes`, `chainBy`, `chainWeekDays`, `sprints`, `nudge`, `nudgeAfter`, `milestones`, `weeklyRecap`, `leftOff`, `starter` in `state.settings`, `src/app.js`), kept only in this browser (`writeon_settings_v1`) and all off until the author turns them on. So a second device signed in to the same account starts with no goal, no goal bar and no chain. The AI choice (ADR 0016) showed how one small per-person setting follows the account; the shelves (ADR 0014) showed how a per-person record is sealed.

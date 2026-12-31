@@ -30,7 +30,7 @@
   --wo-z-popover: 75;       /* popovers and the block menu */
   --wo-z-float: 80;         /* the selection toolbar, the phone's More menu */
   --wo-z-nudge: 90;
-  --wo-z-callout: 95;       /* the right-click menu, the weekly recap */
+  --wo-z-callout: 95;       /* the right-click menu */
   --wo-z-dialog: 100;
   --wo-z-toast: 120;
   --wo-z-top: 10000;        /* over everything: the goal and sprint bars, the skip link */

@@ -25,6 +25,7 @@
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
   var Settings = globalThis.WriteOnSettings;
+  var GoalsSync = globalThis.WriteOnGoalsSync;
   var LabView = globalThis.WriteOnLabView;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
@@ -41,7 +42,6 @@
   var ViewMode = globalThis.WriteOnViewMode;
   var ReviewInk = globalThis.WriteOnReviewInk;
   var WritingLog = globalThis.WriteOnWritingLog;
-  var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
   var LogSync = globalThis.WriteOnLogSync;
   var TodaysInk = globalThis.WriteOnTodaysInk;
@@ -243,7 +243,6 @@
     // The writing log: this device's, read and written again; and the one shown, with other devices' added.
     log: { load: loadWritingLog, save: saveWritingLog, shown: shownLog },
     noteDraftEdit: noteDraftEdit,
-    setChainOptions: setChainOptions,
     // Where each draft's place is kept.
     placeKey: STORAGE_PLACE_KEY,
     // What opening, saving and exporting (src/export-ui.js) use of app.js: a file's names and the outline's notes.
@@ -892,26 +891,18 @@
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
   function normalizeGoalSettings() {
     state.settings.dailyGoal = WritingLog.normalizeGoal(state.settings.dailyGoal);
-    ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'starter'].forEach(function (name) {
+    ['goalBar', 'goalConfetti', 'sprints', 'nudge', 'leftOff', 'starter'].forEach(function (name) {
       state.settings[name] = state.settings[name] === true;
     });
     // Where you left off is on until the writer turns it off (FW-02): an `off` nobody chose is the old default.
     state.settings.leftOffChosen = state.settings.leftOffChosen === true;
     state.settings.leftOff = Starting.leftOff(state.settings);
-    setChainOptions(WritingChain.options(state.settings));
+    GoalsSync.mend(state.settings, Settings.defaults()); // the cut fields, carried as stored
     state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
   }
 
   function phraseListIds() {
     return PhraseLists.LISTS.map(function (l) { return l.id; });
-  }
-
-  /** The chain's settings, normalised (src/writing-chain.js), into the app's. */
-  function setChainOptions(opts) {
-    state.settings.chainRestDays = opts.restDays;
-    state.settings.chainFreezes = opts.freezes;
-    state.settings.chainBy = opts.by;
-    state.settings.chainWeekDays = opts.weekDays;
   }
 
   function loadFromStorage() {
@@ -1007,8 +998,8 @@
     download: triggerBrowserDownload // the recovery codes as a file (src/account-ui.js, HE-05)
   });
 
-  // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, the chain calendar,
-  // sprints and the nudge, milestones and the weekly recap, and where you left off.
+  // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, sprints, the nudge
+  // and where you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
 
   // A draft's file (src/file-ui.js): open and save where the browser can write a file, a
@@ -3720,9 +3711,6 @@
     // After midnight the bar starts again: check the day whenever the page comes back.
     document.addEventListener('visibilitychange', keepWriting.renderGoalBar);
     window.addEventListener('focus', keepWriting.renderGoalBar);
-    // The first open of a week (or the page coming back in a new week) shows the recap.
-    keepWriting.maybeShowRecap();
-    document.addEventListener('visibilitychange', keepWriting.maybeShowRecap);
     labelShortcuts();
     settingsUi.renderShortcutsList();
     lookUi.followDevice();
