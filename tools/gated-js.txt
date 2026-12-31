@@ -69,14 +69,13 @@ src/azure-openai.js
 src/backups.js
 src/bibtex.js
 src/boot.js
-src/brief-readers-ui.js
-src/brief.js
 src/browser-files.js
 src/bytes.js
 src/caret-ui.js
 src/citation-ui.js
 src/citations.js
 src/claims.js
+src/clear-writing.js
 src/clip-ui.js
 src/clips.js
 src/commands.js
@@ -121,7 +120,6 @@ src/hosted-ui.js
 src/inline-read-ui.js
 src/inline-render-ui.js
 src/inline-runs.js
-src/jargon.js
 src/keep-writing-ui.js
 src/lab-drawer-ui.js
 src/lab-findings-ui.js
@@ -171,7 +169,6 @@ src/quotes.js
 src/read-aloud.js
 src/readability.js
 src/readers-report.js
-src/readers.js
 src/readwise-picker-ui.js
 src/readwise-ui.js
 src/readwise.js

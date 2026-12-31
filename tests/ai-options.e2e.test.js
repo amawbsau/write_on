@@ -1,9 +1,9 @@
 'use strict';
 
-// The AI-key options (issue #42, slice CM11), in jsdom. With the draft's checks on, a provider
-// set up and the author asking each time: more headline takes on the Headlines tab, a sceptic's
-// objections and the brief's reader under the Lab's Marketing meter. Nothing is sent without a
-// provider, by itself, or with the checks off; only the draft and its brief go; with "AI gives feedback only" on, no take is offered.
+// The AI's headline takes (issue #42, slice CM11), in jsdom. With the draft's checks on, a provider
+// set up and the author asking each time: more takes on the Headlines tab. Nothing is sent without a
+// provider, by itself, or with the checks off; only the heading's takes and the draft go, though the
+// draft holds a brief stored before it was cut; with "AI gives feedback only" on, no take is offered.
 // No journey reaches a real provider (the provider is a stand-in fetch) and no real key is used.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -67,20 +67,14 @@ var ON = { clearWriting: true, brief: BRIEF };
 
 var TAKES = JSON.stringify({ takes: ['Warm all winter in a Victorian terrace', 'A warm terrace', 'No more cold bedrooms'] });
 
-var REPORT = JSON.stringify({
-  saying: 'I doubt it is really the best. Try: "A warmer house".',
-  comments: [
-    { quote: 'the best house on the street', comment: 'Best by what measure? Was it measured?', suggestion: 'a warmer house' },
-    { quote: 'nothing like this', comment: 'Not in the draft.' }
-  ]
-});
-
-test('with the checks off, the AI options are nowhere to be seen', async function () {
+test('with the checks off, there is no way to the takes, and asking for them sends nothing', async function () {
   var ctx = open({ brief: BRIEF });
   try {
     ctx.App.toggleLabDrawer(true);
-    assert.equal(shown(ctx, 'labMarketing'), false);
     assert.equal(shown(ctx, 'labIdeasBtn'), false);
+    var asked = provider(ctx, TAKES);
+    assert.equal(await ctx.App.askAiTakes(), null);
+    assert.equal(asked.length, 0);
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -111,7 +105,7 @@ test('more takes: asked for, they come back new to the heading, and one is added
     await settle();
     assert.equal(asked.length, 1);
     assert.match(asked[0], /takes so far:\n- A warm terrace/);
-    assert.match(asked[0], /For: Homeowner/);
+    assert.doesNotMatch(asked[0], /brief|Homeowner|cold bedrooms|comfort all year/i, 'nothing of the stored brief');
     assert.match(asked[0], /The terrace was cold and damp\./);
     var items = ctx.doc.querySelectorAll('#ideasAiTakesList .wo-shelf-item span');
     assert.deepEqual(texts(items), ['Warm all winter in a Victorian terrace', 'No more cold bedrooms']);
@@ -142,109 +136,16 @@ test('with "AI gives feedback only" on, no takes are asked for: it says why', as
   }
 });
 
-test('a sceptic’s objections: the draft and brief go; comments are pinned and carry no wording', async function () {
+test('a provider that fails gives no takes and says so', async function () {
   var ctx = open(ON);
   try {
-    var asked = provider(ctx, REPORT);
-    ctx.App.toggleLabDrawer(true);
-    assert.equal(shown(ctx, 'labAiReaders'), true);
-    assert.equal(asked.length, 0, 'nothing is sent by itself');
-    byId(ctx, 'aiScepticBtn').click();
-    await settle();
-    assert.equal(asked.length, 1);
-    assert.match(asked[0], /sceptical reader/);
-    assert.match(asked[0], /For: Homeowner/);
-    assert.match(asked[0], /the best house on the street/);
-    assert.equal(shown(ctx, 'aiReadersBody'), true);
-    assert.equal(byId(ctx, 'aiReadersTitle').textContent, 'A sceptic’s objections');
-    assert.equal(byId(ctx, 'aiReadersSaying').textContent, 'I doubt it is really the best.');
-    assert.deepEqual(texts(ctx.doc.querySelectorAll('#aiReadersList .wo-reader-comment')), ['Best by what measure? Was it measured?']);
-    assert.doesNotMatch(byId(ctx, 'aiReadersBody').textContent, /warmer house|nothing like this/);
-    assert.match(toasts(ctx), /Sceptic’s objections: 1 comment/);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('the brief’s reader reads as the brief’s audience', async function () {
-  var ctx = open(ON);
-  try {
-    var asked = provider(ctx, REPORT);
-    ctx.App.toggleLabDrawer(true);
-    assert.equal(byId(ctx, 'aiPersonaBtn').textContent, 'Read as: Homeowner');
-    byId(ctx, 'aiPersonaBtn').click();
-    await settle();
-    assert.match(asked[0], /as this reader: Homeowner \(Knows the problem\)/);
-    assert.equal(byId(ctx, 'aiReadersTitle').textContent, 'The brief’s reader: Homeowner');
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('the brief’s reader needs an audience in the brief, and nothing goes without a provider', async function () {
-  var ctx = open({ clearWriting: true });
-  try {
-    var sent = noProvider(ctx);
-    ctx.App.toggleLabDrawer(true);
-    byId(ctx, 'aiPersonaBtn').click();
-    await settle();
-    assert.equal(sent.count, 0);
-    assert.match(byId(ctx, 'aiReadersStatus').textContent, /Settings, AI/);
-    provider(ctx, REPORT);
-    var fetched = 0;
-    var real = ctx.win.fetch;
-    ctx.win.fetch = function (u, i) { fetched += 1; return real(u, i); };
-    assert.equal(byId(ctx, 'aiPersonaBtn').textContent, 'The brief’s reader');
-    byId(ctx, 'aiPersonaBtn').click();
-    await settle();
-    assert.equal(fetched, 0);
-    assert.match(byId(ctx, 'aiReadersStatus').textContent, /who it’s for in the brief/);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('a provider that fails leaves the report as it was and says so', async function () {
-  var ctx = open(ON);
-  try {
-    provider(ctx, REPORT);
+    provider(ctx, TAKES);
     ctx.win.fetch = async function () { throw new Error('offline'); };
-    ctx.App.toggleLabDrawer(true);
-    var report = await ctx.App.askAiReader('sceptic');
-    assert.equal(report, null);
-    assert.equal(shown(ctx, 'aiReadersBody'), false);
+    openHeadlines(ctx);
+    assert.equal(await ctx.App.askAiTakes(), null);
     assert.match(toasts(ctx), /didn’t answer/);
-    var res = await ctx.App.askAiTakes();
-    assert.equal(res, null);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('a sceptic’s objections from a Claude reply with a thinking block first are shown; a cut-off one says so (WH12b)', async function () {
-  var ctx = open(ON);
-  try {
-    var s = ctx.App.getState().settings;
-    s.provider = 'anthropic';
-    s.apiKey = 'stand-in-not-a-key';
-    s.model = 'claude-opus-5-5';
-    var stop = 'end_turn';
-    var sent = [];
-    ctx.win.fetch = async function (url, init) {
-      sent.push(JSON.parse(init.body));
-      var reply = { content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: stop === 'end_turn' ? REPORT : REPORT.slice(0, 40) }], stop_reason: stop };
-      return { ok: true, status: 200, text: async function () { return JSON.stringify(reply); } };
-    };
-    ctx.App.toggleLabDrawer(true);
-    var report = await ctx.App.askAiReader('sceptic');
-    assert.equal(report.comments.length, 1);
-    assert.equal(sent[0].max_tokens, 8000, 'the AI readers ask for the report’s limit (WH12c)');
-    assert.equal(byId(ctx, 'aiReadersSaying').textContent, 'I doubt it is really the best.');
-
-    stop = 'max_tokens';
-    assert.equal(await ctx.App.askAiReader('sceptic'), null);
-    assert.match(toasts(ctx), /cut off before it finished/);
-    assert.equal(byId(ctx, 'aiReadersSaying').textContent, 'I doubt it is really the best.', 'the report is as it was');
+    assert.equal(ctx.doc.querySelectorAll('#ideasAiTakesList li').length, 0);
+    assert.equal(byId(ctx, 'ideasAiTakesBtn').disabled, false, 'and can be asked again');
   } finally {
     await appDom.closeApp(ctx.dom);
   }

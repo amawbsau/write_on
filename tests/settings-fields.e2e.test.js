@@ -91,9 +91,7 @@ var CHECKS = [
   { id: 'settingPhraseWatchList', name: 'phraseWatchList', start: ['utilise', 'leverage'], theirs: 'utilise\nleverage\nrobust', mine: 'Utilise\nsynergy',
     both: ['Utilise', 'robust', 'synergy'] },
   { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', start: ['very', 'just'], theirs: 'just\nreally', mine: 'very\njust\nquite',
-    both: ['just', 'really', 'quite'] },
-  { id: 'settingJargonGlossary', name: 'jargonGlossary', start: [{ term: 'MVHR', gloss: 'a fan' }, { term: 'n50', gloss: '' }], theirs: 'MVHR = a fan\nn50\nPHPP = a spreadsheet', mine: 'MVHR = a quiet fan\nn50',
-    both: [{ term: 'MVHR', gloss: 'a quiet fan' }, { term: 'n50', gloss: '' }, { term: 'PHPP', gloss: 'a spreadsheet' }] }
+    both: ['just', 'really', 'quite'] }
 ];
 
 CHECKS.forEach(function (f) {
@@ -123,10 +121,10 @@ test('the open fields show another window’s lists at once, and store nothing f
     openSettings(a);
     openSettings(b);
     put(b, 'settingPhraseWatchList', 'utilise\nrobust');
-    put(b, 'settingJargonGlossary', 'n50 = leaks');
+    put(b, 'settingPhraseNeverCheck', 'just');
     var writes = at.shared.writes[appDom.KEYS.settings];
     await pause();
-    assert.deepEqual([value(a, 'settingPhraseWatchList'), value(a, 'settingJargonGlossary')], ['utilise\nrobust', 'n50 = leaks']);
+    assert.deepEqual([value(a, 'settingPhraseWatchList'), value(a, 'settingPhraseNeverCheck')], ['utilise\nrobust', 'just']);
     assert.equal(at.shared.writes[appDom.KEYS.settings], writes);
   });
 });
@@ -251,24 +249,6 @@ test('a tag being typed on a draft’s row stays, with the caret, while the othe
   });
 });
 
-/* A draft's own form: the brief --------------------------------------------------------------------- */
-
-test('the brief open in one window shows the other’s, so an edit there keeps both’s words', async function () {
-  await two({}, async function (a, b, at) {
-    click(a, byId(a, 'labBriefBtn'));
-    byId(a, 'closeBriefBtn').focus();
-    click(b, byId(b, 'labBriefBtn'));
-    put(b, 'briefProblem', 'Cold rooms', 'input');
-    await b.App.saveNow();
-    await pause(700);
-    assert.equal(value(a, 'briefProblem'), 'Cold rooms');
-    put(a, 'briefProof', 'Half the heat', 'input');
-    await a.App.saveNow();
-    var docs = JSON.parse(at.shared.data[appDom.KEYS.docs]).docs;
-    assert.deepEqual(docs.map(function (d) { return [d.meta.brief.problem, d.meta.brief.proof]; }), [['Cold rooms', 'Half the heat']]);
-  });
-});
-
 /* A sync, in one window ------------------------------------------------------------------------------ */
 
 async function signedIn(settings, run) {
@@ -285,26 +265,13 @@ async function signedIn(settings, run) {
   }
 }
 
-test('a draft that a sync brings shows in the open brief and Overflow’s note, and waits while the writer is in one', async function () {
+test('a draft that a sync brings shows in Overflow’s note, and waits while the writer is in it', async function () {
   await signedIn({}, async function (a, server) {
     var id = Object.keys(server.drafts)[0];
     function elsewhere(meta) {
       var d = server.drafts[id];
       server.save({ id: id, base: d.head, title: d.title, text: d.text, meta: Object.assign({}, d.meta, meta) });
     }
-    click(a, byId(a, 'labBriefBtn'));
-    byId(a, 'closeBriefBtn').focus();
-    elsewhere({ brief: { problem: 'Cold rooms' } });
-    await a.App.syncNow();
-    assert.equal(value(a, 'briefProblem'), 'Cold rooms');
-    byId(a, 'briefProof').focus();
-    elsewhere({ brief: { problem: 'Cold, damp rooms' } });
-    await a.App.syncNow();
-    assert.equal(value(a, 'briefProblem'), 'Cold rooms', 'not under the writer');
-    byId(a, 'closeBriefBtn').focus();
-    await a.App.syncNow();
-    assert.equal(value(a, 'briefProblem'), 'Cold, damp rooms');
-    click(a, byId(a, 'closeBriefBtn'));
     click(a, byId(a, 'overflowToggleBtn'));
     var note = byId(a, 'overflowScratchpad');
     note.focus();

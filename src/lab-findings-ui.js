@@ -1,20 +1,19 @@
 /*
  * Write_On's Lab findings and their marks (ADR 0037): "Show me", which marks a finding's words on the
- * page; the findings worth a look, ranked from every lens (the brief's checks, the draft's kind and the
- * rhythm view among them), each finding's card with its remedy, and the claims and things to verify. A UI
- * part: app.js builds the app context and calls install(app) once; what these places draw and bind lives
- * here, and every rule they follow lives in their gated logic modules (show-words.js, lab-view.js,
- * claims.js, jargon.js, marketing-checks.js, skim.js, rhythm.js).
+ * page; the findings worth a look, ranked from every lens (the clear writing checks and the rhythm view
+ * among them), each finding's card with its remedy, and the things to verify. A UI part: app.js builds
+ * the app context and calls install(app) once; what these places draw and bind lives here, and every
+ * rule they follow lives in their gated logic modules (show-words.js, lab-view.js, claims.js,
+ * marketing-checks.js, skim.js, rhythm.js).
  */
 (function (root) {
   'use strict';
 
-  var Brief = root.WriteOnBrief;
   var Claims = root.WriteOnClaims;
+  var ClearWriting = root.WriteOnClearWriting;
   var Commands = root.WriteOnCommands;
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
-  var Jargon = root.WriteOnJargon;
   var Lab = root.WriteOnLab;
   var LabView = root.WriteOnLabView;
   var Marketing = root.WriteOnMarketingChecks;
@@ -35,11 +34,8 @@
   function install(app) {
     var SVG_NS = app.SVG_NS;
     var activeDoc = app.activeDoc;
-    var appendGlossButtons = app.appendGlossButtons;
     var appendNeverCheckButtons = app.appendNeverCheckButtons;
     var applyStyleFindingAsAlt = app.applyStyleFindingAsAlt;
-    var benefitsFound = app.benefitsFound;
-    var claimsFound = app.claimsFound;
     var consistencyClashes = app.consistencyClashes;
     var craftLensReport = app.craftLensReport;
     var el = app.el;
@@ -279,22 +275,6 @@
       return plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
     }
 
-    /**
-     * The jargon (src/jargon.js, issue #42 CM4) for the brief's reader, with the author's glossary,
-     * asked of the paragraphs less the headings.
-     */
-    function jargonFound(doc) {
-      var brief = Brief.forChecks(doc.meta);
-      return Jargon.find(bodyParagraphs(doc), {
-        audience: brief.audience, glossary: state.settings.jargonGlossary, unquote: Quotes.withoutQuotes
-      });
-    }
-
-    /** The figures with nothing to compare them with (src/marketing-checks.js, CM4), headings left out. */
-    function comparisonsFound(doc) {
-      return Marketing.comparisons(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-    }
-
     /** The shown, unghosted blocks with their type, as plain text: headings kept, rules left out. */
     function plainBlocks(doc) {
       return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr' && b.type !== 'table'; }).map(function (b) {
@@ -302,12 +282,9 @@
       });
     }
 
-    /**
-     * Point first (src/skim.js, issue #42 CM5): the brief's one thing asked of the opening paragraph
-     * and of each section's heading and first sentence, and a slow start asked for the point.
-     */
-    function pointFound(doc, oneThing) {
-      return Skim.check(plainBlocks(doc), oneThing);
+    /** Point first (src/skim.js, issue #42 CM5): a slow start asked for the point. */
+    function pointFound(doc) {
+      return Skim.check(plainBlocks(doc));
     }
 
     /** The vague words (src/marketing-checks.js, CM6), headings left out. */
@@ -329,14 +306,9 @@
       lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
     }
 
-    /** The brief as the checks read it; null while the checks are off. */
-    function draftBrief(doc) {
-      return Brief.forChecks(doc.meta);
-    }
-
-    /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
-    function endingFound(doc, callToAction) {
-      return Skim.ending(plainBlocks(doc), callToAction);
+    /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases. */
+    function endingFound(doc) {
+      return Skim.ending(plainBlocks(doc));
     }
 
     /** The headings' ids, part of the name of a lens report that leaves headings out. */
@@ -405,18 +377,11 @@
           return usedOftenFound(doc);
         });
       }
-      if (Brief.checksOn(doc.meta)) {
-        var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
-        lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
+      if (ClearWriting.isOn(doc.meta)) {
         var headings = headingKey(doc);
-        lenses.benefits = craftLensReport('benefits ' + headings, doc, function () { return benefitsFound(doc); });
-        var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
-        lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
-        lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
-        var brief = draftBrief(doc);
-        lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
+        lenses.point = craftLensReport('point ' + headings, doc, function () { return pointFound(doc); });
         lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
-        lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
+        lenses.end = craftLensReport('end ' + headings, doc, function () { return endingFound(doc); });
         addSourcesLenses(lenses, doc, headings);
       }
       if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
@@ -573,27 +538,13 @@
         refreshStatsAndLabIndicators();
       }));
       if (NEVER_CHECK_LENSES.indexOf(f.lens) !== -1) appendNeverCheckButtons(acts, f.matches);
-      if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
-      if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
       card.appendChild(placeEl);
       card.appendChild(msg);
       if (f.quote) card.appendChild(cardQuote(f.quote));
-      if (f.note) card.appendChild(cardNote(f.note));
       if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
-      if (f.lens === 'claims') appendSocialProof(card, f);
       card.appendChild(acts);
       card.addEventListener('click', function () { chooseFinding(f); });
       return card;
-    }
-
-    /** On a claim's card whose paragraph names nobody who vouches for it: who else says so? */
-    function appendSocialProof(card, f) {
-      var para = plainParagraphs(activeDoc()).filter(function (p) { return p.id === f.blockId; })[0];
-      var asks = Claims.socialProofNote(para ? para.text : '');
-      if (!asks) return;
-      var note = cardNote(asks);
-      note.classList.add('wo-social-proof');
-      card.appendChild(note);
     }
 
     /** A long sentence's first words, so the card says which sentence it means (FW-10). */
@@ -641,18 +592,7 @@
       return note;
     }
 
-    /** On a claim card, a tick for each claim to mark it as backed in this draft (issue #42, CM2). */
-    function appendBackedButtons(acts, matches) {
-      matches.forEach(function (words) {
-        var btn = cardButton('✓ Backed: “' + words + '”', function () {
-          setBackedClaims(activeDoc(), Claims.withBacked(activeDoc().meta.backedClaims, words));
-        });
-        btn.title = 'I can show the evidence: stop asking about this claim in this draft';
-        acts.appendChild(btn);
-      });
-    }
-
-    /** Keep the draft's backed claims in its own record, only those ticked, and ask the Lab again. */
+    /** Keep the draft's ticked things to verify in its own record (meta.backedClaims), only those ticked, and ask the Lab again. */
     function setBackedClaims(doc, list) {
       var meta = doc.meta;
       var kept = Claims.backed(list);
@@ -660,24 +600,6 @@
       else delete meta.backedClaims;
       scheduleSave();
       refreshStatsAndLabIndicators();
-    }
-
-    /** The Lab's list of the claims ticked as backed in this draft, each to untick, while the checks are on. */
-    function renderBackedClaims(meta, on) {
-      var list = on ? Claims.backed(meta.backedClaims) : [];
-      var holder = el('labBackedClaimsList');
-      holder.innerHTML = '';
-      list.forEach(function (words) {
-        var item = document.createElement('li');
-        var btn = labButton('✓ ' + words, 'wo-btn-plain wo-backed-claim', function () {
-          setBackedClaims(activeDoc(), Claims.withoutBacked(activeDoc().meta.backedClaims, words));
-        });
-        btn.title = 'Untick: ask about this claim again';
-        btn.setAttribute('aria-label', 'Untick “' + words + '”');
-        item.appendChild(btn);
-        holder.appendChild(item);
-      });
-      el('labBackedClaims').classList.toggle('wo-hidden', list.length === 0);
     }
 
     /**
@@ -694,7 +616,7 @@
       return Claims.verifyList(items, doc.meta.backedClaims);
     }
 
-    /** Tick or untick a thing to verify: kept with the draft's backed claims, so its claim card goes too. */
+    /** Tick or untick a thing to verify. */
     function setVerified(words, checked) {
       var doc = activeDoc();
       var list = doc.meta.backedClaims;
@@ -748,7 +670,6 @@
       bindShownWords: bindShownWords,
       bodyParagraphs: bodyParagraphs,
       pointFound: pointFound,
-      draftBrief: draftBrief,
       endingFound: endingFound,
       rhythmReport: rhythmReport,
       renderRhythmSummary: renderRhythmSummary,
@@ -761,7 +682,6 @@
       lensSwatch: lensSwatch,
       labFindingCard: labFindingCard,
       chooseFinding: chooseFinding,
-      renderBackedClaims: renderBackedClaims,
       renderThingsToVerify: renderThingsToVerify
     };
   }

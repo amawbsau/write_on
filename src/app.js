@@ -28,8 +28,7 @@
   var LabView = globalThis.WriteOnLabView;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
-  var Brief = globalThis.WriteOnBrief;
-  var Jargon = globalThis.WriteOnJargon;
+  var ClearWriting = globalThis.WriteOnClearWriting;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
@@ -139,8 +138,6 @@
     labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
     readerReport: null, // the last reader's report, { docId, saying, comments } (not stored)
     readerAsking: false,
-    aiReaders: null, // the last sceptic's or persona's report, { docId, kind, saying, comments } (not stored)
-    aiAsking: false,
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
@@ -303,7 +300,6 @@
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
     forgetPlace: function (id) { keepWriting.forgetPlace(id); },
-    refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here; the rest from hosted-ui.js.
     hosted: {
       renderPdf: function () { renderPdfForAccount(); settingsUi.renderShortcutsList(); }
@@ -311,18 +307,14 @@
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     normalizeGoalSettings: normalizeGoalSettings,
     // What the drawing place (src/drawing-ui.js) uses of app.js: a draft's images.
-    // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
-    // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
+    // What the Lab's other places (src/lab-places-ui.js: Skim view, the clear writing switch, the Lab Guide and
+    // the trim walkthrough) still use of app.js: the view mode, the draft's checks, and the cards they redraw.
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
-    pointFound: function (doc, oneThing) { return labFindingsUi.pointFound(doc, oneThing); },
-    draftBrief: function (doc) { return labFindingsUi.draftBrief(doc); },
-    endingFound: function (doc, callToAction) { return labFindingsUi.endingFound(doc, callToAction); },
-    renderBackedClaims: function (meta, on) { return labFindingsUi.renderBackedClaims(meta, on); },
-    renderAiReaders: function () { return labDrawerUi.renderAiReaders(); },
+    pointFound: function (doc) { return labFindingsUi.pointFound(doc); },
+    endingFound: function (doc) { return labFindingsUi.endingFound(doc); },
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    renderBriefReaders: function () { briefReadersUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
     // What the Lab's tools (src/lab-tools-ui.js: the idea tools and Review ink) still use of app.js.
     popoverIds: function () { return POPOVER_IDS; },
@@ -886,7 +878,6 @@
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
-    state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
     Object.assign(state.settings, SyncedLists.stored(state.settings));
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
@@ -1052,9 +1043,7 @@
   var consistencyClashes = labUi.consistencyClashes;
   var likelySlips = labUi.likelySlips;
   var listedPhrases = labUi.listedPhrases;
-  var claimsFound = labUi.claimsFound;
   var isHeading = labUi.isHeading;
-  var benefitsFound = labUi.benefitsFound;
   var usedOftenFound = labUi.usedOftenFound;
   var showLabFinding = labUi.showLabFinding;
   var readerItem = labUi.readerItem;
@@ -1063,7 +1052,7 @@
   var reportToast = labUi.reportToast;
   var askReadersReport = labUi.askReadersReport;
 
-  // The Lab's other places (src/lab-places-ui.js): Skim view, the brief and its checks, the Lab Guide and the trim walkthrough.
+  // The Lab's other places (src/lab-places-ui.js): Skim view, the clear writing switch, the Lab Guide and the trim walkthrough.
   var labPlacesUi = globalThis.WriteOnLabPlacesUi.install(appContext);
   Object.assign(appContext, {
     placeSkimButtons: labPlacesUi.placeSkimButtons,
@@ -1073,7 +1062,7 @@
   var refreshSkimIfShown = labPlacesUi.refreshSkimIfShown;
   var setSkimView = labPlacesUi.setSkimView;
   var renderLabClearWriting = labPlacesUi.renderLabClearWriting;
-  var wireBrief = labPlacesUi.wireBrief;
+  var wireClearWriting = labPlacesUi.wireClearWriting;
   var updateLabGuideLensBadges = labPlacesUi.updateLabGuideLensBadges;
   var openLabGuideOverlay = labPlacesUi.openLabGuideOverlay;
   var markGuideTrim = labPlacesUi.markGuideTrim;
@@ -1144,11 +1133,8 @@
 
   // The Lab's findings and their marks (src/lab-findings-ui.js): Show me, what's worth a look, the finding cards and the things to verify.
   Object.assign(appContext, {
-    appendGlossButtons: appendGlossButtons,
     appendNeverCheckButtons: appendNeverCheckButtons,
     applyStyleFindingAsAlt: applyStyleFindingAsAlt,
-    benefitsFound: benefitsFound,
-    claimsFound: claimsFound,
     consistencyClashes: consistencyClashes,
     craftLensReport: craftLensReport,
     gutterLeft: gutterLeft,
@@ -1233,10 +1219,8 @@
   var lensSwatch = labFindingsUi.lensSwatch;
   var renderThingsToVerify = labFindingsUi.renderThingsToVerify;
 
-  // The brief's rows for who else reads this (src/brief-readers-ui.js).
-  var briefReadersUi = globalThis.WriteOnBriefReadersUi.install(appContext);
 
-  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold and the drawer itself.
+  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI's headline takes and the drawer itself.
   Object.assign(appContext, {
     addTake: addTake,
     fetchAiReport: fetchAiReport,
@@ -1256,7 +1240,6 @@
   });
   var labDrawerUi = globalThis.WriteOnLabDrawerUi.install(appContext);
   var askAiTakes = labDrawerUi.askAiTakes;
-  var askAiReader = labDrawerUi.askAiReader;
   var wireAiOptions = labDrawerUi.wireAiOptions;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
 
@@ -1765,21 +1748,6 @@
     return askReadersReport();
   }
 
-  /**
-   * On a jargon card, a button for each term to edit its gloss (issue #42, CM4): the term and the
-   * gloss shown are copied into the author's glossary, unless it has the term, and Settings opens
-   * there.
-   */
-  function appendGlossButtons(acts, matches) {
-    matches.forEach(function (words) {
-      acts.appendChild(cardButton('Edit the gloss of “' + words + '”', function () {
-        var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
-        changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
-        settingsUi.openGlossarySetting();
-      }));
-    });
-  }
-
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
   function appendNeverCheckButtons(acts, matches) {
     matches.forEach(function (words) {
@@ -1793,8 +1761,7 @@
   // The lists written in a field, one entry a line.
   var PHRASE_FIELDS = [
     { id: 'settingPhraseWatchList', name: 'phraseWatchList', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
-    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
-    { id: 'settingJargonGlossary', name: 'jargonGlossary', text: Jargon.text, read: Jargon.glossary, keyOf: Jargon.keyOf }
+    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf }
   ];
 
   /** What was changed in a list's field since it was drawn, joined with what the setting holds now (ADR 0081). */
@@ -2476,7 +2443,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered() });
+    var holds = Object.assign({}, state.settings, { clearWriting: ClearWriting.isOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -2900,7 +2867,7 @@
    * The outline beside the page (writing help item 10, src/outline.js): each paragraph's job, its
    * flags and the author's one-line note. The on-page Spine view stays as it is (the owner's
    * decision); this panel sits beside it. Notes live in doc.meta.paragraphNotes, which sync
-   * carries like the brief; they never go into the .md file.
+   * carries like the rest of the meta; they never go into the .md file.
    */
   /** Narrow, the side panels (Overflow, the Lab, the outline) share the room: opening one closes the others. */
   function onlyPanelWhenNarrow(keep) {
@@ -3296,7 +3263,7 @@
     el('closeLabBtn').addEventListener('click', function () {
       toggleLabDrawer(false);
     });
-    wireBrief();
+    wireClearWriting();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);
@@ -4039,7 +4006,6 @@
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,
     askAiTakes: askAiTakes,
-    askAiReader: askAiReader,
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
@@ -4091,7 +4057,6 @@
     setTargetWordBudget: setTargetWordBudget,
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
-    openGlossarySetting: settingsUi.openGlossarySetting,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,

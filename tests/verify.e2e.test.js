@@ -2,7 +2,7 @@
 
 // Things to verify (writing help item 11, issue #22, WH11), in jsdom. The Lab lists the draft's
 // numbers, dates, names, quotations and absolutes, headings left out, each once with a tick for
-// "checked" and Show me. A tick is kept with the draft's backed claims (the claim cards' record),
+// "checked" and Show me. A tick is kept with the draft's backed claims (the cut claim cards' record too),
 // so ticking one there or here ticks it in both; the list follows every change to the draft.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -110,19 +110,16 @@ test('a tick is kept with the draft’s backed claims, keeps focus, and is undon
   await appDom.closeApp(ctx.dom);
 });
 
-test('ticks read back from the stored draft, and are shared with the claim cards', async function () {
-  var ctx = open([draft('doc-a', TEXTS, { clearWriting: true, backedClaims: ['jane smith'] })]);
+test('ticks read back from the stored draft, and a claim ticked as backed before the claim cards were cut stays', async function () {
+  var ctx = open([draft('doc-a', TEXTS, { clearWriting: true, backedClaims: ['zero carbon', 'jane smith'] })]);
   openLab(ctx);
   assert.equal(row(ctx, 'Jane Smith').querySelector('input').checked, true);
-  var claimText = function () {
-    return Array.prototype.map.call(byId(ctx, 'labFindingsList').querySelectorAll('[data-lens="claims"]'), function (c) {
-      return c.textContent;
-    }).join('\n');
-  };
-  assert.match(claimText(), /“the best”/);
+  assert.equal(ctx.doc.querySelector('[data-lens="claims"], #labBackedClaims'), null);
   tickRow(ctx, 'the best', true);
-  assert.doesNotMatch(claimText(), /“the best”/, 'checked here, the claim card asks no more');
-  assert.match(byId(ctx, 'labBackedClaimsList').textContent, /the best/);
+  assert.deepEqual((await storedMeta(ctx, 'doc-a')).backedClaims, ['zero carbon', 'jane smith', 'the best']);
+  tickRow(ctx, 'Jane Smith', false);
+  tickRow(ctx, 'the best', false);
+  assert.deepEqual((await storedMeta(ctx, 'doc-a')).backedClaims, ['zero carbon']);
   await appDom.closeApp(ctx.dom);
 });
 

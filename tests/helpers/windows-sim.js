@@ -14,7 +14,7 @@ var DraftLists = require('../../src/draft-lists.js');
 
 var DOCS = 'writeon_docs_v1';
 var MODULES = ['DraftLists:draft-lists', 'StoragePolicy:storage-policy', 'Settings:settings', 'Sync:sync', 'Windows:windows', 'Damaged:damaged',
-  'ShelfSync:shelf-sync', 'WatchList:watch-list', 'Jargon:jargon'];
+  'ShelfSync:shelf-sync', 'WatchList:watch-list'];
 var SOURCE = new vm.Script(fs.readFileSync(path.resolve(__dirname, '../../src/windows-ui.js'), 'utf8'), { filename: 'windows-ui.js' });
 
 /** Numbers from a seed. */

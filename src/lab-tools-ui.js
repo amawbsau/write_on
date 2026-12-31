@@ -8,13 +8,11 @@
 (function (root) {
   'use strict';
 
-  var Brief = root.WriteOnBrief;
   var Claims = root.WriteOnClaims;
+  var ClearWriting = root.WriteOnClearWriting;
   var Core = root.WriteOnCore;
-  var Marketing = root.WriteOnMarketingChecks;
   var PromptCards = root.WriteOnPromptCards;
   var MarketingLaws = root.WriteOnMarketingLaws;
-  var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
   var ViewMode = root.WriteOnViewMode;
 
@@ -25,7 +23,6 @@
   function install(app) {
     var activeDoc = app.activeDoc;
     var activeMeta = app.activeMeta;
-    var bodyParagraphs = app.bodyParagraphs;
     var currentViewMode = app.currentViewMode;
     var el = app.el;
     var findBlock = app.findBlock;
@@ -59,7 +56,7 @@
     var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {} };
 
     function openIdeas(trigger) {
-      if (!Brief.checksOn(activeMeta())) return;
+      if (!ClearWriting.isOn(activeMeta())) return;
       renderIdeas();
       openAccessibleModal('ideasModal', trigger);
     }
@@ -189,10 +186,6 @@
       return id ? findBlock(doc, id) : null;
     }
 
-    function takeHasClaim(text) {
-      return Claims.find([{ id: 'take', text: text }]).some(function (c) { return c.kind !== 'figure'; });
-    }
-
     function ideaCell(tr, text, rating) {
       var td = document.createElement('td');
       td.textContent = text;
@@ -230,7 +223,7 @@
         return;
       }
       var clean = blk.variants.map(function (v) { return Core.resolveInlineClean(v); });
-      var rows = PromptCards.takes(clean, blk.activeVariant, { claims: takeHasClaim });
+      var rows = PromptCards.takes(clean, blk.activeVariant, { claims: Claims.boasts });
       el('ideasWorkshopNote').textContent = PromptCards.workshopNote(rows.length);
       rows.forEach(function (r, i) { body.appendChild(takeRow(r, i)); });
       renderAiTakes(blk);
@@ -320,7 +313,7 @@
     function handInkWanted(doc) {
       return ReviewInk.shows({
         review: ViewMode.shows(currentViewMode(), 'lab'), style: state.settings.reviewNotes,
-        checksOn: Boolean(doc && Brief.checksOn(doc.meta)), hidden: false
+        checksOn: Boolean(doc && ClearWriting.isOn(doc.meta)), hidden: false
       });
     }
 
@@ -406,8 +399,7 @@
       ringNumbers(list);
       var tally = document.createElement('p');
       tally.className = 'wo-hand-tally';
-      var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-      ReviewInk.tally(findings, counts).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
+      ReviewInk.tally(findings).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
       box.appendChild(tally);
       drawHandInk(box, list, notes);
     }

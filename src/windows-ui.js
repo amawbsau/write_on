@@ -12,7 +12,6 @@
   var Core = root.WriteOnCore;
   var Damaged = root.WriteOnDamaged;
   var DraftLists = root.WriteOnDraftLists;
-  var Jargon = root.WriteOnJargon;
   var Policy = root.WriteOnStoragePolicy;
   var Settings = root.WriteOnSettings;
   var ShelfSync = root.WriteOnShelfSync;
@@ -22,7 +21,7 @@
 
   // What makes two entries of a list one; in the other lists, those that are the same.
   var LIST_KEYS = Object.assign({}, ShelfSync.KEYS, {
-    jargonGlossary: Jargon.keyOf, phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
+    phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
   });
 
   var MOMENT_MS = 2000; // longer than another process takes to see what this one stored
@@ -110,10 +109,10 @@
       return Object.keys(waiting).length > 0;
     }
 
-    /** Whether the writer is in a field of the draft's own that goes on from what it shows: the brief's, or Overflow's note. */
+    /** Whether the writer is in a field of the draft's own that goes on from what it shows: Overflow's note. */
     function midForm() {
       var field = document.activeElement;
-      return app.fields.inUse(field) && Boolean(field.closest('#briefForm, #overflowScratchpad'));
+      return app.fields.inUse(field) && Boolean(field.closest('#overflowScratchpad'));
     }
 
     /** Whether the page is in the middle of something a redraw would take away: Source, Time-Lapse, an open popover, a field. */
@@ -253,7 +252,6 @@
       var scroller = el('pageContainer');
       var top = scroller.scrollTop;
       app.renderPageBlocks();
-      app.refreshBrief();
       var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.id + '"] .wo-editable');
       if (editable) {
         editable.focus({ preventScroll: true });

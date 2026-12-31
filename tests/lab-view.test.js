@@ -330,106 +330,6 @@ test('phrase cards rank with filler, after the Lab’s own and the style guides�
   assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['lab:filler', 'phrases:phrase']);
 });
 
-// Clear writing and marketing, slice CM2 (issue #42): claims that need proof are a lens of their
-// own, one card a paragraph and kind (the green ones with their note), asked before filler.
-
-var CLAIMS = [
-  { kind: 'absolute', green: false, blockId: 'p1', index: 0, words: 'the best', question: '“the best”: by what measure?' },
-  { kind: 'figure', green: false, blockId: 'p1', index: 20, words: '0.3 ACH', question: '“0.3 ACH”: where is it from?' },
-  { kind: 'green', green: true, blockId: 'p1', index: 40, words: 'zero carbon', question: '“zero carbon”: measured?', note: 'The note.' },
-  { kind: 'certified', green: true, blockId: 'p1', index: 60, words: 'Passivhaus certified', question: '“Passivhaus certified”: by whom?', note: 'The note.' }
-];
-
-test('a paragraph’s claims are a card for the claims and a card for the green ones, which carries the note', function () {
-  var list = Lab.worthALook(Lab.collect({ claims: CLAIMS }), BLOCKS, {});
-  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['claims:claim', 'claims:greenClaim']);
-  assert.deepEqual(list[0].matches, ['the best', '0.3 ACH']);
-  assert.equal(list[0].description, '“the best”: by what measure? “0.3 ACH”: where is it from?');
-  assert.equal(list[0].note, undefined);
-  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' }, 'a question, never a fix');
-  assert.equal(list[0].key, 'claims:claim|p1|the best,0.3 ACH');
-  assert.deepEqual(list[1].matches, ['zero carbon', 'Passivhaus certified']);
-  assert.equal(list[1].description, '“zero carbon”: measured? “Passivhaus certified”: by whom?');
-  assert.equal(list[1].note, 'The note.');
-  assert.equal(Lab.legend(['claims'])[0].className, 'wo-lens-claims');
-  assert.match(Lab.legend(['claims'])[0].text, /^Claims that need proof/);
-});
-
-test('claims rank before filler and phrases, and a phrase inside a claim is not asked twice', function () {
-  var phrases = [{ id: 'wordy', list: 'wordy', blockId: 'p1', index: 0, words: 'the best', question: '“the best”: could it go?' }];
-  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], phrases: phrases, claims: CLAIMS.slice(0, 1) }), BLOCKS, {});
-  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['claims:claim', 'lab:filler']);
-  var style = [styleFinding('cut', 'p1', 'The best', { guideId: 'orwell', guideName: 'George Orwell' })];
-  var said = Lab.worthALook(Lab.collect({ style: style, claims: CLAIMS.slice(0, 1) }), BLOCKS, {});
-  assert.deepEqual(said.map(function (f) { return f.lens; }), ['claims', 'style'], 'a claim is asked even where a guide flags the words');
-});
-
-// Clear writing and marketing, slice CM3 (issue #42): a spec or feature with no "so what" is a
-// lens of its own, one card a paragraph naming its words once, asked after the claims and before
-// filler. The same figure may be a claim (where is it from?) and a benefit card (so what?).
-
-var BENEFITS = [
-  { kind: 'benefit', blockId: 'p1', index: 20, words: '0.3 ACH', question: '“0.3 ACH”: so what does that let them do or feel?' },
-  { kind: 'benefit', blockId: 'p1', index: 50, words: 'MVHR', question: '“MVHR”: so what does that let them do or feel?' }
-];
-
-test('a paragraph’s specs with no “so what” are one card that names each once', function () {
-  var list = Lab.worthALook(Lab.collect({ benefits: BENEFITS }), BLOCKS, {});
-  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['benefits:benefit']);
-  assert.deepEqual(list[0].matches, ['0.3 ACH', 'MVHR']);
-  assert.equal(list[0].description, '“0.3 ACH”, “MVHR”: so what does that let them do or feel?');
-  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' }, 'a question, never a fix');
-  assert.equal(list[0].key, 'benefits:benefit|p1|0.3 ACH,MVHR');
-  assert.equal(Lab.legend(['benefits'])[0].className, 'wo-lens-benefits');
-  assert.match(Lab.legend(['benefits'])[0].text, /^Feature or benefit/);
-});
-
-test('a figure can be a claim and a benefit card, asked in different words; both rank before filler', function () {
-  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], claims: CLAIMS.slice(1, 2), benefits: BENEFITS.slice(0, 1) }), BLOCKS, {});
-  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['claims:claim', 'benefits:benefit', 'lab:filler']);
-  assert.notEqual(list[0].description, list[1].description);
-});
-
-// Clear writing and marketing, slice CM4 (issue #42): jargon is a lens of its own, one card a
-// paragraph carrying each term's gloss; "compared with what?" is another, naming its figures once.
-// A figure already asked "where is it from?" on a claim card is asked "compared with what?" there
-// as a second line, not on a card of its own, so a spec line isn't swamped.
-
-var JARGON = [
-  { kind: 'jargon', blockId: 'p1', index: 4, words: 'U-value', term: 'U-value', gloss: 'How fast heat leaks.', question: '“U-value”: will a homeowner know it? In plain English: How fast heat leaks.' },
-  { kind: 'jargon', blockId: 'p1', index: 30, words: 'MVHR', term: 'MVHR', gloss: 'Fresh air.', question: '“MVHR”: will a homeowner know it? In plain English: Fresh air.' }
-];
-
-var COMPARES = [
-  { kind: 'compare', blockId: 'p1', index: 20, words: '0.3 ACH', question: '“0.3 ACH”: compared with what?' },
-  { kind: 'compare', blockId: 'p2', index: 5, words: '15 kWh/m²a', question: '“15 kWh/m²a”: compared with what?' }
-];
-
-test('a paragraph’s jargon is one card with each term’s gloss', function () {
-  var list = Lab.worthALook(Lab.collect({ jargon: JARGON }), BLOCKS, {});
-  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['jargon:jargon']);
-  assert.deepEqual(list[0].matches, ['U-value', 'MVHR']);
-  assert.equal(list[0].description, JARGON[0].question + ' ' + JARGON[1].question);
-  assert.deepEqual(list[0].remedy, { id: 'show', label: 'Show me' });
-  assert.equal(Lab.legend(['jargon'])[0].className, 'wo-lens-jargon');
-  assert.match(Lab.legend(['jargon'])[0].text, /^Jargon/);
-});
-
-test('a figure with nothing to compare it with is one card a paragraph naming each figure once', function () {
-  var list = Lab.worthALook(Lab.collect({ compare: COMPARES }), BLOCKS, {});
-  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.blockId; }), ['compare:compare:p1', 'compare:compare:p2']);
-  assert.equal(list[0].description, '“0.3 ACH”: compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?');
-  assert.match(Lab.legend(['compare'])[0].text, /^Compared with what\?/);
-});
-
-test('a figure on a claim card is asked “compared with what?” there, not on a card of its own', function () {
-  var list = Lab.worthALook(Lab.collect({ claims: CLAIMS.slice(1, 2), compare: COMPARES }), BLOCKS, {});
-  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.blockId; }), ['claims:p1', 'compare:p2']);
-  assert.equal(list[0].description, '“0.3 ACH”: where is it from? And compared with what?');
-  assert.deepEqual(list[0].matches, ['0.3 ACH']);
-  assert.equal(CLAIMS[1].question, '“0.3 ACH”: where is it from?', 'the claim itself is left as it was');
-});
-
 // Writing help, item 3 (issue #22): the rhythm view's repeated openers are Lab questions in their
 // own lens, one card a paragraph, Show me as the remedy.
 test('a paragraph’s repeated openers are one rhythm card that asks each question, with Show me and a legend line', function () {
@@ -515,19 +415,15 @@ test('a stumble ranks with a long sentence, above the questions the rules ask', 
   assert.deepEqual(list.map(function (f) { return f.lens; }), ['stumbles', 'lab', 'echo']);
 });
 
-// Clear writing and marketing, slice CM5 (issue #42): point first is a lens of its own, one card
-// a paragraph (the opening, or a section's first paragraph) carrying its questions, ranked high:
-// a draft that buries its point loses the skimmer before any word matters.
+// Clear writing, slice CM5 (issue #42): point first is a lens of its own, one card for the opening,
+// ranked high: a draft that buries its point loses the skimmer before any word matters.
 
-var POINTS = [
-  { kind: 'opening', blockId: 'p1', words: 'In today’s world, homes matter.', questions: ['“In today’s world”: a slow start. Could you open with the point instead?', 'The opening doesn’t say your one thing yet: “Warm homes”. Could the first sentence say it?'] },
-  { kind: 'section', blockId: 'p3', words: 'Our directors met in 1998.', questions: ['This section’s first sentence doesn’t touch your one thing: “Warm homes”. How does it serve that point?'] }
-];
+var POINT = { kind: 'opening', blockId: 'p1', words: 'In today’s world, homes matter.', questions: ['“In today’s world”: a slow start. Could you open with the point instead?'] };
 
-test('the point’s findings are one card a paragraph, with every question, before filler', function () {
-  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], point: POINTS }), BLOCKS, {});
-  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.blockId; }), ['point:point:p1', 'point:point:p3', 'lab:filler:p2']);
-  assert.equal(list[0].description, POINTS[0].questions.join(' '));
+test('the point’s finding is one card with its question, before filler', function () {
+  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], point: [POINT] }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.blockId; }), ['point:point:p1', 'lab:filler:p2']);
+  assert.equal(list[0].description, POINT.questions[0]);
   assert.deepEqual(list[0].matches, ['In today’s world, homes matter.']);
   assert.equal(list[0].key, 'point:point|p1|In today’s world, homes matter.');
   assert.equal(Lab.legend(['point'])[0].className, 'wo-lens-point');
@@ -548,15 +444,24 @@ test('a paragraph’s vague words are one card, and the phrase lists’ card on 
   var list = Lab.worthALook(Lab.collect({ vague: VAGUE, phrases: [phrase] }), BLOCKS, {});
   assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['vague:vague']);
   assert.equal(list[0].description, '“a number of”, “significantly”: how much, how many, or what exactly? Give the number or the telling detail.');
+  assert.deepEqual(list[0].matches, ['a number of', 'significantly']);
+  assert.equal(list[0].key, 'vague:vague|p1|a number of,significantly');
   assert.match(Lab.legend(['vague'])[0].text, /^Specific/);
   assert.equal(Lab.legend(['vague'])[0].className, 'wo-lens-vague');
 });
 
-test('the weak ending is one card with its questions', function () {
-  var ending = [{ kind: 'ending', blockId: 'p3', words: 'Any questions?', questions: ['A weak ending.', 'Your call to action is missing.'] }];
+test('a vague word is asked before filler, even where a style guide flags the same words', function () {
+  var style = [{ kind: 'phrase', blockId: 'p1', phrase: 'significantly', guideName: 'GOV.UK', message: 'Say how much.' }];
+  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], style: style, vague: VAGUE.slice(1) }), BLOCKS, {});
+  assert.ok(list.some(function (f) { return f.lens === 'vague'; }));
+  assert.ok(list.map(function (f) { return f.lens; }).indexOf('vague') < list.map(function (f) { return f.lens; }).indexOf('lab'));
+});
+
+test('the weak ending is one card with its question', function () {
+  var ending = [{ kind: 'ending', blockId: 'p3', words: 'Any questions?', questions: ['A weak ending.'] }];
   var list = Lab.worthALook(Lab.collect({ end: ending }), BLOCKS, {});
   assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind + ':' + f.blockId; }), ['end:ending:p3']);
-  assert.equal(list[0].description, 'A weak ending. Your call to action is missing.');
+  assert.equal(list[0].description, 'A weak ending.');
   assert.match(Lab.legend(['end'])[0].text, /^A strong end/);
 });
 
@@ -565,7 +470,7 @@ test('the weak ending is one card with its questions', function () {
 test('the lenses that mark the page while ticked say how to clear their marks; the others say nothing', function () {
   assert.equal(Lab.untickNote('abstract'), 'Untick the lens to clear these marks');
   assert.equal(Lab.untickNote('rhythm'), 'Untick the lens to clear these marks');
-  ['lab', 'style', 'echo', 'claims', 'repeats', 'slips', undefined].forEach(function (lens) {
+  ['lab', 'style', 'echo', 'vague', 'repeats', 'slips', undefined].forEach(function (lens) {
     assert.equal(Lab.untickNote(lens), '', String(lens));
   });
 });

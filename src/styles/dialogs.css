@@ -213,8 +213,7 @@
   line-height: 1.45;
 }
 
-/* The glossary's note and Skim view's: --wo-ink, as muted ink can fall short of 4.5:1. */
-.wo-setting-note.wo-glossary-note,
+/* Skim view's note: --wo-ink, as muted ink can fall short of 4.5:1. */
 .wo-setting-note.wo-skim-note {
   color: var(--wo-ink);
 }

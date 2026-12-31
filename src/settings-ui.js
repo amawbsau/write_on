@@ -86,20 +86,6 @@
       list.scrollLeft = SettingsView.scrollToShow(list.scrollLeft, list.clientWidth, tab.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft, tab.offsetWidth);
     }
 
-    /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
-    function showSettingsFor(control) {
-      var panel = control.closest('[role="tabpanel"]');
-      showSettingsSection(el(panel.getAttribute('aria-labelledby')));
-    }
-
-    /** Settings, open at Checks with the glossary field focused. */
-    function openGlossarySetting() {
-      syncSettingsModalFields();
-      app.modal.open('settingsModal', document.activeElement);
-      showSettingsFor(el('settingJargonGlossary'));
-      el('settingJargonGlossary').focus();
-    }
-
     function bindSections() {
       var list = el('settingsSections');
       list.addEventListener('click', function (ev) {
@@ -475,7 +461,6 @@
       bindRest: bindRest,
       bindSections: bindSections,
       escapeSettingsSection: escapeSettingsSection,
-      openGlossarySetting: openGlossarySetting,
       renderShortcutsList: renderShortcutsList,
       showSettingsFace: showSettingsFace,
       showSettingsSection: showSettingsSection,

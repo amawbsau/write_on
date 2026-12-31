@@ -1,6 +1,6 @@
 'use strict';
 
-// Kinds of piece are cut (stream #420, removal 12; docs/CUT.md), in jsdom: no picker in the brief,
+// Kinds of piece are cut (stream #420, removal 12; docs/CUT.md), in jsdom: no picker,
 // no bad-strategy lens, no strategy kernel and no pre-mortem cards. A draft that stored a kind
 // behaves as a draft with none, and its meta.pieceKind (ADR 0019) is carried untouched.
 var test = require('node:test');
@@ -8,7 +8,6 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 var byId = appDom.byId;
-var shown = appDom.shown;
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
 var BRIEF = { audience: 'own', audienceOwn: 'The partners', awareness: 'problem', problem: 'Bids lost on price', oneThing: 'Measure every house', proof: 'Two surveys', callToAction: 'Book a call', tone: 'plain' };
@@ -40,22 +39,9 @@ async function storedDoc(ctx) {
   return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.docs)).docs[0];
 }
 
-/** What the Lab shows of the draft: each finding's lens and words, and the brief's summary. */
+/** What the Lab shows of the draft: each finding's lens and words. */
 function lab(ctx) {
-  return {
-    findings: Array.from(byId(ctx, 'labFindingsList').querySelectorAll('[data-lens]'), function (c) { return c.getAttribute('data-lens') + ': ' + c.textContent; }),
-    summary: byId(ctx, 'labBriefSummary').textContent
-  };
-}
-
-/** The brief's form as it shows: each field's label, and whether it shows. */
-function form(ctx) {
-  byId(ctx, 'labBriefBtn').click();
-  var rows = Array.from(byId(ctx, 'briefForm').querySelectorAll('.wo-setting-stack'), function (s) {
-    return (s.classList.contains('wo-hidden') ? 'hidden ' : '') + s.querySelector('label').textContent;
-  });
-  byId(ctx, 'closeBriefBtn').click();
-  return rows;
+  return Array.from(byId(ctx, 'labFindingsList').querySelectorAll('[data-lens]'), function (c) { return c.getAttribute('data-lens') + ': ' + c.textContent; });
 }
 
 function ideas(ctx) {
@@ -90,10 +76,7 @@ test('nothing of the kinds is in the app', async function () {
     var stored = open({ pieceKind: kind });
     try {
       assert.deepEqual(lab(stored), lab(none));
-      assert.ok(lab(stored).findings.some(function (f) { return /^benefits: /.test(f); }), 'the “so what?” lens runs');
-      assert.ok(lab(stored).summary.indexOf('Book a call') !== -1);
-      assert.deepEqual(form(stored), form(none));
-      assert.equal(form(stored).filter(function (r) { return /^hidden /.test(r); }).length, 0);
+      assert.ok(lab(stored).some(function (f) { return /^opening: /.test(f); }), 'the checks run');
       assert.deepEqual(ideas(stored), ideas(none));
       assert.match(ideas(stored).line, /^Clarity · 1 of /);
       assert.deepEqual(ideas(stored).offered, ['pas', 'aida', 'bab']);
@@ -104,44 +87,21 @@ test('nothing of the kinds is in the app', async function () {
   });
 });
 
-test('the sceptic reads a stored strategy as copy, with every brief field', async function () {
-  var ctx = open({ pieceKind: 'strategy' });
-  try {
-    var asked = [];
-    Object.assign(ctx.App.getState().settings, { provider: 'openai', apiKey: 'stand-in-not-a-key', model: 'gpt-test' });
-    ctx.win.fetch = async function (url, init) {
-      asked.push(init.body);
-      var reply = JSON.stringify({ saying: 'Hm.', comments: [] });
-      return { ok: true, status: 200, text: async function () { return JSON.stringify({ choices: [{ message: { content: reply } }] }); } };
-    };
-    await ctx.App.askAiReader('sceptic');
-    assert.equal(asked.length, 1);
-    assert.doesNotMatch(asked[0], /read it as a plan|This draft is a/);
-    assert.match(asked[0], /Call to action: Book a call/);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
 ['strategy', 'a-kind-of-a-later-version'].forEach(function (kind) {
-  test('a stored kind "' + kind + '" is carried through Source view, an edit of the brief, a backup and the device', async function () {
+  test('a stored kind "' + kind + '" is carried through Source view, the checks turned off and on, a backup and the device', async function () {
     var ctx = open({ pieceKind: kind });
     try {
-      assert.equal(shown(ctx, 'briefModal'), false);
       byId(ctx, 'sourceToggleBtn').click();
       var source = byId(ctx, 'sourceTextarea');
       source.value = source.value.replace('turnover', 'income');
       source.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
       byId(ctx, 'sourceToggleBtn').click();
-      byId(ctx, 'labBriefBtn').click();
-      var one = byId(ctx, 'briefOneThing');
-      one.value = 'Measure first';
-      one.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
-      byId(ctx, 'closeBriefBtn').click();
+      byId(ctx, 'labClearWritingToggle').click();
+      byId(ctx, 'labClearWritingToggle').click();
       byId(ctx, 'backupDraftsBtn').click();
       var doc = await storedDoc(ctx);
       assert.match(JSON.stringify(doc.blocks), /Grow income/);
-      assert.equal(doc.meta.brief.oneThing, 'Measure first');
+      assert.deepEqual(doc.meta.brief, BRIEF);
       assert.equal(doc.meta.pieceKind, kind);
     } finally {
       await appDom.closeApp(ctx.dom);

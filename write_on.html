@@ -2461,7 +2461,7 @@ html[data-hl="squiggle"] .wo-alt.is-open {
 
 /*
  * Quiet buttons (slice U11c, the owner's decisions of 13 December): the Overflow's and the Lab's
- * card actions, Show me, the shelf offers, Brief… and Ideas… are words in the card's size with no
+ * card actions, Show me and Ideas… are words in the card's size with no
  * box, in the ink (the accent is under 4.5:1 as small text in the light theme). By touch each keeps a 44 px target
  * (Use above all, as drag needs a mouse or pen) as an invisible hit area, not as its drawn size.
  */
@@ -3828,8 +3828,7 @@ del.wo-alt-cut {
   line-height: 1.45;
 }
 
-/* The glossary's note and Skim view's: --wo-ink, as muted ink can fall short of 4.5:1. */
-.wo-setting-note.wo-glossary-note,
+/* Skim view's note: --wo-ink, as muted ink can fall short of 4.5:1. */
 .wo-setting-note.wo-skim-note {
   color: var(--wo-ink);
 }
@@ -5089,10 +5088,6 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-consistency: #8a5a2b;
   --wo-lens-slips: #a83a6a;
   --wo-lens-phrases: #5a6e1f;
-  --wo-lens-claims: #2e7d4f;
-  --wo-lens-benefits: #4a4ad0;
-  --wo-lens-jargon: #9a3f8c;
-  --wo-lens-compare: #3f6f8f;
   --wo-lens-point: #8a5a00;
   --wo-lens-vague: #6b4fa0;
   --wo-lens-end: #2f7a4f;
@@ -5118,10 +5113,6 @@ html[data-scheme="dark"] {
   --wo-lens-consistency: #d0a070;
   --wo-lens-slips: #e07aa6;
   --wo-lens-phrases: #a8c060;
-  --wo-lens-claims: #6cc28f;
-  --wo-lens-benefits: #a0a0ff;
-  --wo-lens-jargon: #e08ad0;
-  --wo-lens-compare: #7fb4d8;
   --wo-lens-point: #e0b060;
   --wo-lens-vague: #b9a2e8;
   --wo-lens-end: #7fd0a0;
@@ -5146,10 +5137,6 @@ html[data-scheme="dark"] {
 .wo-lens-consistency { --wo-lens: var(--wo-lens-consistency); }
 .wo-lens-slips { --wo-lens: var(--wo-lens-slips); }
 .wo-lens-phrases { --wo-lens: var(--wo-lens-phrases); }
-.wo-lens-claims { --wo-lens: var(--wo-lens-claims); }
-.wo-lens-benefits { --wo-lens: var(--wo-lens-benefits); }
-.wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
-.wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
 .wo-lens-point { --wo-lens: var(--wo-lens-point); }
 .wo-lens-vague { --wo-lens: var(--wo-lens-vague); }
 .wo-lens-end { --wo-lens: var(--wo-lens-end); }
@@ -6675,83 +6662,22 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-recap-card {
   color: var(--wo-ink);
 }
 
-/* The brief card and the draft's switch for the clear writing and marketing checks (issue #42, CM1). */
+/* The draft's switch for the clear writing checks and, beside it, the way to the idea tools. */
 .wo-lab-cw {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
   margin-bottom: 10px;
 }
 
-.wo-lab-cw-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-/* The Lab's header in rows (U11c): the switch's row, then Brief… and Ideas… side by side, left-aligned. */
-.wo-lab-cw-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px 12px;
-  flex-wrap: wrap;
-}
-
-.wo-brief-summary {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 2px 10px;
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--wo-border);
-  border-radius: var(--wo-radius-lg);
-  font-size: calc(12.5px + var(--wo-chrome-step));
-}
-
-.wo-brief-summary dt {
-  color: var(--wo-ink-muted);
-}
-
-.wo-brief-summary dd {
-  margin: 0;
-  color: var(--wo-ink);
-  overflow-wrap: anywhere;
-}
-
-/* Claims that need proof (issue #42, CM2): a green claim's one-line note, and the claims ticked as backed. */
+/* A card's note, such as how to clear a lens's marks. */
 .wo-card-note {
   margin: 0 0 6px;
   font-size: calc(12px + var(--wo-chrome-step));
   font-style: italic;
   line-height: 1.4;
   color: var(--wo-ink);
-}
-
-.wo-backed-claims {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  font-size: calc(12px + var(--wo-chrome-step));
-}
-
-.wo-backed-claims-label {
-  color: var(--wo-ink);
-}
-
-.wo-backed-claims-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.wo-backed-claim {
-  overflow-wrap: anywhere;
 }
 
 /* Things to verify (writing help item 11, WH11): a tick, the kind, the words and Show me per line. */
@@ -6806,70 +6732,10 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-recap-card {
   text-decoration: line-through;
 }
 
-/* The Marketing meter (issue #42, CM3): "you" against "we". Small text uses --wo-ink (CM2: muted ink fell short of 4.5:1). */
-.wo-lab-marketing {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: calc(12px + var(--wo-chrome-step));
-  color: var(--wo-ink);
-}
-
-.wo-lab-marketing-title {
-  font-weight: 600;
-}
-
-.wo-you-we {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.wo-you-we-label,
-.wo-you-we-counts {
-  flex: none;
-  white-space: nowrap;
-}
-
-.wo-you-we-bar {
-  flex: 1 1 auto;
-  min-width: 40px;
-  height: 8px;
-  border-radius: var(--wo-radius-sm);
-  overflow: hidden;
-  background: var(--wo-border-strong);
-}
-
-.wo-you-we-fill {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: var(--wo-accent);
-}
-
-.wo-you-we-text {
-  margin: 0;
-  line-height: 1.4;
-}
-
 .wo-modal-head-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.wo-brief-modal {
-  width: 460px;
-}
-
-.wo-brief-form {
-  gap: 4px;
-}
-
-.wo-brief-switch {
-  font-size: calc(13.5px + var(--wo-chrome-step));
-  padding-bottom: 6px;
 }
 
 /* The check before an export (writing help, item 9): what is still open, each line with Show me. */
@@ -7538,13 +7404,6 @@ html.wo-mode-skim .wo-page-footer-actions {
   line-height: 1.25;
 }
 
-.wo-skim-one {
-  margin: 0 0 6px;
-  font-family: var(--wo-font-sans);
-  font-size: calc(14px + var(--wo-chrome-step));
-  font-weight: 600;
-}
-
 .wo-skim-list {
   list-style: none;
   margin: 16px 0 0;
@@ -8105,36 +7964,7 @@ html[data-scheme="dark"] {
 }
 
 
-/* AI-key options (issue #42, CM11): asked for only when the author chooses. The readers sit
- * under the Marketing meter; the AI's takes under the author's own on the Headlines tab. */
-.wo-ai-readers {
-  display: grid;
-  gap: 6px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--wo-border);
-}
-
-.wo-ai-readers-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* The brief's other readers' buttons sit in the same row as the two readers'. */
-.wo-ai-others {
-  display: contents;
-}
-
-/* A reader is named in the writer's words: a long name wraps inside the Lab. */
-.wo-ai-others > .wo-btn {
-  max-width: 100%;
-  height: auto;
-  white-space: normal;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
+/* The AI's headline takes (issue #42, CM11), under the author's own on the Headlines tab. */
 .wo-ideas-ai-takes {
   display: grid;
   gap: 6px;
@@ -9374,34 +9204,6 @@ html[data-boot="failed"] .wo-boot-late { display: none; }
   color: var(--wo-accent-ink);
   border: 1px solid var(--wo-accent);
   font-weight: 600;
-}
-
-/* Who else reads this: the brief's rows, one per role (ADR 0020). */
-.wo-plan-reader {
-  display: grid;
-  grid-template-columns: 5.5em minmax(0, 1fr) minmax(0, 1.4fr);
-  align-items: baseline;
-  align-self: stretch;
-  gap: 4px 6px;
-  font-size: calc(12px + var(--wo-chrome-step));
-  color: var(--wo-ink);
-}
-
-.wo-plan-role {
-  font-weight: 600;
-}
-
-.wo-plan-readers {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-self: stretch;
-}
-
-@media (max-width: 480px) {
-  .wo-plan-reader {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* About Write_On and the line under an empty key box (src/desktop-ui.js, ADR 0051). */
@@ -11342,43 +11144,9 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
         <div id="labFold" class="wo-lab-folded wo-hidden" role="region" aria-label="Finding"></div>
 
         <div id="labClearWriting" class="wo-lab-cw">
-          <!-- The header in rows (slice U11c): the checks' switch, then Brief… and Ideas… side by side as quiet buttons -->
-          <div class="wo-lab-cw-row">
-            <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
-          </div>
-          <div class="wo-lab-cw-actions">
-            <button id="labBriefBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
-            <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
-          </div>
-          <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
-          <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
-            <span class="wo-backed-claims-label">Backed in this draft</span>
-            <ul id="labBackedClaimsList" class="wo-backed-claims-list" aria-label="Claims ticked as backed in this draft"></ul>
-          </div>
-          <div id="labMarketing" class="wo-lab-marketing wo-hidden" role="group" aria-labelledby="labMarketingTitle">
-            <div id="labMarketingTitle" class="wo-lab-marketing-title">Marketing</div>
-            <div class="wo-you-we">
-              <span class="wo-you-we-label" id="labYouWeLabel">You vs we</span>
-              <div id="labYouWe" class="wo-you-we-bar" role="meter" aria-labelledby="labYouWeLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="labYouWeFill" class="wo-you-we-fill"></span></div>
-              <span id="labYouWeCounts" class="wo-you-we-counts"></span>
-            </div>
-            <p id="labYouWeText" class="wo-you-we-text"></p>
-            <!-- AI-key options (issue #42, CM11; src/ai-options.js): sent only when the author asks -->
-            <div id="labAiReaders" class="wo-ai-readers">
-              <p class="wo-reader-intro">Ask your AI provider (Settings, AI) to read this draft and its brief as a doubter, as the brief’s reader or as another reader named there. Sent only when you ask. Feedback only: no wording is shown.</p>
-              <div class="wo-ai-readers-actions">
-                <button id="aiScepticBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">A sceptic’s objections</button>
-                <button id="aiPersonaBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">The brief’s reader</button>
-                <span id="aiOtherReaders" class="wo-ai-others"></span>
-              </div>
-              <p id="aiReadersStatus" class="wo-reader-status" aria-live="polite"></p>
-              <div id="aiReadersBody" class="wo-reader-body wo-hidden">
-                <div id="aiReadersTitle" class="wo-lab-section-title"></div>
-                <p id="aiReadersSaying" class="wo-reader-saying"></p>
-                <ol id="aiReadersList" class="wo-reader-list" aria-labelledby="aiReadersTitle"></ol>
-              </div>
-            </div>
-          </div>
+          <!-- The checks' switch, and beside it, while they are on, the way to the idea tools -->
+          <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing checks</span></label>
+          <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
         <div class="wo-lab-section">
@@ -11937,55 +11705,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
       </div>
     </div>
 
-    <div id="briefModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="briefHeading">
-      <div class="wo-modal wo-brief-modal">
-        <div class="wo-modal-head">
-          <div>
-            <h2 id="briefHeading">Brief</h2>
-            <span class="wo-setting-status">Kept with this draft, on this device.</span>
-          </div>
-          <button id="closeBriefBtn" class="wo-icon-btn" type="button" aria-label="Close the brief">×</button>
-        </div>
-        <form id="briefForm" class="wo-modal-body wo-brief-form" novalidate>
-          <label class="wo-craft-check wo-brief-switch"><input id="briefChecksToggle" type="checkbox" /><span>Clear writing and marketing checks for this draft</span></label>
-          <div class="wo-setting-stack">
-            <label for="briefAudience">Who it’s for</label>
-            <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
-            <input id="briefAudienceOwn" class="wo-setting-textarea wo-hidden" data-brief="audienceOwn" type="text" maxlength="80" aria-label="Who it’s for, in your words" placeholder="In your words" />
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefAwareness">How aware they are</label>
-            <select id="briefAwareness" class="wo-setting-textarea" data-brief="awareness"></select>
-          </div>
-          <div class="wo-setting-stack wo-brief-readers">
-            <label for="briefReader-signs-who">Who else reads this</label>
-            <p class="wo-setting-note">Beside the reader above: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre). Under Marketing in the Lab, your AI provider can read the draft as any of them.</p>
-            <div id="briefReadersRows" class="wo-plan-readers"></div>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefProblem">The problem, in the reader’s words</label>
-            <textarea id="briefProblem" class="wo-setting-textarea" data-brief="problem" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefOneThing">The one thing to say</label>
-            <textarea id="briefOneThing" class="wo-setting-textarea" data-brief="oneThing" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefProof">Proof</label>
-            <textarea id="briefProof" class="wo-setting-textarea" data-brief="proof" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefCallToAction">Call to action</label>
-            <input id="briefCallToAction" class="wo-setting-textarea" data-brief="callToAction" type="text" maxlength="600" />
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefTone">Tone</label>
-            <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
-          </div>
-        </form>
-      </div>
-    </div>
-
     <!-- Idea tools (issue #42, CM9; src/prompt-cards.js): opened by the author, only while the draft has the checks on -->
     <div id="ideasModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
       <div class="wo-modal wo-ideas-modal">
@@ -12043,7 +11762,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             </form>
             <div id="ideasAiTakes" class="wo-ideas-ai-takes">
               <button id="ideasAiTakesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">More takes from your AI</button>
-              <p class="wo-ideas-small">Sends the heading’s takes, this draft and its brief to your AI provider (Settings, AI), only when you ask. Nothing is added until you choose.</p>
+              <p class="wo-ideas-small">Sends the heading’s takes and this draft to your AI provider (Settings, AI), only when you ask. Nothing is added until you choose.</p>
               <p id="ideasAiTakesStatus" class="wo-ideas-small" aria-live="polite"></p>
               <ul id="ideasAiTakesList" class="wo-shelf-list" aria-label="Takes from your AI"></ul>
             </div>
@@ -12187,7 +11906,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <input id="settingSkimView" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSkimViewNote" />
               <label for="settingSkimView">Skim view in the view switch</label>
             </div>
-            <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks whether the opening and each section lead with the brief’s one thing.</p>
+            <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks for the point when the opening starts slowly, and for the next step when the ending is weak.</p>
             <div class="wo-setting-row">
               <label for="settingReviewNotes">Review’s notes</label>
               <select id="settingReviewNotes" aria-describedby="settingReviewNotesNote">
@@ -12376,12 +12095,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <textarea id="settingPhraseNeverCheck" class="wo-setting-textarea" rows="3" spellcheck="false" aria-describedby="settingPhraseNote"></textarea>
             </div>
             <p id="settingPhraseNote" class="wo-setting-note">The Lab asks about each phrase on your watch list, and never about a phrase here or a list turned off. Kept with your settings on this device.</p>
-            <h3 class="wo-setting-subhead">Your glossary</h3>
-            <div class="wo-setting-stack">
-              <label for="settingJargonGlossary">Terms and their plain-English glosses, one a line: term = gloss</label>
-              <textarea id="settingJargonGlossary" class="wo-setting-textarea" rows="4" spellcheck="false" aria-describedby="settingJargonNote"></textarea>
-            </div>
-            <p id="settingJargonNote" class="wo-setting-note wo-glossary-note">With the clear writing and marketing checks on, the Lab asks whether the brief’s reader will know each technical term, from its own building physics and Passivhaus list and yours, and shows the gloss. A gloss here replaces the Lab’s own. Terms of four letters or fewer are matched as you write them. Kept with your settings on this device.</p>
           </section>
 
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
@@ -18061,7 +17774,7 @@ SOFTWARE.</pre>
  *   attribution line. Words whose ordinary sense is usually fine, many of them the guide's own
  *   exceptions ("agenda, unless it's for a meeting", "key, unless it unlocks something"), are
  *   left out: a phrase list can't tell the senses apart. BUZZWORDS keeps more of them, the
- *   buzzwords (deliver, drive, leverage, robust), for the clear writing and marketing checks, which
+ *   buzzwords (deliver, drive, leverage, robust), for the clear writing checks, which
  *   the author turns on for a draft that wants them. Still left out there: agenda, focus, key, land,
  *   progress, advance, counter, combat, foster, promote, commit and strengthening, whose plain senses
  *   (a meeting's agenda, building land, strengthening a beam) are too common in a builder's copy;
@@ -29531,7 +29244,7 @@ SOFTWARE.</pre>
     phraseWatchList: [],
     phraseNeverCheck: [],
     phraseListsOff: [],
-    // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
+    // The author's own terms and glosses, for the jargon check (issue #42, CM4), which is cut: carried, read by nothing (docs/CUT.md).
     jargonGlossary: [],
     // The proof shelf, customer words and swipe file (issue #42, CM10): their screens are cut, so
     // they are only carried and synced (src/synced-lists.js, docs/CUT.md).
@@ -29645,6 +29358,7 @@ SOFTWARE.</pre>
     next.ghost = group(base.ghost, loaded.ghost);
     next.linkedin = group(base.linkedin, loaded.linkedin);
     if (!Array.isArray(loaded.linkedinContacts)) next.linkedinContacts = base.linkedinContacts;
+    if (!Array.isArray(loaded.jargonGlossary)) next.jargonGlossary = base.jargonGlossary;
     return tidy(next);
   }
 
@@ -30130,180 +29844,48 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On Brief
- * A short brief kept with each draft, and the draft's switch for the clear writing and marketing
- * checks (issue #42, slice CM1). Both live in the draft's own record (doc.meta.brief and
- * doc.meta.clearWriting). Pure: this module normalises and validates them and hands later checks
- * a plain object; src/app.js draws the form and stores the result.
+ * Write_On clear writing
+ * A draft's switch for the clear writing checks (issue #42, slice CM1): the vague words, the opening
+ * and the point first, the ending, something concrete, and GOV.UK's buzzwords. It lives in the draft's
+ * own record (doc.meta.clearWriting), only while it is on, and it is all this module touches: a brief,
+ * its other readers and the claims ticked as backed, stored before the brief was cut (docs/CUT.md),
+ * stay in the record as they are. Pure: src/lab-places-ui.js draws the switch.
  */
 (function (root) {
   'use strict';
 
-  /** Who the piece is for; "own" takes the author's own words. */
-  var AUDIENCES = [
-    { id: 'homeowner', label: 'Homeowner' },
-    { id: 'architect', label: 'Architect' },
-    { id: 'developer', label: 'Developer' },
-    { id: 'housing-association', label: 'Housing association' },
-    { id: 'council', label: 'Council' },
-    { id: 'own', label: 'In my own words' }
-  ];
-
-  /** How aware the reader is, after Schwartz's five stages. */
-  var AWARENESS = [
-    { id: 'unaware', label: 'Unaware' },
-    { id: 'problem', label: 'Knows the problem' },
-    { id: 'solution', label: 'Knows the solutions' },
-    { id: 'product', label: 'Knows this' },
-    { id: 'ready', label: 'Ready' }
-  ];
-
-  var TEXT_FIELDS = ['audienceOwn', 'problem', 'oneThing', 'proof', 'callToAction', 'tone'];
-  var SHORT_FIELDS = { audienceOwn: true, tone: true };
-  var MAX_TEXT = 600;
-  var MAX_SHORT = 80;
-
-  /** The summary's rows, in the form's order. */
-  var SUMMARY = [
-    { label: 'For', value: audienceLabel },
-    { label: 'They', value: awarenessLabel },
-    { label: 'Their problem', value: field('problem') },
-    { label: 'One thing', value: field('oneThing') },
-    { label: 'Proof', value: field('proof') },
-    { label: 'Call to action', value: field('callToAction') },
-    { label: 'Tone', value: field('tone') }
-  ];
-
-  function field(name) {
-    return function (brief) { return brief[name]; };
+  /** Whether the draft has the checks on. Off unless it says so. */
+  function isOn(meta) {
+    return Boolean(meta) && typeof meta === 'object' && meta.clearWriting === true;
   }
 
-  function isRecord(value) {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  /** Turn the checks on or off in the draft's own record; off leaves no key. */
+  function set(meta, on) {
+    if (on) meta.clearWriting = true;
+    else delete meta.clearWriting;
   }
 
-  function text(value, max) {
-    if (typeof value !== 'string' && typeof value !== 'number') return '';
-    return String(value).trim().slice(0, max);
-  }
-
-  function choice(list, id) {
-    for (var i = 0; i < list.length; i += 1) {
-      if (list[i].id === id) return list[i];
-    }
-    return null;
-  }
-
-  /** A brief as stored: every field a string, unknown choices and fields dropped, long text cut. */
-  function normalize(value) {
-    var v = isRecord(value) ? value : {};
-    var out = {
-      audience: choice(AUDIENCES, v.audience) ? v.audience : '',
-      audienceOwn: '',
-      awareness: choice(AWARENESS, v.awareness) ? v.awareness : ''
-    };
-    TEXT_FIELDS.forEach(function (name) {
-      out[name] = text(v[name], SHORT_FIELDS[name] ? MAX_SHORT : MAX_TEXT);
-    });
-    if (out.audience !== 'own') out.audienceOwn = '';
-    return out;
-  }
-
-  function isEmpty(value) {
-    var b = normalize(value);
-    return Object.keys(b).every(function (k) { return b[k] === ''; });
-  }
-
-  /** Who the brief is for: the audience's label, or the author's own words. */
-  function audienceLabel(value) {
-    var b = normalize(value);
-    if (b.audience === 'own') return b.audienceOwn;
-    var a = choice(AUDIENCES, b.audience);
-    return a ? a.label : '';
-  }
-
-  function awarenessLabel(value) {
-    var a = choice(AWARENESS, normalize(value).awareness);
-    return a ? a.label : '';
-  }
-
-  /** Whether the draft has the clear writing and marketing checks on. Off unless it says so. */
-  function checksOn(meta) {
-    return isRecord(meta) && meta.clearWriting === true;
-  }
-
-  /**
-   * What the draft stores of this: the brief only when it says something, and the switch only
-   * when it is on. A draft without either keeps neither key.
-   */
-  function metaFields(meta) {
-    var m = isRecord(meta) ? meta : {};
-    var out = {};
-    if (!isEmpty(m.brief)) out.brief = normalize(m.brief);
-    if (checksOn(m)) out.clearWriting = true;
-    return out;
-  }
-
-  /**
-   * The brief as later checks read it, with its labels, or null while the draft has the checks off:
-   * a check that gets null shows nothing.
-   */
-  function forChecks(meta) {
-    if (!checksOn(meta)) return null;
-    var b = normalize(meta.brief);
-    b.audienceLabel = audienceLabel(b);
-    b.awarenessLabel = awarenessLabel(b);
-    b.empty = isEmpty(b);
-    return b;
-  }
-
-  /** The filled fields as { label, text } rows, for the Lab's line about the brief. */
-  function summary(value) {
-    var b = normalize(value);
-    return SUMMARY.map(function (row) {
-      return { label: row.label, text: row.value(b) };
-    }).filter(function (row) { return row.text !== ''; });
-  }
-
-  var WriteOnBrief = {
-    AUDIENCES: AUDIENCES,
-    AWARENESS: AWARENESS,
-    TEXT_FIELDS: TEXT_FIELDS,
-    MAX_TEXT: MAX_TEXT,
-    MAX_SHORT: MAX_SHORT,
-    normalize: normalize,
-    isEmpty: isEmpty,
-    audienceLabel: audienceLabel,
-    awarenessLabel: awarenessLabel,
-    checksOn: checksOn,
-    metaFields: metaFields,
-    forChecks: forChecks,
-    summary: summary
+  var WriteOnClearWriting = {
+    isOn: isOn,
+    set: set
   };
 
-  root.WriteOnBrief = WriteOnBrief;
+  root.WriteOnClearWriting = WriteOnClearWriting;
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnBrief;
+    module.exports = WriteOnClearWriting;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
 /*
- * Write_On claims (clear writing and marketing, slice CM2, issue #42)
- * Claims that need proof: superlatives and absolutes ("the best", "the only", "guaranteed"),
- * figures with no source in their sentence ("0.3 ACH", "90%", "£1,200") and green claims
- * (environmental ones such as "zero carbon" or "no heating bills", and certification ones such
- * as "Passivhaus certified"). Each is asked as a question at the words; a green claim's card also
- * carries one line naming the CMA's Green Claims Code and ASA practice. The phrase lists' matcher
- * (WriteOnPhraseLists.find) does the matching, with this module's lists in its shape.
- *
- * A claim the author ticks as backed is asked no more in that draft: the draft keeps the ticked
- * claims' words in its own record (doc.meta.backedClaims), only those ticked, absent when none.
- * Things to verify (writing help item 11, issue #22, WH11): every number, date, name, quotation
- * and absolute in the draft, each listed once with the paragraphs it is in and a tick for
- * "checked", kept in the same record as the claims ticked as backed. Rules only, offline.
- *
- * Pure: src/app.js reads the draft and draws the cards and the list.
+ * Write_On claims and things to verify
+ * Things to verify (writing help item 11, issue #22, WH11): every number, date, name, quotation and
+ * absolute in the draft, each listed once with the paragraphs it is in and a tick for "checked". The
+ * draft keeps the ticked words in its own record (doc.meta.backedClaims), only those ticked, absent
+ * when none; it also holds the claims ticked as backed on the claim cards, cut since (docs/CUT.md).
+ * And whether a line makes a claim ("the best", "zero carbon"), for the headline workshop. Rules only,
+ * offline; the phrase lists' matcher (WriteOnPhraseLists.find) does the matching, with this module's
+ * lists in its shape. Pure: src/lab-findings-ui.js reads the draft and draws the list.
  */
 (function (root) {
   'use strict';
@@ -30315,18 +29897,14 @@ SOFTWARE.</pre>
   var MAX_LENGTH = 80;
   var MAX_BACKED = 200;
 
-  /** One line on the cards of green claims: our own words, with no link out of the page. */
-  var GREEN_NOTE = 'The CMA’s Green Claims Code and ASA practice expect a green claim to be specific, ' +
-    'true over the whole life where that matters, and backed by evidence you could show.';
-
-  function quote(words) {
-    return '“' + words + '”';
+  /** The matcher's lists each word a question; nothing here is asked. */
+  function unasked() {
+    return '';
   }
 
   var LISTS = [
     {
-      id: 'absolute', label: 'Superlatives and absolutes', green: false,
-      ask: function (w) { return quote(w) + ': by what measure, against whom, and can you show it?'; },
+      id: 'absolute', ask: unasked,
       entries: [{
         source: 'write-on',
         phrases: 'the best|the very best|best-in-class|best in class|the finest|the only|the only one|first ever|' +
@@ -30338,11 +29916,7 @@ SOFTWARE.</pre>
       }]
     },
     {
-      id: 'green', label: 'Environmental claims', green: true,
-      ask: function (w) {
-        return quote(w) + ': measured, modelled (in PHPP, say) or hoped for? ' +
-          'Does it count the whole life: materials and building as well as running?';
-      },
+      id: 'green', ask: unasked,
       entries: [{
         source: 'write-on',
         phrases: 'zero carbon|zero-carbon|net zero|net-zero|net zero carbon|net-zero carbon|carbon neutral|' +
@@ -30355,10 +29929,7 @@ SOFTWARE.</pre>
       }]
     },
     {
-      id: 'certified', label: 'Certification claims', green: true,
-      ask: function (w) {
-        return quote(w) + ': certified, by whom and for which building? Or designed to the standard but not certified?';
-      },
+      id: 'certified', ask: unasked,
       entries: [{
         source: 'write-on',
         phrases: 'passivhaus certified|passivhaus-certified|certified passivhaus|passive house certified|' +
@@ -30378,9 +29949,6 @@ SOFTWARE.</pre>
     '|\\b\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s?(?:%|per\\s?cent\\b|percent\\b' +
     '|kWh\\/m[²2]\\.?a\\b|kWh\\/m[²2]\\/y(?:ea)?r\\b|kWh\\b|MWh\\b|W\\/m[²2]K\\b|W\\/mK\\b' +
     '|ACH\\b|ach\\b|air changes\\b|m[³3]\\/h\\b|t\\s?CO2e?\\b|kg\\s?CO2e?(?:\\/m[²2])?|tonnes?\\b|°C|times\\b)', 'g');
-
-  /** Words that say where a figure in the same sentence comes from. */
-  var SOURCED = /\b(?:measured|tested|tests?|testing|monitored|monitoring|metered|modelled|modeled|PHPP|SAP|according to|sources?|survey|study|studies|report|data|certificate|verified|audited|EPC|calculated|predicted)\b|\[\d+\]|\(\d{4}\)/i;
 
   var folded = Phrase.fold;
 
@@ -30405,34 +29973,7 @@ SOFTWARE.</pre>
     return backed(list).filter(function (b) { return b !== w; });
   }
 
-  /** The sentence of text around index: from after the last stop before it to the next stop. */
-  function sentenceAt(text, index) {
-    var start = 0;
-    var re = /[.!?]+(?:\s+|$)/g;
-    var m;
-    while ((m = re.exec(text)) !== null) {
-      var end = m.index + m[0].length;
-      if (end > index) return text.slice(start, end);
-      start = end;
-    }
-    return text.slice(start);
-  }
-
-  function figuresIn(para, text) {
-    var out = [];
-    var m;
-    FIGURE.lastIndex = 0;
-    while ((m = FIGURE.exec(text)) !== null) {
-      if (SOURCED.test(sentenceAt(text, m.index))) continue;
-      out.push({
-        kind: 'figure', green: false, blockId: para.id, index: m.index, words: m[0],
-        question: quote(m[0]) + ': where is it from: measured, modelled (in PHPP, say) or hoped for? Say so beside it.'
-      });
-    }
-    return out;
-  }
-
-  /** Every figure in text, sourced or not: { index, words }. Also read by src/marketing-checks.js (CM3). */
+  /** Every figure in text: { index, words }. */
   function figures(text) {
     var out = [];
     var m;
@@ -30444,13 +29985,6 @@ SOFTWARE.</pre>
   var BY_ID = {};
   LISTS.forEach(function (l) { BY_ID[l.id] = l; });
 
-  function fromPhrase(p) {
-    var list = BY_ID[p.list];
-    var f = { kind: list.id, green: list.green, blockId: p.blockId, index: p.index, words: p.words, question: p.question };
-    if (list.green) f.note = GREEN_NOTE;
-    return f;
-  }
-
   function isLiteral(p, text) {
     return p.list === 'green' && LITERAL_GREEN.test(text.slice(p.index));
   }
@@ -30459,35 +29993,13 @@ SOFTWARE.</pre>
     return others.some(function (o) { return f.index < o.index + o.words.length && o.index < f.index + f.words.length; });
   }
 
-  function claimsIn(para, blank, done) {
-    var text = blank(String(para.text));
-    var phrases = PhraseLists.find([{ id: para.id, text: text }], { lists: LISTS })
-      .filter(function (p) { return !isLiteral(p, text); })
-      .map(fromPhrase);
-    var figures = figuresIn(para, text).filter(function (f) { return !overlapsAny(f, phrases); });
-    return phrases.concat(figures)
-      .filter(function (f) { return !done[folded(f.words)]; })
-      .sort(function (a, b) { return a.index - b.index; });
-  }
-
   /**
-   * The claims in paragraphs ({ id, text }, plain text, in the page's order). options: unquote, a
-   * function that blanks quotations out of a paragraph's text; backed, the claims ticked as backed
-   * in this draft, not asked again. Each claim: { kind ('absolute', 'green', 'certified' or
-   * 'figure'), green, blockId, index, words (as written), question, and note on a green one }.
+   * Whether text makes a claim: a superlative or an absolute ("the best", "guaranteed"), an
+   * environmental claim or a certification. The headline workshop marks such a take.
    */
-  function find(paragraphs, options) {
-    var opts = options || {};
-    var blank = opts.unquote || function (t) { return t; };
-    var done = {};
-    backed(opts.backed).forEach(function (w) { done[w] = true; });
-    var out = [];
-    (paragraphs || []).forEach(function (para) {
-      out = out.concat(claimsIn(para, blank, done));
-    });
-    return out;
+  function boasts(text) {
+    return PhraseLists.find([{ id: '', text: text }], { lists: LISTS }).some(function (p) { return !isLiteral(p, text); });
   }
-
 
   /* --------------------------------------------------------------------------
    * Things to verify (writing help item 11)
@@ -30652,39 +30164,11 @@ SOFTWARE.</pre>
     return list.checked + ' of ' + list.total + ' checked';
   }
 
-  /** Who or what vouches for a claim: a customer named or quoted, a measured result, a certificate or an award. */
-  var PROOF = [
-    /\b(?:clients?|customers?|testimonials?|reviews?|Mr|Mrs|Ms|Miss|Dr)\b/i,
-    /\b(?:measured|tested|air test|blower[- ]door|monitored|metered|recorded|results?)\b/i,
-    /\b(?:certified|certification|certificate|accredited|accreditation|awards?|awarded|Passivhaus Institute?|PHI|BREEAM|EnerPHit|RIBA|AECB|CEPH|TrustMark|MCS)\b/i,
-    /[“"][^”"]{12,}[”"]/
-  ];
-
-  /**
-   * Whether a paragraph names a customer, a measured result or a certification (issue #42, CM13,
-   * after Cialdini's social proof): a claim without one has its card ask who else says so.
-   */
-  function namesProof(text) {
-    return PROOF.some(function (re) { return re.test(String(text)); });
-  }
-
-  var SOCIAL_PROOF = 'Who else says so? Name a client, a measured result or a certificate: readers believe ' +
-    'people like them more than they believe you (Cialdini, social proof).';
-
-  /** What a claim's card asks of its paragraph (CM13): '' for one that names who vouches for it. */
-  function socialProofNote(text) {
-    return namesProof(text) ? '' : SOCIAL_PROOF;
-  }
-
   var WriteOnClaims = {
-    namesProof: namesProof,
-    socialProofNote: socialProofNote,
     LISTS: LISTS,
-    GREEN_NOTE: GREEN_NOTE,
     MAX_LENGTH: MAX_LENGTH,
     MAX_BACKED: MAX_BACKED,
-    find: find,
-    figures: figures,
+    boasts: boasts,
     backed: backed,
     withBacked: withBacked,
     withoutBacked: withoutBacked,
@@ -30702,16 +30186,8 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On marketing checks (clear writing and marketing, slice CM3, issue #42)
- * Feature or benefit: a sentence that states a spec or a feature (a figure with a unit, "it has",
- * "it offers", "features", a building-performance term such as MVHR or triple glazing) and says
- * nothing of what it means for the reader is asked "so what does that let them do or feel?". A
- * benefit in the sentence itself, or in the sentence before or after it in the same paragraph,
- * answers it ("0.3 ACH, so there are no draughts"), which keeps false alarms low.
- *
- * Compared with what? (CM4): a figure with a unit and nothing nearby to measure it against.
- *
- * You vs we: how often the draft says "you/your" against "we/our/us", for the Lab's meter.
+ * Write_On writing checks (clear writing, issue #42). Their file and global keep the name they had when
+ * the marketing checks were among them (feature or benefit, compared with what, you vs we; docs/CUT.md).
  *
  * Specific (CM6): a vague word ("significantly", "excellent", "many", "highly experienced", "a
  * number of") is asked for the number or the telling detail, after Ogilvy; a figure in the same
@@ -30722,61 +30198,13 @@ SOFTWARE.</pre>
  * (Chip and Dan Heath, Made to Stick); and a long first sentence, whose one job is to get the
  * second read (Joseph Sugarman).
  *
- * The figures are CM2's (WriteOnClaims.figures) and the phrases are matched by the phrase lists'
- * matcher (WriteOnPhraseLists.find), with this module's lists in its shape. Pure: src/app.js reads
- * the draft and draws the cards and the meter.
+ * The phrases are matched by the phrase lists' matcher (WriteOnPhraseLists.find), with this module's
+ * lists in its shape. Pure: src/lab-findings-ui.js reads the draft and draws the cards.
  */
 (function (root) {
   'use strict';
 
   var PhraseLists = root.WriteOnPhraseLists || (typeof require === 'function' ? require('./phrase-lists.js') : null);
-  var Claims = root.WriteOnClaims || (typeof require === 'function' ? require('./claims.js') : null);
-
-  function question(words) {
-    return '“' + words + '”: so what does that let them do or feel?';
-  }
-
-  var LISTS = [
-    {
-      id: 'feature', label: 'Features', ask: question,
-      entries: [{
-        source: 'write-on',
-        phrases: 'it has|it offers|it features|it boasts|it includes|it comes with|it provides|comes with|' +
-          'comes complete with|boasts|is fitted with|are fitted with|is equipped with|are equipped with|' +
-          'features|featuring|we offer|we provide|years of experience|years’ experience|years\' experience'
-      }]
-    },
-    {
-      id: 'spec', label: 'Building-performance specs', ask: question,
-      entries: [{
-        source: 'write-on',
-        phrases: 'triple glazing|triple-glazing|triple glazed|triple-glazed|mvhr|heat recovery ventilation|' +
-          'mechanical ventilation|airtightness|air tightness|air-tightness|air source heat pump|' +
-          'ground source heat pump|heat pump|solar pv|solar panels|photovoltaic panels|underfloor heating|' +
-          'u-value|u-values|thermal bridge free|thermal-bridge-free|external wall insulation|' +
-          'cavity wall insulation|battery storage|smart controls'
-      }]
-    }
-  ];
-
-  /** "it has been", "it has to": not a feature. */
-  var NOT_HAS = /^\s+(?:been|become|to|had|taken|made|got|gone|come|shown|proved|proven)\b/i;
-  /** "the key features", "its features": the noun, not the verb. */
-  var NOUN_FEATURES = /\b(?:the|its|their|our|your|key|main|these|those|other|special|many|some|all|of)\s+$/i;
-
-  /** Words that say what a spec means for the reader: what they do, feel, save or are spared. */
-  var BENEFIT = new RegExp('\\b(?:so|which means|that means|this means|meaning|means|lets?|letting|helps?|helping|' +
-    'keeps?|keeping|saves?|saving|without|no more|never|you[\'’]ll|you can|you will|you won[\'’]t|you don[\'’]t|' +
-    'warm|warmer|warmth|cool|cooler|comfort|comfortable|cosy|cozy|quiet|quieter|calm|fresh|healthy|healthier|' +
-    'health|dry|drier|draughts?|draught-free|damp|mould|mold|condensation|cold spots?|sleep|breathe|bills?|' +
-    'cheaper|peace|enjoy|feel|feels|safe|safer|easier|spend|pay)\\b', 'i');
-
-  function isFalseFeature(p, text) {
-    var after = text.slice(p.index + p.words.length);
-    var before = text.slice(0, p.index);
-    if (/has$/i.test(p.words) && NOT_HAS.test(after)) return true;
-    return /^features$/i.test(p.words) && NOUN_FEATURES.test(before);
-  }
 
   /** The paragraph's sentences, each { start, end, text }. */
   function sentences(text) {
@@ -30790,93 +30218,6 @@ SOFTWARE.</pre>
       start = end;
     }
     if (start < text.length) out.push({ start: start, end: text.length, text: text.slice(start) });
-    return out;
-  }
-
-  /** Each spec or feature in text, { index, words }, in order: a figure with a unit counts, a price doesn't. */
-  function specsIn(text) {
-    var phrases = PhraseLists.find([{ id: '', text: text }], { lists: LISTS })
-      .filter(function (p) { return !isFalseFeature(p, text); })
-      .map(function (p) { return { index: p.index, words: p.words }; });
-    var measures = Claims.figures(text).filter(function (f) { return f.words.charAt(0) !== '£'; });
-    return phrases.concat(measures).sort(function (a, b) { return a.index - b.index; });
-  }
-
-  function answered(list, i) {
-    return [list[i - 1], list[i], list[i + 1]].some(function (s) { return s && BENEFIT.test(s.text); });
-  }
-
-  function benefitsIn(para, blank) {
-    var text = blank(String(para.text));
-    var specs = specsIn(text);
-    var list = sentences(text);
-    var out = [];
-    list.forEach(function (s, i) {
-      var first = specs.filter(function (f) { return f.index >= s.start && f.index < s.end; })[0];
-      if (!first || answered(list, i)) return;
-      out.push({ kind: 'benefit', blockId: para.id, index: first.index, words: first.words, question: question(first.words) });
-    });
-    return out;
-  }
-
-  /**
-   * The sentences that state a spec or feature with no "so what", in paragraphs ({ id, text },
-   * plain text, in the page's order). options: unquote, a function that blanks quotations out of
-   * a paragraph's text. Each: { kind: 'benefit', blockId, index, words (the first spec or feature
-   * in the sentence, as written), question }, one a sentence.
-   */
-  function benefits(paragraphs, options) {
-    var blank = (options && options.unquote) || function (t) { return t; };
-    var out = [];
-    (paragraphs || []).forEach(function (para) {
-      out = out.concat(benefitsIn(para, blank));
-    });
-    return out;
-  }
-
-  /** Words that measure a figure against something: a limit, an average, what was there before. */
-  var COMPARED = new RegExp('\\b(?:than|compared|comparison|compare|against|versus|vs|average|typical|typically|' +
-    'usual|usually|normal|limits?|targets?|requires?|required|requirement|regulations?|benchmark|baseline|half|' +
-    'third|quarter|twice|double|times|less|more|lower|higher|fewer|better|worse|under|below|above|over|within|' +
-    'at most|at least|no more than|instead of|equivalent|equal to|same as|reduced|reduction|cut|fell|falls?|' +
-    'dropped|rose|from|before|previously|used to|existing|old|beats?|exceeds?|meets?|between|' +
-    'reduces?|reducing|increases?|increased|increasing|improves?|improved|improving|savings?)\\b', 'i');
-
-  /** The question for a figure with nothing to measure it against. */
-  function compareQuestion(words) {
-    return '“' + words + '”: compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
-  }
-
-  /** A figure that needs a yardstick: not a price, "3 times", a temperature, or a share of something ("92% of the heat"). */
-  function needsYardstick(f, text) {
-    if (f.words.charAt(0) === '£' || /(?:times|°C)$/.test(f.words)) return false;
-    return !(/%$/.test(f.words) && /^\s*of\b/.test(text.slice(f.index + f.words.length)));
-  }
-
-  function comparisonsIn(para, blank) {
-    var text = blank(String(para.text));
-    var list = sentences(text);
-    return Claims.figures(text).filter(function (f) { return needsYardstick(f, text); }).filter(function (f) {
-      var i = list.findIndex(function (s) { return f.index >= s.start && f.index < s.end; });
-      return ![list[i - 1], list[i], list[i + 1]].some(function (s) { return s && COMPARED.test(s.text); });
-    }).map(function (f) {
-      return { kind: 'compare', blockId: para.id, index: f.index, words: f.words, question: compareQuestion(f.words) };
-    });
-  }
-
-  /**
-   * The figures with a unit (CM2's, less prices) that nothing nearby measures against, in
-   * paragraphs ({ id, text }, plain text, in the page's order), less temperatures and shares of
- * something: a comparison in the figure's
-   * sentence or the sentence either side answers it (issue #42, CM4). options: unquote, a function
-   * that blanks quotations out. Each: { kind: 'compare', blockId, index, words, question }.
-   */
-  function comparisons(paragraphs, options) {
-    var blank = (options && options.unquote) || function (t) { return t; };
-    var out = [];
-    (paragraphs || []).forEach(function (para) {
-      out = out.concat(comparisonsIn(para, blank));
-    });
     return out;
   }
 
@@ -30937,39 +30278,6 @@ SOFTWARE.</pre>
       out = out.concat(vagueIn(para, blank));
     });
     return out;
-  }
-
-  var YOU = /\b(?:you|your|yours|yourself|yourselves)\b/gi;
-  var WE = /\b(?:we|our|ours|ourselves|us)\b/gi;
-
-  function count(re, text) {
-    return (text.match(re) || []).filter(function (w) { return w !== 'US'; }).length;
-  }
-
-  /** How often paragraphs ({ id, text }) say "you/your" and "we/our/us" ("US" the country left out). */
-  function youAndWe(paragraphs, options) {
-    var blank = (options && options.unquote) || function (t) { return t; };
-    var counts = { you: 0, we: 0 };
-    (paragraphs || []).forEach(function (para) {
-      var text = blank(String(para.text));
-      counts.you += count(YOU, text);
-      counts.we += count(WE, text);
-    });
-    return counts;
-  }
-
-  function verdict(you, we) {
-    if (you + we === 0) return 'No “you” or “we” yet.';
-    if (you > we) return 'Reader first: more “you” than “we”.';
-    if (you === we) return 'Reader first: as much “you” as “we”.';
-    return 'More “we” than “you”: could a “we” sentence turn round to the reader?';
-  }
-
-  /** The meter's reading of youAndWe's counts: each count, the share that is "you" (0 to 1) and a verdict. */
-  function meter(counts) {
-    var you = (counts && counts.you) || 0;
-    var we = (counts && counts.we) || 0;
-    return { you: you, we: we, youShare: you + we ? you / (you + we) : 0, text: verdict(you, we) };
   }
 
   /**
@@ -31035,474 +30343,15 @@ SOFTWARE.</pre>
     buzzwords: buzzwords,
     stick: stick,
     opener: opener,
-    LISTS: LISTS,
-    question: question,
     sentences: sentences,
-    benefits: benefits,
-    comparisons: comparisons,
-    compareQuestion: compareQuestion,
     VAGUE: VAGUE,
     vague: vague,
-    vagueQuestion: vagueQuestion,
-    youAndWe: youAndWe,
-    meter: meter
+    vagueQuestion: vagueQuestion
   };
 
   root.WriteOnMarketingChecks = WriteOnMarketingChecks;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnMarketingChecks;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On jargon (clear writing and marketing, slice CM4, issue #42)
- * The jargon translator: technical terms the brief's reader may not know, from a starter list of
- * building physics and Passivhaus terms plus the author's own glossary, each with a plain-English
- * gloss the author can edit. A term is asked about once a draft, at its first use, and not at all
- * where the draft explains it there ("MVHR (mechanical ventilation with heat recovery)").
- *
- * Who is asked about what: each starter term names the audiences who can be taken to know it (an
- * architect knows "U-value", a homeowner may not). A reader the brief doesn't name, or names in the
- * author's own words, is taken to be new to the subject. The author's own terms are asked of every
- * reader.
- *
- * The glosses are Write_On's own words. Setting (in writeon_settings_v1): jargonGlossary, a list
- * of { term, gloss }; a gloss there replaces the starter one. Pure: src/app.js reads the draft and
- * the settings and draws the cards.
- */
-(function (root) {
-  'use strict';
-
-  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
-
-  var MAX_TERM = 60;
-  var MAX_GLOSS = 300;
-  var MAX_ENTRIES = 200;
-
-  var PRO = ['architect', 'developer', 'housing-association', 'council'];
-
-  /** The starter list: { term, also (other spellings), gloss, knownBy (audience ids) }. */
-  var STARTER = [
-    {
-      term: 'U-value', also: ['U value'], knownBy: PRO,
-      gloss: 'How much heat escapes through one square metre of a wall, roof, floor or window for each degree ' +
-        'of difference between inside and outside, in W/m²K. The lower it is, the less heat is lost.'
-    },
-    {
-      term: 'ψ-value', also: ['psi-value', 'psi value', 'linear thermal transmittance'], knownBy: ['architect'],
-      gloss: 'The extra heat lost along a junction, such as where a wall meets the floor or around a window frame, ' +
-        'for each metre of its length, in W/mK. The lower it is, the less heat leaks at the joins.'
-    },
-    {
-      term: 'χ-value', also: ['chi-value', 'chi value', 'point thermal transmittance'], knownBy: [],
-      gloss: 'The extra heat lost at a single point where something crosses the insulation, such as a bracket or ' +
-        'a fixing, in W/K.'
-    },
-    {
-      term: 'thermal bridge', also: ['thermal bridging', 'cold bridge', 'cold bridging'], knownBy: PRO,
-      gloss: 'A place where heat finds an easier way out through the insulation, such as a steel beam or a badly ' +
-        'detailed junction. It wastes heat and can leave a cold patch inside where condensation and mould can form.'
-    },
-    {
-      term: 'thermal bridge free', also: ['thermal-bridge-free', 'thermal bridge-free'], knownBy: [],
-      gloss: 'Designed so that the junctions add almost no heat loss: for Passivhaus, each junction’s ψ-value, ' +
-        'measured on the outside dimensions, is no more than 0.01 W/mK.'
-    },
-    {
-      term: 'airtightness', also: ['air tightness', 'air-tightness'], knownBy: PRO,
-      gloss: 'How well a building stops air leaking in and out through gaps and cracks. Leaks waste heat and cause ' +
-        'draughts; an airtight building with good ventilation is warmer and has fresher air.'
-    },
-    {
-      term: 'airtight layer', also: ['airtightness layer', 'airtight barrier', 'airtightness barrier', 'air barrier', 'airtight line'],
-      knownBy: ['architect'],
-      gloss: 'The continuous layer, such as a membrane, a board or wet plaster, that makes a building airtight. ' +
-        'Every pipe, cable and joint that passes through it has to be sealed.'
-    },
-    {
-      term: 'n50', also: ['n₅₀'], knownBy: ['architect'],
-      gloss: 'The result of an airtightness test: how many times an hour the air inside would leak out while a fan ' +
-        'holds the building 50 pascals above or below the pressure outside. Passivhaus asks for no more than 0.6.'
-    },
-    {
-      term: 'ACH', also: ['air changes per hour', 'air changes an hour'], knownBy: ['architect'],
-      gloss: 'Air changes per hour: how many times in an hour the whole volume of air in a building is replaced. ' +
-        'In an airtightness result it is the air leaking out at the test’s pressure (see n50); for ventilation it is ' +
-        'the fresh air supplied.'
-    },
-    {
-      term: 'air permeability', also: ['q50', 'q₅₀'], knownBy: ['architect', 'developer'],
-      gloss: 'The measure of airtightness the UK Building Regulations use: the air leaking out at a test pressure of ' +
-        '50 pascals for each square metre of the building’s outer surface, in m³/(h·m²). The lower it is, the better.'
-    },
-    {
-      term: 'blower door', also: ['blower-door', 'airtightness test', 'air leakage test', 'air pressure test'], knownBy: PRO,
-      gloss: 'A test of how airtight a building is: a fan fitted in a doorway blows air out (or in), and gauges ' +
-        'measure how much leaks through the gaps.'
-    },
-    {
-      term: 'MVHR', also: ['heat recovery ventilation'], knownBy: ['architect', 'developer', 'housing-association'],
-      gloss: 'Mechanical ventilation with heat recovery: a quiet fan unit that brings in fresh, filtered air and takes ' +
-        'stale air out of kitchens and bathrooms, passing most of the outgoing air’s warmth to the incoming air ' +
-        'without mixing them.'
-    },
-    {
-      term: 'summer bypass', also: [], knownBy: [],
-      gloss: 'A setting on an MVHR unit that lets incoming air go round the heat exchanger, so that on a warm night ' +
-        'it brings in cooler air instead of warming it.'
-    },
-    {
-      term: 'kWh/m²a', knownBy: ['architect'],
-      also: ['kWh/m2a', 'kWh/m².a', 'kWh/m2.a', 'kWh/m²/yr', 'kWh/m2/yr', 'kWh/m²/year', 'kWh/m2/year', 'kWh/(m²a)', 'kWh/(m²·a)'],
-      gloss: 'Kilowatt-hours per square metre per year: the energy used in a year divided by the floor area, so that ' +
-        'buildings of different sizes can be compared. A Passivhaus may need no more than 15 for space heating (or ' +
-        'else have a peak heating load of no more than 10 W/m²).'
-    },
-    {
-      term: 'space heating demand', also: ['heating demand'], knownBy: ['architect'],
-      gloss: 'The heat a building needs over a whole year to stay warm, divided by its floor area, in kWh/m²a. ' +
-        'It is the yearly total, not the peak.'
-    },
-    {
-      term: 'heating load', also: ['peak heating load'], knownBy: ['architect'],
-      gloss: 'The most heat a building needs at any one time, on the coldest days, divided by its floor area, in W/m². ' +
-        'It sets how big the heating has to be.'
-    },
-    {
-      term: 'PHPP', also: ['Passive House Planning Package', 'Passivhaus Planning Package'], knownBy: [],
-      gloss: 'The Passive House Planning Package: the Passivhaus Institut’s spreadsheet for working out a building’s ' +
-        'energy balance. It is used to design to the Passivhaus standards and to certify buildings against them.'
-    },
-    {
-      term: 'Passivhaus', also: ['Passive House'], knownBy: PRO,
-      gloss: 'A standard, set by the Passivhaus Institut in Germany, for buildings that need very little energy for ' +
-        'heating or cooling and stay comfortable all year. It relies on thick insulation, very good windows, ' +
-        'airtightness, avoiding thermal bridges, and ventilation with heat recovery.'
-    },
-    {
-      term: 'EnerPHit', also: [], knownBy: [],
-      gloss: 'The Passivhaus Institut’s standard for refurbishing existing buildings, where meeting the full ' +
-        'Passivhaus standard is rarely practical. Its limits are a little looser.'
-    },
-    {
-      term: 'primary energy', also: [], knownBy: ['architect'],
-      gloss: 'The energy taken from the source, such as a gas field or a power station’s fuel, to supply a building: ' +
-        'it counts what is lost in making and delivering the energy, not just what the meter shows.'
-    },
-    {
-      term: 'PER', also: ['primary energy renewable'], knownBy: [],
-      gloss: 'Primary Energy Renewable: the Passivhaus Institut’s measure of the renewable energy a building needs ' +
-        'in a year, counting the losses of storing energy until it is needed. It sets the Classic, Plus and Premium ' +
-        'classes.'
-    },
-    {
-      term: 'TFA', also: ['treated floor area'], knownBy: [],
-      gloss: 'Treated floor area: the floor area that Passivhaus figures such as kWh/m²a are divided by. It is ' +
-        'measured by set rules that leave out, or count only part of, some spaces, so it is usually smaller than ' +
-        'the gross floor area.'
-    },
-    {
-      term: 'fRsi', also: ['temperature factor'], knownBy: [],
-      gloss: 'The temperature factor: how close the coldest inside surface, such as a window edge or a corner, stays ' +
-        'to the room’s temperature rather than the outside’s, from 0 to 1. The higher it is, the lower the risk of ' +
-        'condensation and mould.'
-    },
-    {
-      term: 'interstitial condensation', also: [], knownBy: ['architect'],
-      gloss: 'Condensation inside a wall, roof or floor, between its layers, where it cannot be seen and can soak ' +
-        'insulation or rot timber.'
-    },
-    {
-      term: 'vapour control layer', also: ['VCL', 'vapour barrier', 'vapor barrier', 'vapour check'], knownBy: ['architect', 'developer'],
-      gloss: 'A membrane on the warm side of the insulation that limits how much moisture from inside the home gets ' +
-        'into the wall or roof, where it could condense.'
-    },
-    {
-      term: 'dew point', also: ['dewpoint'], knownBy: ['architect', 'developer'],
-      gloss: 'The temperature at which moisture in the air starts to condense into water on a surface.'
-    },
-    {
-      term: 'hygrothermal', also: ['WUFI'], knownBy: [],
-      gloss: 'To do with heat and moisture moving together through walls, roofs and floors. A hygrothermal model, ' +
-        'such as WUFI, checks that a build-up will stay dry over the years.'
-    },
-    {
-      term: 'g-value', also: ['g value', 'solar factor'], knownBy: ['architect'],
-      gloss: 'The share of the sun’s heat that gets through a window’s glass, from 0 to 1. A higher figure lets in ' +
-        'more free warmth in winter, and brings more risk of overheating in summer.'
-    },
-    {
-      term: 'Uw', also: [], knownBy: ['architect'],
-      gloss: 'The U-value of a whole window, frame and glass together. Passivhaus asks for no more than 0.85 W/m²K ' +
-        'as installed in a cool climate such as the UK’s.'
-    },
-    {
-      term: 'Ug', also: [], knownBy: ['architect'],
-      gloss: 'The U-value of a window’s glass alone, at the centre of the pane, away from the frame.'
-    },
-    {
-      term: 'R-value', also: ['thermal resistance'], knownBy: ['architect'],
-      gloss: 'How well a layer of material resists heat passing through it, in m²K/W. The higher it is, the better ' +
-        'the layer insulates.'
-    },
-    {
-      term: 'thermal conductivity', also: ['λ-value', 'lambda value', 'lambda-value'], knownBy: ['architect'],
-      gloss: 'How readily a material lets heat pass through it, in W/mK. The lower it is, the better the material ' +
-        'insulates.'
-    },
-    {
-      term: 'embodied carbon', also: [], knownBy: PRO,
-      gloss: 'The greenhouse gases released in making, transporting and putting together a building’s materials, and ' +
-        'later in repairing, replacing and disposing of them, as opposed to those from running it.'
-    },
-    {
-      term: 'operational carbon', also: [], knownBy: PRO,
-      gloss: 'The greenhouse gases released by the energy used to run a building: heating, hot water, lighting and ' +
-        'appliances.'
-    },
-    {
-      term: 'whole life carbon', also: ['whole-life carbon'], knownBy: PRO,
-      gloss: 'All the greenhouse gases a building is responsible for over its life, from its materials and ' +
-        'construction to running it and, in the end, taking it down.'
-    },
-    {
-      term: 'COP', also: ['coefficient of performance'], knownBy: ['architect', 'developer', 'housing-association'],
-      gloss: 'Coefficient of performance: how many units of heat a heat pump delivers for each unit of electricity ' +
-        'it uses, under one set of conditions. A COP of 3 means three units of heat for one of electricity.'
-    },
-    {
-      term: 'SCOP', also: ['seasonal coefficient of performance'], knownBy: ['architect', 'developer', 'housing-association'],
-      gloss: 'Seasonal coefficient of performance: the heat a heat pump delivers for each unit of electricity, ' +
-        'averaged over a heating season rather than measured under one set of conditions.'
-    },
-    {
-      term: 'solar gain', also: [], knownBy: PRO,
-      gloss: 'Warmth from the sun coming in through the windows. It helps heat a house in winter and can overheat ' +
-        'it in summer.'
-    },
-    {
-      term: 'fabric first', also: ['fabric-first'], knownBy: PRO,
-      gloss: 'Making the building itself, its insulation, windows and airtightness, do most of the work of keeping ' +
-        'it warm, before adding equipment such as heat pumps or solar panels.'
-    },
-    {
-      term: 'thermal envelope', also: ['building envelope', 'building fabric'], knownBy: PRO,
-      gloss: 'The building’s outer shell, its walls, roof, floor, windows and doors, which separates the warm inside ' +
-        'from the outside.'
-    },
-    {
-      term: 'SAP', also: ['Standard Assessment Procedure'], knownBy: PRO,
-      gloss: 'The Standard Assessment Procedure: the UK government’s method for rating a home’s energy performance, ' +
-        'used for the Building Regulations and Energy Performance Certificates.'
-    },
-    {
-      term: 'Part L', also: [], knownBy: PRO,
-      gloss: 'The part of the Building Regulations in England and Wales that limits how much energy a building may ' +
-        'use and how much heat it may lose.'
-    }
-  ];
-
-  /** How the question names the brief's reader. */
-  var READERS = {
-    homeowner: 'a homeowner',
-    architect: 'an architect',
-    developer: 'a developer',
-    'housing-association': 'a housing association',
-    council: 'a council'
-  };
-
-  function quote(words) {
-    return '“' + words + '”';
-  }
-
-  var folded = Phrase.fold;
-
-  function cleaned(text, max) {
-    return String(text).replace(/\s+/g, ' ').trim().slice(0, max).trim();
-  }
-
-  /** A list of { term, gloss }: each term once (ignoring case and spacing), cut to length, at most MAX_ENTRIES. */
-  function unique(items) {
-    var out = [];
-    var seen = {};
-    items.forEach(function (item) {
-      var term = cleaned(item.term, MAX_TERM);
-      var key = folded(term);
-      if (!/[\p{L}\p{N}]/u.test(term) || seen[key] || out.length >= MAX_ENTRIES) return;
-      seen[key] = true;
-      out.push({ term: term, gloss: cleaned(item.gloss, MAX_GLOSS) });
-    });
-    return out;
-  }
-
-  /** The glossary in text: one term a line, "term = gloss", the gloss optional. */
-  function glossary(text) {
-    return unique(String(text || '').split(/\r?\n/).map(function (line) {
-      var at = line.indexOf('=');
-      return at === -1 ? { term: line, gloss: '' } : { term: line.slice(0, at), gloss: line.slice(at + 1) };
-    }));
-  }
-
-  function isRecord(value) {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function plain(value) {
-    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
-  }
-
-  /** A stored glossary read back: anything but a list of { term, gloss } reads as none. */
-  function stored(value) {
-    if (!Array.isArray(value)) return [];
-    return unique(value.filter(isRecord).map(function (item) {
-      return { term: plain(item.term), gloss: plain(item.gloss) };
-    }));
-  }
-
-  /** The glossary as lines, for its settings field. */
-  function text(list) {
-    return stored(list).map(function (e) { return e.gloss ? e.term + ' = ' + e.gloss : e.term; }).join('\n');
-  }
-
-  /** list with term and its gloss added at the end, unless it holds the term already. */
-  function withTerm(list, term, gloss) {
-    return stored(stored(list).concat([{ term: term, gloss: gloss }]));
-  }
-
-  /** What the glossary is, to tell when a report made with it is stale. */
-  function glossaryKey(list) {
-    return JSON.stringify(stored(list));
-  }
-
-  /** A spelling as a pattern: a term of four characters or fewer matches only as written, a longer one also as a plural. */
-  function pattern(spelling) {
-    var exact = spelling.length <= 4;
-    return Phrase.wordPattern(spelling, { flags: exact ? 'gu' : 'giu', plural: !exact, joiners: '_-' });
-  }
-
-  function compiled(entry) {
-    entry.patterns = [entry.term].concat(entry.also).map(pattern);
-    return entry;
-  }
-
-  /** The starter list with the author's own glossary: their gloss replaces the starter one; their new terms follow. */
-  function entries(own) {
-    var list = STARTER.map(function (e) {
-      return { term: e.term, also: e.also, gloss: e.gloss, knownBy: e.knownBy };
-    });
-    stored(own).forEach(function (item) {
-      var key = folded(item.term);
-      var known = list.filter(function (e) {
-        return [e.term].concat(e.also).some(function (s) { return folded(s) === key; });
-      })[0];
-      if (!known) list.push({ term: item.term, also: [], gloss: item.gloss, knownBy: [] });
-      else if (item.gloss) known.gloss = item.gloss;
-    });
-    return list.map(compiled);
-  }
-
-  /** The entry a card's words are, { term, gloss }: by any spelling, the author's gloss first. Null if none. */
-  function entryFor(words, own) {
-    var w = String(words);
-    var hit = entries(own).filter(function (e) {
-      return e.patterns.some(function (re) {
-        re.lastIndex = 0;
-        var m = re.exec(w);
-        return Boolean(m) && m[0].length === w.length;
-      });
-    })[0];
-    return hit ? { term: hit.term, gloss: hit.gloss } : null;
-  }
-
-  /** Words just before or after a term that explain it where it stands. */
-  var EXPLAINED_BEFORE = /\(\s*$/;
-  var EXPLAINED_AFTER = /^\s*(?:\(|[–—]|-\s)|^\s*,\s*(?:which|that is|i\.e\.|or|meaning)\b|^\s+(?:means|stands for|refers to|describes|measures|is a measure)\b/i;
-
-  function explained(text, m) {
-    return EXPLAINED_BEFORE.test(text.slice(0, m.index)) || EXPLAINED_AFTER.test(text.slice(m.index + m.words.length));
-  }
-
-  function matchesIn(list, text) {
-    var found = [];
-    list.forEach(function (entry, n) {
-      entry.patterns.forEach(function (re) {
-        var m;
-        re.lastIndex = 0;
-        while ((m = re.exec(text)) !== null) found.push({ entry: n, index: m.index, words: m[0] });
-      });
-    });
-    return found.sort(function (a, b) { return a.index - b.index || b.words.length - a.words.length; });
-  }
-
-  /** Where matches overlap, the one that starts first, or else the longer, is kept. */
-  function apart(found) {
-    var kept = [];
-    found.forEach(function (f) {
-      var last = kept[kept.length - 1];
-      if (!last || f.index >= last.index + last.words.length) kept.push(f);
-    });
-    return kept;
-  }
-
-  function question(words, gloss, reader) {
-    var ask = quote(words) + ': will ' + reader + ' know it? ';
-    return ask + (gloss ? 'In plain English: ' + gloss : 'Explain it, or say it another way.');
-  }
-
-  /**
-   * The jargon in paragraphs ({ id, text }, plain text, in the page's order). options: audience,
-   * the brief's audience id; glossary, the author's own { term, gloss } list; unquote, a function
-   * that blanks quotations out of a paragraph's text. Each, at a term's first use in the draft
-   * where the draft doesn't explain it and the reader can't be taken to know it: { kind: 'jargon',
-   * blockId, index, words (as written), term, gloss, question }.
-   */
-  function find(paragraphs, options) {
-    var opts = options || {};
-    var blank = opts.unquote || function (t) { return t; };
-    var reader = READERS[opts.audience] || 'your reader';
-    var list = entries(opts.glossary);
-    var seen = {};
-    var out = [];
-    (paragraphs || []).forEach(function (para) {
-      var text = blank(String(para.text));
-      apart(matchesIn(list, text)).forEach(function (m) {
-        var entry = list[m.entry];
-        if (seen[m.entry]) return;
-        seen[m.entry] = true;
-        if (explained(text, m) || entry.knownBy.indexOf(opts.audience) !== -1) return;
-        out.push({
-          kind: 'jargon', blockId: para.id, index: m.index, words: m.words, term: entry.term, gloss: entry.gloss,
-          question: question(m.words, entry.gloss, reader)
-        });
-      });
-    });
-    return out;
-  }
-
-  /** An entry is known by its term, ignoring case and spacing. */
-  function keyOf(entry) {
-    return folded(entry.term);
-  }
-
-  var WriteOnJargon = {
-    keyOf: keyOf,
-    STARTER: STARTER,
-    MAX_TERM: MAX_TERM,
-    MAX_GLOSS: MAX_GLOSS,
-    MAX_ENTRIES: MAX_ENTRIES,
-    find: find,
-    glossary: glossary,
-    stored: stored,
-    text: text,
-    withTerm: withTerm,
-    glossaryKey: glossaryKey,
-    entryFor: entryFor
-  };
-
-  root.WriteOnJargon = WriteOnJargon;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnJargon;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -31952,18 +30801,12 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On Skim (clear writing and marketing, slice CM5, issue #42)
- * Point first, one sentence, Skim view. What a reader who skims takes from a draft: its title,
- * its headings, each paragraph's first sentence, the bold text and the last line. And the brief's
- * one thing, asked of the opening paragraph (does its first sentence say it?) and of each section's
- * heading and first sentence (does it touch it?), with a slow start ("In today's world", "We are
- * delighted to") asked for the point instead. And a strong end (CM6): the last paragraph asked for
- * the next step when it ends weakly ("don't hesitate", "any questions", "learn more"), after the
- * peak-end rule, and for the brief's call to action when it doesn't ask for it.
- *
- * "Touches the one thing" is a shared word that carries meaning, whatever its ending (warm, warmer,
- * warmth): a loose measure on purpose, so a section that says the point in other words is asked,
- * and one that shares even a word is left alone. Pure: src/app.js reads the draft and draws.
+ * Write_On Skim (clear writing, slice CM5, issue #42)
+ * Point first, Skim view. What a reader who skims takes from a draft: its title, its headings, each
+ * paragraph's first sentence, the bold text and the last line. And two questions the draft's checks ask:
+ * a slow start ("In today's world", "We are delighted to") is asked for the point instead, and a last
+ * paragraph that ends weakly ("don't hesitate", "any questions", "learn more") for the next step, after
+ * the peak-end rule (CM6). Pure: src/lab-findings-ui.js and src/lab-places-ui.js read the draft and draw.
  */
 (function (root) {
   'use strict';
@@ -31972,20 +30815,6 @@ SOFTWARE.</pre>
 
   var HEADINGS = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
   var LISTS = { ul: true, ol: true };
-
-  /** Words that carry no point of their own. */
-  var LITTLE = new Set(('a an and are as at be been being but by can could did do does doing done for from get gets ' +
-    'got had has have having he her here hers him his how i if in into is it its it’s it\'s just let lets like make ' +
-    'makes made me more most much must my no not now of on one only or our ours out over own same she should so some ' +
-    'such than that the their theirs them then there these they thing things this those through to too two under up ' +
-    'us very was we were what when where which while who whom why will with would yet you your yours all any also ' +
-    'about after again against before both down each few further off once other very really every way ways new ' +
-    'use used using well even still ever many much keep keeps kept').split(' '));
-
-  var SUFFIXES = ['ings', 'ing', 'ers', 'er', 'est', 'ed', 'ly', 's'];
-
-  /** Headings of end matter, not asked to serve the point. */
-  var END_MATTER = /^(?:references|sources|notes|footnotes|appendix|appendices|acknowledg|about (?:us|me|the author)|contact|further reading|glossary|bibliography)/i;
 
   /** Openings that clear the throat before the point. */
   var SLOW_START = new RegExp('^(?:so,?\\s+|well,?\\s+)?(' + [
@@ -31997,45 +30826,9 @@ SOFTWARE.</pre>
     'let me start', 'i[\'’]d like to (?:start|begin)'
   ].join('|') + ')\\b', 'i');
 
-  var CUT = 80;
 
   /** Endings that leave the reader with no next step. */
   var WEAK_END = /\b(?:don['’]t hesitate|do not hesitate|any questions|learn more|find out more|feel free|get in touch|thanks for reading|thank you for reading|in conclusion|to sum up|to conclude|watch this space|stay tuned|more to come|click here)\b/gi;
-
-  /** A word without its common endings: warmer, warmth and warm meet at "warm". */
-  function stem(word) {
-    var w = word.replace(/[’']s$/, '');
-    for (var i = 0; i < SUFFIXES.length; i += 1) {
-      var s = SUFFIXES[i];
-      if (w.length - s.length >= 3 && w.slice(-s.length) === s && w.slice(-2) !== 'ss') return w.slice(0, -s.length);
-    }
-    return w;
-  }
-
-  function sameWord(a, b) {
-    if (a === b) return true;
-    var short = a.length < b.length ? a : b;
-    var long = short === a ? b : a;
-    return short.length >= 4 && long.indexOf(short) === 0;
-  }
-
-  /** The words of text that carry meaning, each { word, stem }, in order. */
-  function meaningful(text) {
-    return (String(text || '').toLowerCase().match(/[a-z][a-z'’-]*[a-z]/g) || [])
-      .filter(function (w) { return w.length >= 3 && !LITTLE.has(w); })
-      .map(function (w) { return { word: w, stem: stem(w) }; });
-  }
-
-  /** The words of a that b shares, whatever their endings, once each, in a's order. */
-  function overlap(a, b) {
-    var theirs = meaningful(b);
-    var out = [];
-    meaningful(a).forEach(function (m) {
-      if (out.indexOf(m.word) !== -1) return;
-      if (theirs.some(function (t) { return sameWord(m.stem, t.stem); })) out.push(m.word);
-    });
-    return out;
-  }
 
   function sentencesOf(text) {
     return Marketing.sentences(text).map(function (s) { return { start: s.start, end: s.end, text: s.text.trim() }; })
@@ -32044,10 +30837,6 @@ SOFTWARE.</pre>
 
   function defaultPlain(md) {
     return String(md).replace(/\*\*|__/g, '').replace(/[*_`]/g, '');
-  }
-
-  function cut(text) {
-    return text.length > CUT ? text.slice(0, CUT - 1).replace(/\s+\S*$/, '') + '…' : text;
   }
 
   /** The bold spans of a paragraph's markdown from a position on, each { index, text }. */
@@ -32110,92 +30899,35 @@ SOFTWARE.</pre>
     return { title: o.title || '', items: items };
   }
 
-  /** The point's questions of the opening paragraph: a slow start, and the one thing late or missing. */
-  function openingQuestions(text, oneThing, hasPoint) {
-    var said = sentencesOf(text);
-    var first = said[0].text;
-    var questions = [];
+  /**
+   * Point first (CM5): the opening paragraph's finding, { kind: 'opening', blockId, words, questions },
+   * when its first sentence starts slowly; else none. blocks are [{ id, type, text }], plain.
+   */
+  function check(blocks) {
+    var opening = blocks.filter(isBody)[0];
+    if (!opening) return [];
+    var first = sentencesOf(opening.text)[0].text;
     var slow = SLOW_START.exec(first);
-    if (slow) questions.push('“' + slow[1] + '”: a slow start. Could you open with the point instead?');
-    if (hasPoint && !overlap(oneThing, first).length) {
-      var rest = said.slice(1).map(function (s) { return s.text; }).join(' ');
-      questions.push(overlap(oneThing, rest).length
-        ? 'Your point comes after the first sentence: could the first sentence say it?'
-        : 'The opening doesn’t say your one thing yet: “' + cut(oneThing) + '”. Could the first sentence say it?');
-    }
-    return { words: first, questions: questions };
-  }
-
-  /** Each section's heading with its first paragraph, less end matter, headings with no paragraph and the opening. */
-  function sections(blocks, openingId) {
-    var out = [];
-    var heading = null;
-    blocks.forEach(function (b) {
-      if (HEADINGS[b.type]) heading = b;
-      else if (heading && isBody(b)) {
-        if (b.id !== openingId && !END_MATTER.test(String(heading.text).trim())) out.push({ heading: heading, body: b });
-        heading = null;
-      }
-    });
-    return out;
+    if (!slow) return [];
+    return [{
+      kind: 'opening', blockId: opening.id, words: first,
+      questions: ['“' + slow[1] + '”: a slow start. Could you open with the point instead?']
+    }];
   }
 
   /**
-   * The point's findings, each { kind, blockId, words, questions }: kind "opening" for the first
-   * paragraph (a slow start; the one thing late or missing), "section" for a section whose heading
-   * and first sentence share no word with the one thing. blocks are [{ id, type, text }], plain.
+   * A strong end (CM6): the last paragraph's finding, { kind: 'ending', blockId, words, questions },
+   * its weak phrases asked for the next step; else none. blocks are [{ id, type, text }], plain.
    */
-  function check(blocks, oneThing) {
-    var body = blocks.filter(isBody);
-    if (!body.length) return [];
-    var hasPoint = meaningful(oneThing).length > 0;
-    var found = [];
-    var opening = openingQuestions(body[0].text, oneThing, hasPoint);
-    if (opening.questions.length) {
-      found.push({ kind: 'opening', blockId: body[0].id, words: opening.words, questions: opening.questions });
-    }
-    if (!hasPoint) return found;
-    sections(blocks, body[0].id).forEach(function (s) {
-      var first = sentencesOf(s.body.text)[0].text;
-      if (overlap(oneThing, s.heading.text + ' ' + first).length) return;
-      found.push({
-        kind: 'section', blockId: s.body.id, words: first,
-        questions: ['This section’s first sentence doesn’t touch your one thing: “' + cut(oneThing) + '”. How does it serve that point?']
-      });
-    });
-    return found;
-  }
-
-  function quotedAsk(text) {
-    var c = cut(text);
-    return '“' + c + '”' + (/[.!?…]$/.test(c) ? ' ' : '. ');
-  }
-
-  /**
-   * A strong end (CM6): the last paragraph's findings, { kind: 'ending', blockId, words, questions },
-   * one card: its weak phrases asked for the next step, and the brief's call to action asked for
-   * when the paragraph shares no word with it. blocks are [{ id, type, text }], plain.
-   */
-  function ending(blocks, callToAction) {
-    var body = blocks.filter(isBody);
-    if (!body.length) return [];
-    var last = body[body.length - 1];
-    var questions = [];
-    var weak = String(last.text).match(WEAK_END) || [];
-    if (weak.length) {
-      questions.push(weak.map(function (w) { return '“' + w + '”'; }).join(', ') +
-        ': a weak ending. What is the next step for the reader, and when? The last thing they read is what they remember.');
-    }
-    if (meaningful(callToAction).length && !overlap(callToAction, last.text).length) {
-      questions.push('Your call to action isn’t in the last paragraph: ' + quotedAsk(callToAction) + 'Does the ending ask for it?');
-    }
-    return questions.length ? [{ kind: 'ending', blockId: last.id, words: last.text.trim(), questions: questions }] : [];
-  }
-
-  /** The brief's one thing in one sentence: a note when it runs to more. */
-  function oneSentence(oneThing) {
-    var n = sentencesOf(String(oneThing || '')).length;
-    return n > 1 ? 'Your one thing runs to ' + n + ' sentences. Can you say it in one?' : '';
+  function ending(blocks) {
+    var last = blocks.filter(isBody).pop();
+    var weak = last ? String(last.text).match(WEAK_END) || [] : [];
+    if (!weak.length) return [];
+    return [{
+      kind: 'ending', blockId: last.id, words: last.text.trim(),
+      questions: [weak.map(function (w) { return '“' + w + '”'; }).join(', ') +
+        ': a weak ending. What is the next step for the reader, and when? The last thing they read is what they remember.']
+    }];
   }
 
   function sameWords(a, b) {
@@ -32215,9 +30947,7 @@ SOFTWARE.</pre>
     view: view,
     titleInItems: titleInItems,
     check: check,
-    ending: ending,
-    overlap: overlap,
-    oneSentence: oneSentence
+    ending: ending
   };
 
   root.WriteOnSkim = WriteOnSkim;
@@ -32268,7 +30998,7 @@ SOFTWARE.</pre>
   }
 
   var MARKS = {
-    claim: 'circle', greenClaim: 'circle', vague: 'circle', slip: 'circle', nearEcho: 'circle',
+    vague: 'circle', slip: 'circle', nearEcho: 'circle',
     filler: 'cross', cut: 'cross', swap: 'cross',
     point: 'bracket', ending: 'bracket', longSentence: 'bracket', veryLongSentence: 'bracket',
     sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket',
@@ -32289,11 +31019,6 @@ SOFTWARE.</pre>
   }
 
   var QUESTIONS = {
-    claim: function (f) { return first(f) + '? Says who? Prove it, or cut it.'; },
-    greenClaim: function (f) { return first(f) + ': measured, modelled or hoped for?'; },
-    benefit: function () { return 'So what? What does that let them do?'; },
-    jargon: function (f) { return first(f) + ': will they know this word?'; },
-    compare: function (f) { return first(f) + ': compared with what?'; },
     vague: function (f) { return first(f) + '? How many, exactly?'; },
     point: function () { return 'Where’s your point? Lead with it.'; },
     ending: function () { return 'How does it end? Give them the next step.'; },
@@ -32319,14 +31044,9 @@ SOFTWARE.</pre>
   }
 
   var SOURCES = {
-    claim: 'Hopkins',
-    greenClaim: 'CMA Green Claims Code',
-    benefit: 'Ogilvy',
     vague: 'Ogilvy',
     ending: 'Kahneman, peak-end',
-    compare: 'Kahneman, anchoring',
     point: 'Minto, point first',
-    jargon: 'Orwell',
     passive: 'Orwell',
     filler: 'Strunk & White',
     longSentence: 'Gowers, Plain Words',
@@ -32367,10 +31087,6 @@ SOFTWARE.</pre>
   }
 
   var TALLY = [
-    ['claims', 'claim to prove', 'claims to prove'],
-    ['benefits', 'feature with no “so what”', 'features with no “so what”'],
-    ['jargon', 'term to explain', 'terms to explain'],
-    ['compare', 'figure to compare', 'figures to compare'],
     ['vague', 'vague word', 'vague words'],
     ['point', 'point to lead with', 'points to lead with'],
     ['end', 'weak ending', 'weak endings']
@@ -32380,13 +31096,8 @@ SOFTWARE.</pre>
     return n + ' ' + (n === 1 ? one : many);
   }
 
-  function youWe(counts) {
-    if (!counts || counts.you + counts.we === 0) return [];
-    return ['you ' + counts.you + ' · we ' + counts.we + (counts.we > counts.you ? '. Flip it.' : '')];
-  }
-
-  /** The tally line: you and we, then what the notes ask, lens by lens, the rest as "more from the Lab". */
-  function tally(findings, counts) {
+  /** The tally line: what the notes ask, lens by lens, the rest as "more from the Lab". */
+  function tally(findings) {
     var by = {};
     var rest = 0;
     var named = TALLY.map(function (t) { return t[0]; });
@@ -32396,7 +31107,7 @@ SOFTWARE.</pre>
     });
     var parts = TALLY.filter(function (t) { return by[t[0]]; }).map(function (t) { return counted(by[t[0]], t[1], t[2]); });
     if (rest) parts.push(rest + ' more from the Lab');
-    return youWe(counts).concat(parts);
+    return parts;
   }
 
   function nodeAt(texts, at) {
@@ -33620,38 +32331,6 @@ SOFTWARE.</pre>
         return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
       }
     },
-    claim: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
-    greenClaim: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
-    benefit: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return quoted(f.matches) + ': so what does that let them do or feel?'; }
-    },
-    jargon: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
-    compare: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) {
-        return quoted(f.matches) + ': compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
-      }
-    },
     vague: {
       rank: 2,
       remedy: REMEDIES.show,
@@ -33774,13 +32453,9 @@ SOFTWARE.</pre>
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
-    { id: 'claims', legend: 'Claims that need proof: superlatives, absolutes, figures with no source, and green claims' },
-    { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
-    { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
-    { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
-    { id: 'point', legend: 'Point first: an opening or a section that doesn’t lead with your one thing' },
+    { id: 'point', legend: 'Point first: an opening that starts slowly, before its point' },
     { id: 'vague', legend: 'Specific: vague words that want the number or the telling detail' },
-    { id: 'end', legend: 'A strong end: a weak last paragraph, or the brief’s call to action missing' },
+    { id: 'end', legend: 'A strong end: a weak last paragraph' },
     { id: 'buzzwords', legend: 'Buzzwords: GOV.UK’s words to avoid, with its plainer words' },
     { id: 'stick', legend: 'Concrete: a piece with no example, no number and no story to make it stick' },
     { id: 'opening', legend: 'A short opener: a first sentence long enough to stop the reader' },
@@ -33846,20 +32521,6 @@ SOFTWARE.</pre>
     return { lens: 'phrases', kind: 'phrase', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
   }
 
-  function fromClaim(c) {
-    var f = { lens: 'claims', kind: c.green ? 'greenClaim' : 'claim', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
-    if (c.note) f.note = c.note;
-    return f;
-  }
-
-  function fromBenefit(b) {
-    return { lens: 'benefits', kind: 'benefit', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
-  }
-
-  function fromJargon(j) {
-    return { lens: 'jargon', kind: 'jargon', blockId: j.blockId, match: j.words, severity: 'info', question: j.question };
-  }
-
   /** A point-first finding (WriteOnSkim.check, CM5): its questions on one line. */
   function fromPoint(p) {
     return { lens: 'point', kind: 'point', blockId: p.blockId, match: p.words, severity: 'info', question: p.questions.join(' ') };
@@ -33888,22 +32549,6 @@ SOFTWARE.</pre>
     return { lens: 'opening', kind: 'firstSentence', blockId: o.blockId, match: o.words, severity: 'info', question: o.question, wordCount: o.wordCount };
   }
 
-  function fromCompare(c) {
-    return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
-  }
-
-  /**
-   * The figures with nothing to compare them with, less those a claim card already asks about:
-   * that card asks "compared with what?" too, as a second question (issue #42, CM4).
-   */
-  function uncompared(compares, claims) {
-    return compares.filter(function (c) {
-      var claim = claims.filter(function (f) { return sameSpot(f, c); })[0];
-      if (claim) claim.question += ' And compared with what?';
-      return !claim;
-    });
-  }
-
   function fromOpener(o) {
     return { lens: 'rhythm', kind: 'opener', blockId: o.blockId, match: o.words, severity: 'info', question: o.question };
   }
@@ -33929,14 +32574,8 @@ SOFTWARE.</pre>
    * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
    * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
    * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
-   * less any whose words the Lab, a style guide or a claim already flags) and the claims that need
-   * proof (WriteOnClaims.find, issue #42 CM2: one card a paragraph for the claims and one for the
-   * green claims, which carries their note) and the specs or features with no "so what"
-   * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph) and the jargon (WriteOnJargon.find,
-   * CM4: one card a paragraph) and the figures with nothing to compare them with
-   * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
-   * about, whose question gains "compared with what?") and the point first findings
-   * (WriteOnSkim.check, CM5: one card a paragraph) and the vague words (WriteOnMarketingChecks.vague,
+   * less any whose words the Lab or a style guide already flags) and the point first finding
+   * (WriteOnSkim.check, issue #42 CM5: one card) and the vague words (WriteOnMarketingChecks.vague,
    * CM6: one card a paragraph; a phrase-list card on the same words gives way) and the weak ending
    * (WriteOnSkim.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
    * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
@@ -33958,21 +32597,19 @@ SOFTWARE.</pre>
       return !lab.some(function (f) { return sameSpot(f, s); });
     });
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
-    var claims = each(lenses, 'claims', fromClaim);
     var vague = each(lenses, 'vague', fromVague);
     var buzzwords = each(lenses, 'buzzwords', fromBuzzword);
-    var said = lab.concat(style, claims, vague, buzzwords);
+    var said = lab.concat(style, vague, buzzwords);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
-      each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
-      each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
+      each(lenses, 'slips', fromSlip), phrases,
       each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), buzzwords, each(lenses, 'stick', fromStick),
       each(lenses, 'opening', fromOpening), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'count', 'blockIds', 'alsoIn'];
 
   function shownItem(f, kind, numbered) {
     var item = {
@@ -39050,119 +37687,12 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On Readers
- * Who else reads this (issue #147, slice TS2, option N7; after Mendelow's power and interest grid
- * and Webster and Wind's buying centre). The brief names one reader; a proposal is read by more:
- * who signs, who pays, who uses and who can block, each with a line on what they care about. Kept
- * in the draft's own record (doc.meta.readers, the owner's decision of 15 December 2026), only the
- * rows that say something. Pure; with a key and when asked, the persona reader reads as one of them
- * (src/lab-drawer-ui.js).
- */
-(function (root) {
-  'use strict';
-
-  var ROLES = [
-    { id: 'signs', label: 'Signs', hint: 'Who signs it off' },
-    { id: 'pays', label: 'Pays', hint: 'Who pays' },
-    { id: 'uses', label: 'Uses', hint: 'Who lives with the result' },
-    { id: 'blocks', label: 'Can block', hint: 'Who can stop it' }
-  ];
-  var FIELDS = ['who', 'cares'];
-  var MAX_WHO = 80;
-  var MAX_CARES = 160;
-  function isRecord(value) {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function text(value, max) {
-    if (typeof value !== 'string' && typeof value !== 'number') return '';
-    return String(value).trim().slice(0, max);
-  }
-
-  function roleOf(id) {
-    return ROLES.filter(function (r) { return r.id === id; })[0] || null;
-  }
-
-  function row(role, value) {
-    var v = isRecord(value) ? value : {};
-    return { role: role, who: text(v.who, MAX_WHO), cares: text(v.cares, MAX_CARES) };
-  }
-
-  /** The form's rows: one per role, in order, from whatever was stored. */
-  function rows(value) {
-    var given = Array.isArray(value) ? value.filter(isRecord) : [];
-    return ROLES.map(function (r) {
-      return row(r.id, given.filter(function (v) { return v.role === r.id; })[0]);
-    });
-  }
-
-  function isNamed(r) {
-    return r.who !== '' || r.cares !== '';
-  }
-
-  /** The rows that name someone or something. */
-  function named(value) {
-    return rows(value).filter(isNamed);
-  }
-
-  /** One field of one role's row changed; an unknown field leaves the rows as they were. */
-  function change(value, role, field, newText) {
-    return rows(value).map(function (r) {
-      if (r.role === role && FIELDS.indexOf(field) !== -1) r[field] = text(newText, field === 'who' ? MAX_WHO : MAX_CARES);
-      return r;
-    });
-  }
-
-  /** What the draft stores: the named rows only when there are some. */
-  function metaFields(meta) {
-    var list = named(isRecord(meta) ? meta.readers : null);
-    return list.length ? { readers: list } : {};
-  }
-
-  /** Who the persona reader reads as: "Planning officer (can block; cares about street elevation)". */
-  function personaLabel(r) {
-    var role = roleOf(r.role).label;
-    var cares = r.cares ? 'cares about ' + r.cares : '';
-    if (!r.who) return role + ' (' + cares + ')';
-    return r.who + ' (' + [role.toLowerCase(), cares].filter(Boolean).join('; ') + ')';
-  }
-
-  /** The brief as the persona reader takes it, reading as this row's reader; the brief is left as it was. */
-  function asBrief(brief, r) {
-    var out = Object.assign({}, brief);
-    out.audienceLabel = personaLabel(r);
-    out.awarenessLabel = '';
-    return out;
-  }
-
-  var WriteOnReaders = {
-    ROLES: ROLES,
-    MAX_WHO: MAX_WHO,
-    MAX_CARES: MAX_CARES,
-    rows: rows,
-    named: named,
-    change: change,
-    metaFields: metaFields,
-    personaLabel: personaLabel,
-    asBrief: asBrief
-  };
-
-  root.WriteOnReaders = WriteOnReaders;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnReaders;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On's AI-key options (issue #42, CM11)
- * With an AI key set, the draft's clear writing and marketing checks on, and only when the author
- * asks each time: more headline takes, a sceptic's objections, and a persona reader's report from
- * the brief's audience. Only the draft and its brief are sent: none of
- * the synced lists goes to a provider (the cut, removal 11; docs/CUT.md). It follows "AI gives feedback only" (writing help item 13): while
- * that is on, no headline takes are proposed, and the sceptic and the persona never bring wording
- * whatever the setting (their answers are read as a reader's report is, src/readers-report.js).
- * Pure: prompts out, answers in; src/app.js sends them (Core.requestAiText) and shows the results.
+ * Write_On's AI headline takes (issue #42, CM11)
+ * With an AI key set, the draft's clear writing checks on, and only when the author asks each time:
+ * more takes on a heading. Only the heading's takes and the draft are sent: none of the synced lists,
+ * nor a brief stored before it was cut (docs/CUT.md). It follows "AI gives feedback only" (writing help
+ * item 13): while that is on, no takes are proposed. Pure: prompts out, answers in;
+ * src/lab-drawer-ui.js sends them (Core.requestAiText) and shows the results.
  */
 (function (root) {
   'use strict';
@@ -39170,45 +37700,15 @@ SOFTWARE.</pre>
   var MAX_TAKES = 5;
   var MAX_TAKE_CHARS = 200;
 
-  var NO_WORDING = 'You give feedback only: questions and observations. Never write replacement wording, rewrites, new sentences or titles for the author.';
-  var SHAPE = 'Return ONLY a JSON object: {"saying":"...","comments":[{"quote":"exact phrase from the draft","comment":"..."}]}.';
-  var QUOTES = 'Give at most five comments, each quoting a short phrase copied exactly, word for word, from the draft.';
-
   function text(value) {
     return typeof value === 'string' ? value.trim() : '';
-  }
-
-  var BRIEF_LINES = [
-    ['For', 'audienceLabel'], ['They', 'awarenessLabel'], ['Their problem, in their words', 'problem'],
-    ['The one thing to say', 'oneThing'], ['Proof', 'proof'], ['Call to action', 'callToAction'], ['Tone', 'tone']
-  ];
-
-  /** The brief's filled fields, one per line, for a prompt; '' when it says nothing. */
-  function briefText(brief) {
-    var b = brief || {};
-    return BRIEF_LINES.filter(function (row) { return text(b[row[1]]); })
-      .map(function (row) { return row[0] + ': ' + text(b[row[1]]); }).join('\n');
-  }
-
-  /** Who the persona reader is: the brief's audience, or '' when it names none. */
-  function persona(brief) {
-    return text(brief && brief.audienceLabel);
   }
 
   function draftText(paragraphs) {
     return (paragraphs || []).map(function (p) { return p.text; }).join('\n\n');
   }
 
-  function userPrompt(ctx, extra) {
-    var parts = [];
-    var brief = briefText(ctx.brief);
-    if (brief) parts.push('The brief:\n' + brief);
-    if (extra) parts.push(extra);
-    parts.push('The draft:\n\n"""\n' + draftText(ctx.paragraphs) + '\n"""');
-    return parts.join('\n\n');
-  }
-
-  /** The headline prompt: the heading's takes so far, the brief and the draft. */
+  /** The headline prompt: the heading's takes so far and the draft. */
   function headlinePrompts(ctx) {
     var takes = (ctx.takes || []).map(function (t) { return '- ' + t; }).join('\n');
     return {
@@ -39218,40 +37718,7 @@ SOFTWARE.</pre>
         'Make no claim the draft does not support.',
         'Return ONLY a JSON object: {"takes":["..."]}.'
       ].join(' '),
-      user: userPrompt(ctx, 'The heading’s takes so far:\n' + takes)
-    };
-  }
-
-  /** The sceptic's prompt. */
-  function scepticPrompts(ctx) {
-    var who = persona(ctx.brief);
-    return {
-      system: [
-        'You are a sceptical reader of a draft in drafti.ng' + (who ? ', reading as: ' + who : '') + '.',
-        NO_WORDING,
-        'First say, in one or two sentences, what would stop you believing or acting on this piece.',
-        'Then raise your objections where a doubtful reader would push back: a claim without proof, a risk not admitted, a cost not answered.',
-        QUOTES,
-        SHAPE
-      ].filter(Boolean).join(' '),
-      user: userPrompt(ctx)
-    };
-  }
-
-  /** The persona reader's prompt. */
-  function personaPrompts(ctx) {
-    var b = ctx.brief || {};
-    var aware = text(b.awarenessLabel);
-    return {
-      system: [
-        'You are reading a draft in drafti.ng as this reader: ' + persona(b) + (aware ? ' (' + aware + ')' : '') + '.',
-        NO_WORDING,
-        'First say, in one or two sentences and in that reader’s voice, what you take from the piece and whether it is for you.',
-        'Then comment where that reader would stop: lost, unconvinced, interested or ready to act.',
-        QUOTES,
-        SHAPE
-      ].filter(Boolean).join(' '),
-      user: userPrompt(ctx)
+      user: 'The heading’s takes so far:\n' + takes + '\n\nThe draft:\n\n"""\n' + draftText(ctx.paragraphs) + '\n"""'
     };
   }
 
@@ -39311,27 +37778,11 @@ SOFTWARE.</pre>
     return plural(res.takes.length, 'new take') + ' from your AI: add the ones you like';
   }
 
-  var LABELS = { sceptic: 'Sceptic’s objections', persona: 'Persona reader' };
-
-  /** The toast line after a sceptic's or persona's report (a pinned report, src/readers-report.js). */
-  function reportNote(kind, report) {
-    if (!report) return 'The AI sent no report: try again';
-    var parts = [LABELS[kind] + ': ' + plural(report.comments.length, 'comment')];
-    if (report.unfound) parts.push(report.unfound + ' left out: their words aren’t in this draft');
-    if (report.wordingCut) parts.push(plural(report.wordingCut, 'suggested wording') + ' cut');
-    return parts.join('. ');
-  }
-
   var WriteOnAiOptions = {
     MAX_TAKES: MAX_TAKES,
-    briefText: briefText,
-    persona: persona,
     headlinePrompts: headlinePrompts,
-    scepticPrompts: scepticPrompts,
-    personaPrompts: personaPrompts,
     headlines: headlines,
-    headlinesNote: headlinesNote,
-    reportNote: reportNote
+    headlinesNote: headlinesNote
   };
 
   root.WriteOnAiOptions = WriteOnAiOptions;
@@ -42342,7 +40793,6 @@ SOFTWARE.</pre>
   }
 
   var Core = part('WriteOnCore', './core.js');
-  var Jargon = part('WriteOnJargon', './jargon.js');
   var LeftOff = part('WriteOnLeftOff', './left-off.js');
   var Policy = part('WriteOnStoragePolicy', './storage-policy.js');
   var Starter = part('WriteOnStarter', './starter.js');
@@ -42406,7 +40856,7 @@ SOFTWARE.</pre>
   // The settings that hold the writer's own words, each with its reader; an entry its reader drops is
   // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
   var LISTS = Object.assign(carried(), {
-    jargonGlossary: Jargon.stored,
+    jargonGlossary: SyncedLists.list,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }
   });
@@ -46126,7 +44576,6 @@ SOFTWARE.</pre>
         keepADraftShown();
         app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
-        app.refreshBrief();
         saveToStorage();
       }
       if (applied.touched.length) app.tourAnswered(); // a writer whose account has drafts is not new (ADR 0067, amended)
@@ -46962,8 +45411,8 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's Lab places that read the draft (ADR 0037): the style guides' Copy Desk and its findings, the
- * Echo Radar, the checks the Lab runs on the plain paragraphs (clashes, slips, listed phrases, claims,
- * benefits, words used often), "Show me" on a finding, and the reader's report. A UI part: app.js builds
+ * Echo Radar, the checks the Lab runs on the plain paragraphs (clashes, slips, listed phrases,
+ * words used often), "Show me" on a finding, and the reader's report. A UI part: app.js builds
  * the app context and calls install(app) once; what this part draws and binds lives here, and every
  * rule it follows lives in its gated logic modules (style-guides.js, lab-view.js, readers-report.js,
  * and the check modules).
@@ -46973,13 +45422,11 @@ SOFTWARE.</pre>
 
   var Alternatives = root.WriteOnAlternatives;
   var Audio = root.WriteOnAudio;
-  var Claims = root.WriteOnClaims;
   var Consistency = root.WriteOnConsistency;
   var Core = root.WriteOnCore;
   var FeedbackOnly = root.WriteOnFeedbackOnly;
   var Guides = root.WriteOnGuides;
   var LabView = root.WriteOnLabView;
-  var Marketing = root.WriteOnMarketingChecks;
   var PhraseLists = root.WriteOnPhraseLists;
   var Quotes = root.WriteOnQuotes;
   var ReadersReport = root.WriteOnReadersReport;
@@ -47333,24 +45780,8 @@ SOFTWARE.</pre>
       return PhraseLists.find(plainParagraphs(doc), opts);
     }
 
-    /**
-     * The claims that need proof (src/claims.js, issue #42 CM2), asked of the same plain paragraphs,
-     * less those the author ticked as backed in this draft.
-     */
-    function claimsFound(doc) {
-      return Claims.find(plainParagraphs(doc), { unquote: Quotes.withoutQuotes, backed: doc.meta.backedClaims });
-    }
-
     function isHeading(b) {
       return /^h[1-6]$/.test(b.type);
-    }
-
-    /**
-     * The specs and features with no "so what" (src/marketing-checks.js, issue #42 CM3), asked of
-     * the plain paragraphs less the headings: a heading names a topic, it doesn't sell one.
-     */
-    function benefitsFound(doc) {
-      return Marketing.benefits(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
     }
 
     /**
@@ -47491,9 +45922,7 @@ SOFTWARE.</pre>
       consistencyClashes: consistencyClashes,
       likelySlips: likelySlips,
       listedPhrases: listedPhrases,
-      claimsFound: claimsFound,
       isHeading: isHeading,
-      benefitsFound: benefitsFound,
       usedOftenFound: usedOftenFound,
       showLabFinding: showLabFinding,
       readerItem: readerItem,
@@ -47509,44 +45938,36 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On's Lab places that stand on their own (ADR 0037): Skim view, the brief and the draft's clear
- * writing and marketing checks, and the Lab Guide with the cut-by-cut trim walkthrough. A UI part: app.js
+ * Write_On's Lab places that stand on their own (ADR 0037): Skim view, the switch for the draft's clear
+ * writing checks, and the Lab Guide with the cut-by-cut trim walkthrough. A UI part: app.js
  * builds the app context and calls install(app) once; what these places draw and bind lives here, and
- * every rule they follow lives in their gated logic modules (skim.js, brief.js, guides.js, lab.js).
+ * every rule they follow lives in their gated logic modules (skim.js, clear-writing.js, guides.js, lab.js).
  */
 (function (root) {
   'use strict';
 
   var Audio = root.WriteOnAudio;
-  var Brief = root.WriteOnBrief;
+  var ClearWriting = root.WriteOnClearWriting;
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
-  var Marketing = root.WriteOnMarketingChecks;
-  var Quotes = root.WriteOnQuotes;
   var Skim = root.WriteOnSkim;
   var ViewMode = root.WriteOnViewMode;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: Skim view drawn and switched,
-   * the brief opened and wired, and the Lab Guide and the trim walkthrough.
+   * the checks' switch drawn and wired, and the Lab Guide and the trim walkthrough.
    */
   function install(app) {
     var acceptTrimProposal = app.acceptTrimProposal;
     var activeDoc = app.activeDoc;
-    var activeMeta = app.activeMeta;
     var currentViewMode = app.currentViewMode;
-    var draftBrief = app.draftBrief;
     var el = app.el;
     var endingFound = app.endingFound;
     var focusAndPulseBlock = app.focusAndPulseBlock;
-    var plainParagraphs = app.plainParagraphs;
     var pointFound = app.pointFound;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
-    var renderAiReaders = app.renderAiReaders;
-    var renderBackedClaims = app.renderBackedClaims;
-    var renderBriefReaders = app.renderBriefReaders;
     var renderPageBlocks = app.renderPageBlocks;
     var renderTrimProposals = app.renderTrimProposals;
     var renderViewMode = app.renderViewMode;
@@ -47559,8 +45980,6 @@ SOFTWARE.</pre>
     var updateBudgetAndSessionUi = app.updateBudgetAndSessionUi;
     var viewModeForLab = app.viewModeForLab;
     var wireIdeas = app.wireIdeas;
-    var openAccessibleModal = app.modal.open;
-    var closeAccessibleModal = app.modal.close;
 
     /* --------------------------------------------------------------------------
      * Skim view (issue #42, CM5; src/skim.js): what a skimmer sees, in place of the page
@@ -47628,18 +46047,16 @@ SOFTWARE.</pre>
       return li;
     }
 
-    /** The one thing, and the questions keyed by paragraph, only while the draft has the checks on. */
+    /** The checks' questions keyed by paragraph, only while the draft has them on. */
     function skimPoint(doc) {
-      var brief = draftBrief(doc);
-      if (!brief) return { asked: {}, ended: {}, oneThing: '' };
-      var asked = {};
-      pointFound(doc, brief.oneThing).forEach(function (f) { asked[f.blockId] = f; });
-      var ended = {};
-      endingFound(doc, brief.callToAction).forEach(function (f) { ended[f.blockId] = f; });
-      return { asked: asked, ended: ended, oneThing: brief.oneThing };
+      var point = { asked: {}, ended: {} };
+      if (!ClearWriting.isOn(doc.meta)) return point;
+      pointFound(doc).forEach(function (f) { point.asked[f.blockId] = f; });
+      endingFound(doc).forEach(function (f) { point.ended[f.blockId] = f; });
+      return point;
     }
 
-    /** Draw Skim view from the open draft: the title, the one thing (checks on), then the skim. */
+    /** Draw Skim view from the open draft: the title, then the skim. */
     function renderSkimView() {
       var doc = activeDoc();
       var box = el('skimView');
@@ -47649,11 +46066,6 @@ SOFTWARE.</pre>
       box.innerHTML = '';
       // The title once (U15): the page's heading when it says the title, else Skim's own line.
       if (!Skim.titleInItems(skim)) box.appendChild(skimLine('h2', 'wo-skim-title', skim.title || 'Untitled'));
-      if (point.oneThing) {
-        box.appendChild(skimLine('p', 'wo-skim-one', 'Your one thing: ' + point.oneThing));
-        var note = Skim.oneSentence(point.oneThing);
-        if (note) box.appendChild(skimLine('p', 'wo-skim-ask', note));
-      }
       var list = document.createElement('ol');
       list.className = 'wo-skim-list';
       skim.items.forEach(function (item) { list.appendChild(skimItem(item, skimAsked(item, point))); });
@@ -47661,7 +46073,7 @@ SOFTWARE.</pre>
       if (!skim.items.length) box.appendChild(skimLine('p', 'wo-skim-empty', 'Nothing to skim yet: write a paragraph.'));
     }
 
-    /** Redraw Skim view while it is shown, after the draft or its brief changed. */
+    /** Redraw Skim view while it is shown, after the draft or its checks changed. */
     function refreshSkimIfShown() {
       if (currentViewMode() === ViewMode.SKIM) renderSkimView();
     }
@@ -47675,125 +46087,25 @@ SOFTWARE.</pre>
     }
 
     /* --------------------------------------------------------------------------
-     * The brief and the draft's clear writing and marketing checks (issue #42, CM1; src/brief.js)
+     * The draft's clear writing checks (issue #42, CM1; src/clear-writing.js) and the idea tools' button
      * ------------------------------------------------------------------------*/
 
-    /** Keep the brief and the switch in the draft's own record, only what says something. */
-    function setDraftBrief(doc, brief, checksOn) {
-      var meta = doc.meta;
-      var kept = Brief.metaFields({ brief: brief, clearWriting: checksOn });
-      delete meta.brief;
-      delete meta.clearWriting;
-      Object.assign(meta, kept);
-      scheduleSave();
-    }
-
-    /** The Lab's switch, and the brief's summary only while the draft has the checks on. */
+    /** The Lab's switch as the draft has it, and the way to the idea tools while it is on. */
     function renderLabClearWriting() {
-      var meta = activeMeta();
-      var on = Brief.checksOn(meta);
+      var on = ClearWriting.isOn(activeDoc().meta);
       el('labClearWritingToggle').checked = on;
-      var rows = on ? Brief.summary(Brief.normalize(meta.brief)) : [];
-      var list = el('labBriefSummary');
-      list.innerHTML = '';
-      rows.forEach(function (row) {
-        var dt = document.createElement('dt');
-        dt.textContent = row.label;
-        var dd = document.createElement('dd');
-        dd.textContent = row.text;
-        list.appendChild(dt);
-        list.appendChild(dd);
-      });
-      list.classList.toggle('wo-hidden', rows.length === 0);
-      renderBackedClaims(meta, on);
-      renderYouWeMeter(on);
-      if (on) renderAiReaders();
       el('labIdeasBtn').classList.toggle('wo-hidden', !on);
     }
 
-    /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
-    function renderYouWeMeter(on) {
-      el('labMarketing').classList.toggle('wo-hidden', !on);
-      if (!on) return;
-      var counts = Marketing.youAndWe(plainParagraphs(activeDoc()), { unquote: Quotes.withoutQuotes });
-      var reading = Marketing.meter(counts);
-      var meter = el('labYouWe');
-      var percent = Math.round(reading.youShare * 100);
-      meter.setAttribute('aria-valuenow', String(percent));
-      meter.setAttribute('aria-valuetext', reading.you + ' “you”, ' + reading.we + ' “we”');
-      el('labYouWeFill').style.width = percent + '%';
-      el('labYouWeCounts').textContent = 'you ' + reading.you + ' · we ' + reading.we;
-      el('labYouWeText').textContent = reading.text;
-    }
-
-    function briefFields() {
-      return Array.prototype.slice.call(el('briefForm').querySelectorAll('[data-brief]'));
-    }
-
-    function readBriefForm() {
-      var brief = {};
-      briefFields().forEach(function (f) { brief[f.getAttribute('data-brief')] = f.value; });
-      return brief;
-    }
-
-    function syncBriefAudienceOwn() {
-      el('briefAudienceOwn').classList.toggle('wo-hidden', el('briefAudience').value !== 'own');
-    }
-
-    /** The brief's form as the draft has it. */
-    function fillBrief() {
-      var meta = activeMeta();
-      var brief = Brief.normalize(meta.brief);
-      briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
-      el('briefChecksToggle').checked = Brief.checksOn(meta);
-      renderBriefReaders();
-      syncBriefAudienceOwn();
-    }
-
-    function openBrief(trigger) {
-      fillBrief();
-      openAccessibleModal('briefModal', trigger);
-    }
-
-    /** The draft came from another window or a sync: its open brief shows it, since an edit there stores the whole form. */
-    function refreshBrief() {
-      if (!el('briefModal').classList.contains('wo-hidden')) fillBrief();
-    }
-
-    function onBriefEdited() {
-      syncBriefAudienceOwn();
-      setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
+    function onChecksSwitched() {
+      ClearWriting.set(activeDoc().meta, el('labClearWritingToggle').checked);
+      scheduleSave();
       refreshStatsAndLabIndicators();
       refreshSkimIfShown();
     }
 
-    function onChecksSwitched(checked) {
-      var doc = activeDoc();
-      setDraftBrief(doc, doc.meta.brief, checked);
-      refreshStatsAndLabIndicators();
-      refreshSkimIfShown();
-    }
-
-    function fillBriefChoices(select, list) {
-      [{ id: '', label: 'Not set' }].concat(list).forEach(function (item) {
-        var opt = document.createElement('option');
-        opt.value = item.id;
-        opt.textContent = item.label;
-        select.appendChild(opt);
-      });
-    }
-
-    function wireBrief() {
-      fillBriefChoices(el('briefAudience'), Brief.AUDIENCES);
-      fillBriefChoices(el('briefAwareness'), Brief.AWARENESS);
-      el('labBriefBtn').addEventListener('click', function () { openBrief(el('labBriefBtn')); });
-      el('closeBriefBtn').addEventListener('click', function () { closeAccessibleModal('briefModal'); });
-      el('briefForm').addEventListener('input', onBriefEdited);
-      el('briefForm').addEventListener('change', onBriefEdited);
-      el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
-      el('labClearWritingToggle').addEventListener('change', function () {
-        onChecksSwitched(el('labClearWritingToggle').checked);
-      });
+    function wireClearWriting() {
+      el('labClearWritingToggle').addEventListener('change', onChecksSwitched);
       wireIdeas();
     }
 
@@ -47959,9 +46271,7 @@ SOFTWARE.</pre>
 
     return {
       renderLabClearWriting: renderLabClearWriting,
-      openBrief: openBrief,
-      refreshBrief: refreshBrief,
-      wireBrief: wireBrief,
+      wireClearWriting: wireClearWriting,
       updateLabGuideLensBadges: updateLabGuideLensBadges,
       openLabGuideOverlay: openLabGuideOverlay,
       markGuideTrim: markGuideTrim,
@@ -47993,13 +46303,11 @@ SOFTWARE.</pre>
 (function (root) {
   'use strict';
 
-  var Brief = root.WriteOnBrief;
   var Claims = root.WriteOnClaims;
+  var ClearWriting = root.WriteOnClearWriting;
   var Core = root.WriteOnCore;
-  var Marketing = root.WriteOnMarketingChecks;
   var PromptCards = root.WriteOnPromptCards;
   var MarketingLaws = root.WriteOnMarketingLaws;
-  var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
   var ViewMode = root.WriteOnViewMode;
 
@@ -48010,7 +46318,6 @@ SOFTWARE.</pre>
   function install(app) {
     var activeDoc = app.activeDoc;
     var activeMeta = app.activeMeta;
-    var bodyParagraphs = app.bodyParagraphs;
     var currentViewMode = app.currentViewMode;
     var el = app.el;
     var findBlock = app.findBlock;
@@ -48044,7 +46351,7 @@ SOFTWARE.</pre>
     var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {} };
 
     function openIdeas(trigger) {
-      if (!Brief.checksOn(activeMeta())) return;
+      if (!ClearWriting.isOn(activeMeta())) return;
       renderIdeas();
       openAccessibleModal('ideasModal', trigger);
     }
@@ -48174,10 +46481,6 @@ SOFTWARE.</pre>
       return id ? findBlock(doc, id) : null;
     }
 
-    function takeHasClaim(text) {
-      return Claims.find([{ id: 'take', text: text }]).some(function (c) { return c.kind !== 'figure'; });
-    }
-
     function ideaCell(tr, text, rating) {
       var td = document.createElement('td');
       td.textContent = text;
@@ -48215,7 +46518,7 @@ SOFTWARE.</pre>
         return;
       }
       var clean = blk.variants.map(function (v) { return Core.resolveInlineClean(v); });
-      var rows = PromptCards.takes(clean, blk.activeVariant, { claims: takeHasClaim });
+      var rows = PromptCards.takes(clean, blk.activeVariant, { claims: Claims.boasts });
       el('ideasWorkshopNote').textContent = PromptCards.workshopNote(rows.length);
       rows.forEach(function (r, i) { body.appendChild(takeRow(r, i)); });
       renderAiTakes(blk);
@@ -48305,7 +46608,7 @@ SOFTWARE.</pre>
     function handInkWanted(doc) {
       return ReviewInk.shows({
         review: ViewMode.shows(currentViewMode(), 'lab'), style: state.settings.reviewNotes,
-        checksOn: Boolean(doc && Brief.checksOn(doc.meta)), hidden: false
+        checksOn: Boolean(doc && ClearWriting.isOn(doc.meta)), hidden: false
       });
     }
 
@@ -48391,8 +46694,7 @@ SOFTWARE.</pre>
       ringNumbers(list);
       var tally = document.createElement('p');
       tally.className = 'wo-hand-tally';
-      var counts = Marketing.youAndWe(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-      ReviewInk.tally(findings, counts).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
+      ReviewInk.tally(findings).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
       box.appendChild(tally);
       drawHandInk(box, list, notes);
     }
@@ -48601,21 +46903,20 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's Lab findings and their marks (ADR 0037): "Show me", which marks a finding's words on the
- * page; the findings worth a look, ranked from every lens (the brief's checks, the draft's kind and the
- * rhythm view among them), each finding's card with its remedy, and the claims and things to verify. A UI
- * part: app.js builds the app context and calls install(app) once; what these places draw and bind lives
- * here, and every rule they follow lives in their gated logic modules (show-words.js, lab-view.js,
- * claims.js, jargon.js, marketing-checks.js, skim.js, rhythm.js).
+ * page; the findings worth a look, ranked from every lens (the clear writing checks and the rhythm view
+ * among them), each finding's card with its remedy, and the things to verify. A UI part: app.js builds
+ * the app context and calls install(app) once; what these places draw and bind lives here, and every
+ * rule they follow lives in their gated logic modules (show-words.js, lab-view.js, claims.js,
+ * marketing-checks.js, skim.js, rhythm.js).
  */
 (function (root) {
   'use strict';
 
-  var Brief = root.WriteOnBrief;
   var Claims = root.WriteOnClaims;
+  var ClearWriting = root.WriteOnClearWriting;
   var Commands = root.WriteOnCommands;
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
-  var Jargon = root.WriteOnJargon;
   var Lab = root.WriteOnLab;
   var LabView = root.WriteOnLabView;
   var Marketing = root.WriteOnMarketingChecks;
@@ -48636,11 +46937,8 @@ SOFTWARE.</pre>
   function install(app) {
     var SVG_NS = app.SVG_NS;
     var activeDoc = app.activeDoc;
-    var appendGlossButtons = app.appendGlossButtons;
     var appendNeverCheckButtons = app.appendNeverCheckButtons;
     var applyStyleFindingAsAlt = app.applyStyleFindingAsAlt;
-    var benefitsFound = app.benefitsFound;
-    var claimsFound = app.claimsFound;
     var consistencyClashes = app.consistencyClashes;
     var craftLensReport = app.craftLensReport;
     var el = app.el;
@@ -48880,22 +47178,6 @@ SOFTWARE.</pre>
       return plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
     }
 
-    /**
-     * The jargon (src/jargon.js, issue #42 CM4) for the brief's reader, with the author's glossary,
-     * asked of the paragraphs less the headings.
-     */
-    function jargonFound(doc) {
-      var brief = Brief.forChecks(doc.meta);
-      return Jargon.find(bodyParagraphs(doc), {
-        audience: brief.audience, glossary: state.settings.jargonGlossary, unquote: Quotes.withoutQuotes
-      });
-    }
-
-    /** The figures with nothing to compare them with (src/marketing-checks.js, CM4), headings left out. */
-    function comparisonsFound(doc) {
-      return Marketing.comparisons(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-    }
-
     /** The shown, unghosted blocks with their type, as plain text: headings kept, rules left out. */
     function plainBlocks(doc) {
       return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr' && b.type !== 'table'; }).map(function (b) {
@@ -48903,12 +47185,9 @@ SOFTWARE.</pre>
       });
     }
 
-    /**
-     * Point first (src/skim.js, issue #42 CM5): the brief's one thing asked of the opening paragraph
-     * and of each section's heading and first sentence, and a slow start asked for the point.
-     */
-    function pointFound(doc, oneThing) {
-      return Skim.check(plainBlocks(doc), oneThing);
+    /** Point first (src/skim.js, issue #42 CM5): a slow start asked for the point. */
+    function pointFound(doc) {
+      return Skim.check(plainBlocks(doc));
     }
 
     /** The vague words (src/marketing-checks.js, CM6), headings left out. */
@@ -48930,14 +47209,9 @@ SOFTWARE.</pre>
       lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
     }
 
-    /** The brief as the checks read it; null while the checks are off. */
-    function draftBrief(doc) {
-      return Brief.forChecks(doc.meta);
-    }
-
-    /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
-    function endingFound(doc, callToAction) {
-      return Skim.ending(plainBlocks(doc), callToAction);
+    /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases. */
+    function endingFound(doc) {
+      return Skim.ending(plainBlocks(doc));
     }
 
     /** The headings' ids, part of the name of a lens report that leaves headings out. */
@@ -49006,18 +47280,11 @@ SOFTWARE.</pre>
           return usedOftenFound(doc);
         });
       }
-      if (Brief.checksOn(doc.meta)) {
-        var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
-        lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
+      if (ClearWriting.isOn(doc.meta)) {
         var headings = headingKey(doc);
-        lenses.benefits = craftLensReport('benefits ' + headings, doc, function () { return benefitsFound(doc); });
-        var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
-        lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
-        lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
-        var brief = draftBrief(doc);
-        lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
+        lenses.point = craftLensReport('point ' + headings, doc, function () { return pointFound(doc); });
         lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
-        lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
+        lenses.end = craftLensReport('end ' + headings, doc, function () { return endingFound(doc); });
         addSourcesLenses(lenses, doc, headings);
       }
       if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
@@ -49174,27 +47441,13 @@ SOFTWARE.</pre>
         refreshStatsAndLabIndicators();
       }));
       if (NEVER_CHECK_LENSES.indexOf(f.lens) !== -1) appendNeverCheckButtons(acts, f.matches);
-      if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
-      if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
       card.appendChild(placeEl);
       card.appendChild(msg);
       if (f.quote) card.appendChild(cardQuote(f.quote));
-      if (f.note) card.appendChild(cardNote(f.note));
       if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
-      if (f.lens === 'claims') appendSocialProof(card, f);
       card.appendChild(acts);
       card.addEventListener('click', function () { chooseFinding(f); });
       return card;
-    }
-
-    /** On a claim's card whose paragraph names nobody who vouches for it: who else says so? */
-    function appendSocialProof(card, f) {
-      var para = plainParagraphs(activeDoc()).filter(function (p) { return p.id === f.blockId; })[0];
-      var asks = Claims.socialProofNote(para ? para.text : '');
-      if (!asks) return;
-      var note = cardNote(asks);
-      note.classList.add('wo-social-proof');
-      card.appendChild(note);
     }
 
     /** A long sentence's first words, so the card says which sentence it means (FW-10). */
@@ -49242,18 +47495,7 @@ SOFTWARE.</pre>
       return note;
     }
 
-    /** On a claim card, a tick for each claim to mark it as backed in this draft (issue #42, CM2). */
-    function appendBackedButtons(acts, matches) {
-      matches.forEach(function (words) {
-        var btn = cardButton('✓ Backed: “' + words + '”', function () {
-          setBackedClaims(activeDoc(), Claims.withBacked(activeDoc().meta.backedClaims, words));
-        });
-        btn.title = 'I can show the evidence: stop asking about this claim in this draft';
-        acts.appendChild(btn);
-      });
-    }
-
-    /** Keep the draft's backed claims in its own record, only those ticked, and ask the Lab again. */
+    /** Keep the draft's ticked things to verify in its own record (meta.backedClaims), only those ticked, and ask the Lab again. */
     function setBackedClaims(doc, list) {
       var meta = doc.meta;
       var kept = Claims.backed(list);
@@ -49261,24 +47503,6 @@ SOFTWARE.</pre>
       else delete meta.backedClaims;
       scheduleSave();
       refreshStatsAndLabIndicators();
-    }
-
-    /** The Lab's list of the claims ticked as backed in this draft, each to untick, while the checks are on. */
-    function renderBackedClaims(meta, on) {
-      var list = on ? Claims.backed(meta.backedClaims) : [];
-      var holder = el('labBackedClaimsList');
-      holder.innerHTML = '';
-      list.forEach(function (words) {
-        var item = document.createElement('li');
-        var btn = labButton('✓ ' + words, 'wo-btn-plain wo-backed-claim', function () {
-          setBackedClaims(activeDoc(), Claims.withoutBacked(activeDoc().meta.backedClaims, words));
-        });
-        btn.title = 'Untick: ask about this claim again';
-        btn.setAttribute('aria-label', 'Untick “' + words + '”');
-        item.appendChild(btn);
-        holder.appendChild(item);
-      });
-      el('labBackedClaims').classList.toggle('wo-hidden', list.length === 0);
     }
 
     /**
@@ -49295,7 +47519,7 @@ SOFTWARE.</pre>
       return Claims.verifyList(items, doc.meta.backedClaims);
     }
 
-    /** Tick or untick a thing to verify: kept with the draft's backed claims, so its claim card goes too. */
+    /** Tick or untick a thing to verify. */
     function setVerified(words, checked) {
       var doc = activeDoc();
       var list = doc.meta.backedClaims;
@@ -49349,7 +47573,6 @@ SOFTWARE.</pre>
       bindShownWords: bindShownWords,
       bodyParagraphs: bodyParagraphs,
       pointFound: pointFound,
-      draftBrief: draftBrief,
       endingFound: endingFound,
       rhythmReport: rhythmReport,
       renderRhythmSummary: renderRhythmSummary,
@@ -49362,7 +47585,6 @@ SOFTWARE.</pre>
       lensSwatch: lensSwatch,
       labFindingCard: labFindingCard,
       chooseFinding: chooseFinding,
-      renderBackedClaims: renderBackedClaims,
       renderThingsToVerify: renderThingsToVerify
     };
   }
@@ -49372,45 +47594,38 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On's Lab drawer and its advice (ADR 0037): the AI options fold (more headline takes, a sceptic's
- * objections, the brief's reader) and the Lab drawer itself, which draws the scores, the findings and
- * every fold below them. A UI part: app.js builds the app context and calls install(app) once; what these
- * places draw and bind lives here, and every rule they follow lives in their gated logic modules
- * (ai-options.js, lab-view.js).
+ * Write_On's Lab drawer and its advice (ADR 0037): the AI's headline takes, on the idea tools' Headlines
+ * tab, and the Lab drawer itself, which draws the scores, the findings and every fold below them. A UI
+ * part: app.js builds the app context and calls install(app) once; what these places draw and bind lives
+ * here, and every rule they follow lives in their gated logic modules (ai-options.js, lab-view.js).
  */
 (function (root) {
   'use strict';
 
   var AiOptions = root.WriteOnAiOptions;
   var AiProviders = root.WriteOnAiProviders;
+  var ClearWriting = root.WriteOnClearWriting;
   var Core = root.WriteOnCore;
   var FeedbackOnly = root.WriteOnFeedbackOnly;
   var Lab = root.WriteOnLab;
   var LabView = root.WriteOnLabView;
-  var ReadersReport = root.WriteOnReadersReport;
-  var Readers = root.WriteOnReaders;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the AI options it wires and
    * asks, and the Lab drawer it redraws.
    */
   function install(app) {
-    var activeMeta = app.activeMeta;
-    var labButton = app.labButton;
     var activeDoc = app.activeDoc;
     var addTake = app.addTake;
     var aiAttempt = app.aiAttempt;
     var aiParams = app.aiParams;
     var aiReady = app.aiReady;
     var aiTransport = app.aiTransport;
-    var draftBrief = app.draftBrief;
     var el = app.el;
-    var fetchAiReport = app.fetchAiReport;
     var ideaButton = app.ideaButton;
     var labFindingCard = app.labFindingCard;
     var labWorthALook = app.labWorthALook;
     var plainParagraphs = app.plainParagraphs;
-    var readerItem = app.readerItem;
     var renderEchoRadarList = app.renderEchoRadarList;
     var renderLabClearWriting = app.renderLabClearWriting;
     var renderLensLegend = app.renderLensLegend;
@@ -49421,26 +47636,19 @@ SOFTWARE.</pre>
     var renderThingsToVerify = app.renderThingsToVerify;
     var renderTrimProposals = app.renderTrimProposals;
     var renderWorkshop = app.renderWorkshop;
-    var reportToast = app.reportToast;
     var showToast = app.showToast;
     var state = app.state;
     var workshopBlock = app.workshopBlock;
 
     /* --------------------------------------------------------------------------
-     * AI-key options (issue #42, CM11; src/ai-options.js): more headline takes, a sceptic's
-     * objections and the brief's reader. Each is sent only when the author asks, only while the
-     * draft has the checks on and an AI provider is set up; only the draft's shown words and its brief
-     * go. Answers
-     * are kept for this session only, never stored; nothing joins the draft until the author adds it.
+     * More headline takes from the author's AI (issue #42, CM11; src/ai-options.js). Asked for only when
+     * the author asks, only while the draft has the checks on and an AI provider is set up; only the
+     * heading's takes and the draft's shown words go. The answers are kept for this session only, never
+     * stored; nothing joins the draft until the author adds it.
      * ------------------------------------------------------------------------*/
 
     var aiTakes = { blockId: null, takes: [], asking: false };
     var TAKES_FEEDBACK_ONLY = 'AI gives feedback only is on (Settings, AI), so the AI proposes no takes.';
-
-    /** The brief as the AI options read it, or null while the draft has the checks off. */
-    function aiBrief() {
-      return draftBrief(activeDoc());
-    }
 
     function aiTakeItem(text) {
       var li = document.createElement('li');
@@ -49474,21 +47682,20 @@ SOFTWARE.</pre>
       aiTakes.takes.forEach(function (t) { list.appendChild(aiTakeItem(t)); });
     }
 
-    function aiTakesOpen(blk, brief) {
-      return Boolean(blk && brief) && !aiTakes.asking && !FeedbackOnly.isOn(state.settings);
+    function aiTakesOpen(blk) {
+      return Boolean(blk) && ClearWriting.isOn(activeDoc().meta) && !aiTakes.asking && !FeedbackOnly.isOn(state.settings);
     }
 
     /** Ask the author's AI provider for more takes on the workshop's heading. */
     async function askAiTakes() {
       var blk = workshopBlock();
-      var brief = aiBrief();
-      if (!aiTakesOpen(blk, brief)) return null;
+      if (!aiTakesOpen(blk)) return null;
       if (!aiReady()) {
         el('ideasAiTakesStatus').textContent = 'Choose an AI provider and its key in Settings, AI: the takes come from your provider.';
         return null;
       }
       var existing = blk.variants.map(function (v) { return Core.resolveInlineClean(v); });
-      var prompt = AiOptions.headlinePrompts({ takes: existing, brief: brief, paragraphs: plainParagraphs(activeDoc()) });
+      var prompt = AiOptions.headlinePrompts({ takes: existing, paragraphs: plainParagraphs(activeDoc()) });
       aiTakes.asking = true;
       renderWorkshop();
       el('ideasAiTakesStatus').textContent = 'Asking your AI provider…';
@@ -49506,86 +47713,8 @@ SOFTWARE.</pre>
       return res;
     }
 
-    var AI_READER_TITLES = { sceptic: 'A sceptic’s objections', persona: 'The brief’s reader: ' };
-
-    /** The sceptic's or persona's report on the active draft, found again in the draft as it is now. */
-    function renderAiReaders() {
-      var doc = activeDoc();
-      var r = state.aiReaders;
-      var mine = Boolean(doc && r && r.docId === doc.id);
-      var who = AiOptions.persona(aiBrief());
-      el('aiPersonaBtn').textContent = who ? 'Read as: ' + who : 'The brief’s reader';
-      el('aiScepticBtn').disabled = state.aiAsking;
-      el('aiPersonaBtn').disabled = state.aiAsking;
-      renderOtherReaders();
-      el('aiReadersBody').classList.toggle('wo-hidden', !mine);
-      var list = el('aiReadersList');
-      list.innerHTML = '';
-      if (!mine) return;
-      var placed = ReadersReport.place(r.comments, plainParagraphs(doc));
-      el('aiReadersTitle').textContent = AI_READER_TITLES[r.kind] + (r.kind === 'persona' ? r.persona : '');
-      el('aiReadersSaying').textContent = r.saying;
-      placed.comments.forEach(function (c) { list.appendChild(readerItem(c)); });
-    }
-
-    /** A button for each other reader the brief names (who signs, pays, uses, can block): read as them. */
-    function renderOtherReaders() {
-      var holder = el('aiOtherReaders');
-      holder.innerHTML = '';
-      Readers.named(activeMeta().readers).forEach(function (row) {
-        var ask = labButton('Read as: ' + (row.who || row.cares), 'wo-btn-outline wo-btn-xs', function () { askAiReader('persona', row); });
-        ask.title = 'Ask your AI provider (Settings, AI) to read this draft as ' + Readers.personaLabel(row) + '. Sent only now.';
-        ask.disabled = state.aiAsking;
-        holder.appendChild(ask);
-      });
-    }
-
-    function aiReaderPrompts(kind, brief, paragraphs) {
-      var ctx = { brief: brief, paragraphs: paragraphs };
-      return kind === 'sceptic' ? AiOptions.scepticPrompts(ctx) : AiOptions.personaPrompts(ctx);
-    }
-
-    function aiReaderBlocked(kind, brief) {
-      if (!aiReady()) return 'Choose an AI provider and its key in Settings, AI: the report comes from your provider.';
-      if (kind === 'persona' && !AiOptions.persona(brief)) return 'Say who it’s for in the brief first: the reader reads as them.';
-      return '';
-    }
-
-    /** Ask the author's AI provider to read the active draft as a sceptic or as the brief's reader. */
-    async function askAiReader(kind, asReader) {
-      var doc = activeDoc();
-      var brief = readerBrief(asReader);
-      if (!doc || !brief || state.aiAsking) return null;
-      var blocked = aiReaderBlocked(kind, brief);
-      el('aiReadersStatus').textContent = blocked;
-      if (blocked) return null;
-      var paragraphs = plainParagraphs(doc);
-      var prompt = aiReaderPrompts(kind, brief, paragraphs);
-      state.aiAsking = true;
-      renderAiReaders();
-      el('aiReadersStatus').textContent = 'Asking your AI provider…';
-      var got = await aiAttempt(function () { return fetchAiReport(prompt, paragraphs); });
-      var report = got.value && got.value.report;
-      state.aiAsking = false;
-      if (report) {
-        state.aiReaders = { docId: doc.id, kind: kind, persona: AiOptions.persona(brief), saying: report.saying, comments: report.comments };
-      }
-      el('aiReadersStatus').textContent = '';
-      renderAiReaders();
-      showToast(reportToast(got, function (r) { return AiOptions.reportNote(kind, r); }));
-      return report || null;
-    }
-
-    /** The brief as the AI readers take it: as it is, or reading as one of the draft's other readers (TS2). */
-    function readerBrief(asReader) {
-      var brief = aiBrief();
-      return brief && asReader ? Readers.asBrief(brief, asReader) : brief;
-    }
-
     function wireAiOptions() {
       el('ideasAiTakesBtn').addEventListener('click', askAiTakes);
-      el('aiScepticBtn').addEventListener('click', function () { askAiReader('sceptic'); });
-      el('aiPersonaBtn').addEventListener('click', function () { askAiReader('persona'); });
     }
 
     function renderLabDrawer() {
@@ -49637,8 +47766,6 @@ SOFTWARE.</pre>
     return {
       renderAiTakes: renderAiTakes,
       askAiTakes: askAiTakes,
-      renderAiReaders: renderAiReaders,
-      askAiReader: askAiReader,
       wireAiOptions: wireAiOptions,
       renderLabDrawer: renderLabDrawer
     };
@@ -49765,67 +47892,6 @@ SOFTWARE.</pre>
   }
 
   root.WriteOnLabFoldUi = { install: install };
-})(globalThis);
-
-;
-/*
- * Write_On's rows for who else reads this, in the brief (ADR 0037; src/readers.js).
- * A UI part: app.js builds the app context and calls install(app) once, before the Lab drawer's.
- */
-(function (root) {
-  'use strict';
-
-  var Readers = root.WriteOnReaders;
-
-  /** The part, wired to the app context. Returns what app.js calls. */
-  function install(app) {
-    var activeMeta = app.activeMeta;
-    var el = app.el;
-    var scheduleSave = app.scheduleSave;
-
-    /* One field of one row typed: only the rows that say something are stored (doc.meta.readers). */
-    function setReader(role, field, value) {
-      var meta = activeMeta();
-      var rows = Readers.change(meta.readers, role, field, value);
-      delete meta.readers;
-      Object.assign(meta, Readers.metaFields({ readers: rows }));
-      scheduleSave();
-    }
-
-    function readerRow(row) {
-      var role = Readers.ROLES.filter(function (r) { return r.id === row.role; })[0];
-      var box = document.createElement('div');
-      box.className = 'wo-plan-reader';
-      var name = document.createElement('span');
-      name.className = 'wo-plan-role';
-      name.textContent = role.label;
-      box.appendChild(name);
-      [['who', role.hint], ['cares', 'What they care about']].forEach(function (pair) {
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'wo-setting-textarea';
-        input.placeholder = pair[1];
-        input.value = row[pair[0]];
-        input.setAttribute('data-field', pair[0]);
-        input.id = 'briefReader-' + row.role + '-' + pair[0];
-        input.setAttribute('aria-label', role.label + ': ' + (pair[0] === 'who' ? 'who' : 'what they care about'));
-        input.addEventListener('input', function () { setReader(row.role, pair[0], input.value); });
-        box.appendChild(input);
-      });
-      return box;
-    }
-
-    /** The brief's rows for who else reads this, drawn as the brief opens; shown by kind (syncBriefKind). */
-    function renderBriefReaders() {
-      var rows = el('briefReadersRows');
-      rows.innerHTML = '';
-      Readers.rows(activeMeta().readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
-    }
-
-    return { renderBriefReaders: renderBriefReaders };
-  }
-
-  root.WriteOnBriefReadersUi = { install: install };
 })(globalThis);
 
 ;
@@ -58966,7 +57032,7 @@ SOFTWARE.</pre>
     /** What only the last person's session held: their keys, what they copied and asked for, and the words of theirs a message or a note still says. */
     function forgetSession() {
       Object.assign(state.settings, Settings.withoutCredentials(state.settings));
-      Object.assign(state, { internalClipboard: '', sprintResult: '', draftTagFilter: [], trimProposals: [], keptStumbles: {}, readerReport: null, aiReaders: null, lastExport: null });
+      Object.assign(state, { internalClipboard: '', sprintResult: '', draftTagFilter: [], trimProposals: [], keptStumbles: {}, readerReport: null, lastExport: null });
       app.clipUi.forget();
       app.keepWriting.hideLeftOffNote();
       app.starterUi.putAway();
@@ -59512,7 +57578,6 @@ SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Damaged = root.WriteOnDamaged;
   var DraftLists = root.WriteOnDraftLists;
-  var Jargon = root.WriteOnJargon;
   var Policy = root.WriteOnStoragePolicy;
   var Settings = root.WriteOnSettings;
   var ShelfSync = root.WriteOnShelfSync;
@@ -59522,7 +57587,7 @@ SOFTWARE.</pre>
 
   // What makes two entries of a list one; in the other lists, those that are the same.
   var LIST_KEYS = Object.assign({}, ShelfSync.KEYS, {
-    jargonGlossary: Jargon.keyOf, phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
+    phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
   });
 
   var MOMENT_MS = 2000; // longer than another process takes to see what this one stored
@@ -59610,10 +57675,10 @@ SOFTWARE.</pre>
       return Object.keys(waiting).length > 0;
     }
 
-    /** Whether the writer is in a field of the draft's own that goes on from what it shows: the brief's, or Overflow's note. */
+    /** Whether the writer is in a field of the draft's own that goes on from what it shows: Overflow's note. */
     function midForm() {
       var field = document.activeElement;
-      return app.fields.inUse(field) && Boolean(field.closest('#briefForm, #overflowScratchpad'));
+      return app.fields.inUse(field) && Boolean(field.closest('#overflowScratchpad'));
     }
 
     /** Whether the page is in the middle of something a redraw would take away: Source, Time-Lapse, an open popover, a field. */
@@ -59753,7 +57818,6 @@ SOFTWARE.</pre>
       var scroller = el('pageContainer');
       var top = scroller.scrollTop;
       app.renderPageBlocks();
-      app.refreshBrief();
       var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.id + '"] .wo-editable');
       if (editable) {
         editable.focus({ preventScroll: true });
@@ -62799,20 +60863,6 @@ SOFTWARE.</pre>
       list.scrollLeft = SettingsView.scrollToShow(list.scrollLeft, list.clientWidth, tab.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft, tab.offsetWidth);
     }
 
-    /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
-    function showSettingsFor(control) {
-      var panel = control.closest('[role="tabpanel"]');
-      showSettingsSection(el(panel.getAttribute('aria-labelledby')));
-    }
-
-    /** Settings, open at Checks with the glossary field focused. */
-    function openGlossarySetting() {
-      syncSettingsModalFields();
-      app.modal.open('settingsModal', document.activeElement);
-      showSettingsFor(el('settingJargonGlossary'));
-      el('settingJargonGlossary').focus();
-    }
-
     function bindSections() {
       var list = el('settingsSections');
       list.addEventListener('click', function (ev) {
@@ -63188,7 +61238,6 @@ SOFTWARE.</pre>
       bindRest: bindRest,
       bindSections: bindSections,
       escapeSettingsSection: escapeSettingsSection,
-      openGlossarySetting: openGlossarySetting,
       renderShortcutsList: renderShortcutsList,
       showSettingsFace: showSettingsFace,
       showSettingsSection: showSettingsSection,
@@ -67799,8 +65848,7 @@ SOFTWARE.</pre>
   var LabView = globalThis.WriteOnLabView;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
-  var Brief = globalThis.WriteOnBrief;
-  var Jargon = globalThis.WriteOnJargon;
+  var ClearWriting = globalThis.WriteOnClearWriting;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
@@ -67910,8 +65958,6 @@ SOFTWARE.</pre>
     labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
     readerReport: null, // the last reader's report, { docId, saying, comments } (not stored)
     readerAsking: false,
-    aiReaders: null, // the last sceptic's or persona's report, { docId, kind, saying, comments } (not stored)
-    aiAsking: false,
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
@@ -68074,7 +66120,6 @@ SOFTWARE.</pre>
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
     forgetPlace: function (id) { keepWriting.forgetPlace(id); },
-    refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here; the rest from hosted-ui.js.
     hosted: {
       renderPdf: function () { renderPdfForAccount(); settingsUi.renderShortcutsList(); }
@@ -68082,18 +66127,14 @@ SOFTWARE.</pre>
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     normalizeGoalSettings: normalizeGoalSettings,
     // What the drawing place (src/drawing-ui.js) uses of app.js: a draft's images.
-    // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
-    // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
+    // What the Lab's other places (src/lab-places-ui.js: Skim view, the clear writing switch, the Lab Guide and
+    // the trim walkthrough) still use of app.js: the view mode, the draft's checks, and the cards they redraw.
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
-    pointFound: function (doc, oneThing) { return labFindingsUi.pointFound(doc, oneThing); },
-    draftBrief: function (doc) { return labFindingsUi.draftBrief(doc); },
-    endingFound: function (doc, callToAction) { return labFindingsUi.endingFound(doc, callToAction); },
-    renderBackedClaims: function (meta, on) { return labFindingsUi.renderBackedClaims(meta, on); },
-    renderAiReaders: function () { return labDrawerUi.renderAiReaders(); },
+    pointFound: function (doc) { return labFindingsUi.pointFound(doc); },
+    endingFound: function (doc) { return labFindingsUi.endingFound(doc); },
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    renderBriefReaders: function () { briefReadersUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
     // What the Lab's tools (src/lab-tools-ui.js: the idea tools and Review ink) still use of app.js.
     popoverIds: function () { return POPOVER_IDS; },
@@ -68657,7 +66698,6 @@ SOFTWARE.</pre>
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
-    state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
     Object.assign(state.settings, SyncedLists.stored(state.settings));
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
@@ -68823,9 +66863,7 @@ SOFTWARE.</pre>
   var consistencyClashes = labUi.consistencyClashes;
   var likelySlips = labUi.likelySlips;
   var listedPhrases = labUi.listedPhrases;
-  var claimsFound = labUi.claimsFound;
   var isHeading = labUi.isHeading;
-  var benefitsFound = labUi.benefitsFound;
   var usedOftenFound = labUi.usedOftenFound;
   var showLabFinding = labUi.showLabFinding;
   var readerItem = labUi.readerItem;
@@ -68834,7 +66872,7 @@ SOFTWARE.</pre>
   var reportToast = labUi.reportToast;
   var askReadersReport = labUi.askReadersReport;
 
-  // The Lab's other places (src/lab-places-ui.js): Skim view, the brief and its checks, the Lab Guide and the trim walkthrough.
+  // The Lab's other places (src/lab-places-ui.js): Skim view, the clear writing switch, the Lab Guide and the trim walkthrough.
   var labPlacesUi = globalThis.WriteOnLabPlacesUi.install(appContext);
   Object.assign(appContext, {
     placeSkimButtons: labPlacesUi.placeSkimButtons,
@@ -68844,7 +66882,7 @@ SOFTWARE.</pre>
   var refreshSkimIfShown = labPlacesUi.refreshSkimIfShown;
   var setSkimView = labPlacesUi.setSkimView;
   var renderLabClearWriting = labPlacesUi.renderLabClearWriting;
-  var wireBrief = labPlacesUi.wireBrief;
+  var wireClearWriting = labPlacesUi.wireClearWriting;
   var updateLabGuideLensBadges = labPlacesUi.updateLabGuideLensBadges;
   var openLabGuideOverlay = labPlacesUi.openLabGuideOverlay;
   var markGuideTrim = labPlacesUi.markGuideTrim;
@@ -68915,11 +66953,8 @@ SOFTWARE.</pre>
 
   // The Lab's findings and their marks (src/lab-findings-ui.js): Show me, what's worth a look, the finding cards and the things to verify.
   Object.assign(appContext, {
-    appendGlossButtons: appendGlossButtons,
     appendNeverCheckButtons: appendNeverCheckButtons,
     applyStyleFindingAsAlt: applyStyleFindingAsAlt,
-    benefitsFound: benefitsFound,
-    claimsFound: claimsFound,
     consistencyClashes: consistencyClashes,
     craftLensReport: craftLensReport,
     gutterLeft: gutterLeft,
@@ -69004,10 +67039,8 @@ SOFTWARE.</pre>
   var lensSwatch = labFindingsUi.lensSwatch;
   var renderThingsToVerify = labFindingsUi.renderThingsToVerify;
 
-  // The brief's rows for who else reads this (src/brief-readers-ui.js).
-  var briefReadersUi = globalThis.WriteOnBriefReadersUi.install(appContext);
 
-  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold and the drawer itself.
+  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI's headline takes and the drawer itself.
   Object.assign(appContext, {
     addTake: addTake,
     fetchAiReport: fetchAiReport,
@@ -69027,7 +67060,6 @@ SOFTWARE.</pre>
   });
   var labDrawerUi = globalThis.WriteOnLabDrawerUi.install(appContext);
   var askAiTakes = labDrawerUi.askAiTakes;
-  var askAiReader = labDrawerUi.askAiReader;
   var wireAiOptions = labDrawerUi.wireAiOptions;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
 
@@ -69536,21 +67568,6 @@ SOFTWARE.</pre>
     return askReadersReport();
   }
 
-  /**
-   * On a jargon card, a button for each term to edit its gloss (issue #42, CM4): the term and the
-   * gloss shown are copied into the author's glossary, unless it has the term, and Settings opens
-   * there.
-   */
-  function appendGlossButtons(acts, matches) {
-    matches.forEach(function (words) {
-      acts.appendChild(cardButton('Edit the gloss of “' + words + '”', function () {
-        var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
-        changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
-        settingsUi.openGlossarySetting();
-      }));
-    });
-  }
-
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
   function appendNeverCheckButtons(acts, matches) {
     matches.forEach(function (words) {
@@ -69564,8 +67581,7 @@ SOFTWARE.</pre>
   // The lists written in a field, one entry a line.
   var PHRASE_FIELDS = [
     { id: 'settingPhraseWatchList', name: 'phraseWatchList', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
-    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
-    { id: 'settingJargonGlossary', name: 'jargonGlossary', text: Jargon.text, read: Jargon.glossary, keyOf: Jargon.keyOf }
+    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf }
   ];
 
   /** What was changed in a list's field since it was drawn, joined with what the setting holds now (ADR 0081). */
@@ -70247,7 +68263,7 @@ SOFTWARE.</pre>
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered() });
+    var holds = Object.assign({}, state.settings, { clearWriting: ClearWriting.isOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -70671,7 +68687,7 @@ SOFTWARE.</pre>
    * The outline beside the page (writing help item 10, src/outline.js): each paragraph's job, its
    * flags and the author's one-line note. The on-page Spine view stays as it is (the owner's
    * decision); this panel sits beside it. Notes live in doc.meta.paragraphNotes, which sync
-   * carries like the brief; they never go into the .md file.
+   * carries like the rest of the meta; they never go into the .md file.
    */
   /** Narrow, the side panels (Overflow, the Lab, the outline) share the room: opening one closes the others. */
   function onlyPanelWhenNarrow(keep) {
@@ -71067,7 +69083,7 @@ SOFTWARE.</pre>
     el('closeLabBtn').addEventListener('click', function () {
       toggleLabDrawer(false);
     });
-    wireBrief();
+    wireClearWriting();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);
@@ -71810,7 +69826,6 @@ SOFTWARE.</pre>
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,
     askAiTakes: askAiTakes,
-    askAiReader: askAiReader,
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
@@ -71862,7 +69877,6 @@ SOFTWARE.</pre>
     setTargetWordBudget: setTargetWordBudget,
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
-    openGlossarySetting: settingsUi.openGlossarySetting,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,

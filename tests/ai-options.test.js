@@ -1,8 +1,8 @@
 'use strict';
 
-// The AI-key options (issue #42, CM11): what each prompt sends (the draft and its brief,
-// none of the synced lists), and the rules held in code whatever the provider answers: at most
-// five new takes, none while "AI gives feedback only" is on.
+// The AI's headline takes (issue #42, CM11): what the prompt sends (the heading's takes and the
+// draft, nothing else), and the rules held in code whatever the provider answers: at most five new
+// takes, none while "AI gives feedback only" is on.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Options = require('../src/ai-options.js');
@@ -12,50 +12,14 @@ var PARAS = [
   { id: 'b2', text: 'A Passivhaus needs almost no heating. The best homes we build.' }
 ];
 
-var BRIEF = {
-  audienceLabel: 'Homeowner',
-  awarenessLabel: 'Knows the problem',
-  problem: 'cold bedrooms',
-  oneThing: 'comfort all year',
-  proof: '',
-  callToAction: 'book a call',
-  tone: ''
-};
-
-test('the brief goes into a prompt as its filled fields, one per line', function () {
-  assert.equal(Options.briefText(BRIEF),
-    'For: Homeowner\nThey: Knows the problem\nTheir problem, in their words: cold bedrooms\nThe one thing to say: comfort all year\nCall to action: book a call');
-  assert.equal(Options.briefText(null), '');
-  assert.equal(Options.persona(BRIEF), 'Homeowner');
-  assert.equal(Options.persona(null), '');
-});
-
-test('the headline prompt sends the takes so far, the brief and the draft, and asks for JSON takes', function () {
-  var p = Options.headlinePrompts({ takes: ['Warm homes'], brief: BRIEF, paragraphs: PARAS });
+test('the headline prompt sends the takes so far and the draft, whatever else it is given, and asks for JSON takes', function () {
+  var p = Options.headlinePrompts({ takes: ['Warm homes', 'Warmer homes'], paragraphs: PARAS, brief: { audienceLabel: 'Homeowner', oneThing: 'comfort' } });
   assert.match(p.system, /five/);
   assert.match(p.system, /\{"takes"/);
-  assert.match(p.user, /For: Homeowner/);
-  assert.match(p.user, /takes so far:\n- Warm homes/);
-  assert.match(p.user, /"""\nWarm homes\n\nA Passivhaus needs almost no heating/);
-  var bare = Options.headlinePrompts({ paragraphs: PARAS });
-  assert.doesNotMatch(bare.user, /The brief/);
-});
-
-test('the sceptic quotes the draft and gives no wording', function () {
-  var p = Options.scepticPrompts({ brief: BRIEF, paragraphs: PARAS });
-  assert.match(p.system, /sceptical reader/);
-  assert.match(p.system, /reading as: Homeowner/);
-  assert.match(p.system, /Never write replacement wording/);
-  assert.match(p.system, /exactly/);
-  assert.doesNotMatch(Options.scepticPrompts({ paragraphs: PARAS }).system, /reading as/);
-});
-
-test('the persona reads as the brief’s audience', function () {
-  var p = Options.personaPrompts({ brief: BRIEF, paragraphs: PARAS });
-  assert.match(p.system, /as this reader: Homeowner \(Knows the problem\)/);
-  assert.match(p.system, /Never write replacement wording/);
-  assert.match(Options.personaPrompts({ brief: { audienceLabel: 'Council' }, paragraphs: PARAS }).system, /this reader: Council\./);
-  assert.equal(Options.personaPrompts({ paragraphs: PARAS }).system.indexOf('reader: .') !== -1, true);
+  assert.equal(p.user, 'The heading’s takes so far:\n- Warm homes\n- Warmer homes\n\n' +
+    'The draft:\n\n"""\nWarm homes\n\nA Passivhaus needs almost no heating. The best homes we build.\n"""');
+  assert.doesNotMatch(p.system, /brief/i);
+  assert.equal(Options.headlinePrompts({}).user, 'The heading’s takes so far:\n\n\nThe draft:\n\n"""\n\n"""');
 });
 
 test('new takes: one line each, cleaned, none the heading has, five at most', function () {
@@ -87,8 +51,4 @@ test('the toast lines say what came back and what was left out', function () {
   assert.equal(Options.headlinesNote({ takes: [], dropped: 2 }), '2 takes left out: AI gives feedback only');
   assert.equal(Options.headlinesNote({ takes: [], dropped: 0 }), 'No new takes: the AI’s were ones the heading has');
   assert.equal(Options.headlinesNote({ takes: ['a'], dropped: 0 }), '1 new take from your AI: add the ones you like');
-  assert.equal(Options.reportNote('sceptic', null), 'The AI sent no report: try again');
-  assert.equal(Options.reportNote('sceptic', { comments: [1, 2], unfound: 0, wordingCut: 0 }), 'Sceptic’s objections: 2 comments');
-  assert.equal(Options.reportNote('persona', { comments: [1], unfound: 1, wordingCut: 2 }),
-    'Persona reader: 1 comment. 1 left out: their words aren’t in this draft. 2 suggested wordings cut');
 });

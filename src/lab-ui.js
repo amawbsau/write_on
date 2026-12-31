@@ -1,7 +1,7 @@
 /*
  * Write_On's Lab places that read the draft (ADR 0037): the style guides' Copy Desk and its findings, the
- * Echo Radar, the checks the Lab runs on the plain paragraphs (clashes, slips, listed phrases, claims,
- * benefits, words used often), "Show me" on a finding, and the reader's report. A UI part: app.js builds
+ * Echo Radar, the checks the Lab runs on the plain paragraphs (clashes, slips, listed phrases,
+ * words used often), "Show me" on a finding, and the reader's report. A UI part: app.js builds
  * the app context and calls install(app) once; what this part draws and binds lives here, and every
  * rule it follows lives in its gated logic modules (style-guides.js, lab-view.js, readers-report.js,
  * and the check modules).
@@ -11,13 +11,11 @@
 
   var Alternatives = root.WriteOnAlternatives;
   var Audio = root.WriteOnAudio;
-  var Claims = root.WriteOnClaims;
   var Consistency = root.WriteOnConsistency;
   var Core = root.WriteOnCore;
   var FeedbackOnly = root.WriteOnFeedbackOnly;
   var Guides = root.WriteOnGuides;
   var LabView = root.WriteOnLabView;
-  var Marketing = root.WriteOnMarketingChecks;
   var PhraseLists = root.WriteOnPhraseLists;
   var Quotes = root.WriteOnQuotes;
   var ReadersReport = root.WriteOnReadersReport;
@@ -371,24 +369,8 @@
       return PhraseLists.find(plainParagraphs(doc), opts);
     }
 
-    /**
-     * The claims that need proof (src/claims.js, issue #42 CM2), asked of the same plain paragraphs,
-     * less those the author ticked as backed in this draft.
-     */
-    function claimsFound(doc) {
-      return Claims.find(plainParagraphs(doc), { unquote: Quotes.withoutQuotes, backed: doc.meta.backedClaims });
-    }
-
     function isHeading(b) {
       return /^h[1-6]$/.test(b.type);
-    }
-
-    /**
-     * The specs and features with no "so what" (src/marketing-checks.js, issue #42 CM3), asked of
-     * the plain paragraphs less the headings: a heading names a topic, it doesn't sell one.
-     */
-    function benefitsFound(doc) {
-      return Marketing.benefits(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
     }
 
     /**
@@ -529,9 +511,7 @@
       consistencyClashes: consistencyClashes,
       likelySlips: likelySlips,
       listedPhrases: listedPhrases,
-      claimsFound: claimsFound,
       isHeading: isHeading,
-      benefitsFound: benefitsFound,
       usedOftenFound: usedOftenFound,
       showLabFinding: showLabFinding,
       readerItem: readerItem,

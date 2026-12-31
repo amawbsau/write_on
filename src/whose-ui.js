@@ -162,7 +162,7 @@
     /** What only the last person's session held: their keys, what they copied and asked for, and the words of theirs a message or a note still says. */
     function forgetSession() {
       Object.assign(state.settings, Settings.withoutCredentials(state.settings));
-      Object.assign(state, { internalClipboard: '', sprintResult: '', draftTagFilter: [], trimProposals: [], keptStumbles: {}, readerReport: null, aiReaders: null, lastExport: null });
+      Object.assign(state, { internalClipboard: '', sprintResult: '', draftTagFilter: [], trimProposals: [], keptStumbles: {}, readerReport: null, lastExport: null });
       app.clipUi.forget();
       app.keepWriting.hideLeftOffNote();
       app.starterUi.putAway();

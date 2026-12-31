@@ -1012,7 +1012,6 @@
         keepADraftShown();
         app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
-        app.refreshBrief();
         saveToStorage();
       }
       if (applied.touched.length) app.tourAnswered(); // a writer whose account has drafts is not new (ADR 0067, amended)

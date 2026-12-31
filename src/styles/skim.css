@@ -19,13 +19,6 @@ html.wo-mode-skim .wo-page-footer-actions {
   line-height: 1.25;
 }
 
-.wo-skim-one {
-  margin: 0 0 6px;
-  font-family: var(--wo-font-sans);
-  font-size: calc(14px + var(--wo-chrome-step));
-  font-weight: 600;
-}
-
 .wo-skim-list {
   list-style: none;
   margin: 16px 0 0;

@@ -38,36 +38,7 @@
 }
 
 
-/* AI-key options (issue #42, CM11): asked for only when the author chooses. The readers sit
- * under the Marketing meter; the AI's takes under the author's own on the Headlines tab. */
-.wo-ai-readers {
-  display: grid;
-  gap: 6px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--wo-border);
-}
-
-.wo-ai-readers-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* The brief's other readers' buttons sit in the same row as the two readers'. */
-.wo-ai-others {
-  display: contents;
-}
-
-/* A reader is named in the writer's words: a long name wraps inside the Lab. */
-.wo-ai-others > .wo-btn {
-  max-width: 100%;
-  height: auto;
-  white-space: normal;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
+/* The AI's headline takes (issue #42, CM11), under the author's own on the Headlines tab. */
 .wo-ideas-ai-takes {
   display: grid;
   gap: 6px;

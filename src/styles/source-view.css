@@ -168,7 +168,7 @@
 
 /*
  * Quiet buttons (slice U11c, the owner's decisions of 13 December): the Overflow's and the Lab's
- * card actions, Show me, the shelf offers, Brief… and Ideas… are words in the card's size with no
+ * card actions, Show me and Ideas… are words in the card's size with no
  * box, in the ink (the accent is under 4.5:1 as small text in the light theme). By touch each keeps a 44 px target
  * (Use above all, as drag needs a mouse or pen) as an invisible hit area, not as its drawn size.
  */
