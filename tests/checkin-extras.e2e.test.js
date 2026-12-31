@@ -2,7 +2,7 @@
 
 // Stream #259, slice K1, in jsdom against the stand-in server: "Copy link" in the File menu and on a
 // row by mouse (ADR 0072, amended); a link to a draft this browser does not have yet says so, or opens
-// it once the account's sync brings it; and a sign-in that brings drafts ends the offer of the tour on
+// it once the account's sync brings it; and a sign-in that brings drafts ends the first launch's offer on
 // that device (ADR 0067, ADR 0072, amended).
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -121,7 +121,7 @@ test('signed out on the hosted app, the note says that signing in may find it', 
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('a sign-in that brings drafts ends the offer of the tour on this device; an empty account keeps it', async function () {
+test('a sign-in that brings drafts ends the first launch\'s offer on this device; an empty account keeps it', async function () {
   var server = fakeServer(WRITER);
   server.save({ title: 'From the phone', text: '# From the phone\n\nWritten on the train.', meta: {} });
   var ctx = await opened({ server: server });

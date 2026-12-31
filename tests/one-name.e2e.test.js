@@ -84,11 +84,12 @@ test('the selection toolbar offers "+ Take", Overflow its "Scratch notes"', asyn
   await appDom.closeApp(ctx.dom);
 });
 
-test('the welcome draft sends the writer to Edits to try its takes', async function () {
+test('the sample draft sends the writer to Edits to try its takes, in words true of both looks', async function () {
   var ctx = appDom.open({ appSample: true }); // about the words of the app's own sample
   var text = ctx.App.getDoc().blocks.map(function (b) { return b.variants.join('\n'); }).join('\n');
-  assert.match(text, /In Edits, click a dotted phrase/);
-  assert.doesNotMatch(text, /Click any highlighted phrasing/);
+  assert.match(text, /Choose \*\*Edits\*\*/);
+  assert.match(text, /underlined phrase/);
+  assert.doesNotMatch(text, /dotted|wavy|squiggl|highlighted|alternative|\bsettl(?:e|es|ing)\b/i);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -113,7 +114,7 @@ test('in Write a hidden ghost takes one neighbouring space with it, on the page 
 });
 
 // Slice DR10 (issue #21, design review 2, finding 6): choosing a take is "Keep" everywhere.
-test('choosing a take is "Keep" in every menu, the palette and the tutorial, never "Settle"', async function () {
+test('choosing a take is "Keep" in every menu, the palette and the sample, never "Settle"', async function () {
   var ctx = open();
   var doc = ctx.doc;
   function label(id) { return doc.querySelector('#' + id + ' > span').textContent; }
@@ -128,15 +129,6 @@ test('choosing a take is "Keep" in every menu, the palette and the tutorial, nev
   var settles = seen.split('\n').filter(function (l) { return /\bsettles?\b/i.test(l); });
   assert.deepEqual(settles, []);
   await appDom.closeApp(ctx.dom);
-});
-
-test('the tutorial says Keep, by keys and by touch', function () {
-  var Tutorial = require('../src/tutorial.js');
-  [false, true].forEach(function (touch) {
-    var text = JSON.stringify(Tutorial.lessons({ touch: touch, mac: false }));
-    assert.doesNotMatch(text, /\bsettl(e|es|ing)\b/i);
-    if (touch) assert.match(text, /Keep it: tap Keep…/);
-  });
 });
 
 // Finding 10: the tab and the window name the draft first, the app's name after it.

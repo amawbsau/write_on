@@ -1,8 +1,8 @@
 /*
  * Write_On: starting, on the page (focused writing review FW-01, FW-03; docs/adr/0067). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, then bind(). It shows the
- * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
- * sample draft"), which goes at the first word typed, by its × or when either is taken; typed past
+ * first launch's one quiet line at the foot of the window ("New here? Open the sample draft"),
+ * which goes at the first word typed, by its × or when the sample is opened from it; typed past
  * and never answered, it is offered at a later opening too, three in all (`settings.startOwed`, on
  * this device); held back for a session that came by a link, it is offered when that session is over (ADR 0072); and it
  * keeps the place the caret was in when the focus left the page, so that a place that closes (the
@@ -54,11 +54,9 @@
       if (!done && Starting.owes(boot)) keep(Starting.owing(boot.sampleId));
     }
 
-    /** The line shown; the sample only while it is still a draft here. `staying`: a key typed leaves it. */
+    /** The line shown, while the sample it offers is still a draft here. `staying`: a key typed leaves it. */
     function show(staying) {
-      var noSample = !Starting.sampleIn(state.docs, sampleId);
-      el('startOfferSampleBtn').classList.toggle('wo-hidden', noSample);
-      el('startOfferDot').classList.toggle('wo-hidden', noSample);
+      if (!Starting.sampleIn(state.docs, sampleId)) return;
       el('startOffer').classList.remove('wo-hidden');
       document.documentElement.classList.add(AT_FOOT);
       waits = staying;
@@ -86,7 +84,7 @@
       if (owed) show(afterSprint);
     }
 
-    /** The line used or closed, the tour taken from anywhere, or drafts brought by signing in: it is not owed again. */
+    /** The line used or closed, or drafts brought by signing in: it is not owed again. */
     function answered() {
       hideOffer();
       owed = false;
@@ -132,12 +130,6 @@
       close.title = Starting.WRITE_NOTE.close;
       writeNote.appendChild(close);
       el('toastContainer').appendChild(writeNote);
-    }
-
-    function takeTour() {
-      answered();
-      backToCaret(); // the tour ends where the caret was
-      app.startTour();
     }
 
     function openSample() {
@@ -201,13 +193,11 @@
     function bind() {
       el('startOffer').setAttribute('aria-label', Starting.OFFER.name);
       el('startOfferLead').textContent = Starting.OFFER.lead;
-      el('startOfferTourBtn').textContent = Starting.OFFER.tour;
       el('startOfferSampleBtn').setAttribute('aria-label', Starting.OFFER.sample);
       el('startOfferSampleWide').textContent = Starting.OFFER.sample;
       el('startOfferSampleNarrow').textContent = Starting.OFFER.sampleShort; // on a phone, where the line is one row
       el('startOfferCloseBtn').setAttribute('aria-label', Starting.OFFER.close);
       el('startOfferCloseBtn').title = Starting.OFFER.close;
-      el('startOfferTourBtn').addEventListener('click', takeTour);
       el('startOfferSampleBtn').addEventListener('click', openSample);
       el('startOfferCloseBtn').addEventListener('click', closeOffer);
       document.addEventListener('input', onInput);

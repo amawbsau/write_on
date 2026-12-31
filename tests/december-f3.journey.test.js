@@ -110,7 +110,6 @@ async function journey(width, height, opts) {
     // A first launch: an empty page, the caret in its title, in Write, the line at the foot.
     assert.deepEqual(await caret(page), { n: 0, offset: 0, length: 0, inSight: true }, 'the caret is in the empty title');
     assert.equal(await page.evaluate(function () { return window.WriteOnApp.getViewMode(); }), 'write');
-    assert.equal(await shown(page, '#tourCard'), false, 'no tour over the page');
     var look = await lineLook(page);
     assert.deepEqual([look.inWindow, look.belowTitle, look.oneLine, look.sideways], [true, true, true, false], 'the line: ' + JSON.stringify(look));
     assert.ok(look.smallest >= (opts.touch ? 44 : 24), 'its buttons can be pressed: ' + look.smallest + ' px');

@@ -155,8 +155,8 @@ function run(page, id) {
 
 /**
  * The places F6 left (its decision 9) and those made since, which Q2 reached (OQ-06 A): the Lab
- * guide and the walkthrough bars, Time-Lapse, the Outline, the calendar, the Starter, the tour's
- * cards, the find bar, citations, the Sources tab with a card and its form, the finished page's
+ * guide and the walkthrough bars, Time-Lapse, the Outline, the calendar, the Starter,
+ * the find bar, citations, the Sources tab with a card and its form, the finished page's
  * line, the selection toolbar, Ideas and the skim. The weekly recap and the arrival line are
  * there from the launch, so they have tests of their own below; versions, the Readwise picker and
  * Connections need the server (tests/history.journey.test.js, tests/readwise.journey.test.js);
@@ -256,10 +256,6 @@ function laterPlaces(page, press, touch) {
       await page.evaluate(function () { document.querySelector('#starterCards .wo-starter-card').click(); });
       await page.waitForSelector('#starterDetail:not(.wo-hidden)');
     } },
-    { name: 'the tour', sel: '#tourCard', open: async function () {
-      await run(page, 'help.tour');
-      await show(page, 'tourCard');
-    }, more: 'tourNextBtn' },
     { name: 'the finished page\'s line', sel: '#finishedNote', open: async function () {
       await page.evaluate(function () {
         var App = window.WriteOnApp;
@@ -285,7 +281,7 @@ function laterPlaces(page, press, touch) {
       await page.evaluate(function (id) { document.getElementById(id).click(); }, 'ideasTab' + tab);
     } };
   });
-  places.splice.apply(places, [places.length - 5, 0].concat(ideas)); // before the skim, the Starter, the tour and the finished line, which leave the draft
+  places.splice.apply(places, [places.length - 4, 0].concat(ideas)); // before the skim, the Starter and the finished line, which leave the draft
   if (touch) places.unshift({ name: 'the phone\'s bar', sel: '#mobileBar', open: function () { return show(page, 'mobileBar'); } });
   return places.filter(function (p) { return !process.env.F6_ONLY || p.name.indexOf(process.env.F6_ONLY) !== -1; });
 }
@@ -313,12 +309,6 @@ async function walk(page, places, touch) {
     await places[i].open();
     wrong = wrong.concat(await wrongWith(page, places[i].name, places[i].sel, touch));
     await shot(page, places[i]);
-    // A place of several cards (the tour): each card in turn, while it has a next.
-    for (var card = 2; places[i].more && card < 30 && await page.isEnabled('#' + places[i].more) && await page.isVisible('#' + places[i].more); card += 1) {
-      await page.evaluate(function (id) { document.getElementById(id).click(); }, places[i].more);
-      if (!await page.isVisible(places[i].sel)) break;
-      wrong = wrong.concat(await wrongWith(page, places[i].name + ', card ' + card, places[i].sel, touch));
-    }
     if (places[i].close) await places[i].close();
     if (!places[i].keep) await closeAll(page);
   }

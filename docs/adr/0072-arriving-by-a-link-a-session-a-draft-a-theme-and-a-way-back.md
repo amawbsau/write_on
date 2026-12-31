@@ -8,6 +8,8 @@
 
 **Amended a fourth time the same day (slice T6): decision 44 is replaced by decision 45**, and "the first word answers it" no longer holds: that the tour's line is owed is kept in the settings on the device ([ADR 0067](0067-starting-a-blank-page-first-where-you-left-off-and-write-first.md), decisions 20 to 28), so it is offered at a later ordinary opening too, and the mark in the tab's history entry is gone. The owner's decision: yes to offering it again, and a stored flag for that is accepted.
 
+**Amended by the cut ([CUT.md](../CUT.md), removal 20):** the tour is gone. "The tour's line" below is the first launch's line, "New here? Open the sample draft": held back for a session and offered after it as decisions 40 to 45 say, and ended by a sign-in that brings drafts (decision 49).
+
 ## Context
 
 The owner's weekly check-in has a button, "Write for 90 minutes". It opens Write_On at

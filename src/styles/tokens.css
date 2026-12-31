@@ -35,8 +35,6 @@
   --wo-z-toast: 120;
   --wo-z-top: 10000;        /* over everything: the goal and sprint bars, the skip link */
   --wo-z-confetti: 10001;
-  --wo-z-tour: 10002;       /* the tour's ring */
-  --wo-z-tour-card: 10003;
 
   /* The least a finger can hit (WCAG 2.5.5, Apple's 44 pt). */
   --wo-touch: 44px;

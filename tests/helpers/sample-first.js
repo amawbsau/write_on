@@ -6,7 +6,7 @@
 // boots. The app then starts as those journeys expect: on the sample alone, in Review until a view
 // is chosen, and with nothing offered at the foot of the window. That is a state a writer reaches
 // (the sample opened, Review chosen), not one the app starts in; the journeys of the first launch
-// itself (tests/december-f3.*, tests/tour.*) leave the flag unset.
+// itself (tests/december-f3.*, tests/sample-draft.journey.test.js) leave the flag unset.
 //
 // The sample those pages open on is the tests' own, tests/fixtures/sample-draft.md, put in the place
 // of the app's (src/welcome.js) as the page loads, so the app's sample can change without touching

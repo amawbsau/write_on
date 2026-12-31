@@ -122,8 +122,6 @@ var LOGIC_MODULES = {
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
   'src/storage-words.js': [],
   'src/drawings.js': [],
-  'src/tour.js': [],
-  'src/tutorial.js': [],
   'src/full-screen.js': [],
   'src/boot.js': [], // the document and the window are passed in (the page before its script, stream #21)
   'src/typing-pause.js': [], // setTimeout and clearTimeout are passed in (ED-03)

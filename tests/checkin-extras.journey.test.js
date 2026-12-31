@@ -1,7 +1,7 @@
 'use strict';
 
 // Stream #259, slice K1, in real Chromium: the places of the check-in's last things that had not been
-// looked at in the cream themes (the tour's card, the weekly recap, the starter's cards, the line at the
+// looked at in the cream themes (the weekly recap, the starter's cards, the line at the
 // foot), and "Copy link" by mouse on a Library row.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -90,7 +90,7 @@ function apart(a, b) {
 });
 
 ['tock-light', 'tock-dark'].forEach(function (theme) {
-  test(theme + ': the tour\'s Next is a pill, not a circle, and the recap is a card of the theme\'s sheet', async function () {
+  test(theme + ': the recap is a card of the theme\'s sheet', async function () {
     var s = await open(PHONE, theme);
     try {
       var recap = (await boxes(s.page, ['#recapCard', '#editorContainer']))[0];
@@ -102,13 +102,6 @@ function apart(a, b) {
         return colour;
       });
       assert.equal(recap.background, sheet);
-      await s.page.evaluate(function () {
-        document.getElementById('recapDismissBtn').click();
-        document.getElementById('menuTour').click();
-      });
-      await s.page.waitForSelector('.wo-tour-card');
-      var next = (await boxes(s.page, ['#tourNextBtn']))[0];
-      assert.ok(next.width >= next.height + 16, 'Next is ' + next.width + ' × ' + next.height);
     } finally { await s.context.close(); }
   });
 });
