@@ -81,10 +81,49 @@ async function drag(page, where, from, until, held) {
   if (!held) await release(page);
 }
 
-/** The press is over, and the page has answered it. */
+/**
+ * Waits until the page has answered a press, which it does a moment after the press is over: the notes of every
+ * block the writer is in, or has chosen, are in sight, and, with no menu or find bar open, those of every other
+ * block are not. With `on`, a place the press puts the focus in, that has happened too.
+ */
+async function answered(page, on) {
+  if (on) await on.evaluate(function (node) {
+    return new Promise(function (done) {
+      (function look() { if (node.contains(document.activeElement)) done(); else requestAnimationFrame(look); })();
+    });
+  });
+  await page.waitForFunction(function () {
+    var sel = window.getSelection();
+    var range = sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0) : null;
+    var open = ['contextMenu', 'blockMenu', 'altPopover', 'findBar'].some(function (id) { return !document.getElementById(id).classList.contains('wo-hidden'); });
+    return Array.from(document.querySelectorAll('#editorContainer .wo-block')).every(function (block) {
+      if (block.matches('.is-ghosted') || !block.querySelector('.wo-develop')) return true;
+      var atWork = block.contains(document.activeElement) || block.matches('.is-multi-selected') || Boolean(range && range.intersectsNode(block));
+      return atWork ? !block.matches('.is-tucked') : open || block.matches('.is-tucked');
+    });
+  });
+}
+
+/** A click on a place, answered. */
+async function click(page, where, options) {
+  await where.click(options);
+  await answered(page, where);
+}
+
+/** The button let go, and the page has answered it. */
 async function release(page) {
   await page.mouse.up();
-  await page.evaluate(function () { return new Promise(function (done) { setTimeout(done, 30); }); });
+  await answered(page);
+}
+
+/** Waits for the draft to be `want`, spaces apart, and asserts that it is. */
+async function draftIs(page, want, why) {
+  var got = null;
+  for (var until = Date.now() + 8000; Date.now() < until; await page.waitForTimeout(20)) {
+    got = tidy(await kept(page));
+    if (JSON.stringify(got) === JSON.stringify(tidy(want))) break;
+  }
+  assert.deepEqual(got, tidy(want), why);
 }
 
 function caretText(page) {
@@ -99,7 +138,7 @@ function copyIn(page, text) { return page.evaluate(function (t) { return navigat
 
 test('typed without stopping, a note is out of sight once the caret has left, and the dot brings it back', async function () {
   var page = await open('A cold corner\n\nNext');
-  await box(page, 0).click();
+  await click(page, box(page, 0));
   await page.keyboard.press('End');
   await page.keyboard.type(' [? find a reference], at the [= sill].');
   assert.equal(await seen(box(page, 0)), 'A cold corner [? find a reference], at the [= sill].');
@@ -107,6 +146,7 @@ test('typed without stopping, a note is out of sight once the caret has left, an
   await page.keyboard.press('ArrowDown');
   assert.equal(await seen(box(page, 0)), 'A cold corner, at the sill.');
   await page.getByRole('button', { name: 'Note to develop: find a reference' }).click();
+  await answered(page, box(page, 0));
   assert.equal(await seen(box(page, 0)), 'A cold corner [? find a reference], at the [= sill].');
   assert.equal(await caretText(page), 'A cold corner [? find a reference]');
   await page.keyboard.type(' and more');
@@ -183,12 +223,15 @@ var WAYS = {
   },
   'a word beside it deleted by a key': async function (page) {
     await box(page, 0).dblclick({ position: await placeIn(page, 0, 'corner') });
+    await answered(page, box(page, 0));
     await page.keyboard.press('Backspace');
     return ['A cold  [? find it] at the sill', 'Next one [? and this]', 'Last'];
   },
   'a word beside it cut from the right-click menu': async function (page) {
     await box(page, 0).dblclick({ position: await placeIn(page, 0, 'corner') });
-    await box(page, 0).click({ button: 'right', position: await placeIn(page, 0, 'corner') });
+    await answered(page, box(page, 0));
+    await click(page, box(page, 0), { button: 'right', position: await placeIn(page, 0, 'corner') });
+    await page.locator('#contextMenu').waitFor();
     assert.match(await seen(box(page, 0)), /find it/, 'in sight while the menu is open');
     await page.locator('#contextMenu').getByText('Cut', { exact: true }).click();
     return ['A cold  [? find it] at the sill', 'Next one [? and this]', 'Last'];
@@ -215,7 +258,7 @@ var WAYS = {
     return ['A cold corner [? find it] at the {~~sill~~}', 'Next one [? and this]', 'Last'];
   },
   'the paragraph below joined to it': async function (page) {
-    await box(page, 2).click();
+    await click(page, box(page, 2));
     await page.keyboard.press('Home');
     await page.keyboard.press('Backspace');
     assert.match(await seen(box(page, 1)), /\[\? and this\]Last/, 'in sight, the caret being there');
@@ -225,12 +268,14 @@ var WAYS = {
     await copyIn(page, 'very ');
     var at = await rectOf(box(page, 0), 'cold');
     await page.mouse.click(at.left + 0.5, at.y);
+    await answered(page, box(page, 0));
     await page.keyboard.press('Control+v');
     return ['A very cold corner [? find it] at the sill', 'Next one [? and this]', 'Last'];
   },
   'a word deleted backwards from just after it': async function (page) {
     var at = await rectOf(box(page, 0), 'at the');
     await page.mouse.click(at.left + 0.5, at.y);
+    await answered(page, box(page, 0));
     assert.match(await seen(box(page, 0)), /find it/);
     await page.keyboard.press('Control+Backspace');
     return ['A cold corner [? find itat the sill', 'Next one [? and this]', 'Last'];
@@ -262,8 +307,7 @@ Object.keys(WAYS).forEach(function (way) {
   test('no note is lost unseen: ' + way, async function () {
     var page = await open(MD);
     var left = await WAYS[way](page);
-    await page.waitForTimeout(50);
-    assert.deepEqual(tidy(await kept(page)), tidy(left));
+    await draftIs(page, left);
     await page.evaluate(function () { window.WriteOnApp.closeAllPopoversExcept && window.WriteOnApp.closeAllPopoversExcept(null); document.activeElement.blur(); window.getSelection().removeAllRanges(); });
     await page.context().close();
   });
@@ -293,7 +337,7 @@ test('several paragraphs chosen show their notes before a key, a cut, a paste or
   }
   // By Shift and an arrow, each as it is chosen.
   await show(page, MD);
-  await box(page, 2).click();
+  await click(page, box(page, 2));
   await page.keyboard.press('Shift+ArrowUp');
   assert.equal(await seen(box(page, 1)), 'Next one [? and this]');
   assert.equal(await seen(box(page, 0)), 'A cold corner at the sill');
@@ -319,19 +363,18 @@ test('a table\'s notes are in sight before its cells or rows are changed', async
   var page = await open(md);
   var cell = function (n) { return page.locator('.wo-cell').nth(n); };
   assert.deepEqual([await seen(cell(1)), await seen(cell(2))], ['b', 'c']);
-  await cell(3).click();
-  await page.evaluate(function () { return new Promise(function (done) { setTimeout(done, 30); }); });
+  await click(page, cell(3));
   assert.deepEqual([await seen(cell(1)), await seen(cell(2))], ['b [? units]', 'c [? d]']);
   await page.keyboard.press('Alt+Enter');
   assert.equal(await seen(cell(2)), 'c [? d]', 'while the menu that can delete its row is open');
   await page.keyboard.press('Escape');
-  await box(page, 1).click();
+  await click(page, box(page, 1));
   assert.deepEqual([await seen(cell(1)), await seen(cell(2))], ['b', 'c']);
   await page.locator('.wo-tucked-dot').focus();
   await page.keyboard.press('Enter');
   assert.equal(await caretText(page), 'b [? units]');
   await page.keyboard.type(' x');
-  await box(page, 1).click();
+  await click(page, box(page, 1));
   assert.match((await kept(page))[0], /\| b \[\? units\] x \|/);
   assert.equal(await seen(cell(1)), 'b x');
   await page.context().close();
@@ -344,7 +387,7 @@ test('a paragraph that is only a note keeps its line, and a click, an arrow, Tab
   assert.ok(Math.abs(at.height - line.height) < 1, JSON.stringify([at, line]));
   assert.equal(await seen(box(page, 1)), '');
   await page.mouse.click(at.x + 100, at.y + at.height / 2);
-  await page.waitForTimeout(30);
+  await answered(page, box(page, 1));
   assert.equal(await seen(box(page, 1)), '[? only a note]');
   await page.keyboard.press('ArrowUp');
   assert.equal(await seen(box(page, 1)), '');
@@ -370,7 +413,7 @@ test('while the find bar is open every note is in sight, so Replace all changes 
   await page.locator('#replaceAllBtn').click();
   assert.equal(await seen(box(page, 0)), 'A edge [? which edge]');
   await page.keyboard.press('Escape');
-  await box(page, 1).click();
+  await click(page, box(page, 1));
   assert.equal(await seen(box(page, 0)), 'A edge');
   await page.context().close();
 });
@@ -443,11 +486,13 @@ test('by touch the dot brings the note back, and a tap in the words does too, th
   await Promise.all(['phone', 'ipad'].map(async function (size) {
     var page = await open('A cold corner [? find it] at the sill\n\nNext [? this]', size);
     await page.locator('.wo-tucked-dot').first().tap();
+    await answered(page, box(page, 0));
     assert.equal(await seen(box(page, 0)), 'A cold corner [? find it] at the sill');
     assert.equal(await caretText(page), 'A cold corner [? find it]');
     var at = await rectOf(box(page, 1), 'Next');
     await page.touchscreen.tap(at.right - 1, at.y);
-    await page.waitForFunction(function () { return /this/.test(document.querySelectorAll('#editorContainer .wo-editable')[1].innerText); });
+    await answered(page, box(page, 1));
+    assert.match(await seen(box(page, 1)), /this/);
     assert.equal(await seen(box(page, 0)), 'A cold corner at the sill');
     await page.keyboard.type('!');
     assert.match((await kept(page))[1], /^Next! \[\? this\]$|^Nex!t \[\? this\]$/);
