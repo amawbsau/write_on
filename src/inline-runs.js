@@ -1,8 +1,8 @@
 /*
  * Write_On inline runs
  * A line's inline Markdown read as runs: words, bold, italic, both, code, equations, images,
- * links and struck words, emphasis nested as CommonMark nests it (src/emphasis.js) unless the
- * app's older flat reading leaves fewer marks showing. Moved out of core.js so words.js can take
+ * links, struck words, and raised and lowered words (m^2^, H~2~O), emphasis nested as CommonMark
+ * nests it (src/emphasis.js) unless the app's older flat reading leaves fewer marks showing. Moved out of core.js so words.js can take
  * Markdown off a line without core (stream #187, plainText). Pure.
  */
 (function (root) {
@@ -28,8 +28,78 @@
     return SUBSTITUTION_HERE.test(str) ? SUBSTITUTION_HERE.lastIndex : -1;
   }
 
+  // Raised words, ^2^, and lowered ones, ~2~ (ADR 0096), as Pandoc writes them: no space inside, either
+  // mark inside only after a backslash, and never stars or underscores alone (^_^ is a face). A ~ beside
+  // another is a struck word's, unless those two are a whole ~~. A ^ that begins a side note is the note's.
+  var WORDS_INSIDE = /(?:\\\S|[^\s~^\\])+/.source;
+  var LOWERED = /(?<!\\|(?<!~)~)~(?!~|[*_]+~)/.source + WORDS_INSIDE + /~(?!~(?!~))/.source;
+  var RAISED_OPEN = /(?<!\\)\^(?!\[|[*_]+\^)/.source + WORDS_INSIDE + /\^/.source;
+  // Brackets that are something else than a note, even straight after ^: a citation, a link, a margin note, a new thought.
+  var OWN_BRACKETS = /\[(?:-?@|(?:\\.|[^\]\\\n[])*\](?:\([^()\s]+\)|\{\.(?:marginnote|newthought)\}))/.source;
+  var RAISED = RAISED_OPEN + '(?!(?!' + OWN_BRACKETS + ')' + /\[[^\]\n]*\]/.source + ')';
+  var SCRIPT = RAISED + '|' + LOWERED;
+  // Struck words with a lowered one among them are left as typed: ~~H~2~O~~.
+  var STRUCK_AS_TYPED = /(?<!\{)~~/.source + '(?:[^~\\n]|' + LOWERED + ')+' + /~~(?!\})/.source;
+
+  var RAISED_HERE = new RegExp(RAISED_OPEN + '$');
+  var OWN_BRACKETS_HERE = new RegExp(OWN_BRACKETS, 'y');
+
+  /** Whether the ^ at i ends raised words, and the brackets after it are a citation, a link, a margin note or a new thought: no side note begins there. */
+  function endsRaised(str, i) {
+    OWN_BRACKETS_HERE.lastIndex = i + 1;
+    return OWN_BRACKETS_HERE.test(str) && RAISED_HERE.test(str.slice(0, i + 1));
+  }
+
+  /** Text with the marks of its raised and lowered words taken off, for a place that takes marks off by itself. */
+  function withoutScripts(text) {
+    return String(text).replace(new RegExp(SCRIPT, 'g'), function (token) { return token.slice(1, -1); });
+  }
+
+  /** Where the raised and lowered words of a run of bold or italic are: [{ start, end }]. */
+  function scriptsIn(text) {
+    var at = 0;
+    return text.split(SCRIPT_APART).reduce(function (out, part, i) {
+      if (i % 2 && scriptOf(part)) out.push({ start: at, end: at + part.length });
+      at += part.length;
+      return out;
+    }, []);
+  }
+
+  var SCRIPT_OF = { '^': 'sup', '~': 'sub' };
+
+  /** 'sup' for ^raised^ words, 'sub' for ~lowered~ ones, '' for any other token. */
+  function scriptOf(token) {
+    return token[1] === '~' ? '' : SCRIPT_OF[token[0]] || '';
+  }
+
+  function plain(md) {
+    return parseInlineRuns(md).map(function (r) { return r.link ? plain(r.text) : r.text; }).join('');
+  }
+
+  /** Whether the Markdown is all raised ('sup') or lowered ('sub'). */
+  function isAll(md, script) { return parseInlineRuns(md).every(function (r) { return r.script === script; }); }
+
+  /**
+   * Words' Markdown raised ('sup') or lowered ('sub'), as far as their first space, which no mark can hold;
+   * as they are when they can't be. A mark typed among them is written as itself.
+   */
+  function writeScript(script, words) {
+    var mark = script === 'sup' ? '^' : '~';
+    var cut = /^(\s*)((?:\\\S|[^\s\\])*)([\s\S]*)$/.exec(words);
+    var escaped = cut[2].replace(/\\\S|[~^]/g, function (m) { return m.length > 1 ? m : '\\' + m; });
+    var way = [cut[2], escaped].find(function (head) {
+      return head && isAll(mark + head + mark, script) && plain(cut[1] + mark + head + mark + cut[3]) === plain(words.replace(cut[2], head));
+    });
+    return way ? cut[1] + mark + way + mark + cut[3] : words;
+  }
+
+  /** Whether the token is struck words left as typed. */
+  function isStruckAsTyped(token) {
+    return token.startsWith('~~') && token.slice(2, -2).indexOf('~') !== -1;
+  }
+
   function createInlineRunRegex() {
-    return new RegExp('(' + SUBSTITUTION + '|' + RUNS.source + ')', 'g');
+    return new RegExp('(' + [SUBSTITUTION, RUNS.source, STRUCK_AS_TYPED, SCRIPT].join('|') + ')', 'g');
   }
 
   var RUNS = /(?:`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/;
@@ -38,17 +108,20 @@
   // whose opening and closing marks the token has wins. Links, images and equations have none.
   var DELIMITERS = [
     ['`', '`', '`'], ['$$', '$$', ''], ['$', '$', ''], ['![', '', ''], ['[', '', ''], ['~~', '~~', '~~'],
-    ['***', '***', '***'], ['**', '**', '**'], ['__', '__', '__'], ['*', '*', '*'], ['_', '_', '_']
+    ['~', '~', '~'], ['^', '^', '^'], ['***', '***', '***'], ['**', '**', '**'], ['__', '__', '__'], ['*', '*', '*'], ['_', '_', '_']
   ];
 
-  /** The delimiter around a run of marked words: `, ~~, ***, **, __, * or _, or '' for none. */
+  /** The delimiter around a run of marked words: `, ~~, ~, ^, ***, **, __, * or _, or '' for none. */
   function getInlineRunDelimiter(token) {
     var str = String(token || '');
+    if (isStruckAsTyped(str)) return '';
     var found = DELIMITERS.find(function (d) { return str && str.startsWith(d[0]) && str.endsWith(d[1]); });
     return found ? found[2] : '';
   }
 
-  var STRUCK = new RegExp(SUBSTITUTION + '|(?<!\\{)~~([^~\\n]+)~~(?!\\})', 'g'); // group 1: the struck words
+  var STRUCK = new RegExp(SUBSTITUTION + '|(?<!\\{)~~([^~\\n]+)~~(?!\\})|' + STRUCK_AS_TYPED, 'g'); // group 1: the struck words
+
+  var SCRIPT_APART = new RegExp('(' + [SUBSTITUTION, STRUCK_AS_TYPED, SCRIPT].join('|') + ')');
 
   /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
   function pushLinkedRuns(runs, run) {
@@ -56,7 +129,7 @@
     var str = run.text;
     STRUCK.lastIndex = 0;
     for (var m = STRUCK.exec(str); m; m = STRUCK.exec(str)) {
-      if (m[1] === undefined) continue; // a substitution stays with the words round it
+      if (m[1] === undefined) continue; // a substitution, or struck words as typed, stays with the words round it
       if (m.index > at) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at, m.index) }));
       pushLinkParts(runs, Object.assign({}, run, { text: m[1], strike: true }));
       at = STRUCK.lastIndex;
@@ -64,27 +137,34 @@
     if (at < str.length) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at) }));
   }
 
-  /** Push a run cut at its links: each link a run of its own words with link and href. */
+  /** Push a run cut at its links, each link a run of its own words with link and href, and the words between at their raised and lowered ones. */
   function pushLinkParts(runs, run) {
     Links.split(run.text).forEach(function (part) {
-      var piece = Object.assign({}, run, { text: part.text });
-      if (part.href) {
-        piece.link = true;
-        piece.href = part.href;
-      }
-      runs.push(piece);
+      if (part.href) runs.push(Object.assign({}, run, { text: part.text, link: true, href: part.href }));
+      else pushScriptParts(runs, Object.assign({}, run, { text: part.text }));
+    });
+  }
+
+  /** Push a run cut at its raised and lowered words. */
+  function pushScriptParts(runs, run) {
+    run.text.split(SCRIPT_APART).forEach(function (part, i) {
+      var script = i % 2 ? scriptOf(part) : '';
+      if (part) runs.push(Object.assign({}, run, script ? { text: part.slice(1, -1), script: script } : { text: part }));
     });
   }
 
   // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
-  // images, links (and <address> links) and struck words. Bold and italic around them are paired by
+  // images, links (and <address> links), struck words, and raised and lowered ones. Bold and italic around them are paired by
   // src/emphasis.js. Group 1 is a code span's backticks.
   var ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
-  var INLINE_ATOMS = new RegExp(SUBSTITUTION + '|' + ATOMS.source);
+  var INLINE_ATOMS = new RegExp([SUBSTITUTION, ATOMS.source, STRUCK_AS_TYPED, SCRIPT].join('|'));
 
-  /** A substitution, code, equation or image token as its run, or null for any other token. */
+  /** Whether the token is words that show their marks: a substitution, or struck words left as typed. */
+  function showsMarks(token) { return token.startsWith('{~~') || isStruckAsTyped(token); }
+
+  /** Such a token, or a code, equation or image one, as its run; null for any other. */
   function atomRun(token) {
-    if (token.startsWith('{~~')) return { text: token };
+    if (showsMarks(token)) return { text: token };
     if (token[0] === '`') return codeRun(token);
     if (token.startsWith('$$')) return { text: token.slice(2, -2), math: true, display: true };
     if (token[0] === '$') return { text: token.slice(1, -1), math: true, display: false };
@@ -118,11 +198,20 @@
     return run;
   }
 
-  /** Push an atom's runs: a link or struck words take the emphasis around them; code, equations and images keep their own look. */
+  /** The runs of raised, lowered or struck words, each with that look as well as its own; null for any other token. */
+  function lookRuns(token) {
+    var script = scriptOf(token);
+    if (!script && !token.startsWith('~~')) return null;
+    return parseInlineRuns(script ? token.slice(1, -1) : token.slice(2, -2)).map(function (r) {
+      return Object.assign(r, script ? { script: script } : { strike: true });
+    });
+  }
+
+  /** Push an atom's runs: a link, or struck, raised or lowered words, take the emphasis around them; code, equations and images keep their own look. */
   function pushAtomRuns(runs, token, style) {
     var own = atomRun(token);
     if (own) {
-      runs.push(token[0] === '{' ? withEmphasis(own, style) : own);
+      runs.push(showsMarks(token) ? withEmphasis(own, style) : own);
     } else if (token === '\\\n') {
       runs.push(withEmphasis({ text: '\n', hardBreak: true }, style));
     } else if (token[0] === '\\') {
@@ -133,9 +222,7 @@
     } else if (token.startsWith('[')) {
       pushLinkedRuns(runs, withEmphasis({ text: token }, style));
     } else {
-      parseInlineRuns(token.slice(2, -2)).forEach(function (r) {
-        runs.push(withEmphasis(Object.assign(r, { strike: true }), style));
-      });
+      lookRuns(token).forEach(function (r) { runs.push(withEmphasis(r, style)); });
     }
   }
 
@@ -189,12 +276,11 @@
       }
       var token = match[0];
       var own = atomRun(token);
-      if (own) {
-        runs.push(own);
+      var looks = own ? [own] : lookRuns(token);
+      if (looks) {
+        runs.push.apply(runs, looks);
       } else if (token.startsWith('[')) {
         pushLinkedRuns(runs, { text: token });
-      } else if (token.startsWith('~~')) {
-        parseInlineRuns(token.slice(2, -2)).forEach(function (r) { runs.push(Object.assign(r, { strike: true })); });
       } else {
         pushLinkedRuns(runs, emphasisRun(token));
       }
@@ -232,6 +318,12 @@
   var WriteOnInlineRuns = {
     INLINE_ATOMS: INLINE_ATOMS,
     substitutionEnd: substitutionEnd,
+    endsRaised: endsRaised,
+    withoutScripts: withoutScripts,
+    scriptsIn: scriptsIn,
+    scriptOf: scriptOf,
+    writeScript: writeScript,
+    showsMarks: showsMarks,
     createInlineRunRegex: createInlineRunRegex,
     getInlineRunDelimiter: getInlineRunDelimiter,
     parseInlineRuns: parseInlineRuns,

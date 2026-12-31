@@ -3329,6 +3329,7 @@
     tableUi.bind();
     pageKeysUi.bind();
     citationUi.bind();
+    raisedUi.bind();
     bindPhraseSettings();
     settingsUi.bindRest();
 
@@ -3656,6 +3657,9 @@
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   appContext.citationUi = citationUi;
+
+  // Raised and lowered words as they are typed (src/raised-ui.js, ADR 0096).
+  var raisedUi = globalThis.WriteOnRaisedUi.install(appContext);
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }

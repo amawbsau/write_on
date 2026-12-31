@@ -118,7 +118,7 @@
   }
 
   // The inline runs the editor renders, as src/inline-runs.js has them: code, equations, images,
-  // links, bold and italic.
+  // links, bold and italic, struck, raised and lowered words.
   var INLINE_RUNS = InlineRuns.createInlineRunRegex().source;
 
   // Side and margin notes (^[note], [note]{.marginnote}) show in the margin, not in the run, and
@@ -128,9 +128,9 @@
 
   /** How many characters of mark a run's token has at each end; -1 for an equation, image or note, which shows no words. */
   function markLength(token) {
-    if ('$!^['.indexOf(token[0]) !== -1) return -1;
+    if (/^(?:[$![]|\^\[)/.test(token)) return -1;
     if (token[0] === '`') return fenceLength(token);
-    return /^(\*\*\*|\*\*|\*|__|_|~~)/.exec(token)[0].length;
+    return InlineRuns.getInlineRunDelimiter(token).length;
   }
 
   /** A code span's fence, and the space inside it the page leaves out when both ends have one. */
@@ -143,17 +143,36 @@
   // A link's words show; its [ is a mark and its ](address) is never searched, so Replace all can't break it.
   var LINK_TAIL = /\]\([^()\s]+\)$/;
 
-  function hiddenRun(s, e, token) {
-    if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
-    if (token.startsWith('{~~')) return []; // a substitution shows every mark
+  /** What is hidden of a token that is one mark, or a mark and what it keeps; null for a pair of marks round words. */
+  function hiddenOne(s, e, token) {
+    if (InlineRuns.showsMarks(token)) return [];
     if (token === '\\\n') return [{ start: s, end: e, atom: true }];
     if (token[0] === '\\') return [{ start: s, end: s + 1 }];
     if (token[0] === '<') return [{ start: s, end: s + 1 }, { start: e - 1, end: e }];
+    return null;
+  }
+
+  /** What the marks at both ends of a token hide, and those in the words between them. */
+  function hiddenRun(s, e, token) {
+    if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    var one = hiddenOne(s, e, token);
+    if (one) return one;
     var tail = token[0] === '[' ? LINK_TAIL.exec(token) : null;
-    if (tail) return [{ start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true }];
+    if (tail) return round(token, { start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true });
     var d = markLength(token);
     if (d < 0) return [{ start: s, end: e, atom: true }];
-    return [{ start: s, end: s + d }, { start: e - d, end: e }];
+    return round(token, { start: s, end: s + d }, { start: e - d, end: e });
+  }
+
+  /** The two marks, and those between them: a link's, and struck, raised or lowered, words have marks of their own. */
+  function round(token, first, last) {
+    var script = InlineRuns.scriptOf(token);
+    if (script) first.script = last.script = token[0];
+    var holds = script || token[0] === '[' || token.startsWith('~~');
+    var inside = holds ? hiddenIn(token, first.end - first.start, token.length - (last.end - last.start)) : [];
+    return [first].concat(inside.map(function (h) {
+      return Object.assign({}, h, { start: h.start + first.start, end: h.end + first.start });
+    }), last);
   }
 
   /**
@@ -180,16 +199,23 @@
     var m;
     while ((m = re.exec(part)) !== null) {
       var s = from + m.index;
-      out = out.concat(hiddenRun(s, s + m[0].length, m[0]));
+      out = out.concat(hiddenRun(s, s + m[0].length, m[0]), /^[*_]/.test(m[0]) ? hiddenScripts(m[0], s) : []);
     }
-    return out;
+    return out.sort(function (a, b) { return a.start - b.start; });
   }
 
-  /** A searchable run, split round its equations and images. */
-  function withoutAtoms(text, seg) {
+  /** The marks of the raised and lowered words in a run of bold or italic that starts at `from`. */
+  function hiddenScripts(token, from) {
+    return InlineRuns.scriptsIn(token).reduce(function (out, at) {
+      return out.concat(hiddenRun(from + at.start, from + at.end, token.slice(at.start, at.end)));
+    }, []);
+  }
+
+  /** A searchable run, split round its equations and images, given what is `hidden` in it. */
+  function withoutAtoms(hidden, seg) {
     var out = [];
     var from = seg.start;
-    hiddenIn(text, seg.start, seg.end).forEach(function (h) {
+    hidden.forEach(function (h) {
       if (!h.atom) return;
       if (h.start > from) out.push(segment(from, h.start, seg.where));
       from = h.end;
@@ -210,13 +236,28 @@
     return where === 'text' || (where === 'alternative' && Boolean(opts.alternatives)) || (where === 'ghost' && Boolean(opts.ghosts));
   }
 
-  function matchesIn(text, re, seg) {
+  /**
+   * A run without the marks of its raised and lowered words, so H2O is found in H~2~O: the letters, and
+   * where each is in the text. The other marks stay, and a match never crosses one.
+   */
+  function searchable(text, seg, hidden) {
+    var out = { letters: '', at: [] };
+    var from = seg.start;
+    hidden.filter(function (h) { return h.script && h.start >= seg.start && h.end <= seg.end; }).concat({ start: seg.end }).forEach(function (h) {
+      for (var i = from; i < h.start; i += 1) out.at.push(i);
+      out.letters += text.slice(from, h.start);
+      from = h.end;
+    });
+    return out;
+  }
+
+  function matchesIn(text, re, seg, hidden) {
     var found = [];
-    var part = text.slice(seg.start, seg.end);
+    var part = searchable(text, seg, hidden);
     var m;
     re.lastIndex = 0;
-    while ((m = re.exec(part)) !== null) {
-      found.push({ start: seg.start + m.index, end: seg.start + m.index + m[0].length, where: seg.where });
+    while ((m = re.exec(part.letters)) !== null) {
+      found.push({ start: part.at[m.index], end: part.at[m.index + m[0].length - 1] + 1, where: seg.where });
     }
     return found;
   }
@@ -228,7 +269,8 @@
     if (!re) return [];
     var str = String(text);
     return segments(str).filter(function (s) { return wanted(s.where, o); }).reduce(function (all, s) {
-      return withoutAtoms(str, s).reduce(function (acc, part) { return acc.concat(matchesIn(str, re, part)); }, all);
+      var hidden = hiddenIn(str, s.start, s.end);
+      return withoutAtoms(hidden, s).reduce(function (acc, part) { return acc.concat(matchesIn(str, re, part, hidden)); }, all);
     }, []);
   }
 
@@ -340,6 +382,33 @@
     return Core.serializeInlineTokens(Core.parseInlineTokens(before + replacement + after)) !== Core.serializeInlineTokens(tokens);
   }
 
+  /** The raised and lowered words in the run of text[at], each { mark, open, close }: its mark, and where the two are. */
+  function scriptsRound(text, at) {
+    var seg = segments(text).find(function (s) { return s.start <= at && at < s.end; });
+    var marks = seg ? hiddenIn(text, seg.start, seg.end).filter(function (h) { return h.script; }) : [];
+    return marks.filter(function (_, i) { return i % 2 === 0; }).map(function (h, i) {
+      return { mark: h.script, open: h.start, close: marks[2 * i + 1].start };
+    });
+  }
+
+  /**
+   * The text with a match's words replaced. Where the match takes in one of a raised or lowered word's marks,
+   * or the new words can't stand between them (^two words^), what is left of that word keeps marks of its own.
+   */
+  function replacedIn(text, m, replacement) {
+    var before = text.slice(0, m.start);
+    var after = text.slice(m.end);
+    var fits = /^[^\s~^]+$/.test(replacement);
+    scriptsRound(text, m.start).forEach(function (s) {
+      var opened = s.open < m.start && s.close >= m.start;
+      var closes = s.open < m.end && s.close >= m.end;
+      if (opened && closes && fits) return;
+      if (opened) before = s.open === m.start - 1 ? before.slice(0, -1) : before + s.mark;
+      if (closes) after = s.close === m.end ? after.slice(1) : s.mark + after;
+    });
+    return before + replacement + after;
+  }
+
   /**
    * New blocks with the given matches replaced, but for those in a take that can't hold the new
    * words, which are `left`; the blocks passed in are not changed.
@@ -352,7 +421,7 @@
       if (b === blocks[m.blockIndex]) out[m.blockIndex] = b = Object.assign({}, b, { variants: b.variants.slice() });
       var v = b.variants[m.variant];
       if (breaksTake(v, m, replacement)) left.push(m);
-      else b.variants[m.variant] = v.slice(0, m.start) + replacement + v.slice(m.end);
+      else b.variants[m.variant] = replacedIn(v, m, replacement);
     });
     return { blocks: out, left: left };
   }

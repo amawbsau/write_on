@@ -1760,6 +1760,22 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   text-decoration-thickness: 0.08em;
 }
 
+/* Raised and lowered words, m^2^ and H~2~O (ADR 0096), wherever they are drawn. A box of no height,
+   so the line they are in is as tall as any other; a sup with a class is a count or a note's number. */
+sup:not([class]),
+sub {
+  font-size: 0.7em;
+  line-height: 0;
+}
+
+sup:not([class]) {
+  vertical-align: 0.5em;
+}
+
+sub {
+  vertical-align: -0.25em;
+}
+
 .wo-block.is-ghosted .wo-editable {
   color: var(--wo-ghost-ink);
   text-decoration: none;
@@ -14875,8 +14891,8 @@ SOFTWARE.</pre>
 /*
  * Write_On inline runs
  * A line's inline Markdown read as runs: words, bold, italic, both, code, equations, images,
- * links and struck words, emphasis nested as CommonMark nests it (src/emphasis.js) unless the
- * app's older flat reading leaves fewer marks showing. Moved out of core.js so words.js can take
+ * links, struck words, and raised and lowered words (m^2^, H~2~O), emphasis nested as CommonMark
+ * nests it (src/emphasis.js) unless the app's older flat reading leaves fewer marks showing. Moved out of core.js so words.js can take
  * Markdown off a line without core (stream #187, plainText). Pure.
  */
 (function (root) {
@@ -14902,8 +14918,78 @@ SOFTWARE.</pre>
     return SUBSTITUTION_HERE.test(str) ? SUBSTITUTION_HERE.lastIndex : -1;
   }
 
+  // Raised words, ^2^, and lowered ones, ~2~ (ADR 0096), as Pandoc writes them: no space inside, either
+  // mark inside only after a backslash, and never stars or underscores alone (^_^ is a face). A ~ beside
+  // another is a struck word's, unless those two are a whole ~~. A ^ that begins a side note is the note's.
+  var WORDS_INSIDE = /(?:\\\S|[^\s~^\\])+/.source;
+  var LOWERED = /(?<!\\|(?<!~)~)~(?!~|[*_]+~)/.source + WORDS_INSIDE + /~(?!~(?!~))/.source;
+  var RAISED_OPEN = /(?<!\\)\^(?!\[|[*_]+\^)/.source + WORDS_INSIDE + /\^/.source;
+  // Brackets that are something else than a note, even straight after ^: a citation, a link, a margin note, a new thought.
+  var OWN_BRACKETS = /\[(?:-?@|(?:\\.|[^\]\\\n[])*\](?:\([^()\s]+\)|\{\.(?:marginnote|newthought)\}))/.source;
+  var RAISED = RAISED_OPEN + '(?!(?!' + OWN_BRACKETS + ')' + /\[[^\]\n]*\]/.source + ')';
+  var SCRIPT = RAISED + '|' + LOWERED;
+  // Struck words with a lowered one among them are left as typed: ~~H~2~O~~.
+  var STRUCK_AS_TYPED = /(?<!\{)~~/.source + '(?:[^~\\n]|' + LOWERED + ')+' + /~~(?!\})/.source;
+
+  var RAISED_HERE = new RegExp(RAISED_OPEN + '$');
+  var OWN_BRACKETS_HERE = new RegExp(OWN_BRACKETS, 'y');
+
+  /** Whether the ^ at i ends raised words, and the brackets after it are a citation, a link, a margin note or a new thought: no side note begins there. */
+  function endsRaised(str, i) {
+    OWN_BRACKETS_HERE.lastIndex = i + 1;
+    return OWN_BRACKETS_HERE.test(str) && RAISED_HERE.test(str.slice(0, i + 1));
+  }
+
+  /** Text with the marks of its raised and lowered words taken off, for a place that takes marks off by itself. */
+  function withoutScripts(text) {
+    return String(text).replace(new RegExp(SCRIPT, 'g'), function (token) { return token.slice(1, -1); });
+  }
+
+  /** Where the raised and lowered words of a run of bold or italic are: [{ start, end }]. */
+  function scriptsIn(text) {
+    var at = 0;
+    return text.split(SCRIPT_APART).reduce(function (out, part, i) {
+      if (i % 2 && scriptOf(part)) out.push({ start: at, end: at + part.length });
+      at += part.length;
+      return out;
+    }, []);
+  }
+
+  var SCRIPT_OF = { '^': 'sup', '~': 'sub' };
+
+  /** 'sup' for ^raised^ words, 'sub' for ~lowered~ ones, '' for any other token. */
+  function scriptOf(token) {
+    return token[1] === '~' ? '' : SCRIPT_OF[token[0]] || '';
+  }
+
+  function plain(md) {
+    return parseInlineRuns(md).map(function (r) { return r.link ? plain(r.text) : r.text; }).join('');
+  }
+
+  /** Whether the Markdown is all raised ('sup') or lowered ('sub'). */
+  function isAll(md, script) { return parseInlineRuns(md).every(function (r) { return r.script === script; }); }
+
+  /**
+   * Words' Markdown raised ('sup') or lowered ('sub'), as far as their first space, which no mark can hold;
+   * as they are when they can't be. A mark typed among them is written as itself.
+   */
+  function writeScript(script, words) {
+    var mark = script === 'sup' ? '^' : '~';
+    var cut = /^(\s*)((?:\\\S|[^\s\\])*)([\s\S]*)$/.exec(words);
+    var escaped = cut[2].replace(/\\\S|[~^]/g, function (m) { return m.length > 1 ? m : '\\' + m; });
+    var way = [cut[2], escaped].find(function (head) {
+      return head && isAll(mark + head + mark, script) && plain(cut[1] + mark + head + mark + cut[3]) === plain(words.replace(cut[2], head));
+    });
+    return way ? cut[1] + mark + way + mark + cut[3] : words;
+  }
+
+  /** Whether the token is struck words left as typed. */
+  function isStruckAsTyped(token) {
+    return token.startsWith('~~') && token.slice(2, -2).indexOf('~') !== -1;
+  }
+
   function createInlineRunRegex() {
-    return new RegExp('(' + SUBSTITUTION + '|' + RUNS.source + ')', 'g');
+    return new RegExp('(' + [SUBSTITUTION, RUNS.source, STRUCK_AS_TYPED, SCRIPT].join('|') + ')', 'g');
   }
 
   var RUNS = /(?:`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/;
@@ -14912,17 +14998,20 @@ SOFTWARE.</pre>
   // whose opening and closing marks the token has wins. Links, images and equations have none.
   var DELIMITERS = [
     ['`', '`', '`'], ['$$', '$$', ''], ['$', '$', ''], ['![', '', ''], ['[', '', ''], ['~~', '~~', '~~'],
-    ['***', '***', '***'], ['**', '**', '**'], ['__', '__', '__'], ['*', '*', '*'], ['_', '_', '_']
+    ['~', '~', '~'], ['^', '^', '^'], ['***', '***', '***'], ['**', '**', '**'], ['__', '__', '__'], ['*', '*', '*'], ['_', '_', '_']
   ];
 
-  /** The delimiter around a run of marked words: `, ~~, ***, **, __, * or _, or '' for none. */
+  /** The delimiter around a run of marked words: `, ~~, ~, ^, ***, **, __, * or _, or '' for none. */
   function getInlineRunDelimiter(token) {
     var str = String(token || '');
+    if (isStruckAsTyped(str)) return '';
     var found = DELIMITERS.find(function (d) { return str && str.startsWith(d[0]) && str.endsWith(d[1]); });
     return found ? found[2] : '';
   }
 
-  var STRUCK = new RegExp(SUBSTITUTION + '|(?<!\\{)~~([^~\\n]+)~~(?!\\})', 'g'); // group 1: the struck words
+  var STRUCK = new RegExp(SUBSTITUTION + '|(?<!\\{)~~([^~\\n]+)~~(?!\\})|' + STRUCK_AS_TYPED, 'g'); // group 1: the struck words
+
+  var SCRIPT_APART = new RegExp('(' + [SUBSTITUTION, STRUCK_AS_TYPED, SCRIPT].join('|') + ')');
 
   /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
   function pushLinkedRuns(runs, run) {
@@ -14930,7 +15019,7 @@ SOFTWARE.</pre>
     var str = run.text;
     STRUCK.lastIndex = 0;
     for (var m = STRUCK.exec(str); m; m = STRUCK.exec(str)) {
-      if (m[1] === undefined) continue; // a substitution stays with the words round it
+      if (m[1] === undefined) continue; // a substitution, or struck words as typed, stays with the words round it
       if (m.index > at) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at, m.index) }));
       pushLinkParts(runs, Object.assign({}, run, { text: m[1], strike: true }));
       at = STRUCK.lastIndex;
@@ -14938,27 +15027,34 @@ SOFTWARE.</pre>
     if (at < str.length) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at) }));
   }
 
-  /** Push a run cut at its links: each link a run of its own words with link and href. */
+  /** Push a run cut at its links, each link a run of its own words with link and href, and the words between at their raised and lowered ones. */
   function pushLinkParts(runs, run) {
     Links.split(run.text).forEach(function (part) {
-      var piece = Object.assign({}, run, { text: part.text });
-      if (part.href) {
-        piece.link = true;
-        piece.href = part.href;
-      }
-      runs.push(piece);
+      if (part.href) runs.push(Object.assign({}, run, { text: part.text, link: true, href: part.href }));
+      else pushScriptParts(runs, Object.assign({}, run, { text: part.text }));
+    });
+  }
+
+  /** Push a run cut at its raised and lowered words. */
+  function pushScriptParts(runs, run) {
+    run.text.split(SCRIPT_APART).forEach(function (part, i) {
+      var script = i % 2 ? scriptOf(part) : '';
+      if (part) runs.push(Object.assign({}, run, script ? { text: part.slice(1, -1), script: script } : { text: part }));
     });
   }
 
   // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
-  // images, links (and <address> links) and struck words. Bold and italic around them are paired by
+  // images, links (and <address> links), struck words, and raised and lowered ones. Bold and italic around them are paired by
   // src/emphasis.js. Group 1 is a code span's backticks.
   var ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
-  var INLINE_ATOMS = new RegExp(SUBSTITUTION + '|' + ATOMS.source);
+  var INLINE_ATOMS = new RegExp([SUBSTITUTION, ATOMS.source, STRUCK_AS_TYPED, SCRIPT].join('|'));
 
-  /** A substitution, code, equation or image token as its run, or null for any other token. */
+  /** Whether the token is words that show their marks: a substitution, or struck words left as typed. */
+  function showsMarks(token) { return token.startsWith('{~~') || isStruckAsTyped(token); }
+
+  /** Such a token, or a code, equation or image one, as its run; null for any other. */
   function atomRun(token) {
-    if (token.startsWith('{~~')) return { text: token };
+    if (showsMarks(token)) return { text: token };
     if (token[0] === '`') return codeRun(token);
     if (token.startsWith('$$')) return { text: token.slice(2, -2), math: true, display: true };
     if (token[0] === '$') return { text: token.slice(1, -1), math: true, display: false };
@@ -14992,11 +15088,20 @@ SOFTWARE.</pre>
     return run;
   }
 
-  /** Push an atom's runs: a link or struck words take the emphasis around them; code, equations and images keep their own look. */
+  /** The runs of raised, lowered or struck words, each with that look as well as its own; null for any other token. */
+  function lookRuns(token) {
+    var script = scriptOf(token);
+    if (!script && !token.startsWith('~~')) return null;
+    return parseInlineRuns(script ? token.slice(1, -1) : token.slice(2, -2)).map(function (r) {
+      return Object.assign(r, script ? { script: script } : { strike: true });
+    });
+  }
+
+  /** Push an atom's runs: a link, or struck, raised or lowered words, take the emphasis around them; code, equations and images keep their own look. */
   function pushAtomRuns(runs, token, style) {
     var own = atomRun(token);
     if (own) {
-      runs.push(token[0] === '{' ? withEmphasis(own, style) : own);
+      runs.push(showsMarks(token) ? withEmphasis(own, style) : own);
     } else if (token === '\\\n') {
       runs.push(withEmphasis({ text: '\n', hardBreak: true }, style));
     } else if (token[0] === '\\') {
@@ -15007,9 +15112,7 @@ SOFTWARE.</pre>
     } else if (token.startsWith('[')) {
       pushLinkedRuns(runs, withEmphasis({ text: token }, style));
     } else {
-      parseInlineRuns(token.slice(2, -2)).forEach(function (r) {
-        runs.push(withEmphasis(Object.assign(r, { strike: true }), style));
-      });
+      lookRuns(token).forEach(function (r) { runs.push(withEmphasis(r, style)); });
     }
   }
 
@@ -15063,12 +15166,11 @@ SOFTWARE.</pre>
       }
       var token = match[0];
       var own = atomRun(token);
-      if (own) {
-        runs.push(own);
+      var looks = own ? [own] : lookRuns(token);
+      if (looks) {
+        runs.push.apply(runs, looks);
       } else if (token.startsWith('[')) {
         pushLinkedRuns(runs, { text: token });
-      } else if (token.startsWith('~~')) {
-        parseInlineRuns(token.slice(2, -2)).forEach(function (r) { runs.push(Object.assign(r, { strike: true })); });
       } else {
         pushLinkedRuns(runs, emphasisRun(token));
       }
@@ -15106,6 +15208,12 @@ SOFTWARE.</pre>
   var WriteOnInlineRuns = {
     INLINE_ATOMS: INLINE_ATOMS,
     substitutionEnd: substitutionEnd,
+    endsRaised: endsRaised,
+    withoutScripts: withoutScripts,
+    scriptsIn: scriptsIn,
+    scriptOf: scriptOf,
+    writeScript: writeScript,
+    showsMarks: showsMarks,
     createInlineRunRegex: createInlineRunRegex,
     getInlineRunDelimiter: getInlineRunDelimiter,
     parseInlineRuns: parseInlineRuns,
@@ -15122,14 +15230,15 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's formats on part of a line (stream #188, part-of-a-link)
- * A paragraph as its leaves: runs of words, each with what is round it (bold, italic, struck, the link and
+ * A paragraph as its leaves: runs of words, each with what is round it (bold, italic, struck, raised or lowered, the link and
  * the new thought it is in) and whether it is chosen. A format or an address put on the chosen leaves, and
  * the leaves written as Markdown: a new thought outside struck words, struck words outside links, bold and
  * italic round a whole link or inside it. So part of a link made bold stays in the one link; struck, which
  * the app doesn't read inside a link's words, the link is in two, each part with the address. Pure.
  *
  * A leaf: { text } or { md } (kept whole: a take, an equation), `kind` ('' for words, 'mark' for an escaped
- * one, 'code', 'atom', 'token' for a take, ghost or note, 'break'), bold, italic, struck, chosen, and
+ * one, 'code', 'atom', 'token' for a take, ghost or note, 'break'), bold, italic, struck, chosen, `script` ('sup',
+ * 'sub' or ''), and
  * link { id, href, bold, italic: what is round it }, thought { id }, code { id } or null.
  */
 (function (root) {
@@ -15156,11 +15265,11 @@ SOFTWARE.</pre>
     return leaves.some(function (leaf) { return leaf.chosen && shows(leaf) && Boolean(leaf.link || leaf.struck || leaf.thought); });
   }
 
-  /** What a format or an address can go round: no take, ghost or note; no ~ between ~~, nor [ or ] in a link's words. */
+  /** What a format or an address can go round: no take, ghost or note; no ~ between ~~, a lowered word's among them, nor [ or ] in a link's words. */
   function takes(leaf, format) {
     if (leaf.kind === 'token' || leaf.kind === 'break') return false;
     var md = written(leaf) + (leaf.link ? leaf.link.href : '');
-    if (format === 'struck') return md.indexOf('~') === -1;
+    if (format === 'struck') return leaf.script !== 'sub' && md.indexOf('~') === -1;
     return format !== 'link' || leaf.kind === '' || !/[[\]]/.test(md);
   }
 
@@ -15201,7 +15310,10 @@ SOFTWARE.</pre>
   }
 
   /** What two leaves side by side share when they are in the same one of `name`. */
-  function key(leaf, name) { return leaf[name] && leaf[name].id !== undefined ? leaf[name].id : Boolean(leaf[name]); }
+  function key(leaf, name) {
+    if (name === 'script') return leaf.script || '';
+    return leaf[name] && leaf[name].id !== undefined ? leaf[name].id : Boolean(leaf[name]);
+  }
 
   function groups(leaves, name) {
     return leaves.reduce(function (out, leaf) {
@@ -15235,7 +15347,7 @@ SOFTWARE.</pre>
     var inside = leaves.map(function (leaf) {
       return Object.assign({}, leaf, { bold: leaf.bold && !round.bold, italic: leaf.italic && !round.italic });
     });
-    round.md = '[' + line(inside, 'code').replace(/([[\]])/g, '\\$1') + '](' + leaves[0].link.href + ')';
+    round.md = '[' + line(inside, 'script').replace(/([[\]])/g, '\\$1') + '](' + leaves[0].link.href + ')';
     return [round];
   }
 
@@ -15251,6 +15363,16 @@ SOFTWARE.</pre>
     return [{ text: m[1] }, { md: m[2] && '~~' + m[2] + '~~' }, { text: m[3] }];
   }
 
+  /** Raised or lowered words: bold and italic go round them when all have it, or inside. */
+  function scriptPieces(leaves) {
+    var round = { bold: every(leaves, 'bold'), italic: every(leaves, 'italic') };
+    var inside = leaves.map(function (leaf) {
+      return Object.assign({}, leaf, { bold: leaf.bold && !round.bold, italic: leaf.italic && !round.italic });
+    });
+    round.md = InlineRuns.writeScript(leaves[0].script, line(inside, 'code'));
+    return [round];
+  }
+
   function codePieces(leaves) {
     var text = leaves.map(function (leaf) { return leaf.text; }).join('');
     return [{ md: Formats.codeSpan(text), bold: every(leaves, 'bold'), italic: every(leaves, 'italic') }];
@@ -15259,7 +15381,8 @@ SOFTWARE.</pre>
   /** What holds words, the outermost first: how it is written, and what may be inside it. */
   var HOLDS = {
     struck: { write: struckPieces, inside: 'link' },
-    link: { write: linkPieces, inside: 'code' },
+    link: { write: linkPieces, inside: 'script' },
+    script: { write: scriptPieces, inside: 'code' },
     code: { write: codePieces }
   };
 
@@ -16424,6 +16547,7 @@ SOFTWARE.</pre>
   'use strict';
 
   var Formats = root.WriteOnFormats || require('./md-formats.js');
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var SPAN = /^\{\.(marginnote|newthought)\}/;
   var FENCE_OPEN = /^:::\s*\{\.fullwidth\}\s*$/;
   var NESTED_OPEN = /^:::\s*\S/;
@@ -16445,7 +16569,7 @@ SOFTWARE.</pre>
 
   function readSideNote(str, i) {
     var close = closingBracket(str, i + 1);
-    if (close === -1) return null;
+    if (close === -1 || InlineRuns.endsRaised(str, i)) return null;
     return { token: { kind: 'note', style: 'side', text: str.slice(i + 2, close) }, end: close + 1 };
   }
 
@@ -17551,6 +17675,8 @@ SOFTWARE.</pre>
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+
   /** Words that start with a vowel letter but a consonant sound: a unit, a European, a one-off. */
   var CONSONANT_SOUND = /^(?:one|once|eu|ewe|unic|unif|union|uniq|unis|unit|univ|unil|unan|uran|ure[a-z]|urin|uro|usa|use|usu|usur|uten|uter|util|utop|ubiq|uku)/i;
   /** Words that start with an h that isn't sounded: an hour, an honest man. */
@@ -17598,7 +17724,7 @@ SOFTWARE.</pre>
 
   /** A take's words with their formatting marks taken off: **orange** → orange. */
   function plainTake(take) {
-    return String(take == null ? '' : take).replace(/[*_~`]+/g, '').trim();
+    return InlineRuns.withoutScripts(take == null ? '' : take).replace(/[*_~`]+/g, '').trim();
   }
 
   /**
@@ -18468,8 +18594,12 @@ SOFTWARE.</pre>
     [/(?<!\w)_[^_\n]+_$/, /^_[^_\n]+_(?!\w)/, 1]
   ];
 
-  /** Struck words that touch: ends the left, starts the right. What is inside joins too. */
-  var STRUCK_RUNS = [/(?<!\{)~~[^~\n]+~~$/, /^~~[^~\n]+~~(?!\})/];
+  /** Struck, lowered or raised words that touch: ends the left, starts the right, delimiter length. What is inside joins too. */
+  var HELD_RUNS = [
+    [/(?<!\{)~~[^~\n]+~~$/, /^~~[^~\n]+~~(?!\})/, 2],
+    [/(?<![\\~])~[^\s~]+~$/, /^~[^\s~]+~(?!~)/, 1],
+    [/(?<!\\)\^[^\s^]+\^$/, /^\^(?!\[)[^\s^]+\^/, 1]
+  ];
 
   /** The two halves of a link cut in two, touching again in the same marks, as the one link they were; null for anything else. */
   function joinLinks(a, b) {
@@ -18484,9 +18614,10 @@ SOFTWARE.</pre>
     return joinMarkdownSegments(before.slice(0, -(left.href.length + 3)), after.slice(1));
   }
 
-  /** The two halves of a run of struck words, touching again; null for anything else. */
-  function joinStruck(a, b) {
-    return STRUCK_RUNS[0].test(a) && STRUCK_RUNS[1].test(b) ? joinMarkdownSegments(a.slice(0, -2), b.slice(2)) : null;
+  /** The two halves of a run of struck, lowered or raised words, touching again; null for anything else. */
+  function joinHeld(a, b) {
+    var run = HELD_RUNS.find(function (r) { return r[0].test(a) && r[1].test(b); });
+    return run ? joinMarkdownSegments(a.slice(0, -run[2]), b.slice(run[2])) : null;
   }
 
   /** Whether two halves joined read as they did apart, or with fewer of their marks showing: where marks inside them run into each other they would not. */
@@ -18503,7 +18634,7 @@ SOFTWARE.</pre>
   function looksOf(md) {
     return parseInlineRuns(md).reduce(function (out, r) {
       return (r.link ? InlineRuns.linkRuns(r) : [r]).reduce(function (all, w) {
-        var look = ['bold', 'italic', 'strike', 'code'].map(function (f) { return r[f] || w[f] ? 1 : 0; }).join('') + (r.href || '');
+        var look = ['bold', 'italic', 'strike', 'code'].map(function (f) { return r[f] || w[f] ? 1 : 0; }).join('') + (r.script || w.script || '') + (r.href || '');
         return all.concat(String(w.text).replace(/\s/g, '').split('').map(function (c) { return c + look; }));
       }, out);
     }, []);
@@ -18530,7 +18661,7 @@ SOFTWARE.</pre>
 
     // Only merge touching closed runs of the exact same delimiter level
     var one = joinLinks(a, b);
-    if (one === null) one = joinStruck(a, b);
+    if (one === null) one = joinHeld(a, b);
     if (readsAs(a, b, one)) return one;
     var thought = joinThoughts(a, b);
     if (thought !== a + b) return thought;
@@ -19618,7 +19749,7 @@ SOFTWARE.</pre>
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
 
-  var PLAIN = { kind: '', chosen: true, bold: false, italic: false, struck: false, link: null, thought: null, code: null };
+  var PLAIN = { kind: '', chosen: true, bold: false, italic: false, struck: false, script: '', link: null, thought: null, code: null };
 
   /* A paragraph's Markdown read into leaves, all of them chosen, as the page shows it. */
 
@@ -19631,7 +19762,7 @@ SOFTWARE.</pre>
 
   function leavesOfRun(run, style) {
     var own = Object.assign({}, style, {
-      bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike)
+      bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike), script: run.script || style.script
     });
     var whole = wholeOf(run);
     if (whole) return [Object.assign(own, whole)];
@@ -19659,7 +19790,7 @@ SOFTWARE.</pre>
 
   function looksOf(leaf) {
     var looks = takesLooks(leaf) ? [leaf.bold, leaf.italic] : [];
-    return '|' + looks.concat(leaf.struck, leaf.kind === 'code', Boolean(leaf.thought)).map(Number).join('') + (leaf.link ? leaf.link.href : '');
+    return '|' + looks.concat(leaf.struck, leaf.kind === 'code', Boolean(leaf.thought)).map(Number).join('') + (leaf.script || '') + (leaf.link ? leaf.link.href : '');
   }
 
   function shown(leaves) {
@@ -19674,9 +19805,9 @@ SOFTWARE.</pre>
   /** Whether two texts read alike: the same words and pieces, in the same looks. */
   function sameLooks(a, b) { return shown(read(a)) === shown(read(b)); }
 
-  /** The text as leaves like `leaf`, each star, tilde and backtick (or each of `marks`) one of its own, written as itself. */
+  /** The text as leaves like `leaf`, each star, tilde, caret and backtick (or each of `marks`) one of its own, written as itself. */
   function marksApart(leaf, text, marks) {
-    var at = marks || /([*~`])/;
+    var at = marks || /([*~^`])/;
     return text.split(at).filter(Boolean).map(function (part) {
       return Object.assign({}, leaf, { text: part, kind: at.test(part) ? 'mark' : '' });
     });
@@ -23904,7 +24035,9 @@ SOFTWARE.</pre>
         }
         if (r.hardBreak) return '<br />';
         var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
-        return r.strike ? '<s>' + htmlStyled(r, content) + '</s>' : htmlStyled(r, content);
+        var words = htmlStyled(r, content);
+        if (r.script) words = '<' + r.script + '>' + words + '</' + r.script + '>';
+        return r.strike ? '<s>' + words + '</s>' : words;
       })
       .join('');
 
@@ -25585,11 +25718,12 @@ SOFTWARE.</pre>
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
 
   /** A line of Markdown as plain words: no heading, quote or list marks, emphasis, code or link targets. */
   function plainLine(line) {
-    return line
+    return InlineRuns.withoutScripts(line)
       .replace(/^\s*(#{1,6}|>|[-*+]|\d+[.)])\s+/, '')
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/[*_`~]/g, '')
@@ -27340,7 +27474,7 @@ SOFTWARE.</pre>
 
   /** Words as Markdown that shows them as they are. */
   function plainMarkdown(text) {
-    return text.replace(/\s+/g, ' ').replace(/([\\*_[\]<>$`~|])/g, '\\$1');
+    return text.replace(/\s+/g, ' ').replace(/([\\*_[\]<>$`~^|])/g, '\\$1');
   }
 
   /**
@@ -27367,7 +27501,7 @@ SOFTWARE.</pre>
 
   /** Words as they are compared: no Markdown marks, one space between them, in lower case. */
   function compared(text) {
-    return String(text || '').replace(/[\\*_]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return String(text || '').replace(/[\\*_~^]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   }
 
   /** The cards in the essay, { id: true }: those whose opening words one of its quotations (their Markdown) holds. */
@@ -28308,7 +28442,7 @@ SOFTWARE.</pre>
   }
 
   // The inline runs the editor renders, as src/inline-runs.js has them: code, equations, images,
-  // links, bold and italic.
+  // links, bold and italic, struck, raised and lowered words.
   var INLINE_RUNS = InlineRuns.createInlineRunRegex().source;
 
   // Side and margin notes (^[note], [note]{.marginnote}) show in the margin, not in the run, and
@@ -28318,9 +28452,9 @@ SOFTWARE.</pre>
 
   /** How many characters of mark a run's token has at each end; -1 for an equation, image or note, which shows no words. */
   function markLength(token) {
-    if ('$!^['.indexOf(token[0]) !== -1) return -1;
+    if (/^(?:[$![]|\^\[)/.test(token)) return -1;
     if (token[0] === '`') return fenceLength(token);
-    return /^(\*\*\*|\*\*|\*|__|_|~~)/.exec(token)[0].length;
+    return InlineRuns.getInlineRunDelimiter(token).length;
   }
 
   /** A code span's fence, and the space inside it the page leaves out when both ends have one. */
@@ -28333,17 +28467,36 @@ SOFTWARE.</pre>
   // A link's words show; its [ is a mark and its ](address) is never searched, so Replace all can't break it.
   var LINK_TAIL = /\]\([^()\s]+\)$/;
 
-  function hiddenRun(s, e, token) {
-    if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
-    if (token.startsWith('{~~')) return []; // a substitution shows every mark
+  /** What is hidden of a token that is one mark, or a mark and what it keeps; null for a pair of marks round words. */
+  function hiddenOne(s, e, token) {
+    if (InlineRuns.showsMarks(token)) return [];
     if (token === '\\\n') return [{ start: s, end: e, atom: true }];
     if (token[0] === '\\') return [{ start: s, end: s + 1 }];
     if (token[0] === '<') return [{ start: s, end: s + 1 }, { start: e - 1, end: e }];
+    return null;
+  }
+
+  /** What the marks at both ends of a token hide, and those in the words between them. */
+  function hiddenRun(s, e, token) {
+    if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    var one = hiddenOne(s, e, token);
+    if (one) return one;
     var tail = token[0] === '[' ? LINK_TAIL.exec(token) : null;
-    if (tail) return [{ start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true }];
+    if (tail) return round(token, { start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true });
     var d = markLength(token);
     if (d < 0) return [{ start: s, end: e, atom: true }];
-    return [{ start: s, end: s + d }, { start: e - d, end: e }];
+    return round(token, { start: s, end: s + d }, { start: e - d, end: e });
+  }
+
+  /** The two marks, and those between them: a link's, and struck, raised or lowered, words have marks of their own. */
+  function round(token, first, last) {
+    var script = InlineRuns.scriptOf(token);
+    if (script) first.script = last.script = token[0];
+    var holds = script || token[0] === '[' || token.startsWith('~~');
+    var inside = holds ? hiddenIn(token, first.end - first.start, token.length - (last.end - last.start)) : [];
+    return [first].concat(inside.map(function (h) {
+      return Object.assign({}, h, { start: h.start + first.start, end: h.end + first.start });
+    }), last);
   }
 
   /**
@@ -28370,16 +28523,23 @@ SOFTWARE.</pre>
     var m;
     while ((m = re.exec(part)) !== null) {
       var s = from + m.index;
-      out = out.concat(hiddenRun(s, s + m[0].length, m[0]));
+      out = out.concat(hiddenRun(s, s + m[0].length, m[0]), /^[*_]/.test(m[0]) ? hiddenScripts(m[0], s) : []);
     }
-    return out;
+    return out.sort(function (a, b) { return a.start - b.start; });
   }
 
-  /** A searchable run, split round its equations and images. */
-  function withoutAtoms(text, seg) {
+  /** The marks of the raised and lowered words in a run of bold or italic that starts at `from`. */
+  function hiddenScripts(token, from) {
+    return InlineRuns.scriptsIn(token).reduce(function (out, at) {
+      return out.concat(hiddenRun(from + at.start, from + at.end, token.slice(at.start, at.end)));
+    }, []);
+  }
+
+  /** A searchable run, split round its equations and images, given what is `hidden` in it. */
+  function withoutAtoms(hidden, seg) {
     var out = [];
     var from = seg.start;
-    hiddenIn(text, seg.start, seg.end).forEach(function (h) {
+    hidden.forEach(function (h) {
       if (!h.atom) return;
       if (h.start > from) out.push(segment(from, h.start, seg.where));
       from = h.end;
@@ -28400,13 +28560,28 @@ SOFTWARE.</pre>
     return where === 'text' || (where === 'alternative' && Boolean(opts.alternatives)) || (where === 'ghost' && Boolean(opts.ghosts));
   }
 
-  function matchesIn(text, re, seg) {
+  /**
+   * A run without the marks of its raised and lowered words, so H2O is found in H~2~O: the letters, and
+   * where each is in the text. The other marks stay, and a match never crosses one.
+   */
+  function searchable(text, seg, hidden) {
+    var out = { letters: '', at: [] };
+    var from = seg.start;
+    hidden.filter(function (h) { return h.script && h.start >= seg.start && h.end <= seg.end; }).concat({ start: seg.end }).forEach(function (h) {
+      for (var i = from; i < h.start; i += 1) out.at.push(i);
+      out.letters += text.slice(from, h.start);
+      from = h.end;
+    });
+    return out;
+  }
+
+  function matchesIn(text, re, seg, hidden) {
     var found = [];
-    var part = text.slice(seg.start, seg.end);
+    var part = searchable(text, seg, hidden);
     var m;
     re.lastIndex = 0;
-    while ((m = re.exec(part)) !== null) {
-      found.push({ start: seg.start + m.index, end: seg.start + m.index + m[0].length, where: seg.where });
+    while ((m = re.exec(part.letters)) !== null) {
+      found.push({ start: part.at[m.index], end: part.at[m.index + m[0].length - 1] + 1, where: seg.where });
     }
     return found;
   }
@@ -28418,7 +28593,8 @@ SOFTWARE.</pre>
     if (!re) return [];
     var str = String(text);
     return segments(str).filter(function (s) { return wanted(s.where, o); }).reduce(function (all, s) {
-      return withoutAtoms(str, s).reduce(function (acc, part) { return acc.concat(matchesIn(str, re, part)); }, all);
+      var hidden = hiddenIn(str, s.start, s.end);
+      return withoutAtoms(hidden, s).reduce(function (acc, part) { return acc.concat(matchesIn(str, re, part, hidden)); }, all);
     }, []);
   }
 
@@ -28530,6 +28706,33 @@ SOFTWARE.</pre>
     return Core.serializeInlineTokens(Core.parseInlineTokens(before + replacement + after)) !== Core.serializeInlineTokens(tokens);
   }
 
+  /** The raised and lowered words in the run of text[at], each { mark, open, close }: its mark, and where the two are. */
+  function scriptsRound(text, at) {
+    var seg = segments(text).find(function (s) { return s.start <= at && at < s.end; });
+    var marks = seg ? hiddenIn(text, seg.start, seg.end).filter(function (h) { return h.script; }) : [];
+    return marks.filter(function (_, i) { return i % 2 === 0; }).map(function (h, i) {
+      return { mark: h.script, open: h.start, close: marks[2 * i + 1].start };
+    });
+  }
+
+  /**
+   * The text with a match's words replaced. Where the match takes in one of a raised or lowered word's marks,
+   * or the new words can't stand between them (^two words^), what is left of that word keeps marks of its own.
+   */
+  function replacedIn(text, m, replacement) {
+    var before = text.slice(0, m.start);
+    var after = text.slice(m.end);
+    var fits = /^[^\s~^]+$/.test(replacement);
+    scriptsRound(text, m.start).forEach(function (s) {
+      var opened = s.open < m.start && s.close >= m.start;
+      var closes = s.open < m.end && s.close >= m.end;
+      if (opened && closes && fits) return;
+      if (opened) before = s.open === m.start - 1 ? before.slice(0, -1) : before + s.mark;
+      if (closes) after = s.close === m.end ? after.slice(1) : s.mark + after;
+    });
+    return before + replacement + after;
+  }
+
   /**
    * New blocks with the given matches replaced, but for those in a take that can't hold the new
    * words, which are `left`; the blocks passed in are not changed.
@@ -28542,7 +28745,7 @@ SOFTWARE.</pre>
       if (b === blocks[m.blockIndex]) out[m.blockIndex] = b = Object.assign({}, b, { variants: b.variants.slice() });
       var v = b.variants[m.variant];
       if (breaksTake(v, m, replacement)) left.push(m);
-      else b.variants[m.variant] = v.slice(0, m.start) + replacement + v.slice(m.end);
+      else b.variants[m.variant] = replacedIn(v, m, replacement);
     });
     return { blocks: out, left: left };
   }
@@ -28632,6 +28835,8 @@ SOFTWARE.</pre>
  */
 (function (root) {
   'use strict';
+
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
 
   var GAP = 10; // between the word and the popover: room for the pointer
   var MARGIN = 12; // kept clear at the viewport's edges
@@ -28733,9 +28938,12 @@ SOFTWARE.</pre>
   /** A link's or a new thought's Markdown: group 1 is its words. */
   var WORDS_IN = /\[((?:\\.|[^\]\\\n[])+)\](?:\([^()\s]+\)|\{\.newthought\})/g;
 
+  /** A take without the marks of its formats. */
+  function unmarked(take) { return InlineRuns.withoutScripts(take).replace(/\*\*|__|~~|[*`]/g, ''); }
+
   /** A take as plain words, clipped to the Keep button's length at a space. */
   function clipTake(take) {
-    var text = String(take == null ? '' : take).replace(WORDS_IN, '$1').replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
+    var text = unmarked(String(take == null ? '' : take).replace(WORDS_IN, '$1')).replace(/\s+/g, ' ').trim();
     if (text.length <= KEEP_CHARS) return text;
     var cut = text.slice(0, KEEP_CHARS);
     var space = cut.lastIndexOf(' ');
@@ -28908,7 +29116,7 @@ SOFTWARE.</pre>
 
   /** A shorter take's row: "as written · 27 words", "yours · 16 words · showing". */
   function shorterLabel(index, take, isShowing) {
-    var count = words(String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '')).length;
+    var count = words(unmarked(take == null ? '' : take)).length;
     return (index === 0 ? 'as written' : 'yours') + ' · ' + count + (count === 1 ? ' word' : ' words') + (isShowing ? ' · showing' : '');
   }
 
@@ -30826,6 +31034,7 @@ SOFTWARE.</pre>
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var Marketing = root.WriteOnMarketingChecks || (typeof require === 'function' ? require('./marketing-checks.js') : null);
 
   var HEADINGS = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
@@ -30851,7 +31060,7 @@ SOFTWARE.</pre>
   }
 
   function defaultPlain(md) {
-    return String(md).replace(/\*\*|__/g, '').replace(/[*_`]/g, '');
+    return InlineRuns.withoutScripts(md).replace(/\*\*|__/g, '').replace(/[*_`]/g, '');
   }
 
   /** The bold spans of a paragraph's markdown from a position on, each { index, text }. */
@@ -49886,8 +50095,8 @@ SOFTWARE.</pre>
    * what is joined to the words beside it once it is no longer a take.
    */
   function markedWords(words) {
-    var inside = /[^*~][*~]+$/.test(words) && !/[*~]$/.test(Core.stripMarkdownFormatting(words));
-    return [words + MARK].concat(inside ? words.replace(/[*~]+$/, MARK + '$&') : []);
+    var inside = /[^*~^][*~^]+$/.test(words) && !/[*~^]$/.test(Core.stripMarkdownFormatting(words));
+    return [words + MARK].concat(inside ? words.replace(/[*~^]+$/, MARK + '$&') : []);
   }
 
   /** A take or ghosted words as a note, when a paragraph is only drawn to be counted: a piece all the same, and one that uses up no id. */
@@ -51365,6 +51574,92 @@ SOFTWARE.</pre>
 
   root.WriteOnCitationUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's raised and lowered words as they are typed (ADR 0096, ADR 0037): m^2^ and H~2~O drawn once the
+ * caret leaves their paragraph, as a typed citation is; and letters typed at either edge of a raised or
+ * lowered word, which a browser would put in it, put beside it. How they read is src/inline-runs.js's; how
+ * they are drawn and read back, src/inline-render-ui.js's and src/inline-read-ui.js's.
+ * A UI part: app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var InlineRuns = root.WriteOnInlineRuns;
+  var Places = root.WriteOnWordPlaces;
+
+  /** What on the page is no typed text: its own pieces, code, and words already drawn raised or lowered. */
+  var DRAWN = '.wo-alt, .wo-ghost, .wo-note, .wo-cite, .wo-math, .wo-inline-image, .wo-esc, code, sup, sub';
+
+  /** Whether a paragraph holds marks typed and not yet drawn. */
+  function hasTyped(box) {
+    if (box.classList.contains('wo-code') || !/[~^]/.test(box.textContent)) return false;
+    var copy = box.cloneNode(true);
+    Array.from(copy.querySelectorAll(DRAWN)).forEach(function (node) { node.replaceWith(' '); });
+    return InlineRuns.parseInlineRuns(copy.textContent).some(function (run) { return run.script; });
+  }
+
+  /** The raised or lowered words round the caret, and the letters before it in them and after it; null when it is in none. */
+  function wordsRound(sel) {
+    if (!sel.rangeCount || !sel.isCollapsed) return null;
+    var range = sel.getRangeAt(0);
+    var at = range.startContainer;
+    var script = (at.nodeType === 1 ? at : at.parentElement || document.body).closest('.wo-editable sup:not([class]), .wo-editable sub');
+    return script && Object.assign({ script: script }, Places.shownBeside(script, range));
+  }
+
+  /** The caret beside the words, before them or after, in a place of no width: next to them alone it would still be in them. */
+  function stepOut(sel, script, after) {
+    var place = document.createTextNode('\u200B');
+    script.parentNode.insertBefore(place, after ? script.nextSibling : script);
+    sel.collapse(place, 1);
+  }
+
+  function install(app) {
+    var owed = 0; // letters just deleted at the end of raised or lowered words: as many typed there are theirs
+
+    function onLeave(ev) {
+      var box = ev.target;
+      if (box === document.activeElement) return; // the window was left, not the paragraph
+      if (box.classList.contains('wo-editable') && hasTyped(box)) app.renderSingleBlock(box.getAttribute('data-block-id'));
+    }
+
+    /** Whether what is typed belongs in the words: it puts right what was just deleted there. */
+    function putsRight(ev) {
+      return owed > 0 && /^[\p{L}\p{N}+\u2212-]$/u.test(ev.data || '');
+    }
+
+    function onTyping(ev) {
+      if (!/^insert(?:Text|CompositionText)$/.test(ev.inputType) && ev.type !== 'compositionstart') return;
+      var sel = window.getSelection();
+      var round = wordsRound(sel);
+      if (!round || (round.before && round.after)) return;
+      if (round.before && putsRight(ev)) owed -= 1;
+      else if (round.before || round.after) stepOut(sel, round.script, Boolean(round.before));
+    }
+
+    function onInput(ev) {
+      if (/^delete/.test(ev.inputType || '')) owed = wordsRound(window.getSelection()) ? owed + 1 : 0;
+    }
+
+    function forget() { owed = 0; }
+
+    function bind() {
+      var page = app.el('editorContainer');
+      page.addEventListener('focusout', onLeave);
+      page.addEventListener('beforeinput', onTyping, true);
+      page.addEventListener('compositionstart', onTyping, true);
+      page.addEventListener('input', onInput);
+      page.addEventListener('focusin', forget);
+      page.addEventListener('mousedown', forget);
+    }
+
+    return { bind: bind };
+  }
+
+  root.WriteOnRaisedUi = { install: install };
+})(globalThis);
 
 ;
 /*
@@ -53738,7 +54033,7 @@ SOFTWARE.</pre>
     /** Whether two elements that touch are one run: the same format, the same address. */
     function alike(one, other) {
       if (!one || !other || one.nodeType !== 1 || one.tagName !== other.tagName) return false;
-      return /^(?:STRONG|EM|S|CODE)$/.test(one.tagName) || (one.tagName === 'A' && one.getAttribute('data-href') === other.getAttribute('data-href'));
+      return /^(?:STRONG|EM|S|CODE|SUP|SUB)$/.test(one.tagName) || (one.tagName === 'A' && one.getAttribute('data-href') === other.getAttribute('data-href'));
     }
 
     /** What `from` holds, after what `into` holds; a run the two were cut from is one again, and so is one inside it. */
@@ -64137,6 +64432,7 @@ SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Emphasis = root.WriteOnEmphasis;
   var Formats = root.WriteOnFormats;
+  var InlineRuns = root.WriteOnInlineRuns;
   var Notes = root.WriteOnNotes;
   var FormatMarks = root.WriteOnFormatMarks;
   var PartFormat = root.WriteOnPartFormat;
@@ -64199,10 +64495,16 @@ SOFTWARE.</pre>
     return function (inner) { return mark + inner + mark; };
   }
 
+  /** Raised or lowered: the element's name is the look's. */
+  function scripted(script) {
+    return function (inner) { return InlineRuns.writeScript(script, inner); };
+  }
+
   /** What each element's words are written in; one with no words is written as the spaces it holds. */
   var TAGS = {
     STRONG: between('**'), B: between('**'), EM: between('*'), I: between('*'),
     S: between('~~'), DEL: between('~~'), STRIKE: between('~~'),
+    SUP: scripted('sup'), SUB: scripted('sub'),
     CODE: function (inner) { return Formats.codeSpan(inner); }
   };
 
@@ -64242,6 +64544,7 @@ SOFTWARE.</pre>
   }
 
   var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
+  var SCRIPT_TAGS = { SUP: 'sup', SUB: 'sub' };
   var STRUCK_TAGS = { S: true, DEL: true, STRIKE: true };
   var PLAIN = { bold: false, italic: false };
 
@@ -64276,8 +64579,23 @@ SOFTWARE.</pre>
     return nodes.slice(0, words);
   }
 
-  /** The Markdown written from the parent's child at i: its own, or that of the struck run it begins (`count` elements). */
+  /** The raised (or lowered) elements side by side from the parent's child at i, as one; null when it isn't one. */
+  function scriptAt(parent, i) {
+    var first = parent.childNodes[i];
+    if (!SCRIPT_TAGS[first.tagName]) return null;
+    var inner = '';
+    var count = 0;
+    for (var node = first; node && node.tagName === first.tagName; node = node.nextSibling) {
+      inner += insideOf(node);
+      count += 1;
+    }
+    return { md: inner.trim() ? TAGS[first.tagName](inner) : inner, count: count };
+  }
+
+  /** The Markdown written from the parent's child at i: its own, or that of the raised, lowered or struck run it begins (`count` elements). */
   function writtenAt(parent, i) {
+    var script = scriptAt(parent, i);
+    if (script) return script;
     var nodes = struckFrom(parent, i);
     var run = struckRun(nodes);
     return run ? { md: run, count: nodes.length } : { md: markdownOf(parent.childNodes[i]), count: 1 };
@@ -64299,7 +64617,7 @@ SOFTWARE.</pre>
   }
 
   var KEPT_WHOLE = PIECE_CLASSES.concat(['wo-esc', 'wo-newthought', 'wo-br']);
-  var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
+  var KEPT_WHOLE_TAGS = { A: true, CODE: true, SUP: true, SUB: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
   function keptWhole(node) { return KEPT_WHOLE_TAGS[node.tagName] || hasAny(node, KEPT_WHOLE); }
@@ -64476,6 +64794,7 @@ SOFTWARE.</pre>
     var tag = runTag(node) || STRUCK_TAGS[node.tagName];
     var own = { id: node }; // each link, new thought and code is itself: two side by side are two
     if (tag) return Object.assign({}, style, tag === 'b' ? { bold: true } : tag === 'i' ? { italic: true } : { struck: true });
+    if (SCRIPT_TAGS[node.tagName]) return Object.assign({}, style, { script: SCRIPT_TAGS[node.tagName] });
     if (node.tagName === 'CODE') return Object.assign({}, style, { kind: 'code', code: own });
     if (node.tagName === 'A') return Object.assign({}, style, { link: linkOf(node, style) });
     if (has(node, 'wo-esc')) return Object.assign({}, style, { kind: 'mark' });
@@ -64491,12 +64810,12 @@ SOFTWARE.</pre>
   function lettersRead(md) {
     return Core.parseInlineTokens(md).map(function (tok) {
       if (tok.kind !== 'text' && tok.kind !== 'newthought') return Core.serializeInlineTokens([tok]);
-      return Core.stripMarkdownFormatting(tok.kind === 'text' ? tok.value : tok.text).replace(/[^\p{L}\p{N}*~_`]/gu, '');
+      return Core.stripMarkdownFormatting(tok.kind === 'text' ? tok.value : tok.text).replace(/[^\p{L}\p{N}*~^_`]/gu, '');
     }).join('');
   }
 
   var TOKENS = ['wo-alt', 'wo-ghost', 'wo-note'];
-  var BARE = { kind: '', bold: false, italic: false, struck: false, link: null, thought: null, code: null };
+  var BARE = { kind: '', bold: false, italic: false, struck: false, script: '', link: null, thought: null, code: null };
 
   /** The paragraph's leaves, those in the range (never inside a piece) chosen, and none part in and part out. */
   function leavesOf(editable, range) {
@@ -64969,12 +65288,29 @@ SOFTWARE.</pre>
         if (!r.text && !r.image && !r.math) continue;
         if (r.strike) {
           var struck = document.createElement('s');
-          appendRun(struck, Object.assign({}, r, { strike: false }), imgs);
+          appendLook(struck, Object.assign({}, r, { strike: false }), imgs, runs[i - 1]);
           parent.appendChild(struck);
         } else {
-          appendRun(parent, r, imgs);
+          appendLook(parent, r, imgs, runs[i - 1]);
         }
       }
+    }
+
+    function sameLook(a, b) {
+      return Boolean(a) && ['script', 'bold', 'italic', 'strike'].every(function (look) { return (a[look] || '') === (b[look] || ''); });
+    }
+
+    /** A run in its place: raised or lowered words in an element of their own, one for the pieces of the same words (an escaped mark among them), bold and italic round it. */
+    function appendLook(parent, r, imgs, before) {
+      if (!r.script) return void appendRun(parent, r, imgs);
+      var last = sameLook(before, r) ? parent.lastElementChild : null;
+      var script = last && (last.closest(r.script) || last.querySelector(r.script));
+      if (!script) {
+        script = document.createElement(r.script);
+        var outer = r.italic ? wrapIn('em', script) : script;
+        parent.appendChild(r.bold ? wrapIn('strong', outer) : outer);
+      }
+      appendRun(script, Object.assign({}, r, { script: '', bold: false, italic: false }), imgs);
     }
 
     /** One run of words, a link, an equation or an image, as the page shows it. */
@@ -68758,6 +69094,7 @@ SOFTWARE.</pre>
     tableUi.bind();
     pageKeysUi.bind();
     citationUi.bind();
+    raisedUi.bind();
     bindPhraseSettings();
     settingsUi.bindRest();
 
@@ -69085,6 +69422,9 @@ SOFTWARE.</pre>
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   appContext.citationUi = citationUi;
+
+  // Raised and lowered words as they are typed (src/raised-ui.js, ADR 0096).
+  var raisedUi = globalThis.WriteOnRaisedUi.install(appContext);
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }

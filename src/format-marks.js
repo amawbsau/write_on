@@ -15,7 +15,7 @@
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
 
-  var PLAIN = { kind: '', chosen: true, bold: false, italic: false, struck: false, link: null, thought: null, code: null };
+  var PLAIN = { kind: '', chosen: true, bold: false, italic: false, struck: false, script: '', link: null, thought: null, code: null };
 
   /* A paragraph's Markdown read into leaves, all of them chosen, as the page shows it. */
 
@@ -28,7 +28,7 @@
 
   function leavesOfRun(run, style) {
     var own = Object.assign({}, style, {
-      bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike)
+      bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike), script: run.script || style.script
     });
     var whole = wholeOf(run);
     if (whole) return [Object.assign(own, whole)];
@@ -56,7 +56,7 @@
 
   function looksOf(leaf) {
     var looks = takesLooks(leaf) ? [leaf.bold, leaf.italic] : [];
-    return '|' + looks.concat(leaf.struck, leaf.kind === 'code', Boolean(leaf.thought)).map(Number).join('') + (leaf.link ? leaf.link.href : '');
+    return '|' + looks.concat(leaf.struck, leaf.kind === 'code', Boolean(leaf.thought)).map(Number).join('') + (leaf.script || '') + (leaf.link ? leaf.link.href : '');
   }
 
   function shown(leaves) {
@@ -71,9 +71,9 @@
   /** Whether two texts read alike: the same words and pieces, in the same looks. */
   function sameLooks(a, b) { return shown(read(a)) === shown(read(b)); }
 
-  /** The text as leaves like `leaf`, each star, tilde and backtick (or each of `marks`) one of its own, written as itself. */
+  /** The text as leaves like `leaf`, each star, tilde, caret and backtick (or each of `marks`) one of its own, written as itself. */
   function marksApart(leaf, text, marks) {
-    var at = marks || /([*~`])/;
+    var at = marks || /([*~^`])/;
     return text.split(at).filter(Boolean).map(function (part) {
       return Object.assign({}, leaf, { text: part, kind: at.test(part) ? 'mark' : '' });
     });

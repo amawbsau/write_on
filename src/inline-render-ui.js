@@ -188,12 +188,29 @@
         if (!r.text && !r.image && !r.math) continue;
         if (r.strike) {
           var struck = document.createElement('s');
-          appendRun(struck, Object.assign({}, r, { strike: false }), imgs);
+          appendLook(struck, Object.assign({}, r, { strike: false }), imgs, runs[i - 1]);
           parent.appendChild(struck);
         } else {
-          appendRun(parent, r, imgs);
+          appendLook(parent, r, imgs, runs[i - 1]);
         }
       }
+    }
+
+    function sameLook(a, b) {
+      return Boolean(a) && ['script', 'bold', 'italic', 'strike'].every(function (look) { return (a[look] || '') === (b[look] || ''); });
+    }
+
+    /** A run in its place: raised or lowered words in an element of their own, one for the pieces of the same words (an escaped mark among them), bold and italic round it. */
+    function appendLook(parent, r, imgs, before) {
+      if (!r.script) return void appendRun(parent, r, imgs);
+      var last = sameLook(before, r) ? parent.lastElementChild : null;
+      var script = last && (last.closest(r.script) || last.querySelector(r.script));
+      if (!script) {
+        script = document.createElement(r.script);
+        var outer = r.italic ? wrapIn('em', script) : script;
+        parent.appendChild(r.bold ? wrapIn('strong', outer) : outer);
+      }
+      appendRun(script, Object.assign({}, r, { script: '', bold: false, italic: false }), imgs);
     }
 
     /** One run of words, a link, an equation or an image, as the page shows it. */

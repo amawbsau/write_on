@@ -98,7 +98,7 @@
     /** Whether two elements that touch are one run: the same format, the same address. */
     function alike(one, other) {
       if (!one || !other || one.nodeType !== 1 || one.tagName !== other.tagName) return false;
-      return /^(?:STRONG|EM|S|CODE)$/.test(one.tagName) || (one.tagName === 'A' && one.getAttribute('data-href') === other.getAttribute('data-href'));
+      return /^(?:STRONG|EM|S|CODE|SUP|SUB)$/.test(one.tagName) || (one.tagName === 'A' && one.getAttribute('data-href') === other.getAttribute('data-href'));
     }
 
     /** What `from` holds, after what `into` holds; a run the two were cut from is one again, and so is one inside it. */
