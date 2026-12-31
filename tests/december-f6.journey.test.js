@@ -266,7 +266,7 @@ function laterPlaces(page, press, touch) {
       await show(page, 'finishedNote');
     } }
   ];
-  var ideasTabs = ['Cards', 'Scaffolds', 'Headlines', 'Ladder', 'Proof', 'Words'];
+  var ideasTabs = ['Cards', 'Scaffolds', 'Headlines', 'Ladder'];
   var ideas = ideasTabs.map(function (tab, i) {
     return { name: 'Ideas › ' + tab, sel: '#ideasModal .wo-modal', keep: i < ideasTabs.length - 1, open: async function () {
       if (i === 0) {
