@@ -129,8 +129,7 @@ html[data-pointer="touch"] #draftsSearchInput {
   .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
 }
 
-/* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px, Midnight's
- * too (drawers.css), and the page's sheet gives up some margin. */
+/* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px (drawers.css), and the page's sheet gives up some margin. */
 @media (max-width: 960px) {
   .wo-page-sheet {
     padding: 38px 36px 40px 52px;

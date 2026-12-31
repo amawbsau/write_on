@@ -199,7 +199,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     // ------------------------------------------------------------------------
     await resetAppPage(page);
     await page.evaluate(function () {
-      window.WriteOnApp.getState().settings.theme = 'jason-midnight';
+      window.WriteOnApp.getState().settings.theme = 'dark';
       window.WriteOnApp.getState().activeStyleGuides = ['orwell', 'economist', 'strunk'];
       var d = window.WriteOnApp.getDoc();
       d.blocks.push(
@@ -208,7 +208,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
         ])
       );
       window.WriteOnApp.switchDraft(d.id);
-      document.querySelector('#settingTheme input[value="jason-midnight"]').click();
+      document.querySelector('#settingTheme input[value="dark"]').click();
     });
     await lookSettled(page); // the theme is set a frame late, and fades
 
@@ -264,7 +264,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     // ------------------------------------------------------------------------
     await resetAppPage(page);
     await page.evaluate(function () {
-      document.querySelector('#settingTheme input[value="jason-midnight"]').click();
+      document.querySelector('#settingTheme input[value="dark"]').click();
       var Core = window.WriteOnCore;
       var App = window.WriteOnApp;
       var d = Core.createDocument({
@@ -418,7 +418,6 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       return pngBuf;
     }
 
-    var midnightPng = await captureAndVerifyTheme('jason-midnight', [7, 10, 30]);
     var warmPng = await captureAndVerifyTheme('light', [255, 255, 255]);
     var gwilymPng = await captureAndVerifyTheme('gwilym-light', [255, 255, 248]);
     // Stream #309, T2: the cream theme's two rows, on their sheets.
@@ -428,14 +427,13 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     await captureAndVerifyTheme('fizzy-light', [255, 255, 255]);
     await captureAndVerifyTheme('fizzy-dark', [17, 30, 39]);
 
-    // Build clean labelled 3-theme visual comparison card screenshot
+    // Build clean labelled 2-theme visual comparison card screenshot
     var cmpPage = await context.newPage();
     await cmpPage.setViewportSize({ width: 920, height: 420 });
     await cmpPage.setContent(
       '<!doctype html><html><body style="margin:0;padding:20px;background:#101218;font-family:sans-serif;color:#e5e7eb;">' +
       '<div style="font-size:13px;font-weight:700;letter-spacing:0.04em;margin-bottom:12px;color:#cbd5e1;">RESTYLED NATIVE SPELLCHECK UNDERLINES (REAL BLINK HUNSPELL RENDERING)</div>' +
       '<div style="display:flex;flex-direction:column;gap:12px;">' +
-      '<div style="background:#070a1e;border:1px solid #2a2c42;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#8a95b5;margin-bottom:6px;">Jason Midnight (#070a1e)</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + midnightPng.toString('base64') + '"/></div>' +
       '<div style="background:#ffffff;border:1px solid #cfc8bc;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#6e6a63;margin-bottom:6px;">Warm Paper (Light)</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + warmPng.toString('base64') + '"/></div>' +
       '<div style="background:#fffff8;border:1px solid #c8c5b4;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#5e5d55;margin-bottom:6px;">gwilym.blog Marginalia Ivory</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + gwilymPng.toString('base64') + '"/></div>' +
       '</div></body></html>'
@@ -510,7 +508,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     // ------------------------------------------------------------------------
     await resetAppPage(page);
     await page.evaluate(function () {
-      document.querySelector('#settingTheme input[value="jason-midnight"]').click();
+      document.querySelector('#settingTheme input[value="dark"]').click();
       var Core = window.WriteOnCore;
       var App = window.WriteOnApp;
       var d = Core.createDocument({
@@ -526,7 +524,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     });
     await lookSettled(page); // the theme is set a frame late, and fades
 
-    // Midnight's takes sidebar has no Blind A/B (slice 15e): it's on the take's right-click menu.
+    // Blind A/B from the take's right-click menu (slice 15e).
     await page.click('.wo-block:nth-child(2) .wo-alt', { button: 'right' });
     await page.click('#ctxBlindAltBtn');
     await page.waitForSelector('#blindSettleModal:not(.wo-hidden)');
@@ -550,7 +548,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     // Close modal & popover, then run Blind A/B on Paragraph 2 preferring 'utterly'
     await page.click('#closeBlindSettleBtn');
 
-    // Midnight's takes sidebar has no Blind A/B (slice 15e): it's on the take's right-click menu.
+    // Blind A/B from the take's right-click menu (slice 15e).
     await page.click('.wo-block:nth-child(3) .wo-alt', { button: 'right' });
     await page.click('#ctxBlindAltBtn');
     await page.waitForSelector('#blindSettleModal:not(.wo-hidden)');
@@ -587,61 +585,6 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     assert.ok(retainedState.blockDisplayText.includes('of an utterly'), 'Expected phonetic article sync: ' + retainedState.blockDisplayText);
 
     await page.screenshot({ path: outShot('visual_check_6_blind_settle_retained.png') });
-
-    // ------------------------------------------------------------------------
-    // Scenario 7: Midnight blue in focus mode, a snapshot at the reference's 1548 x 976 (2x)
-    // (slice 15b): the page colour, the count line at the top left, the column's edge, LAB;
-    // (slice 15c) the icons.
-    // ------------------------------------------------------------------------
-    await page.setViewportSize({ width: 1548, height: 976 });
-    await resetAppPage(page);
-    await page.evaluate(function () {
-      var Core = window.WriteOnCore;
-      var App = window.WriteOnApp;
-      var d = Core.createDocument({
-        title: 'Notes on Keeping a Garden Log',
-        blocks: [
-          Core.createBlock('h1', ['Notes on Keeping a Garden Log']),
-          Core.createBlock('p', ['Write down the plain facts first: the date, the weather, what went into the ground and where.'])
-        ]
-      });
-      App.getState().docs = [d];
-      App.switchDraft(d.id);
-      document.querySelector('#settingTheme input[value="jason-midnight"]').click();
-      App.setViewMode('write', true); // the kit starts in Review (tests/helpers/sample-first.js); a first launch starts here, in Write
-      document.getElementById('chromeToggleBtn').click();
-    });
-    await lookSettled(page); // the theme is set a frame late, and fades
-    await lookSettled(page);
-    await page.evaluate(function () { return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; }); });
-    await page.waitForFunction(function () { return !document.querySelector('.wo-toast:not(.wo-hidden)'); }, null, { timeout: 6000 }).catch(function () {});
-    var midnightShot = await page.screenshot({ path: outShot('visual_check_7_midnight_focus.png') });
-    var mid = decodePngRgba(midnightShot);
-    var near = function (px, rgb, tol) { return Math.abs(px[0] - rgb[0]) <= tol && Math.abs(px[1] - rgb[1]) <= tol && Math.abs(px[2] - rgb[2]) <= tol; };
-    var count = function (x0, y0, x1, y1, test) {
-      var n = 0;
-      for (var y = y0 * 2; y < y1 * 2; y += 1) for (var x = x0 * 2; x < x1 * 2; x += 1) if (test(getPixel(mid, x, y))) n += 1;
-      return n;
-    };
-    assert.deepEqual(getPixel(mid, 20, 300).slice(0, 3), [7, 10, 30], 'Midnight page colour');
-    var faint = count(20, 24, 170, 40, function (px) { return near(px, [38, 41, 59], 4); });
-    assert.ok(faint >= 40, 'Expected the count line in #26293b at the top left, got ' + faint + ' pixels');
-    var ink = function (px) { return px[0] > 120; };
-    assert.equal(count(370, 280, 383, 330, ink), 0, 'Nothing inked left of the column');
-    assert.ok(count(384, 280, 398, 330, ink) > 0, 'The column starts at 384 px');
-    var dashed = count(750, 936, 798, 964, function (px) { return near(px, [121, 112, 122], 30); });
-    assert.ok(dashed >= 60, 'Expected the dashed LAB at the foot, got ' + dashed + ' pixels');
-    // Slice 15c: save at the foot's left and the marks toggle at the top centre, in the accent.
-    var accent = function (px) { return near(px, [127, 121, 207], 30); };
-    var save = count(22, 935, 41, 954, accent);
-    assert.ok(save >= 30, 'Expected the save icon in the accent at the foot left, got ' + save + ' pixels');
-    var marks = count(740, 24, 766, 42, accent);
-    assert.ok(marks >= 30, 'Expected the marks toggle in the accent at the top centre, got ' + marks + ' pixels');
-    // Slice 16: the dots are the view modes; in Write, where every theme starts (FW-04), the left dot
-    // (centre 744.5, 29.5) is filled, the middle one (753, 29.5) hollow at its centre.
-    var dotFilled = function (cx) { return count(cx - 1, 28.5, cx + 1, 30.5, accent) >= 10; };
-    assert.equal(dotFilled(744.5), true, 'the Write dot is filled');
-    assert.equal(dotFilled(753), false, 'the Edits dot is hollow');
   } finally {
     await context.close();
     fs.rmSync(userDataDir, { recursive: true, force: true });

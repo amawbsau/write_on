@@ -391,8 +391,8 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
 // theme; in the dark themes it is muted, as the bar's icons are, at no more than 5:1. On a phone it
 // gave way to the title, as the wordmark did, until U12 made it the save status: now it stays.
 [DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
-  test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all five themes', async function () {
-    var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+  test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all eight themes', async function () {
+    var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
     for (var t = 0; t < themes.length; t += 1) {
       var context = await app.browser.newContext({ viewport: viewport });
       var page = await context.newPage();
@@ -1054,8 +1054,8 @@ test('on a phone, the watch list fits Settings and is kept across a reload', asy
 // Clear writing and marketing, CM1 (issue #42): the brief card fits a phone in every theme, its
 // text is readable on its own background, Esc returns focus to the Lab's Brief button, and the
 // brief and the draft's switch are kept across a reload.
-test('on a phone, the brief card fits the screen in all five themes, and is kept across a reload', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the brief card fits the screen in all four themes, and is kept across a reload', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1128,8 +1128,8 @@ test('on a phone, the brief card fits the screen in all five themes, and is kept
 // Clear writing and marketing, CM2 (issue #42): with the checks on, a Passivhaus claim's card
 // and its green note fit a phone and are readable in every theme; a tick moves the claim to the
 // Lab's "Backed in this draft" list, which fits too, and the tick is kept across a reload.
-test('on a phone, the claim cards and the backed list fit and read well in all five themes, and a tick is kept', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the claim cards and the backed list fit and read well in all four themes, and a tick is kept', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1201,8 +1201,8 @@ test('on a phone, the claim cards and the backed list fit and read well in all f
 // Clear writing and marketing, CM3 (issue #42): with the checks on, a Passivhaus spec line with
 // no "so what" is a benefit card, and the Lab's Marketing meter (you vs we) fits a phone and its
 // text is readable in every theme.
-test('on a phone, the benefit card and the you-vs-we meter fit and read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the benefit card and the you-vs-we meter fit and read well in all four themes', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1269,8 +1269,8 @@ test('on a phone, the benefit card and the you-vs-we meter fit and read well in 
 // Writing help, item 3 (issue #22): on a phone, the rhythm view's bars sit beside each paragraph
 // inside the screen, the text beside them keeps its room, and the Lab's rhythm line, its key and a
 // repeated-opener card fit and read well in every theme.
-test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm line and opener card read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm line and opener card read well in all four themes', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1365,8 +1365,8 @@ test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm li
 
 // Writing help, item 6 (issue #22): on a phone, a "Used often" card fits inside the screen and
 // its text and buttons read well in every theme; Show me goes to a paragraph the word is in.
-test('on a phone, a used-often card fits and reads well in all five themes, and Show me goes to the word', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, a used-often card fits and reads well in all four themes, and Show me goes to the word', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1394,7 +1394,7 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
         }
         function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
         // What is behind a node: its own and its ancestors' backgrounds down to the first opaque
-        // one, each see-through layer laid over the one under it (Midnight's accent wash is 14 %).
+        // one, each see-through layer laid over the one under it (an accent wash is see-through).
         function background(node) {
           var layers = [];
           for (var n = node; n; n = n.parentElement) {
@@ -1457,8 +1457,8 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
 
 // Writing help, item 9 (issue #22): on a phone, the check before export
 // Studio fit the screen and read well in every theme, and the author can always go on.
-test('on a phone, the check before an export fits and reads well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the check before an export fits and reads well in all four themes', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   function look(page, rootId) {
     return page.evaluate(function (id) {
       function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
@@ -1526,8 +1526,8 @@ test('on a phone, the check before an export fits and reads well in all five the
 
 // Writing help, item 5 (issue #22): on a phone, the readability gauge in the word-count popover fits
 // the screen and reads well in every theme, and a hard paragraph's button takes you to it.
-test('on a phone, the readability gauge fits and reads well in all five themes, and goes to a hard paragraph', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the readability gauge fits and reads well in all four themes, and goes to a hard paragraph', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1602,8 +1602,8 @@ test('on a phone, the readability gauge fits and reads well in all five themes, 
 // Clear writing and marketing, CM4 (issue #42): with the checks on, a jargon card and a "compared
 // with what?" card fit a phone and read well in every theme, and "Edit the gloss" opens the
 // glossary in Settings, focused, where its label, field and note fit and read well too.
-test('on a phone, the jargon and comparison cards and the glossary fit and read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the jargon and comparison cards and the glossary fit and read well in all four themes', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1689,14 +1689,14 @@ function appearanceLooks(page) {
   });
 }
 
-test('Appearance shows nine swatches in nine colours and three markers that each look different', async function () {
+test('Appearance shows eight swatches in nine colours and three markers that each look different', async function () {
   var s = await openApp();
   try {
     await clickById(s.page, 'settingsBtn');
     var looks = await appearanceLooks(s.page);
-    assert.equal(looks.swatches.length, 9);
+    assert.equal(looks.swatches.length, 8);
     looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
-    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 9, JSON.stringify(looks.swatches));
+    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 8, JSON.stringify(looks.swatches));
     assert.equal(looks.markers.length, 3);
     assert.equal(new Set(looks.markers).size, 3, JSON.stringify(looks.markers, null, 1));
 
@@ -2113,18 +2113,17 @@ test('on a phone, by touch, Overflow takes a typed note, edits a card in place, 
   }
 });
 
-// U2, from the orchestrating session's answer (13 December): the owner writes in Midnight blue on
-// the phone, so "Write a note…" shows at the top of Overflow there too, painted and clear of the ×;
-// "· notes" still brings up only the margin notes.
+// U2, from the orchestrating session's answer (13 December): "Write a note…" shows at the top of
+// Overflow on the phone and the desktop, painted and clear of the ×, above the cards.
 [{ name: 'a phone, by touch', opts: { viewport: PHONE, hasTouch: true, isMobile: true } },
   { name: 'a desktop', opts: { viewport: DESKTOP } }].forEach(function (where) {
-  test('in Midnight blue on ' + where.name + ', Overflow shows "Write a note…" above the cards, and · notes still brings the margin notes', async function () {
+  test('on ' + where.name + ', Overflow shows "Write a note…" above the cards', async function () {
     var context = await app.browser.newContext(where.opts);
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
     await page.addInitScript(function () {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: 'jason-midnight' }));
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: 'dark' }));
     });
     try {
       await page.goto(app.baseUrl);
@@ -2150,17 +2149,13 @@ test('on a phone, by touch, Overflow takes a typed note, edits a card in place, 
       assert.equal(box.placeholder, 'Write a note…');
       assert.ok(box.bottom <= box.cardTop, 'it sits above the cards: ' + JSON.stringify(box));
       assert.ok(box.left >= 0 && box.right <= box.vw, 'within the screen');
-      assert.equal(box.notesShown, false, 'the margin notes wait for · notes');
+      assert.equal(box.notesShown, true, 'the scratch notes show too');
 
       await page.click('#overflowInput');
-      await page.keyboard.type('Typed in Midnight blue');
+      await page.keyboard.type('Typed into Overflow');
       await page.keyboard.press('Enter');
-      assert.equal(await page.textContent('#overflowList .wo-card .wo-card-text'), 'Typed in Midnight blue');
+      assert.equal(await page.textContent('#overflowList .wo-card .wo-card-text'), 'Typed into Overflow');
 
-      await page.click('#overflowExtrasBtn');
-      assert.equal(await page.evaluate(function () {
-        return document.getElementById('overflowScratchpad').checkVisibility();
-      }), true, '· notes brings the margin notes');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -2447,7 +2442,7 @@ test('Shift+Down extends to the start of the next line, and from the last line i
 // top bar has no room for the switch beside the title, so More shows there too, its sheet holding
 // only the View row, opened under the button.
 var VIEW_BAND = [1099, 1100, 1180, 1279, 1280];
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 /** The view switches a person can see now: the top bar's and More's row. */
 function shownSwitches(page) {
@@ -2550,7 +2545,7 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
 });
 
 [1100, 1180, 1279].forEach(function (width) {
-  test('at ' + width + ' px More fits the top bar in all five themes without crowding the title', async function () {
+  test('at ' + width + ' px More fits the top bar in all eight themes without crowding the title', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
       var context = await app.browser.newContext({ viewport: { width: width, height: 820 } });
       var page = await context.newPage();
@@ -2586,10 +2581,10 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
 
 // Writing help, item 14 (issue #22): Tufte side notes. On a wide screen a side note's and a margin
 // note's words sit in the right margin, outside the page, beside their line, without a sideways
-// scroll; on a phone they sit inline in the paragraph, inside the page. In all five themes the
+// scroll; on a phone they sit inline in the paragraph, inside the page. In all four themes the
 // note text and its number read at 4.5:1 or better.
-test('side and margin notes sit in the margin on a wide screen and inline on a phone, readable in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('side and margin notes sit in the margin on a wide screen and inline on a phone, readable in all four themes', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   var screens = [{ name: 'wide', viewport: { width: 1440, height: 900 } }, { name: 'phone', viewport: PHONE }];
   for (var t = 0; t < themes.length; t += 1) {
     for (var v = 0; v < screens.length; v += 1) {
@@ -2680,11 +2675,11 @@ test('side and margin notes sit in the margin on a wide screen and inline on a p
 });
 
 // L1 (issue #21, from #42's CM5 notes): Settings' small notes, statuses, subheads and keys used
-// --wo-ink-muted, which falls short of 4.5:1 in Midnight blue. Every word Settings shows, in
-// every section, is readable on its own background in all five themes. The marker samples are
+// --wo-ink-muted, which can fall short of 4.5:1. Every word Settings shows, in
+// every section, is readable on its own background in all eight themes. The marker samples are
 // left out: they are aria-hidden and copy the page's own marks.
-test('in all five themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+test('in all eight themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: { width: 1280, height: 900 } });
     var page = await context.newPage();
@@ -2841,7 +2836,7 @@ test('typing a long paragraph on a phone with the keyboard open keeps the caret 
     var s = await openApp({ width: width, height: 700 });
     try {
       await s.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
-      var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+      var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
       for (var t = 0; t < themes.length; t += 1) {
         var r = await s.page.evaluate(function (theme) {
           document.documentElement.setAttribute('data-theme', theme);
@@ -2911,7 +2906,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
 // passage; it has no side bar; it is indented from both sides (less on a phone); its large
 // opening mark is in the accent colour, inside the column. Measured in every theme.
 [['desktop', DESKTOP, 20], ['phone', PHONE, 8]].forEach(function (place) {
-  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its faint pair of marks, in all five themes', async function () {
+  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its faint pair of marks, in all eight themes', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
       var context = await app.browser.newContext({ viewport: place[1] });
       var page = await context.newPage();
@@ -2984,9 +2979,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
         assert.match(look.closing, /^"”"/, name + ': and the closing mark');
         assert.equal(look.closingPosition, 'static', name + ': after the last word, in the column');
         assert.equal(look.closingColor, look.markColor, name + ': in the same colour');
-        // In Midnight blue the owner asked for them stronger, to read clearly on the navy (16 December 2026).
-        var faint = THEMES[t] === 'jason-midnight' ? '0.6' : '0.35';
-        assert.equal(look.opacity, faint + ' ' + faint, name + ': both faint');
+        assert.equal(look.opacity, '0.35 0.35', name + ': both faint');
         assert.equal(look.copied, 'A quotation, long enough to run onto a second line on a phone or a desk.', name + ': the mark is not in the text');
         assert.ok(look.textContrast >= 4.5, name + ': the text reads at 4.5:1: ' + look.textContrast.toFixed(2));
         assert.ok(look.fits, name + ': nothing is wider than the screen');
@@ -3001,8 +2994,8 @@ test('on a desktop the save status is the nib, its popout says where the draft i
 // Clear writing and marketing, CM5 (issue #42): Skim view, turned on in Settings, fits a phone and
 // reads well in every theme, its questions included; its lines take the keyboard with a focus
 // ring; and Settings' switch and note for it fit and read well too.
-test('on a phone, Skim view and its Settings switch fit and read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, Skim view and its Settings switch fit and read well in all four themes', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -3175,8 +3168,8 @@ test('beside a wide page, the notes stack down the margin, clear of the text and
   }
 });
 
-test('on a phone, the notes sit at the page’s foot, readable in all five themes, and Tab and Enter open a tidy card', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the notes sit at the page’s foot, readable in all four themes, and Tab and Enter open a tidy card', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   var pens = ['red', 'blue', 'pencil'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
@@ -3353,10 +3346,10 @@ test('by hand, no bracket touches a bullet, handle or takes counter, and each nu
   }
 });
 
-/* Idea tools (issue #42, CM9): the dialog fits a phone, its small text reads in all five themes,
+/* Idea tools (issue #42, CM9): the dialog fits a phone, its small text reads in all four themes,
    focus goes in to its heading and back to Ideas… on Esc. */
-test('on a phone, the idea tools fit the screen, read in all five themes, and Esc hands focus back to Ideas…', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the idea tools fit the screen, read in all four themes, and Esc hands focus back to Ideas…', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -3428,10 +3421,9 @@ test('on a phone, the idea tools fit the screen, read in all five themes, and Es
   }
 });
 
-// Slice U7 (issue #21), reported from an iPad in Midnight blue at 1180 px: "Try a shorter take" on
-// a long sentence with formatting in it opens the paragraph's takes, each a textarea that grows to
-// its lines. Midnight's take rows were a fixed 31.75 px, so the two takes' textareas stood centred
-// on rows a line and a half apart: the copies were drawn over each other and over the tabs.
+// Slice U7 (issue #21), reported from an iPad at 1180 px: "Try a shorter take" on a long sentence
+// with formatting in it opens the paragraph's takes, each a textarea that grows to its lines; no
+// copy may be drawn over another or over the tabs.
 var LONG_TAKE = 'In order to actually keep your momentum going, it is important to note that you should really open **The Lab** to inspect winding sentences that wander past twenty-five or thirty-five words with extra filler words and passive phrasing that was written in haste.';
 
 /** Open the app in a theme with the one long paragraph, and choose its "Try a shorter take". */
@@ -3498,10 +3490,6 @@ function takesGeometry(page) {
       tabsBottom: tabsShown ? box(tabs).bottom : null,
       popover: box(document.getElementById('altPopover')),
       close: box(document.getElementById('altCloseBtn')),
-      hint: (function () {
-        var h = document.querySelector('#altPopover .wo-mid-hint');
-        return h && getComputedStyle(h).display !== 'none' ? box(h) : null;
-      })(),
       rows: rows,
       pageFits: document.documentElement.scrollWidth <= window.innerWidth
     };
@@ -3516,7 +3504,7 @@ var TAKE_SCREENS = [
 ];
 
 test('a paragraph\'s shorter take shows each take once, whole and in its row, in every theme, on a desktop, an iPad and a phone', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     for (var s = 0; s < TAKE_SCREENS.length; s += 1) {
       var where = themes[t] + ' ' + TAKE_SCREENS[s].name;
@@ -3532,12 +3520,8 @@ test('a paragraph\'s shorter take shows each take once, whole and in its row, in
           assert.ok(r.chars / r.lines >= 24, name + ': wraps at a readable width, ' + Math.round(r.chars / r.lines) + ' characters a line');
           if (g.tabsBottom !== null) assert.ok(r.row.top >= g.tabsBottom - 0.5, name + ': below the Word, Sentence, Paragraph tabs');
           if (i > 0) assert.ok(r.row.top >= g.rows[i - 1].row.bottom - 0.5, name + ': below the take before it, not drawn over it');
-          // Midnight shows nothing between two takes until one is focused or pointed at: no blank
-          // line is kept for its hidden remove button.
-          if (i > 0 && themes[t] === 'jason-midnight') assert.ok(r.area.top - g.rows[i - 1].area.bottom <= 16, name + ': no blank space above it, ' + Math.round(r.area.top - g.rows[i - 1].area.bottom) + ' px');
           var covered = g.close.bottom > r.area.top + 0.5 && g.close.top < r.area.bottom - 0.5 && g.close.right > r.area.left + 0.5 && g.close.left < r.area.right - 0.5;
           assert.ok(!covered, name + ': the panel\'s × is not over the take ' + JSON.stringify(g.close));
-          if (g.hint) assert.ok(g.hint.top >= r.row.bottom - 0.5 || g.hint.bottom <= r.row.top + 0.5, name + ': the keys\' hint is not over the take ' + JSON.stringify(g.hint));
         });
         assert.ok(g.pageFits, where + ': nothing is wider than the screen');
         var remove = await app.page.evaluate(function () {
@@ -3559,9 +3543,9 @@ test('a paragraph\'s shorter take shows each take once, whole and in its row, in
 // Slice U7, Safari: a button with no colour of the page's own is drawn in the browser's (white on
 // Safari's dark themes, where Chromium showed the theme's ink). A rule that matches every button
 // with no weight at all, added first, is what the browser's own default would be: no button may
-// keep it. The colours chosen on purpose stay: the ink on the accent buttons, Midnight blue's muted top bar.
+// keep it. The colours chosen on purpose stay: the ink on the accent buttons.
 test('every button takes its text colour from the theme, in every theme, keeping the accent and the top bar\'s own', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
     try {
@@ -3609,10 +3593,6 @@ test('every button takes its text colour from the theme, in every theme, keeping
       assert.equal(look.inPopover, look.ink, theme + ': a plain button in a popover is in the theme\'s ink');
       // Slice DR8: the theme's own ink on the accent (white in light and Gwilym light, the paper in the dark themes).
       assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === look.onAccent; }), theme + ': accent buttons in the ink on the accent, ' + look.onAccent + ': ' + look.accent.join(', '));
-      if (theme === 'jason-midnight') {
-        // Slice U11a: the top bar's quiet buttons in the lighter muted ink, about 6:1 (File reads as Tools).
-        assert.ok(look.topbar.length > 0 && look.topbar.every(function (c) { return c === 'rgb(149, 140, 150)'; }), theme + ': the top bar\'s buttons keep one muted ink: ' + look.topbar.join(', '));
-      }
       assert.deepEqual(app.errors, []);
     } finally {
       await app.context.close();
@@ -3620,12 +3600,11 @@ test('every button takes its text colour from the theme, in every theme, keeping
   }
 });
 
-// The owner's choice D (issue #21, 13 December): in Midnight blue, buttons in the drawers and
-// popovers are the body ink; an outline button sits on the accent wash with no outline, a ghost
-// button on nothing. The accent buttons keep theirs, the keyboard's focus ring stays, and the
-// other themes keep their outlined buttons.
-test('Midnight blue: drawer and popover buttons are ink on the accent wash, readable, with the focus ring', async function () {
-  var themes = ['jason-midnight', 'light', 'dark', 'gwilym-light', 'gwilym-dark'];
+// The owner's choice D (issue #21, 13 December): buttons in the drawers and popovers: an outline
+// button keeps the sheet and its outline, the accent buttons keep theirs and the keyboard's focus
+// ring stays.
+test('drawer and popover buttons keep their outline and the accent ink, with the focus ring', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
     try {
@@ -3685,24 +3664,10 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
       });
       var theme = themes[t];
       assert.ok(look.outline.length >= 3 && look.ghost.length > 0, theme + ': the Lab\'s and a popover\'s buttons were found');
-      if (theme === 'jason-midnight') {
-        look.outline.forEach(function (b) {
-          assert.equal(b.color, look.ink, theme + ': an outline button\'s words in the ink');
-          assert.equal(b.background, look.wash, theme + ': on the accent wash');
-          assert.equal(b.border, 'rgba(0, 0, 0, 0)', theme + ': with no outline');
-          assert.ok(b.ratio >= 4.5, theme + ': readable on the wash: ' + b.ratio.toFixed(2));
-        });
-        look.ghost.forEach(function (b) {
-          assert.equal(b.color, look.ink, theme + ': a ghost button\'s words in the ink');
-          assert.equal(b.background, 'rgba(0, 0, 0, 0)', theme + ': on nothing');
-          assert.ok(b.ratio >= 4.5, theme + ': readable: ' + b.ratio.toFixed(2));
-        });
-      } else {
-        look.outline.forEach(function (b) {
-          assert.equal(b.background, look.sheet, theme + ': outline buttons keep the sheet behind them');
-          assert.notEqual(b.border, 'rgba(0, 0, 0, 0)', theme + ': and their outline');
-        });
-      }
+      look.outline.forEach(function (b) {
+        assert.equal(b.background, look.sheet, theme + ': outline buttons keep the sheet behind them');
+        assert.notEqual(b.border, 'rgba(0, 0, 0, 0)', theme + ': and their outline');
+      });
       // Slice DR8: the theme's own ink on the accent (white in light and Gwilym light, the paper in the dark themes).
       assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === look.onAccent; }), theme + ': accent buttons in the ink on the accent, ' + look.onAccent + ': ' + look.accent.join(', '));
       assert.equal(look.ring, 'solid 2px', theme + ': the keyboard\'s focus ring shows');
@@ -3717,7 +3682,7 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
 // blue's 280 px sidebar. A count stays on one line, inside its tile, in every theme and on a phone,
 // even a long one such as "12 of 140".
 test('the Lab\'s counts each stay on one line inside their tile, in every theme, on a desktop and a phone', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   var screens = [TAKE_SCREENS[0], TAKE_SCREENS[2]];
   for (var t = 0; t < themes.length; t += 1) {
     for (var s = 0; s < screens.length; s += 1) {
@@ -3759,7 +3724,7 @@ test('the Lab\'s counts each stay on one line inside their tile, in every theme,
 // The Lab's × on a phone (slice U7): Midnight blue put it 56 px down, for the sidebar under focus
 // mode's icons, where on a phone it lay over the Brief… button. It covers no other control.
 test('on a phone, the Lab\'s close button covers no other control, in every theme', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[2].options);
     try {
@@ -3787,7 +3752,7 @@ test('on a phone, the Lab\'s close button covers no other control, in every them
 // that default would be: a paragraph's take keeps the paragraph's face, never that, with the
 // default writing font and with Mono.
 test('a paragraph\'s takes are in the paragraph\'s own face, in every theme, with the default font and with Mono', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   var fonts = [null, 'mono'];
   for (var t = 0; t < themes.length; t += 1) {
     for (var f = 0; f < fonts.length; f += 1) {

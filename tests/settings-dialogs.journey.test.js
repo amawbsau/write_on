@@ -3,7 +3,7 @@
 // Slice DR6 (issue #21, design review of 14 December 2026, findings 7, 14, 15 and 19), in
 // Chromium: a dialog's heading, focused on opening for screen readers, draws no focus ring while
 // its controls keep theirs; the paragraph-takes badge and the title's placeholder read at 4.5:1 in
-// all five themes; "Skip to the page" is the first tab stop, shown only when focused, and puts the
+// all four themes; "Skip to the page" is the first tab stop, shown only when focused, and puts the
 // caret in the first paragraph. The Settings tabs themselves are checked in tests/settings.e2e.test.js
 // and, for contrast and painting, in tests/browser.journey.test.js. WRITE_ON_CHROMIUM names a
 // Chromium binary when Playwright's own build isn't installed.
@@ -13,7 +13,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 var DESKTOP = { width: 1280, height: 800 };
 
 
@@ -97,7 +97,7 @@ test('a dialog opened from the keyboard focuses its heading with no ring, and it
   }
 });
 
-test('in all five themes, the paragraph-takes badge and the title\'s placeholder read at 4.5:1 or more', async function () {
+test('in all four themes, the paragraph-takes badge and the title\'s placeholder read at 4.5:1 or more', async function () {
   var low = [];
   for (var t = 0; t < THEMES.length; t += 1) {
     var s = await open(THEMES[t], [['p', ['The first take of this paragraph.', 'The second take of this paragraph.']]]);
@@ -192,7 +192,7 @@ function sectionList(page) {
   });
 }
 
-['light', 'jason-midnight'].forEach(function (theme) {
+['light'].forEach(function (theme) {
   test('at 390 by touch in ' + theme + ', Settings\' sections are a list, every one in sight and reachable', async function () {
     var s = await phoneSettings(theme);
     try {

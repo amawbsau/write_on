@@ -49,26 +49,6 @@ test('the hairline fills towards the target, and is only there with one', functi
   assert.equal(Focus.targetLine(1, 3).percent, 33, 'whole percents');
 });
 
-// Midnight blue's count line (slice 15b): the draft's words and characters, or the selection's.
-test('the count line reads the draft, or the selection while there is one', function () {
-  assert.equal(Focus.countLine({ words: 535, chars: 3115 }), '535 words 3115 chars');
-  assert.equal(Focus.countLine({ words: 535, chars: 3115 }, { words: 1, chars: 5 }), '1 word 5 chars selected');
-  assert.equal(Focus.countLine({ words: 535, chars: 3115 }, { words: 5, chars: 26 }), '5 words 26 chars selected');
-  assert.equal(Focus.countLine({ words: 1, chars: 1 }), '1 word 1 char');
-  assert.equal(Focus.countLine({ words: 9, chars: 40 }, { words: 0, chars: 0 }), '9 words 40 chars', 'an empty selection is no selection');
-  assert.equal(Focus.countLine({ words: 9, chars: 40 }, { words: 0, chars: 1 }), '0 words 1 char selected', 'a lone space is selected');
-  assert.equal(Focus.countLine({}), '0 words 0 chars');
-});
-
-// Slice U18 (the owner's decision of 15 December 2026): on a phone the count reads "162 w", the
-// full line in its title and accessible name; a selection's words while there is one.
-test('the short count reads the words alone, the draft\'s or the selection\'s', function () {
-  assert.equal(Focus.shortCount({ words: 162, chars: 942 }), '162 w');
-  assert.equal(Focus.shortCount({ words: 162, chars: 942 }, { words: 5, chars: 26 }), '5 w');
-  assert.equal(Focus.shortCount({ words: 9, chars: 40 }, { words: 0, chars: 0 }), '9 w', 'an empty selection is no selection');
-  assert.equal(Focus.shortCount({}), '0 w');
-});
-
 // FW-07 B (the owner's decision of 24 December 2026, ADR 0068): focus mode opens without a notice
 // over the text, so the toast's words of slices U11a and U19 are gone; "Leave focus ×" in the corner
 // says the way out, and is on screen until the first key (tests/december-f4.e2e.test.js).
@@ -76,11 +56,3 @@ test('there is no toast for entering focus mode', function () {
   assert.equal(Focus.enterToast, undefined);
 });
 
-// Slice U19: a tap on the phone's short count shows the full count, in words.
-test('the full count spells out words and characters, the draft\'s or the selection\'s', function () {
-  assert.equal(Focus.fullCount({ words: 162, chars: 942 }), '162 words, 942 characters');
-  assert.equal(Focus.fullCount({ words: 1, chars: 1 }), '1 word, 1 character');
-  assert.equal(Focus.fullCount({ words: 162, chars: 942 }, { words: 5, chars: 26 }), '5 words, 26 characters selected');
-  assert.equal(Focus.fullCount({ words: 9, chars: 40 }, { words: 0, chars: 0 }), '9 words, 40 characters');
-  assert.equal(Focus.fullCount({}), '0 words, 0 characters');
-});

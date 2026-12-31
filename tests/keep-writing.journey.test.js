@@ -12,7 +12,7 @@ var app = staticPage();
 
 var DESKTOP = { width: 1280, height: 860 };
 var PHONE = { width: 390, height: 844 };
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 var MIDDAY = new Date(2026, 5, 10, 12, 0, 0); // a Wednesday, mid-month: far from any day, week, month or year's end
 
 
@@ -811,7 +811,7 @@ async function withAiKey(page) {
   });
 }
 
-['light', 'jason-midnight'].forEach(function (theme) {
+['light'].forEach(function (theme) {
   test('in ' + theme + ', with a key set, a fourth card asks AI in the ink colour; its three come in with the first focused', async function () {
     var app = await openWith({ theme: theme, starter: true });
     await withAiKey(app.page);

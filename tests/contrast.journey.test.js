@@ -1,7 +1,7 @@
 'use strict';
 
 // Slice DR8 (issue #21, design review 2 of 14 December 2026, findings 1 and 2), in Chromium: in all
-// five themes every visible text in the top bar at 1366, the phone's bottom bar at 390, the Drafts
+// eight themes every visible text in the top bar at 1366, the phone's bottom bar at 390, the Drafts
 // list (a draft holding takes and ghosts, a row's hover actions measured on hover), the Lab on the
 // welcome draft and the takes popover reads at 4.5:1 or more (3:1 at 24 px, or 18.66 px
 // bold). The ink is each text element's computed colour, faded by its opacity onto the stack of
@@ -16,7 +16,7 @@ var signedInHelper = require('./helpers/signed-in.js');
 var signedIn = signedInHelper.signedIn;
 var accountReady = signedInHelper.accountReady;
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 var DESKTOP = { width: 1366, height: 900 };
 var PHONE = { width: 390, height: 844 };
 var SEED = '# Roads and the council\n\nThe {first || >opening || plainest} line of the piece.\n\nA paragraph with {~~a ghosted phrase~~} still in it.\n';
@@ -53,19 +53,18 @@ function seedDraft(page) {
 var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
 
 // Corners (stream #309, slice T3): what each place's corner is, as [selector, in the four themes
-// that keep the tokens' own numbers (the numbers main had before corners were tokens), in Midnight
-// blue, in the cream theme, in the Fizzy look]. Measured on the walk below, so it costs no page of its own.
+// that keep the tokens' own numbers (the numbers main had before corners were tokens), in the cream theme, in the Fizzy look]. Measured on the walk below, so it costs no page of its own.
 var CORNERS = {
-  page: [['.wo-page-sheet', '10px', '10px', '20px', '4px'], ['#draftsMenuBtn', '6px', '6px', '999px', '999px'], ['.wo-mode-btn', '999px', '999px', '999px', '999px'],
-    ['.wo-block', '6px', '6px', '6px', '6px'], ['.wo-menu', '9px', '6px', '14px', '8px'], ['.wo-menu-item', '6px', '4px', '14px', '6px'], ['.wo-switch', '10px', '10px', '10px', '10px']],
-  lab: [['#labDrawer .wo-finding-card', '8px', '8px', '20px', '4px'], ['#labDrawer .wo-lab-score', '8px', '8px', '20px', '4px']],
-  library: [['.wo-drafts-search', '7px', '7px', '14px', '8px'], ['.wo-draft-row', '6px', '6px', '14px', '6px'], ['.wo-drafts-list-tab', '5px', '5px', '10px', '5px']],
-  takes: [['#altPopover', '10px', '0px', '20px', '4px'], ['.wo-alt-option-row', '7px', '7px', '14px', '8px']]
+  page: [['.wo-page-sheet', '10px', '20px', '4px'], ['#draftsMenuBtn', '6px', '999px', '999px'], ['.wo-mode-btn', '999px', '999px', '999px'],
+    ['.wo-block', '6px', '6px', '6px'], ['.wo-menu', '9px', '14px', '8px'], ['.wo-menu-item', '6px', '14px', '6px'], ['.wo-switch', '10px', '10px', '10px']],
+  lab: [['#labDrawer .wo-finding-card', '8px', '20px', '4px'], ['#labDrawer .wo-lab-score', '8px', '20px', '4px']],
+  library: [['.wo-drafts-search', '7px', '14px', '8px'], ['.wo-draft-row', '6px', '14px', '6px'], ['.wo-drafts-list-tab', '5px', '10px', '5px']],
+  takes: [['#altPopover', '10px', '20px', '4px'], ['.wo-alt-option-row', '7px', '14px', '8px']]
 };
 
 /** The corners of `place` that are not what the theme should have, as "theme selector: found, not wanted". */
 async function wrongCorners(page, theme, place) {
-  var column = /^fizzy-/.test(theme) ? 4 : /^tock-/.test(theme) ? 3 : theme === 'jason-midnight' ? 2 : 1;
+  var column = /^fizzy-/.test(theme) ? 3 : /^tock-/.test(theme) ? 2 : 1;
   var found = await page.evaluate(function (selectors) {
     return selectors.map(function (selector) { return getComputedStyle(document.querySelector(selector)).borderTopLeftRadius; });
   }, CORNERS[place].map(function (row) { return row[0]; }));
@@ -173,7 +172,7 @@ test('in every theme, the top bar, Drafts, the Lab and the takes popover read at
   assert.deepEqual(names, [], 'place names');
 });
 
-test('in all five themes, the phone\'s bottom bar and the page\'s tags line read at 4.5:1 at 390 by touch', async function () {
+test('in all eight themes, the phone\'s bottom bar and the page\'s tags line read at 4.5:1 at 390 by touch', async function () {
   var low = [];
   for (var t = 0; t < THEMES.length; t += 1) {
     var s = await open(THEMES[t], Object.assign({ touch: true }, PHONE));

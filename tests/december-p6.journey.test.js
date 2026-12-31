@@ -185,7 +185,7 @@ async function visitPlaces(page, look) {
   await esc();
 }
 
-['light', 'jason-midnight'].forEach(function (theme) {
+['light'].forEach(function (theme) {
   test('ED-10: at 390 px by touch in ' + theme + ', no control is under 24 px in any place', async function () {
     var s = await open(theme, PHONE, true);
     try {
@@ -292,7 +292,6 @@ function barLook(page) {
 var TABLET_CASES = [
   { width: 641, height: 900, touch: true, theme: 'light' },
   { width: 768, height: 1024, touch: true, theme: 'light' },
-  { width: 768, height: 1024, touch: true, theme: 'jason-midnight' },
   { width: 820, height: 1180, touch: false, theme: 'light' },
   { width: 1099, height: 800, touch: true, theme: 'gwilym-dark' }
 ];
@@ -418,7 +417,7 @@ function settingsLook(page) {
   });
 }
 
-['light', 'jason-midnight'].forEach(function (theme) {
+['light'].forEach(function (theme) {
   test('ED-12: at 390 px in ' + theme + ' Settings is a list of all its sections; a tap opens one, Back returns', async function () {
     var s = await open(theme, PHONE, true);
     try {

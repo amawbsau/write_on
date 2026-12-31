@@ -10,10 +10,8 @@ html.wo-bar-resting .wo-topbar,
 html.wo-bar-resting .wo-topbar-left > *,
 html.wo-bar-resting .wo-topbar-right > *,
 html.wo-bar-resting #minimalHud .wo-min-line,
-html.wo-bar-resting #minimalHud .wo-mid-views,
 html.wo-bar-resting #minimalHud .wo-min-leave,
 html.wo-bar-resting #minimalHud .wo-min-dock,
-html.wo-bar-resting #minimalHud .wo-mid-foot,
 html.wo-bar-resting #minimalHud .wo-min-target,
 html.wo-bar-resting #pageFoot {
   transition: opacity 320ms ease, background-color 320ms ease, border-color 320ms ease;
@@ -43,10 +41,8 @@ html.wo-bar-resting .wo-topbar-left > .wo-brand:not(:has(.wo-nib:not([data-look=
 /* Focus mode (FW-07): while typing only the page shows; the corners and the dock return as the bar
    does. */
 html.wo-bar-resting #minimalHud .wo-min-line,
-html.wo-bar-resting #minimalHud .wo-mid-views,
 html.wo-bar-resting #minimalHud .wo-min-leave,
 html.wo-bar-resting #minimalHud .wo-min-dock,
-html.wo-bar-resting #minimalHud .wo-mid-foot,
 html.wo-bar-resting #minimalHud .wo-min-target {
   opacity: 0;
 }
@@ -57,7 +53,6 @@ html[data-pointer="touch"].wo-bar-resting .wo-topbar > *,
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-top > :not(.wo-min-top-right),
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-leave,
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-dock,
-html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-mid-foot,
 html[data-pointer="touch"].wo-bar-resting #pageFoot {
   pointer-events: none;
 }
@@ -68,10 +63,8 @@ html[data-pointer="touch"].wo-bar-resting #pageFoot {
   html.wo-bar-resting .wo-topbar-left > *,
   html.wo-bar-resting .wo-topbar-right > *,
   html.wo-bar-resting #minimalHud .wo-min-line,
-  html.wo-bar-resting #minimalHud .wo-mid-views,
   html.wo-bar-resting #minimalHud .wo-min-leave,
   html.wo-bar-resting #minimalHud .wo-min-dock,
-  html.wo-bar-resting #minimalHud .wo-mid-foot,
   html.wo-bar-resting #minimalHud .wo-min-target,
   html.wo-bar-resting #pageFoot {
     transition: none;
@@ -88,21 +81,12 @@ html[data-chrome="minimal"] #minOverflowCount {
   /* Line length (FW-08): the text column in ems of the page's text, so the measure follows the
      text size. Medium is about 70 characters a line, narrow about 62; wide is the sheet as it was.
      The sheet's own padding and border (130 px) are added. */
-  html[data-measure="medium"]:not([data-theme="jason-midnight"]) .wo-page-sheet {
+  html[data-measure="medium"] .wo-page-sheet {
     max-width: calc(28.2 * var(--wo-editor-size) + 130px);
   }
 
-  html[data-measure="narrow"]:not([data-theme="jason-midnight"]) .wo-page-sheet {
+  html[data-measure="narrow"] .wo-page-sheet {
     max-width: calc(25.2 * var(--wo-editor-size) + 130px);
-  }
-
-  /* Midnight blue counts its column in characters: 65 is its own measure and stays its medium. */
-  html[data-theme="jason-midnight"][data-measure="narrow"] .wo-page-sheet {
-    max-width: calc(62ch + 2px);
-  }
-
-  html[data-theme="jason-midnight"][data-measure="wide"] .wo-page-sheet {
-    max-width: calc(80ch + 2px);
   }
 
   /* Room under the line being written (FW-16): two-fifths of the window below the last block.
@@ -211,11 +195,6 @@ html[data-pointer="touch"] .wo-page-foot-link {
   flex: 0 0 auto;
   margin-left: auto;
   white-space: nowrap;
-}
-
-/* Midnight blue pins the Lab's × to the corner: the way back stops short of it. */
-html[data-theme="jason-midnight"] .wo-lab-back {
-  margin-right: 48px;
 }
 
 @media print {

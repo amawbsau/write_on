@@ -54,6 +54,6 @@ test('in the standalone page, Full screen uses the Fullscreen API, in and out', 
 test('the standalone page does not offer "System"', async function () {
   var dom = appDom.open().dom;
   assert.equal(dom.window.document.querySelector('#settingTheme input[value="system"]'), null);
-  assert.equal(dom.window.document.querySelectorAll('#settingTheme input').length, 9);
+  assert.equal(dom.window.document.querySelectorAll('#settingTheme input').length, 8);
   await appDom.closeApp(dom);
 });

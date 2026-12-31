@@ -1,6 +1,6 @@
 /* Skim view (issue #42, CM5): what a skimmer sees takes the page's place in the Skim mode; the
  * page is only hidden, never changed. Each line goes back to its paragraph. Small text keeps
- * --wo-ink: muted ink falls short of 4.5:1 in jason-midnight. */
+ * --wo-ink: muted ink can fall short of 4.5:1. */
 html:not(.wo-mode-skim) .wo-skim,
 html.wo-mode-skim #editorContainer,
 html.wo-mode-skim #starterDeal,

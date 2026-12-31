@@ -1,10 +1,9 @@
 'use strict';
 
 // Heading structure, "italic moves down" (slice U21, the owner, 15 December 2026), in real
-// Chromium: outside Midnight blue, Heading 2 is upright and bold and Heading 3 italic and regular
+// Chromium: Heading 2 is upright and bold and Heading 3 italic and regular
 // weight, so no smaller heading looks stronger than the one above it; sizes are unchanged, and the
-// faces drawn are embedded ones (no faux italic or bold in Alegreya Sans). Midnight blue keeps its
-// own headings (slice U10): H2 bold at text size, H3 italic regular.
+// faces drawn are embedded ones (no faux italic or bold in Alegreya Sans).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -92,22 +91,10 @@ test('in Inter, H2 keeps its 600 upright and H3 is italic and regular', async fu
   assert.deepEqual([s.h3.style, s.h3.weight], ['italic', '400']);
 });
 
-test('Midnight blue keeps its own headings: H2 bold upright, H3 italic regular, both at text size', async function () {
-  var s = await headings({ theme: 'jason-midnight' });
-  assert.deepEqual([s.h2.style, s.h2.weight], ['normal', '700']);
-  assert.deepEqual([s.h3.style, s.h3.weight], ['italic', '400']);
-  assert.equal(s.h2.size, s.p.size);
-  assert.equal(s.h3.size, s.p.size);
-});
-
 test('slice M4: headings 4 to 6 at text size, each quieter than the one above, in embedded faces', async function () {
   var s = await headings({ font: 'alegreya' });
   assert.deepEqual([s.h4.style, s.h4.weight, s.h4.size], ['normal', '700', s.p.size], 'H4 bold upright');
   assert.deepEqual([s.h5.style, s.h5.weight, s.h5.size], ['italic', '400', s.p.size], 'H5 italic regular');
   assert.deepEqual([s.h6.style, s.h6.weight, s.h6.size], ['normal', '400', s.p.size], 'H6 regular');
   assert.notEqual(s.h6.color, s.p.color, 'H6 in the softer ink');
-  var m = await headings({ theme: 'jason-midnight' });
-  assert.deepEqual([m.h4.style, m.h4.weight], ['normal', '700']);
-  assert.deepEqual([m.h5.style, m.h5.weight], ['italic', '400']);
-  assert.deepEqual([m.h6.style, m.h6.weight], ['normal', '400']);
 });

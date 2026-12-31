@@ -217,11 +217,10 @@
   }
 
   /**
-   * What the page previews while a take is typed in the takes list's last row (slice 15f): the
-   * words with their spaces folded, or nothing for a blank row or "??", which asks for suggestions
-   * as the row's Return does.
+   * The words of a take typed in the takes list's last row, their spaces folded; nothing for a blank
+   * row or "??", which asks for suggestions as the row's Return does.
    */
-  function typedPreview(typed) {
+  function typedTake(typed) {
     var text = String(typed == null ? '' : typed).replace(/\s+/g, ' ').trim();
     if (text === '??' || text.indexOf('?? ') === 0) return '';
     return text;
@@ -340,7 +339,7 @@
     chordNote: chordNote,
     linkedPlace: linkedPlace,
     asideNote: asideNote,
-    typedPreview: typedPreview,
+    typedTake: typedTake,
     canSuggest: canSuggest,
     isReturn: isReturn,
     heldEnter: heldEnter

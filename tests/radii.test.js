@@ -4,7 +4,7 @@
 // theme can round the whole app by setting eight numbers; what stays a number is nothing (0), a
 // circle (a percentage), a mark in the writing or a thin bar (3 px and under) and the few listed
 // here with their reasons. A theme's own stylesheet (src/styles/themes/) may write its own numbers. The tokens' own values are the numbers the stylesheets had before they
-// were tokens, so the five themes that do not set them look as they did.
+// were tokens, so the four themes that do not set them look as they did.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -58,8 +58,7 @@ var BOARD = {
 /** Numbers kept on purpose, as "file selector": why. */
 var KEPT = {
   'dialogs.css .wo-switch': '10px', // half its 20 px height: a switch is round in every theme
-  'finish.css .wo-toast-stay': '18px', // a toast of several lines: a pill's corner would cut its words
-  'lab.css html[data-theme="jason-midnight"] .wo-lab-folded .wo-finding-card': '10px' // Midnight blue's own
+  'finish.css .wo-toast-stay': '18px' // a toast of several lines: a pill's corner would cut its words
 };
 
 function read(name) {

@@ -543,7 +543,6 @@
 
     /** Return in the new take line, or its button: "??" asks for suggestions instead. */
     function submitNewTake(takes, list) {
-      list.clearTakePreview();
       var val = el('altNewInput').value.trim();
       if (!val || list.holdNewTake()) return;
       el('altNewInput').value = '';
@@ -552,11 +551,6 @@
     }
 
     function bindNewTake(takes, list) {
-      el('altNewInput').addEventListener('input', function (ev) { list.showTakePreview(ev.target.value); });
-      el('altNewInput').addEventListener('blur', list.clearTakePreview);
-      el('altNewInput').addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' || ev.key === 'Enter') list.clearTakePreview();
-      });
       el('altNewInput').addEventListener('keydown', list.returnAddsTake);
       el('altNewInput').addEventListener('beforeinput', list.returnAddsTake);
       el('altAddForm').addEventListener('submit', function (ev) {

@@ -3,7 +3,7 @@
 // The tutorial draft (slice T2 of issue #21's tutorial), in real Chromium. By touch at 390 × 844
 // and 820 × 1180 the lessons work as written: tapping the take's word opens its takes and picking
 // one changes the page; selecting the marked phrase shows the selection toolbar with Ghost and
-// + Take; the paragraph's menu has Sweep to Overflow. In all five themes at 1366 the draft shows
+// + Take; the paragraph's menu has Sweep to Overflow. In all four themes at 1366 the draft shows
 // in Edits with its takes and ghosts, nothing in it under 4.5:1. Offline: open, the Lab and the
 // Markdown export all work.
 var test = require('node:test');
@@ -12,7 +12,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 var TOUCH_SIZES = [
   { name: '390 × 844', viewport: { width: 390, height: 844 } },
   { name: '820 × 1180', viewport: { width: 820, height: 1180 } }
@@ -146,7 +146,7 @@ TOUCH_SIZES.forEach(function (size) {
   });
 });
 
-test('at 1366, in all five themes, the draft shows its takes and ghosts in Edits, nothing under 4.5:1', async function () {
+test('at 1366, in all four themes, the draft shows its takes and ghosts in Edits, nothing under 4.5:1', async function () {
   for (var t = 0; t < THEMES.length; t += 1) {
     var s = await open(THEMES[t], WIDE, false);
     try {

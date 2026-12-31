@@ -13,7 +13,7 @@
 //
 // Q2 (OQ-06 A) finished it: the places F6 left and those made since are walked the same way
 // (laterPlaces, and the recap and the arrival line at the end), and every walk is made in the plain
-// light theme, the cream theme and Midnight blue. tests/text-size.test.js holds the stylesheets to
+// light theme and the cream theme. tests/text-size.test.js holds the stylesheets to
 // it; tests/helpers/text-size.js measures. F6_DEBUG=1 says what each place had; F6_ONLY=<part of a
 // name> walks only those of the later places; WRITE_ON_SHOTS=<folder> keeps pictures at 19 and 23 px.
 var test = require('node:test');
@@ -322,9 +322,9 @@ async function walk(page, places, touch) {
   return wrong;
 }
 
-// In the plain light theme, the cream theme (rounder corners, Inter) and Midnight blue (the widest
-// face, with sizes of its own): Q2.
-var THEMES = ['light', 'tock-light', 'jason-midnight'];
+// In the plain light theme, the cream theme (rounder corners,
+// Inter): Q2.
+var THEMES = ['light', 'tock-light'];
 
 THEMES.forEach(function (theme) {
   test('in ' + theme + ', wide, with a mouse: every menu, popover, dialog and drawer takes the step, and holds at the largest text', async function () {
@@ -408,7 +408,7 @@ THEMES.forEach(function (theme) {
 });
 
 // Q2 (OQ-06 A): the places F6 left and those made since, in the plain light theme, the cream theme
-// (rounder corners, Inter) and Midnight blue (the widest face, with sizes of its own).
+// (rounder corners, Inter).
 THEMES.forEach(function (theme) {
   test('in ' + theme + ', wide: the places F6 left take the step and hold at the largest text', async function () {
     var s = await open({ width: 1440, height: 900 }, false, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true, skimView: true });

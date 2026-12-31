@@ -23,7 +23,7 @@ var app = staticPage();
 // The paper's width inside the margins the stylesheet asks for (20 mm a side), in CSS pixels, so
 // the emulated layout is the printed one.
 var PAPER = { A4: { width: 643, height: 971 }, Letter: { width: 665, height: 905 } };
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 async function open(viewport) {
   var context = await app.browser.newContext({ viewport: viewport || PAPER.A4 });
@@ -158,7 +158,13 @@ test('11 pt on a column a reader can follow, on A4 and on US Letter, with side n
   for (var name of Object.keys(PAPER)) {
     var s = await open(PAPER[name]);
     var page = s.page;
-    await setUp(page, { theme: 'jason-midnight' });
+    await setUp(page, { theme: 'dark' });
+    // The mono typeface: the face this column was always measured in.
+    await page.evaluate(function () {
+      var font = document.getElementById('settingFont');
+      font.value = 'mono';
+      font.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await page.emulateMedia({ media: 'print' });
     var facts = await page.evaluate(function () {
       var first = document.querySelector('#editorContainer .wo-block[data-type="p"] .wo-editable');
@@ -326,7 +332,7 @@ test('the PDF has every page of the piece, on A4 and on US Letter, in a dark the
   var page = s.page;
   var counts = {};
   for (var format of ['A4', 'Letter']) {
-    for (var theme of ['light', 'jason-midnight']) {
+    for (var theme of ['light']) {
       await setUp(page, { theme: theme, view: 'review' });
       counts[format + ' ' + theme] = pagesOf(await page.pdf({ format: format }));
     }
@@ -471,9 +477,9 @@ test('every page has its number at the foot, a one-page piece none (fq-02), and 
   assert.deepEqual(a4, a4.map(function () { return 1; }), 'A4: one number a page');
   var letter = await numbered('Letter');
   assert.deepEqual(letter, letter.map(function () { return 1; }), 'US Letter: one number a page');
-  await setUp(page, { theme: 'jason-midnight', view: 'review' });
-  var midnight = await numbered('A4');
-  assert.deepEqual(midnight, midnight.map(function () { return 1; }), 'Midnight blue: one number a page');
+  await setUp(page, { theme: 'gwilym-dark', view: 'review' });
+  var dark = await numbered('A4');
+  assert.deepEqual(dark, dark.map(function () { return 1; }), 'a dark theme: one number a page');
 
   await page.evaluate(function () {
     var one = window.WriteOnCore.parseWorkingMarkdown('# One page\n\nA short piece.', { title: 'One page' });

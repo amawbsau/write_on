@@ -1,5 +1,5 @@
 /* Idea tools (issue #42, CM9): prompt cards, scaffolds, the headline workshop and the shrink
-   ladder, in one dialog. Text in full ink: the muted ink is under 4.5:1 in Midnight. */
+   ladder, in one dialog. Text in full ink: the muted ink can be under 4.5:1. */
 .wo-ideas-modal {
   width: 640px;
   color: var(--wo-ink);

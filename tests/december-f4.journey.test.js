@@ -9,7 +9,6 @@
 // counted in characters, and reduced motion. The two seconds and the pause are a clock the test
 // moves (Playwright's), never a sleep. Branches and wiring: december-f4.e2e.test.js.
 var test = require('node:test');
-var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
@@ -300,7 +299,7 @@ test('at 1440 px: a draft that ends in a rule: a click on the empty page under i
   await t.context.close();
 });
 
-test('at 1440 px: the three line lengths in characters, at the usual and the largest text, and in Midnight blue (FW-08)', async function () {
+test('at 1440 px: the three line lengths in characters, at the usual and the largest text (FW-08)', async function () {
   var t = await open(1440, 900);
   var page = t.page;
   await page.keyboard.type(TITLE);
@@ -328,27 +327,6 @@ test('at 1440 px: the three line lengths in characters, at the usual and the lar
   var large = await measure(page);
   assert.ok(Math.abs(large - medium) <= 3, 'at 23 px: ' + large + ' against ' + medium);
 
-  // Midnight blue counts its column in characters: 65 is its medium, as it was; 62 and 80 beside it.
-  await page.evaluate(function () {
-    document.querySelector('#settingTheme input[value="jason-midnight"]').click();
-  });
-  await page.waitForFunction(function () { return document.documentElement.getAttribute('data-theme') === 'jason-midnight'; });
-  await lookSettled(page);
-  var columns = {};
-  for (var id of ['narrow', 'medium', 'wide']) {
-    await chooseLength(page, id);
-    columns[id] = await page.evaluate(function () {
-      var sheet = document.getElementById('pageView');
-      var probe = document.createElement('span');
-      probe.textContent = '0';
-      probe.style.cssText = 'position:absolute;visibility:hidden;font:inherit';
-      sheet.appendChild(probe);
-      var ch = probe.getBoundingClientRect().width;
-      probe.remove();
-      return Math.round(sheet.clientWidth / ch);
-    });
-  }
-  assert.deepEqual(columns, { narrow: 62, medium: 65, wide: 80 });
   assert.deepEqual(t.problems, []);
   await t.context.close();
 });

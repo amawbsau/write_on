@@ -30,11 +30,6 @@
   margin-right: auto;
 }
 
-/* The head's way to the Lab sidebar: Midnight blue's menu only (slice 15e). */
-.wo-lab-guide-full {
-  display: none;
-}
-
 .wo-lab-guide-checks {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

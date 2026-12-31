@@ -14,7 +14,6 @@
   var SKIM = 'skim';
   var WITH_SKIM = MODES.concat(SKIM);
   var LABELS = { write: 'Write', edits: 'Edits', review: 'Review', skim: 'Skim' };
-  var MEANS = { write: 'text only', edits: 'your changes', review: 'everything', skim: 'what a skimmer sees' };
 
   // What each mode shows. Edits is the author's own changes; Review adds what the app found.
   // Spelling is the browser's own check of what is being typed, so every view the text is typed
@@ -84,24 +83,6 @@
     return mode === 'review' && !w.focus && !(w.launch && w.phone);
   }
 
-  /** The switch's title: the mode on, what it shows, and the next press. */
-  function switchTitle(mode, skimOn) {
-    return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
-  }
-
-  // Focus mode's dots (slice 16, U15): one per mode offered, DOT_STEP apart, DOT_EDGE in from each end.
-  var DOT_STEP = 8.5;
-  var DOT_EDGE = 4.5;
-
-  /** Where focus mode's dots go: each mode's centre, and the width of the box that holds them. */
-  function dots(skimOn) {
-    var list = modes(skimOn);
-    return {
-      width: 2 * DOT_EDGE + DOT_STEP * (list.length - 1),
-      dots: list.map(function (mode, i) { return { mode: mode, cx: DOT_EDGE + DOT_STEP * i }; })
-    };
-  }
-
   var WriteOnViewMode = {
     MODES: MODES,
     FIRST: FIRST,
@@ -117,8 +98,6 @@
     recomputes: recomputes,
     forLab: forLab,
     opensLab: opensLab,
-    switchTitle: switchTitle,
-    dots: dots
   };
 
   root.WriteOnViewMode = WriteOnViewMode;

@@ -462,7 +462,7 @@ test('on the page a drawing has no background of its own, in the theme chosen an
   assert.doesNotMatch(light.svg, /<rect x="0" y="0" width="300"/, 'the white rectangle is not shown');
   assert.doesNotMatch(light.svg, /filter=/);
 
-  await pickTheme(ctx, 'jason-midnight');
+  await pickTheme(ctx, 'gwilym-dark');
   var dark = figureOf(ctx, id);
   assert.equal(dark.ground, 'paper');
   assert.match(dark.svg, /<use href="#image-f1" filter="invert\(100%\)/, 'at once, with no render asked for: its picture is turned back for the dark page');

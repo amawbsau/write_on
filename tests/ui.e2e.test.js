@@ -489,7 +489,7 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   var doc = win.document;
   var App = win.WriteOnApp;
 
-  // 1. Default highlight is Jason Squiggle + variation dots + word/dots nowrap guard
+  // 1. Default highlight is the squiggle + variation dots + word/dots nowrap guard
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
   assert.ok(doc.querySelectorAll('.wo-alt .wo-alt-dots .wo-alt-dot').length >= 4);
   var allAlts = doc.querySelectorAll('.wo-alt');
@@ -505,10 +505,10 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   assert.equal(win.getComputedStyle(multiWordAlt.querySelector('.wo-alt-dots')).whiteSpace, 'nowrap');
   assert.equal(multiWordAlt.querySelector('.wo-alt-dots').textContent[0], '\u2060');
 
-  // Switch theme to jason-midnight
-  doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
-  assert.equal(doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
-  assert.equal(doc.documentElement.getAttribute('data-font'), 'mono');
+  // Switch theme to the cream theme's dark
+  doc.querySelector('#settingTheme input[value="tock-dark"]').click();
+  assert.equal(doc.documentElement.getAttribute('data-theme'), 'tock-dark');
+  assert.equal(doc.documentElement.getAttribute('data-font'), 'sans');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
 
   // 2. Focus mode (minimal chrome); the view modes from the registry
@@ -733,8 +733,8 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
   // 1. Touch detection & dynamic theme-color meta sync
   assert.equal(App.isTouchDevice(), true);
   assert.equal(doc.documentElement.getAttribute('data-pointer'), 'touch');
-  doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
-  assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#070a1e');
+  doc.querySelector('#settingTheme input[value="gwilym-dark"]').click();
+  assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#161614');
 
   // 2. Selection toolbar places ABOVE the selection on touch (slice M1, the owner's phone: clear of the
   // selection handles below it; below only when there is no room), touchstart preserves selection, and More opens the menu

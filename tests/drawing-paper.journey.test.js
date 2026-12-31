@@ -3,7 +3,7 @@
 // A drawing on the theme's paper, in real Chromium (docs/adr/0071, stream #259 slice G5), measured
 // by pixels and not by eye. A drawing stored as main stored it before this slice (the fixture: a
 // white rectangle behind a red-edged blue box, a dark box and a red picture) is shown, unopened,
-// on the sheet in each of the five themes; in the dark ones its ink is light, its hues are kept
+// on the sheet in each of the eight themes; in the dark ones its ink is light, its hues are kept
 // and its picture is not a negative; a change of theme is followed at once; printed, it is dark
 // ink on white. The canvas opens on the sheet's colour; what Done stores is on white, as is the
 // PNG an export takes; and a colour the writer gave the canvas is kept, the page showing it as
@@ -19,8 +19,8 @@ var kit = require('./helpers/chromium.js');
 var app = kit.staticPage();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
 var OLD = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8');
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
-var DARK = { dark: true, 'jason-midnight': true, 'gwilym-dark': true, 'tock-dark': true, 'fizzy-dark': true };
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var DARK = { dark: true, 'gwilym-dark': true, 'tock-dark': true, 'fizzy-dark': true };
 // Points of the fixture, in its own 260 by 170: nothing drawn, the dark box's edge, the blue
 // fill, the red edge, the picture.
 var AT = { ground: [125, 85], ink: [150, 40], fill: [60, 40], red: [10, 40], picture: [180, 130] };
@@ -126,7 +126,7 @@ async function editDrawing(page) {
   await canvasReady(page);
 }
 
-test('a drawing made before this slice is on the sheet in all five themes, its ink reading; a theme change is followed; print is dark on white', async function () {
+test('a drawing made before this slice is on the sheet in all eight themes, its ink reading; a theme change is followed; print is dark on white', async function () {
   var s = await openPage();
   try {
     var page = s.page;
@@ -144,8 +144,8 @@ test('a drawing made before this slice is on the sheet in all five themes, its i
     }
     assert.equal(await storedSvg(page), OLD, 'the stored drawing is untouched by being shown');
 
-    // Printed from Midnight blue: dark ink on white, the picture as it is.
-    await pickTheme(page, 'jason-midnight');
+    // Printed from a dark theme: dark ink on white, the picture as it is.
+    await pickTheme(page, 'gwilym-dark');
     await page.evaluate(function () { window.dispatchEvent(new Event('beforeprint')); });
     await page.emulateMedia({ media: 'print' });
     var printed = await figurePixels(page);
@@ -174,18 +174,18 @@ test('the canvas opens on the sheet; Done stores the drawing on white and export
     await page.click('#drawingHost [data-wo-drawing="cancel"]');
     await page.waitForSelector('#drawingView', { state: 'hidden' });
 
-    // Midnight blue: the canvas is navy, and the figure there is as on the page.
-    await pickTheme(page, 'jason-midnight');
-    var navy = await sheetColour(page);
+    // A dark theme: the canvas is dark, and the figure there is as on the page.
+    await pickTheme(page, 'gwilym-dark');
+    var charcoal = await sheetColour(page);
     var onPage = await figurePixels(page);
     await editDrawing(page);
-    assert.deepEqual(await pixel(page, 640, 700), navy, 'midnight: the canvas is the sheet\'s colour');
+    assert.deepEqual(await pixel(page, 640, 700), charcoal, 'dark: the canvas is the sheet\'s colour');
     await done(page);
 
     var stored = await storedSvg(page);
     assert.match(stored, /<\/defs><rect x="0" y="0" width="[\d.]+" height="[\d.]+" fill="#ffffff"\/>/, 'stored on white, as before: an older drafti.ng shows it as it always did');
     var after = await figurePixels(page);
-    assert.deepEqual(after.ground, navy);
+    assert.deepEqual(after.ground, charcoal);
     assert.ok(near(after.ink, onPage.ink, 6), 'ink as it was');
     var png = await page.evaluate(function (svg) {
       return window.WriteOnDrawing.toPng(svg, { scale: 1 }).then(function (blob) { return createImageBitmap(blob); }).then(function (bitmap) {
@@ -207,7 +207,7 @@ test('the canvas opens on the sheet; Done stores the drawing on white and export
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     var canvasGround = await pixel(page, 640, 700);
-    assert.ok(!near(canvasGround, navy, 3), 'the canvas has the colour chosen, as its dark mode shows it');
+    assert.ok(!near(canvasGround, charcoal, 3), 'the canvas has the colour chosen, as its dark mode shows it');
     await done(page);
     assert.match(await storedSvg(page), /fill="#fffce8"/);
     var own = await figurePixels(page);

@@ -597,7 +597,7 @@
       }
     }
 
-    // A take's rarer actions (slice 15e: Midnight blue's takes list keeps only the takes).
+    // A take's rarer actions, on its right-click menu too (slice 15e).
     function onTake(id, action) {
       el(id).addEventListener('click', function () {
         var t = state.contextTarget;

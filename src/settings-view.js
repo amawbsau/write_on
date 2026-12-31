@@ -57,16 +57,13 @@
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
    * What each theme brings is said here once (stream #189): whether it is dark (the page's
-   * data-scheme, which the stylesheet's dark rules key on), its font pairing, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
-   * typed (slice 15f) and the short count and leave button on a phone (U18, U19).
+   * data-scheme, which the stylesheet's dark rules key on) and its font pairing.
    */
   var THEMES = [
     { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f',
       dark: false, pairs: PLAIN },
     { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c',
       dark: true, pairs: PLAIN },
-    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf',
-      dark: true, pairs: MIDNIGHT, labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
     { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
       dark: false, pairs: GWILYM },
     { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
@@ -84,7 +81,19 @@
       dark: true, pairs: CREAM }
   ];
 
-  /** The theme with this id, or null (System and anything unknown). */
+  /**
+   * The themes no longer offered (the cut). A stored one is left as stored until the writer picks a
+   * theme, and is drawn as `shown` meanwhile; `pairs` is what it brought, so that pick replaces them.
+   */
+  var GONE_THEMES = {
+    'jason-midnight': { shown: 'dark', pairs: MIDNIGHT }
+  };
+
+  function isGone(id) {
+    return Object.prototype.hasOwnProperty.call(GONE_THEMES, id);
+  }
+
+  /** The theme with this id, or null (System, a gone theme and anything unknown). */
   function themeFor(id) {
     return THEMES.filter(function (t) { return t.id === id; })[0] || null;
   }
@@ -97,8 +106,15 @@
 
   /** The font, size and marker a theme brings; System's (Warm or Dark paper) are the plain ones. */
   function pairsFor(id) {
+    if (isGone(id)) return Object.assign({}, GONE_THEMES[id].pairs);
     var theme = themeFor(resolveTheme(id, false));
     return Object.assign({}, theme ? theme.pairs : PLAIN);
+  }
+
+  /** The face drawn: the stored one, save a gone theme's own, which gives way to the shown theme's. */
+  function faceDrawn(id, font) {
+    if (!isGone(id) || font !== GONE_THEMES[id].pairs.font) return font;
+    return pairsFor(GONE_THEMES[id].shown).font;
   }
 
   /** What changing theme brings: the new theme's pairing when it differs from the old's, else null. */
@@ -112,12 +128,6 @@
   /** The browser's colour (the theme-color meta) for a theme: its paper, Warm paper's for any other. */
   function browserColour(id) {
     return (themeFor(id) || THEMES[0]).paper;
-  }
-
-  /** Whether a theme has one of its own behaviours (labAsMenu, previewWhileTyping, compactOnPhone). */
-  function themeHas(id, flag) {
-    var theme = themeFor(id);
-    return Boolean(theme) && theme[flag] === true;
   }
 
   /**
@@ -141,8 +151,9 @@
     return Object.prototype.hasOwnProperty.call(FOLLOWS, id);
   }
 
-  /** The theme the page shows for the one chosen: one that follows the device by its scheme, others as they are. */
+  /** The theme the page shows for the one chosen: a gone one's stand-in, one that follows the device by its scheme, others as they are. */
   function resolveTheme(id, prefersDark) {
+    if (isGone(id)) return resolveTheme(GONE_THEMES[id].shown, prefersDark);
     if (!followsDevice(id)) return id;
     return FOLLOWS[id][prefersDark ? 1 : 0];
   }
@@ -198,7 +209,8 @@
     pairsFor: pairsFor,
     pairsOnChange: pairsOnChange,
     browserColour: browserColour,
-    themeHas: themeHas,
+    isGone: isGone,
+    faceDrawn: faceDrawn,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     followsDevice: followsDevice,

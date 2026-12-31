@@ -634,8 +634,9 @@ test('opened by its own button the Lab still shows Review, and "Back to writing"
 test('in focus mode choosing Review shows the marks and opens nothing: the page alone (FW-09, FW-07)', async function () {
   var ctx = await page('a');
   ctx.App.toggleMinimalChrome(true);
-  $(ctx, 'minMarksBtn').click();
-  $(ctx, 'minMarksBtn').click();
+  var cycle = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'view.mode'; })[0];
+  ctx.App.runCommand(cycle);
+  ctx.App.runCommand(cycle);
   assert.equal(ctx.App.getViewMode(), 'review');
   assert.equal(shown(ctx, 'labDrawer'), false);
   reset(ctx);

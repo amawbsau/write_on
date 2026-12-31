@@ -9,7 +9,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 var SIZES = [{ width: 1180, height: 820 }, { width: 1366, height: 900 }];
 var DRAFT = [
   'We have built the best heating system in the north, and it is very quiet. You overwrite the old draft each time you save, a habit worth breaking, because the long lines of this paragraph reach the right edge of the text column.',
@@ -129,7 +129,7 @@ test('with the Lab open, at 1180 and 1366 px in every theme, no text and no marg
 });
 
 test('the margin notes move as the window narrows or widens with the Lab open', async function () {
-  var opened = await openIn('jason-midnight', { width: 1366, height: 900 });
+  var opened = await openIn('dark', { width: 1366, height: 900 });
   try {
     var page = opened.page;
     await openReviewByHand(page);
@@ -209,7 +209,7 @@ test('the Source view: its button holds its words and its hint keeps each piece 
   }
 });
 
-test('focus mode’s × names what it closes and, in Midnight blue, sits level with the keyboard icon', async function () {
+test('focus mode’s × names what it closes', async function () {
   for (var t = 0; t < THEMES.length; t += 1) {
     var opened = await openIn(THEMES[t], { width: 1180, height: 820 }, { touch: true });
     try {
@@ -218,14 +218,10 @@ test('focus mode’s × names what it closes and, in Midnight blue, sits level w
       await page.waitForSelector('#minExpandChromeBtn', { state: 'visible' });
       var look = await page.evaluate(function () {
         var leave = document.getElementById('minExpandChromeBtn');
-        var key = document.getElementById('minPaletteBtn').getBoundingClientRect();
         var r = leave.getBoundingClientRect();
         return {
           text: leave.innerText.replace(/\s+/g, ' ').trim(),
           label: leave.getAttribute('aria-label'),
-          middle: (r.top + r.bottom) / 2,
-          keyMiddle: (key.top + key.bottom) / 2,
-          clearOfKey: r.right <= key.left || r.left >= key.right,
           onScreen: r.left >= 0 && r.right <= window.innerWidth && r.top >= 0,
           tall: r.height
         };
@@ -234,10 +230,6 @@ test('focus mode’s × names what it closes and, in Midnight blue, sits level w
       assert.equal(look.label, 'Leave focus mode');
       assert.ok(look.onScreen, THEMES[t] + ': on the screen');
       assert.ok(look.tall >= 44, THEMES[t] + ': a 44 px target by touch');
-      if (THEMES[t] === 'jason-midnight') {
-        assert.ok(Math.abs(look.middle - look.keyMiddle) <= 2, 'level with the keyboard icon (' + look.middle + ' vs ' + look.keyMiddle + ')');
-        assert.ok(look.clearOfKey, 'beside it, not over it');
-      }
       await page.click('#minExpandChromeBtn');
       assert.equal(await page.evaluate(function () { return document.documentElement.getAttribute('data-chrome'); }), 'full', THEMES[t] + ': it still leaves focus mode');
       assert.deepEqual(opened.errors, []);

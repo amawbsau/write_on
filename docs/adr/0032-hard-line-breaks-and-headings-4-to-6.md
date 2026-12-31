@@ -14,7 +14,7 @@ A paragraph's wrapped lines were joined with a space. Shift+Enter in the editor 
 4. **In the exports:** HTML (the page, Ghost and published pages) uses `<br />`; Word `<w:br/>`; LaTeX `\\` and a newline; LinkedIn a newline; the clean `.md` keeps the backslash.
 5. **Headings 4 to 6** are block types `h4`–`h6`, written with four to six `#`s. Seven or more `#`s are words, as in CommonMark.
    - They're typed as `#### ` and so on, and are on the paragraph menu and the right-click menu. The touch selection toolbar keeps H1–H3, as the owner set it.
-   - On the page they're at text size, each quieter than the one above, in embedded faces: H4 bold, H5 italic, H6 regular in the softer ink. In Midnight blue they're in the heading ink, H5 italic.
+   - On the page they're at text size, each quieter than the one above, in embedded faces: H4 bold, H5 italic, H6 regular in the softer ink. In Midnight blue they're in the heading ink, H5 italic. *(Midnight blue was removed by the cut, removal 16: [CUT.md](../CUT.md).)*
    - In the exports: Word's Heading 4–6 styles; LaTeX `\paragraph*` and `\subparagraph*` (Tufte: one level down each); HTML `<h4>`–`<h6>`. Published pages' sanitiser allows them.
    - The Outline and Skim show their levels. They count as headings for structure, prompts and the echo check.
 6. **Spaced rules.** `- - -`, `* * *` and `_ _ _` (three or more, spaces between) are rules, not bullet items.
