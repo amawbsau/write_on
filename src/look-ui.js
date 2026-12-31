@@ -17,6 +17,7 @@
   var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
   var EASING = 'wo-look-easing'; // on <html> while a change of theme crosses over (look-ease.css)
   var VALID_THEMES = SettingsView.THEME_IDS;
+  var DEFAULTS = Settings.DEFAULTS;
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
 
   function install(app) {
@@ -67,7 +68,7 @@
 
     function onSchemeChange(e) {
       syncFaviconForColorScheme(Boolean(e && e.matches));
-      if (SettingsView.followsDevice(app.arrivalUi.theme() || state.settings.theme)) applySettingsToDom();
+      if (SettingsView.followsDevice(app.arrivalUi.theme() || chosenTheme())) applySettingsToDom();
     }
 
     /** At boot: the favicon, then both it and a theme that follows the device go with its light or dark. */
@@ -89,16 +90,20 @@
       return pending ? pending.theme : document.documentElement.getAttribute('data-theme');
     }
 
+    /** The stored theme, or the default for one no one knows. A gone one keeps its id, so no swatch is ticked and any can be picked. */
+    function chosenTheme() {
+      var stored = state.settings.theme;
+      return VALID_THEMES.indexOf(stored) !== -1 || SettingsView.isGone(stored) ? stored : DEFAULTS.theme;
+    }
+
     /** The stored theme, font and marker, as drawn: an unknown or gone one falls back; a visit's comes first, unsaved. */
     function chosenLook() {
-      var stored = state.settings.theme;
-      // A gone theme keeps its id here, so no swatch is ticked and any theme can be picked.
-      var chosenTheme = VALID_THEMES.indexOf(stored) !== -1 || SettingsView.isGone(stored) ? stored : 'light';
-      var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
-      var font = SettingsView.faceDrawn(chosenTheme, VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif');
+      var chosen = chosenTheme();
+      var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosen, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
+      var font = SettingsView.faceDrawn(chosen, VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : DEFAULTS.font);
       var hl = drawnMarker(theme);
       var visitLook = app.arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
-      return { chosenTheme: chosenTheme, theme: theme, font: visitLook ? visitLook.font : font, hl: hl, drawnHl: visitLook ? visitLook.highlight : hl };
+      return { chosenTheme: chosen, theme: theme, font: visitLook ? visitLook.font : font, hl: hl, drawnHl: visitLook ? visitLook.highlight : hl };
     }
 
     /** DR7: a marker no longer offered draws as its nearest; its stored value is left as it is. */
@@ -307,6 +312,7 @@
       swatch.className = 'wo-swatch';
       swatch.setAttribute('aria-hidden', 'true');
       swatch.style.backgroundColor = theme.paper;
+      if (theme.night) swatch.style.backgroundImage = 'linear-gradient(90deg, transparent 50%, ' + theme.night + ' 50%)';
       swatch.style.borderColor = theme.ink;
       var ink = document.createElement('i');
       ink.className = 'wo-swatch-ink';
@@ -338,7 +344,7 @@
 
     /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
     function buildAppearanceChoices() {
-      SettingsView.THEMES.forEach(function (theme) {
+      [SettingsView.SYSTEM_THEME].concat(SettingsView.THEMES).forEach(function (theme) {
         el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
       });
       SettingsView.MARKERS.forEach(function (marker) {

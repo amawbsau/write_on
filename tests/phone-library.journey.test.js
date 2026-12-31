@@ -17,7 +17,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 var app = staticPage();
 
 var OWNER = { width: 384, height: 685 }; // the owner's phone, in CSS px of page
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var WIDTHS = [360, 384, 412];
 var DAY = 24 * 3600 * 1000;
 // Room the search keeps beyond its placeholder, in every theme and size: another machine's or a
@@ -52,7 +52,7 @@ async function open(size, options) {
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  var settings = { theme: opts.theme || 'light', fontSize: opts.fontSize || 20 };
+  var settings = { theme: opts.theme || 'tock-light', fontSize: opts.fontSize || 20 };
   if (opts.due) settings.backup = { at: Date.now() - 12 * DAY, changedDays: daysBefore(7), nudgedOn: today() };
   await page.addInitScript(function (stored) {
     if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify(stored));
@@ -206,7 +206,7 @@ function overlap(a, b) {
 });
 
 test('A: Back up, Restore and the last backup are behind "•••"; Esc and a tap outside close it', async function () {
-  var s = await open(OWNER, { theme: 'dark' });
+  var s = await open(OWNER, { theme: 'tock-dark' });
   try {
     await openLibrary(s);
     var shut = await library(s.page);
@@ -257,7 +257,7 @@ test('A: Back up, Restore and the last backup are behind "•••"; Esc and a 
 });
 
 test('A, adjustment 1: when a backup is due "•••" carries a dot and says so, and the menu shows the nudge', async function () {
-  var s = await open(OWNER, { theme: 'light', due: true });
+  var s = await open(OWNER, { theme: 'tock-light', due: true });
   try {
     await openLibrary(s);
     var lib = await library(s.page);
@@ -277,7 +277,7 @@ test('A, adjustment 1: when a backup is due "•••" carries a dot and says s
     await s.context.close();
   }
 
-  var calm = await open(OWNER, { theme: 'light' });
+  var calm = await open(OWNER, { theme: 'tock-light' });
   try {
     await openLibrary(calm);
     var none = await calm.page.evaluate(function () { return getComputedStyle(document.getElementById('libraryMoreBtn'), '::after').content; });
@@ -444,7 +444,7 @@ test('folders on a phone: + Folder\'s form opens under the head, and a folder\'s
 });
 
 test('a narrow window with a mouse has the same Library, and "•••" opens by a click', async function () {
-  var s = await open({ width: 600, height: 700 }, { theme: 'light', touch: false, fontSize: 19 });
+  var s = await open({ width: 600, height: 700 }, { theme: 'tock-light', touch: false, fontSize: 19 });
   try {
     await openLibrary(s);
     var lib = await library(s.page);
@@ -466,7 +466,7 @@ test('a narrow window with a mouse has the same Library, and "•••" opens b
 
 [{ width: 820, height: 1180, touch: true }, { width: 1366, height: 900, touch: false }].forEach(function (size) {
   test('wider than a phone (' + size.width + ' px) the Library is as it was: the foot, three-line rows', async function () {
-    var s = await open(size, { theme: 'light', touch: size.touch, fontSize: 19 });
+    var s = await open(size, { theme: 'tock-light', touch: size.touch, fontSize: 19 });
     try {
       await openLibrary(s);
       var lib = await library(s.page);

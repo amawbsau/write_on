@@ -109,7 +109,7 @@ test('each value that can’t be parsed is set aside as it was found, and the wr
   assert.equal(ctx.doc.documentElement.getAttribute('data-booted'), 'true');
   assert.equal(ctx.state.docs.length, 2, 'a first launch’s drafts, as before');
   assert.equal(JSON.parse(shared.data[K.docs]).docs.length, 2, 'stored, now that the damaged value is kept');
-  assert.equal(JSON.parse(shared.data[K.settings]).theme, 'light');
+  assert.equal(JSON.parse(shared.data[K.settings]).theme, 'system');
   assert.equal(told(ctx).length, 1);
   assert.match(told(ctx)[0].textContent, /: your drafts, your settings, your writing log, the starters you kept and where you left off\. A copy is kept as it was found/);
   await shut(ctx);
@@ -293,7 +293,7 @@ test('at the limit the earlier copies stay, the next value is held, and deleting
   await pause(200);
   assert.equal(inDb(idb).length, Damaged.LIMIT);
   assert.deepEqual(values(inDb(idb)).pop(), ['settings', raw]);
-  assert.equal(JSON.parse(shared.data[K.settings]).theme, 'light', 'and the settings are stored again');
+  assert.equal(JSON.parse(shared.data[K.settings]).theme, 'system', 'and the settings are stored again');
   press(said(ctx, /^Damaged copy deleted/)[0], 'Undo');
   await pause();
   assert.equal(said(ctx, /no room to put the damaged copy back/).length, 1);

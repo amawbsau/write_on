@@ -12,7 +12,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var TOUCH_SIZES = [
   { name: '390 × 844', viewport: { width: 390, height: 844 } },
   { name: '820 × 1180', viewport: { width: 820, height: 1180 } }

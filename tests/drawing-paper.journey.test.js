@@ -19,8 +19,8 @@ var kit = require('./helpers/chromium.js');
 var app = kit.staticPage();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
 var OLD = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8');
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
-var DARK = { dark: true, 'gwilym-dark': true, 'tock-dark': true };
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
+var DARK = { 'gwilym-dark': true, 'tock-dark': true };
 // Points of the fixture, in its own 260 by 170: nothing drawn, the dark box's edge, the blue
 // fill, the red edge, the picture.
 var AT = { ground: [125, 85], ink: [150, 40], fill: [60, 40], red: [10, 40], picture: [180, 130] };
@@ -212,7 +212,7 @@ test('the canvas opens on the sheet; Done stores the drawing on white and export
     assert.match(await storedSvg(page), /fill="#fffce8"/);
     var own = await figurePixels(page);
     assert.ok(near(own.ground, canvasGround, 6), 'the page shows it as the canvas did: ' + own.ground + ' and ' + canvasGround);
-    await pickTheme(page, 'light');
+    await pickTheme(page, 'tock-light');
     assert.deepEqual((await figurePixels(page)).ground, [255, 252, 232], 'and on a light page it is the colour chosen');
     assert.deepEqual(s.problems, []);
   } finally {

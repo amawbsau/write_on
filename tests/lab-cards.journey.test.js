@@ -11,7 +11,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var IPAD = { width: 1180, height: 820 };
 var PHONE = { width: 390, height: 844 };
 var DRAFT = [

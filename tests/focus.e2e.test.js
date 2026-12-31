@@ -162,7 +162,7 @@ test('Settings says what ghost visibility does', function () {
 
 test('LAB in focus mode opens the Lab sidebar', function () {
   var ctx = open();
-  ctx.doc.querySelector('#settingTheme input[value="dark"]').click();
+  ctx.doc.querySelector('#settingTheme input[value="tock-dark"]').click();
   enterFocus(ctx);
   ctx.doc.getElementById('minLabBtn').click();
   assert.ok(!ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'));

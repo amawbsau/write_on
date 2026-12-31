@@ -447,7 +447,7 @@ test('another window\'s settings come in while Settings is open', async function
   var record = recorder(a);
   openSettings(b);
   choose(b, 'settingFont', 'mono');
-  b.doc.querySelector('input[name="settingTheme"][value="dark"]').click();
+  b.doc.querySelector('input[name="settingTheme"][value="tock-dark"]').click();
   byId(b, 'settingPhraseWatchList').value = 'at this moment';
   fire(b, byId(b, 'settingPhraseWatchList'), 'change');
   await pause(100);

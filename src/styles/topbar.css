@@ -150,13 +150,11 @@ html .wo-nib.is-needs { color: var(--wo-ink); }
 /* In the dark themes the logo blends in, as the bar's icons do (owner, 13 December 2026): the
  * muted ink and a quieter accent, between 3:1 and 5:1 against the bar. The plain colour first,
  * for a browser without color-mix. */
-html[data-theme="dark"] .wo-brand,
 html[data-theme="gwilym-dark"] .wo-brand {
   color: var(--wo-ink-muted);
   color: color-mix(in srgb, var(--wo-ink-muted) 75%, var(--wo-chrome));
 }
 
-html[data-theme="dark"] .wo-brand-line,
 html[data-theme="gwilym-dark"] .wo-brand-line {
   fill: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
 }

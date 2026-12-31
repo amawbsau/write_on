@@ -15,7 +15,7 @@ var app = staticPage();
 
 var PHONE = { width: 390, height: 844 };
 var TABLET = { width: 820, height: 1180 };
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 
 
 
@@ -134,7 +134,7 @@ THEMES.forEach(function (theme) {
 });
 
 test('the More sheet between 641 and 1099 px looks the same', async function () {
-  for (var theme of ['light']) {
+  for (var theme of ['tock-light']) {
     var app = await openMore(theme, TABLET);
     try {
       checkSheet(await lookAtSheet(app.page), theme + ' at 820 px', theme);

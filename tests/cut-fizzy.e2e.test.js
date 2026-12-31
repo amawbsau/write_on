@@ -27,7 +27,7 @@ async function open(settings) {
 }
 
 test('neither Fizzy theme is offered, and "fizzy" follows nothing', async function () {
-  var ctx = await open({ theme: 'light' });
+  var ctx = await open({ theme: 'tock-light' });
   assert.doesNotMatch(ctx.doc.getElementById('settingTheme').textContent, /fizzy/i);
   GONE.forEach(function (g) { assert.equal(radio(ctx, g.id), null, g.id); });
   assert.equal(View.followsDevice('fizzy'), false);

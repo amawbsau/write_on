@@ -125,12 +125,12 @@ function set(ctx, id, value, type) {
 
 function click(ctx, selector) { ctx.doc.querySelector(selector).click(); }
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 
 test('a first boot, and the themes chosen one after another', async function () {
   var ctx = await open();
   record('boot: no settings', ctx);
-  THEMES.concat('light').forEach(function (id) {
+  THEMES.concat('system').forEach(function (id) {
     choose(ctx, 'settingTheme', id);
     record('theme ' + id, ctx);
   });
@@ -182,7 +182,7 @@ test('the system\'s light and dark', async function () {
 test('a visit\'s theme is shown and never stored, until a theme is chosen', async function () {
   var ctx = await open({ url: 'http://localhost/#theme=tock', dark: true });
   record('visit in tock', ctx);
-  choose(ctx, 'settingTheme', 'dark');
+  choose(ctx, 'settingTheme', 'tock-dark');
   record('visit ended by a choice', ctx);
   await close(ctx);
 });

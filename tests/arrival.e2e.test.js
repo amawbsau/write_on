@@ -99,14 +99,14 @@ function logged(ctx) {
   return Object.keys(log.days).reduce(function (all, day) { return all.concat(log.days[day].sprints || []); }, []);
 }
 
-/* One visit with everything asked for: a return, in a stored Review, in the warm paper theme. ---- */
+/* One visit with everything asked for: a return, in a stored Review, in the ivory theme with a serif. ---- */
 
 var full = null;
 test.before(async function () {
   var docs = drafts();
   full = await arrive('?utm=mail#session=90&theme=tock&back=' + encodeURIComponent(BACK) + '&top&draft=' + docs[1].id, {
     drafts: docs,
-    settings: { viewMode: 'review', theme: 'light', font: 'serif', highlight: 'dotted', fontSize: 23, writeFirstTold: true }
+    settings: { viewMode: 'review', theme: 'gwilym-light', font: 'serif', highlight: 'dotted', fontSize: 23, writeFirstTold: true }
   });
   full.docs = docs;
 });
@@ -167,11 +167,11 @@ test('check 8: the visit is shown in the theme asked for; the stored theme is un
   assert.equal(html(full).getAttribute('data-font'), 'sans', 'in the theme\'s own face, or its colours would sit under the writer\'s serif');
   assert.equal(html(full).getAttribute('data-hl'), 'squiggle', 'and its marker');
   assert.equal(html(full).style.getPropertyValue('--wo-editor-size'), '23px', 'the text size stays the writer\'s: it is what they can read');
-  assert.equal(stored(full).theme, 'light');
+  assert.equal(stored(full).theme, 'gwilym-light');
   assert.deepEqual([stored(full).font, stored(full).highlight, stored(full).fontSize], ['serif', 'dotted', 23]);
   assert.equal($(full, 'settingFont').value, 'serif', 'Settings shows the writer\'s own face');
   assert.equal(full.doc.querySelector('#settingHighlight input:checked').value, 'dotted');
-  assert.equal(full.doc.querySelector('#settingTheme input:checked').value, 'light');
+  assert.equal(full.doc.querySelector('#settingTheme input:checked').value, 'gwilym-light');
   assert.ok(own(full, 'visitThemeNote'));
   assert.match($(full, 'visitThemeNote').textContent, /^This visit is shown in “Light, cream with highlighter”/);
   assert.equal($(full, 'settingTheme').getAttribute('aria-describedby'), 'visitThemeNote');
@@ -181,7 +181,7 @@ test('a setting changed during the visit stores the writer\'s theme, not the vis
   var size = $(full, 'settingFontSize');
   size.value = '21';
   size.dispatchEvent(new full.win.Event('input', { bubbles: true }));
-  assert.equal(stored(full).theme, 'light');
+  assert.equal(stored(full).theme, 'gwilym-light');
   assert.equal(stored(full).font, 'serif');
   assert.equal(stored(full).viewMode, 'review');
   assert.equal(html(full).getAttribute('data-theme'), 'tock-light', 'and the visit is still shown in its own');
@@ -255,14 +255,14 @@ test('choosing a view ends the visit\'s Write, and that choice is stored', funct
 });
 
 test('choosing a theme in Settings ends the visit\'s theme, the one already chosen included', function () {
-  full.doc.querySelector('#settingTheme input[value="light"]').click();
-  assert.equal(html(full).getAttribute('data-theme'), 'light');
+  full.doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
+  assert.equal(html(full).getAttribute('data-theme'), 'gwilym-light');
   assert.equal(html(full).getAttribute('data-font'), 'serif', 'the writer\'s face and marker are back with it');
   assert.equal(html(full).getAttribute('data-hl'), 'dotted');
   assert.ok(!own(full, 'visitThemeNote'));
-  full.doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
-  assert.equal(html(full).getAttribute('data-theme'), 'gwilym-light');
-  assert.equal(stored(full).theme, 'gwilym-light');
+  full.doc.querySelector('#settingTheme input[value="gwilym-dark"]').click();
+  assert.equal(html(full).getAttribute('data-theme'), 'gwilym-dark');
+  assert.equal(stored(full).theme, 'gwilym-dark');
 });
 
 test('nothing was sent because of the link: no request carries a parameter of it', function () {
@@ -368,13 +368,13 @@ test('T6: a line still owed on this device is offered at an ordinary opening, as
 
 test('checks 4 and 9: a length that is no sprint\'s, a theme not on the list, an http way back and a draft not here open Write_On as usual', async function () {
   var ctx = await arrive('#session=17&theme=dark&back=' + encodeURIComponent('http://checkin.example/') + '&draft=doc_nowhere_1', {
-    settings: { viewMode: 'edits', theme: 'light', writeFirstTold: true }
+    settings: { viewMode: 'edits', theme: 'gwilym-light', writeFirstTold: true }
   });
   assert.equal(address(ctx), '/', 'ours still leave the address');
   assert.ok(!shown(ctx, 'arrivalOffer'));
   assert.ok(!html(ctx).classList.contains('wo-bar-resting'));
   assert.equal(mode(ctx), 'edits');
-  assert.equal(html(ctx).getAttribute('data-theme'), 'light');
+  assert.equal(html(ctx).getAttribute('data-theme'), 'gwilym-light');
   assert.ok(!own(ctx, 'visitThemeNote'));
   assert.equal($(ctx, 'docTitleInput').value, 'Harbour', 'the usual draft');
   assert.deepEqual(toasts(ctx), ['That link names a draft that isn’t in this browser.'], 'and said plainly (K1)');

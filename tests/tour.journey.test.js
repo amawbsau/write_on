@@ -18,7 +18,7 @@ var lookAtStep = tourLook.lookAtStep;
 var overlaps = tourLook.overlaps;
 
 var HTML = path.resolve(__dirname, '..', 'write_on.html');
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var SIZES = [
   { name: '1366', viewport: { width: 1366, height: 768 }, touch: false },
   { name: '1180 × 820', viewport: { width: 1180, height: 820 }, touch: true },

@@ -12,7 +12,7 @@ var app = staticPage();
 
 var DESKTOP = { width: 1280, height: 860 };
 var PHONE = { width: 390, height: 844 };
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var MIDDAY = new Date(2026, 5, 10, 12, 0, 0); // a Wednesday, mid-month: far from any day, week, month or year's end
 
 

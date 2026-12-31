@@ -12,7 +12,7 @@ var app = staticPage();
 
 var DESKTOP = { width: 1280, height: 860 };
 var PHONE = { width: 390, height: 844 };
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 
 
 

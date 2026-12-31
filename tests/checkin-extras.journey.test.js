@@ -62,7 +62,7 @@ function apart(a, b) {
   return a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
 }
 
-['tock-light', 'tock-dark', 'light'].forEach(function (theme) {
+['tock-light', 'tock-dark', 'gwilym-light'].forEach(function (theme) {
   test(theme + ' on a phone: the weekly recap covers neither the line at the foot nor the bar', async function () {
     var s = await open(PHONE, theme, '#session=15&back=' + encodeURIComponent('https://checkin.example/week'));
     try {

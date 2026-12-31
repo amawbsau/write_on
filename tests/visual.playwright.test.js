@@ -199,7 +199,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     // ------------------------------------------------------------------------
     await resetAppPage(page);
     await page.evaluate(function () {
-      window.WriteOnApp.getState().settings.theme = 'dark';
+      window.WriteOnApp.getState().settings.theme = 'tock-dark';
       window.WriteOnApp.getState().activeStyleGuides = ['orwell', 'economist', 'strunk'];
       var d = window.WriteOnApp.getDoc();
       d.blocks.push(
@@ -208,7 +208,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
         ])
       );
       window.WriteOnApp.switchDraft(d.id);
-      document.querySelector('#settingTheme input[value="dark"]').click();
+      document.querySelector('#settingTheme input[value="tock-dark"]').click();
     });
     await lookSettled(page); // the theme is set a frame late, and fades
 
@@ -264,7 +264,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     // ------------------------------------------------------------------------
     await resetAppPage(page);
     await page.evaluate(function () {
-      document.querySelector('#settingTheme input[value="dark"]').click();
+      document.querySelector('#settingTheme input[value="tock-dark"]').click();
       var Core = window.WriteOnCore;
       var App = window.WriteOnApp;
       var d = Core.createDocument({
@@ -418,10 +418,9 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       return pngBuf;
     }
 
-    var warmPng = await captureAndVerifyTheme('light', [255, 255, 255]);
     var gwilymPng = await captureAndVerifyTheme('gwilym-light', [255, 255, 248]);
     // Stream #309, T2: the cream theme's two rows, on their sheets.
-    await captureAndVerifyTheme('tock-light', [255, 255, 255]);
+    var creamPng = await captureAndVerifyTheme('tock-light', [255, 255, 255]);
     await captureAndVerifyTheme('tock-dark', [33, 30, 26]);
 
     // Build clean labelled 2-theme visual comparison card screenshot
@@ -431,7 +430,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       '<!doctype html><html><body style="margin:0;padding:20px;background:#101218;font-family:sans-serif;color:#e5e7eb;">' +
       '<div style="font-size:13px;font-weight:700;letter-spacing:0.04em;margin-bottom:12px;color:#cbd5e1;">RESTYLED NATIVE SPELLCHECK UNDERLINES (REAL BLINK HUNSPELL RENDERING)</div>' +
       '<div style="display:flex;flex-direction:column;gap:12px;">' +
-      '<div style="background:#ffffff;border:1px solid #cfc8bc;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#6e6a63;margin-bottom:6px;">Warm Paper (Light)</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + warmPng.toString('base64') + '"/></div>' +
+      '<div style="background:#ffffff;border:1px solid #cfc8bc;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#6e6a63;margin-bottom:6px;">Cream with highlighter</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + creamPng.toString('base64') + '"/></div>' +
       '<div style="background:#fffff8;border:1px solid #c8c5b4;border-radius:10px;padding:12px 16px;"><div style="font-size:11px;color:#5e5d55;margin-bottom:6px;">gwilym.blog Marginalia Ivory</div><img style="max-width:100%;display:block;" src="data:image/png;base64,' + gwilymPng.toString('base64') + '"/></div>' +
       '</div></body></html>'
     );
@@ -505,7 +504,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     // ------------------------------------------------------------------------
     await resetAppPage(page);
     await page.evaluate(function () {
-      document.querySelector('#settingTheme input[value="dark"]').click();
+      document.querySelector('#settingTheme input[value="tock-dark"]').click();
       var Core = window.WriteOnCore;
       var App = window.WriteOnApp;
       var d = Core.createDocument({

@@ -105,9 +105,11 @@ All clean exports automatically resolve active alternatives and omit ghosted tex
 ## Themes & Typography
 
 Open **Settings** (gear icon) to switch between:
-- **Light, warm paper** / **Dark, warm paper**, with Charter/Georgia Serif or System Sans.
-- **Light, ivory with red** (`#FFFFF8` & `#B22D2A`) and **Dark, charcoal with rose** (`#161614` & `#D17F7D`), in the Tufte manner, paired with offline-embedded **Alegreya Sans** + **Alegreya Sans SC** small-caps chrome (SIL OFL 1.1), `Source Sans 3`, or `Inter + mono meta`, and quiet **Quiet Dotted Underline** (default), **Paper-Tint Slip**, or **Tufte Superscript Only** alternative indicators.
+- **Match the device, cream or umber**: the next two, by the device's light or dark, and as it changes. A new writer starts here.
 - **Light, cream with highlighter** (`#FAF6EE`) and **Dark, umber with highlighter** (`#171512`): cream paper, white cards without shadows, ink for the controls and a yellow highlighter (`#FFD75E`) for what is chosen, set in offline-embedded **Inter** (SIL OFL 1.1) for the chrome and the page (ADR 0073).
+- **Light, ivory with red** (`#FFFFF8` & `#B22D2A`) and **Dark, charcoal with rose** (`#161614` & `#D17F7D`), in the Tufte manner, paired with offline-embedded **Alegreya Sans** + **Alegreya Sans SC** small-caps chrome (SIL OFL 1.1), `Source Sans 3`, or `Inter + mono meta`, and quiet **Quiet Dotted Underline** (default), **Paper-Tint Slip**, or **Tufte Superscript Only** alternative indicators.
+
+A writer who had warm paper, or another theme since cut, sees the cream or umber page of the same lightness until they pick one ([ADR 0095](docs/adr/0095-a-new-writer-starts-in-the-check-in-look.md)).
 
 A change from one theme to another crosses over in about a fifth of a second, and not at all with reduced motion.
 

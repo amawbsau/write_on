@@ -38,9 +38,9 @@ test('Standalone write_on.html has zero external dependencies, embedded Alegreya
   assert.equal(openScripts, 1);
   assert.equal(closeScripts, 1);
 
-  // Verify squiggle SVG underlines span seamlessly across all 7 themes
+  // Verify squiggle SVG underlines span seamlessly across all four themes
   var squiggleDecls = html.match(/--wo-squiggle-svg:\s*url\([^;]+\);/g) || [];
-  assert.equal(squiggleDecls.length, 6, 'Expected 6 --wo-squiggle-svg theme declarations');
+  assert.equal(squiggleDecls.length, 4, 'Expected 4 --wo-squiggle-svg theme declarations');
   squiggleDecls.forEach(function (decl) {
     assert.ok(decl.includes("preserveAspectRatio='none'"), 'Squiggle SVG must disable aspect letterboxing');
     assert.ok(decl.includes("vector-effect='non-scaling-stroke'"), 'Squiggle SVG must keep uniform stroke thickness');

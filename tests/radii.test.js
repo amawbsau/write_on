@@ -4,7 +4,7 @@
 // theme can round the whole app by setting eight numbers; what stays a number is nothing (0), a
 // circle (a percentage), a mark in the writing or a thin bar (3 px and under) and the few listed
 // here with their reasons. A theme's own stylesheet (src/styles/themes/) may write its own numbers. The tokens' own values are the numbers the stylesheets had before they
-// were tokens, so the four themes that do not set them look as they did.
+// were tokens, so the two themes that do not set them look as they did.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');

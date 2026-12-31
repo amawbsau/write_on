@@ -12,7 +12,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var OPENER = ['Writing rarely moves in a straight line. You test two openings and keep the stronger. You fade a doubtful line rather than cut it.',
   'Most drafts get better by small turns, a word here and a line there, until the piece says what it meant to say.'];
 var HARBOUR = ['The boats came in late to the harbour, and the tide was already turning against them.',

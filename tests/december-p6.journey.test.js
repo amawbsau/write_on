@@ -290,9 +290,9 @@ function barLook(page) {
 }
 
 var TABLET_CASES = [
-  { width: 641, height: 900, touch: true, theme: 'light' },
-  { width: 768, height: 1024, touch: true, theme: 'light' },
-  { width: 820, height: 1180, touch: false, theme: 'light' },
+  { width: 641, height: 900, touch: true, theme: 'tock-light' },
+  { width: 768, height: 1024, touch: true, theme: 'tock-light' },
+  { width: 820, height: 1180, touch: false, theme: 'tock-light' },
   { width: 1099, height: 800, touch: true, theme: 'gwilym-dark' }
 ];
 

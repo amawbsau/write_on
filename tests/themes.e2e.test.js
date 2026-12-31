@@ -7,8 +7,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-var SCHEMES = { light: 'light', dark: 'dark', 'gwilym-light': 'light', 'gwilym-dark': 'dark', 'tock-light': 'light', 'tock-dark': 'dark' };
-var PAPERS = { light: '#faf8f5', dark: '#161513', 'gwilym-light': '#fffff8', 'gwilym-dark': '#161614', 'tock-light': '#faf6ee', 'tock-dark': '#171512' };
+var SCHEMES = { 'gwilym-light': 'light', 'gwilym-dark': 'dark', 'tock-light': 'light', 'tock-dark': 'dark' };
+var PAPERS = { 'gwilym-light': '#fffff8', 'gwilym-dark': '#161614', 'tock-light': '#faf6ee', 'tock-dark': '#171512' };
 
 function darkSystem(win) {
   win.matchMedia = function (query) {
@@ -37,17 +37,17 @@ Object.keys(SCHEMES).forEach(function (theme) {
   });
 });
 
-test('System follows the system: dark paper and a dark scheme while the system is dark', async function () {
+test('System follows the system: the dark check-in look and a dark scheme while the system is dark', async function () {
   var ctx = appDom.open({ settings: { theme: 'system' }, beforeParse: darkSystem });
-  assert.equal(root(ctx, 'data-theme'), 'dark');
+  assert.equal(root(ctx, 'data-theme'), 'tock-dark');
   assert.equal(root(ctx, 'data-scheme'), 'dark');
-  assert.equal(ctx.doc.getElementById('themeColorMeta').getAttribute('content'), '#161513');
+  assert.equal(ctx.doc.getElementById('themeColorMeta').getAttribute('content'), '#171512');
   await appDom.closeApp(ctx.dom);
 });
 
-test('a theme no one knows draws as Warm paper, light', async function () {
+test('a theme no one knows draws as the check-in look, light on a light device', async function () {
   var ctx = appDom.open({ settings: { theme: 'sepia' } });
-  assert.equal(root(ctx, 'data-theme'), 'light');
+  assert.equal(root(ctx, 'data-theme'), 'tock-light');
   assert.equal(root(ctx, 'data-scheme'), 'light');
   await appDom.closeApp(ctx.dom);
 });
@@ -59,13 +59,13 @@ function pick(ctx, theme) {
 }
 
 test('changing theme brings its font, size and marker only when they differ from the last theme\'s', async function () {
-  var ctx = appDom.open({ settings: { theme: 'light', font: 'sans', fontSize: 23, highlight: 'superscript' } });
-  assert.deepEqual(pick(ctx, 'dark'), ['dark', 'sans', 23, 'superscript'], 'warm to dark paper keeps the writer\'s choice');
+  var ctx = appDom.open({ settings: { theme: 'tock-light', font: 'serif', fontSize: 23, highlight: 'superscript' } });
+  assert.deepEqual(pick(ctx, 'tock-dark'), ['dark', 'serif', 23, 'superscript'], 'cream to umber keeps the writer\'s choice');
   assert.deepEqual(pick(ctx, 'gwilym-light'), ['light', 'alegreya', 21, 'dotted']);
   assert.deepEqual(pick(ctx, 'gwilym-dark'), ['dark', 'alegreya', 21, 'dotted']);
   assert.deepEqual(pick(ctx, 'tock-light'), ['light', 'sans', 19, 'squiggle']);
   assert.deepEqual(pick(ctx, 'tock-dark'), ['dark', 'sans', 19, 'squiggle']);
-  assert.deepEqual(pick(ctx, 'light'), ['light', 'serif', 19, 'squiggle']);
-  assert.equal(root(ctx, 'data-font'), 'serif');
+  assert.deepEqual(pick(ctx, 'system'), ['light', 'sans', 19, 'squiggle']);
+  assert.equal(root(ctx, 'data-font'), 'sans');
   await appDom.closeApp(ctx.dom);
 });

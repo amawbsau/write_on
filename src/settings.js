@@ -14,8 +14,10 @@
 
   /** The settings a new writer starts with, in the order they are stored. */
   var DEFAULTS = deepFreeze({
-    theme: 'light',
-    font: 'serif',
+    // The check-in look in the device's light or dark (ADR 0095). A copy stored before that has `light`
+    // and `serif` whether or not they were chosen, and is drawn as chosen (src/settings-view.js).
+    theme: 'system',
+    font: 'sans',
     highlight: 'squiggle',
     chrome: 'full',
     // The desktop app's, which was cut: no control sets it, and a stored value is carried untouched.

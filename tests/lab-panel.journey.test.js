@@ -9,7 +9,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var SIZES = [{ width: 1180, height: 820 }, { width: 1366, height: 900 }];
 var DRAFT = [
   'We have built the best heating system in the north, and it is very quiet. You overwrite the old draft each time you save, a habit worth breaking, because the long lines of this paragraph reach the right edge of the text column.',

@@ -78,12 +78,12 @@ test('the first paint is not eased', async function () {
 });
 
 test('choosing another theme fades the page over in 200 ms, moves nothing and leaves nothing running', async function () {
-  var s = await open('light');
+  var s = await open('tock-light');
   try {
     assert.equal(await eased(s.page), 0, 'none at rest');
-    var got = await sample(s.page, 'dark');
+    var got = await sample(s.page, 'tock-dark');
     assert.equal(got.eased, true);
-    assert.equal(got.theme, 'dark');
+    assert.equal(got.theme, 'tock-dark');
     assert.ok(got.fading.length >= 2, 'the old page and the new cross: ' + got.fading);
     assert.deepEqual(got.fading.filter(function (d) { return d !== 200; }), []);
     assert.equal(got.duringBox, got.before.box, 'nothing moves');
@@ -96,13 +96,13 @@ test('choosing another theme fades the page over in 200 ms, moves nothing and le
 });
 
 test('two changes one after the other end on the second, with nothing left', async function () {
-  var s = await open('light');
+  var s = await open('tock-light');
   try {
-    await choose(s.page, 'dark');
-    await choose(s.page, 'tock-light');
-    await s.page.waitForSelector('html[data-theme="tock-light"]:not(.wo-look-easing)');
+    await choose(s.page, 'tock-dark');
+    await choose(s.page, 'gwilym-light');
+    await s.page.waitForSelector('html[data-theme="gwilym-light"]:not(.wo-look-easing)');
     await s.page.waitForTimeout(400);
-    assert.equal(await shown(s.page), 'tock-light');
+    assert.equal(await shown(s.page), 'gwilym-light');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -110,10 +110,10 @@ test('two changes one after the other end on the second, with nothing left', asy
 });
 
 test('a tab hidden during the change drops the fade and keeps the new theme', async function () {
-  var s = await open('light');
+  var s = await open('tock-light');
   try {
     var got = await s.page.evaluate(function () {
-      document.querySelector('input[name="settingTheme"][value="dark"]').click();
+      document.querySelector('input[name="settingTheme"][value="tock-dark"]').click();
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return 'hidden'; } });
       document.dispatchEvent(new Event('visibilitychange'));
       return new Promise(function (resolve) {
@@ -122,7 +122,7 @@ test('a tab hidden during the change drops the fade and keeps the new theme', as
         }, 80); // well inside the fade's 200 ms
       });
     });
-    assert.deepEqual(got, { theme: 'dark', on: false });
+    assert.deepEqual(got, { theme: 'tock-dark', on: false });
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -130,7 +130,7 @@ test('a tab hidden during the change drops the fade and keeps the new theme', as
 });
 
 test('the device going dark is eased too', async function () {
-  var s = await open('light', { colorScheme: 'light' }, '#theme=tock');
+  var s = await open('gwilym-light', { colorScheme: 'light' }, '#theme=tock');
   try {
     await s.page.waitForSelector('html[data-theme="tock-light"]');
     assert.equal(await eased(s.page), 0, 'a link\'s theme is there at the first paint');
@@ -144,13 +144,47 @@ test('the device going dark is eased too', async function () {
   }
 });
 
+// The cut, removal 18 (ADR 0095): a new writer starts in the check-in look, by the device's light or dark.
+var PAPERS = { light: 'rgb(250, 246, 238)', dark: 'rgb(23, 21, 18)' };
+['light', 'dark'].forEach(function (scheme) {
+  var other = scheme === 'light' ? 'dark' : 'light';
+  test('a new writer on a ' + scheme + ' device: every frame from the first is in that look, and it turns with the device', async function () {
+    var context = await app.browser.newContext({ colorScheme: scheme });
+    try {
+      var page = await context.newPage();
+      await page.addInitScript(function () {
+        window.__frames = [];
+        (function look() {
+          var note = document.getElementById('bootNote');
+          if (note) {
+            var from = note.getClientRects().length ? note : document.querySelector('.wo-topbar');
+            window.__frames.push(getComputedStyle(from).backgroundColor);
+          }
+          requestAnimationFrame(look);
+        }());
+      });
+      await page.goto(app.baseUrl);
+      await page.waitForSelector('html[data-booted]');
+      await page.waitForTimeout(300);
+      var seen = await page.evaluate(function () { return Array.from(new Set(window.__frames)); });
+      assert.deepEqual(seen, [PAPERS[scheme]]);
+      assert.equal(await shown(page), 'tock-' + scheme);
+      await page.emulateMedia({ colorScheme: other });
+      await page.waitForSelector('html[data-theme="tock-' + other + '"]:not(.wo-look-easing)');
+      assert.equal(await page.evaluate(function () { return getComputedStyle(document.querySelector('.wo-topbar')).backgroundColor; }), PAPERS[other]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 test('with reduced motion there is no easing at all', async function () {
-  var s = await open('light', { reducedMotion: 'reduce' });
+  var s = await open('tock-light', { reducedMotion: 'reduce' });
   try {
-    var got = await sample(s.page, 'dark');
+    var got = await sample(s.page, 'tock-dark');
     assert.equal(got.eased, false);
     assert.deepEqual(got.fading, []);
-    assert.equal(got.theme, 'dark');
+    assert.equal(got.theme, 'tock-dark');
     assert.equal(await eased(s.page), 0);
     assert.deepEqual(s.errors, []);
   } finally {
@@ -166,17 +200,17 @@ test('a browser with no view transitions changes the theme at once', async funct
     await page.goto(app.baseUrl);
     await page.waitForSelector('html[data-booted]');
     var got = await page.evaluate(function () {
-      document.querySelector('input[name="settingTheme"][value="dark"]').click();
+      document.querySelector('input[name="settingTheme"][value="tock-dark"]').click();
       return { theme: document.documentElement.getAttribute('data-theme'), on: document.documentElement.classList.contains('wo-look-easing') };
     });
-    assert.deepEqual(got, { theme: 'dark', on: false });
+    assert.deepEqual(got, { theme: 'tock-dark', on: false });
   } finally {
     await context.close();
   }
 });
 
 test('a theme chosen again, or the look applied again, fades nothing', async function () {
-  var s = await open('light');
+  var s = await open('tock-light');
   try {
     await choose(s.page, 'light');
     assert.equal(await eased(s.page), 0);
@@ -219,7 +253,7 @@ async function stutter(page) {
 }
 
 test('on a 300-paragraph draft in Review the fade costs no more than the change itself', async function () {
-  var s = await open('light', { reducedMotion: 'reduce' });
+  var s = await open('tock-light', { reducedMotion: 'reduce' });
   try {
     await s.page.evaluate(function () {
       var C = window.WriteOnCore;
