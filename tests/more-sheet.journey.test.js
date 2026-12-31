@@ -102,7 +102,7 @@ function checkSheet(look, where, theme) {
     assert.equal(e.weight, '500', where + ': ' + e.id + ' is weight 500');
     assert.equal(e.size, 16, where + ': ' + e.id + ' is 16 px');
   });
-  assert.equal(look.labels.length, 5, where + ': five group titles (Help since slice T1)');
+  assert.equal(look.labels.length, 4, where + ': four group titles (Help went with the tour)');
   look.labels.forEach(function (l) {
     assert.equal(l.color, titleInk, where + ': "' + l.text + '" is in the soft ink');
     assert.equal(l.transform, 'uppercase', where + ': "' + l.text + '" is in capitals');
