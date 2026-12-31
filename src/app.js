@@ -438,7 +438,7 @@
     takeCopyAway: takeCopyAway,
     beginTakeEdit: beginTakeEdit,
     finishTakeEdit: finishTakeEdit,
-    performUndo: performUndo // the Board's Undo after Apply (src/board-ui.js)
+    performUndo: performUndo
   });
 
   // A paragraph read back (src/inline-read-ui.js), installed before what draws one and every part that is handed one of these.
@@ -3172,7 +3172,6 @@
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
     el('mobileFocusBtn').addEventListener('click', function () { closeMobileActions(); toggleMinimalChrome(true); }); // ED-11: its button left the tablet's bar
     if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
-    if (el('mobileBoardBtn')) el('mobileBoardBtn').addEventListener('click', function () { closeMobileActions(); boardUi.open(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', phoneWidth() ? el('mobileFileBtn') : el('mobileMoreBtn')); }); // on a tablet it opens under More (ED-11)
@@ -3437,7 +3436,6 @@
     bindShownWords();
     starterUi.bind();
     drawingUi.bind();
-    boardUi.bind();
     tableUi.bind();
     pageKeysUi.bind();
     citationUi.bind();
@@ -3606,7 +3604,7 @@
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
-      if (drawingUi.isOpen() || boardUi.isOpen()) return;
+      if (drawingUi.isOpen()) return;
       if (handleModalTab(ev)) return;
 
       if (Commands.isPaletteKey(ev)) {
@@ -3729,9 +3727,6 @@
     wentOut: finishUi.wentOut,
     exportDoc: drawingUi.exportDoc
   });
-  // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
-  appContext.loadCanvas = drawingUi.loadBundle;
-  var boardUi = globalThis.WriteOnBoardUi.install(appContext);
   appContext.hostedUi = hostedUi;
   // What the account holds, and Sync now, in Settings' Account tab (src/account-holds-ui.js, HE-06).
   var accountHoldsUi = globalThis.WriteOnAccountHoldsUi.install(appContext);

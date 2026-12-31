@@ -178,7 +178,7 @@ function metaNames() {
 
 test('the fields are found in the code: the ones known today are among them', function () {
   var names = metaNames();
-  ['targetWords', 'botOptions', 'sessionStats', 'historySnapshots', 'ghostPost', 'featureImageRef', 'paragraphNotes', 'backedClaims', 'board', 'brief',
+  ['targetWords', 'botOptions', 'sessionStats', 'historySnapshots', 'ghostPost', 'featureImageRef', 'paragraphNotes', 'backedClaims', 'brief',
     'clearWriting', 'deletedAt', 'deletedCards', 'fileMark', 'finished', 'finishedAt', 'folder', 'pageMark', 'pieceKind', 'readers',
     'sourceCards', 'tags', 'wayOut'].concat(SAID).forEach(function (name) {
     assert.ok(names.indexOf(name) !== -1, name + ' is found');
@@ -186,7 +186,7 @@ test('the fields are found in the code: the ones known today are among them', fu
 });
 
 test('every field of a draft survives a change to its text, but the ones the text says', function () {
-  metaNames().filter(function (name) { return SAID.indexOf(name) === -1; }).concat('sibling', 'experiments', 'aFieldOfALaterVersion').forEach(function (name) {
+  metaNames().filter(function (name) { return SAID.indexOf(name) === -1; }).concat('board', 'sibling', 'experiments', 'aFieldOfALaterVersion').forEach(function (name) {
     [{ held: [name] }, name, 7, 0, true, false, null, [], ''].forEach(function (value) {
       var doc = draft([para('a', 'One.'), para('b', 'Two.')]);
       doc.meta[name] = value;

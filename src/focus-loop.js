@@ -1,6 +1,6 @@
 /*
  * Write_On focus loop
- * Keeping the keyboard inside a place that covers the page (a dialog, the Board, the drawing
+ * Keeping the keyboard inside a place that covers the page (a dialog, the drawing
  * place): Tab from its last control goes to its first, Shift+Tab from its first (or from a title
  * before it that only a script can focus) goes to its last. The rule is here; which controls a
  * place has, and which are on screen, is the caller's to say.

@@ -71,7 +71,7 @@ function barLook(page) {
 }
 
 var WIDE = { width: 1440, height: 900 };
-var WORDS = ['draftsMenuBtn', 'docTitleInput', 'write', 'edits', 'review', 'viewBoardBtn', 'statsPillBtn', 'labToggleBtn', 'overflowToggleBtn', 'sourceToggleBtn', 'toolsMenuBtn', 'fileMenuBtn'];
+var WORDS = ['draftsMenuBtn', 'docTitleInput', 'write', 'edits', 'review', 'statsPillBtn', 'labToggleBtn', 'overflowToggleBtn', 'sourceToggleBtn', 'toolsMenuBtn', 'fileMenuBtn'];
 
 test('ED-13: at the usual text size no word of the bar is under 12 px, and the bar is as tall as it was', async function () {
   var s = await open(WIDE, false, 19);

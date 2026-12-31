@@ -84,7 +84,7 @@
   }
 }
 
-/* On a finished page an action of the Lab, Overflow, Sources or the Board that would change the
+/* On a finished page an action of the Lab, Overflow or Sources that would change the
  * text is greyed (fq-37): muted and flat in every theme, still a Tab stop, its reason in its title. */
 [data-changes-text][aria-disabled="true"] {
   border-color: var(--wo-border);

@@ -133,7 +133,6 @@ var LOGIC_MODULES = {
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
   'src/storage-words.js': [],
   'src/drawings.js': [],
-  'src/board.js': [],
   'src/tour.js': [],
   'src/tutorial.js': [],
   'src/full-screen.js': [],

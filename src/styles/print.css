@@ -41,7 +41,7 @@
   }
 
   /* Only the piece: at each step down to it, everything beside the way is left out. This is what
-     keeps the bar, the Library, the Lab, Overflow, the Board, the drawing place, dialogs, toasts,
+     keeps the bar, the Library, the Lab, Overflow, the drawing place, dialogs, toasts,
      the goal bar, the hint line, Find, a finished draft's line and Source's box off the paper. */
   html:not(.wo-print-codes) body > :not(#appRoot),
   html:not(.wo-print-codes) #appRoot > :not(.wo-main-shell),
@@ -52,7 +52,7 @@
   }
 
   /* The app is one screen high and scrolls inside itself; paper is as long as the piece. The page
-     is shown from Source, Skim, the Board and the drawing place too. */
+     is shown from Source, Skim and the drawing place too. */
   html:not(.wo-print-codes),
   html:not(.wo-print-codes) body,
   html:not(.wo-print-codes) #appRoot,

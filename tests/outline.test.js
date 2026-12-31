@@ -137,7 +137,7 @@ test('removeNote drops one note, as the panel’s × on an orphan does', functio
   assert.deepEqual(Outline.removeNote(notes, orphan), [notes[0]]);
 });
 
-test('an empty paragraph that has a note is a row, "Not written yet", and keeps its note (the Board, ADR 0052)', function () {
+test('an empty paragraph that has a note is a row, "Not written yet", and keeps its note', function () {
   var blocks = [
     { id: 'a', type: 'p', text: 'The tide was out.' },
     { id: 'e', type: 'p', text: '' },

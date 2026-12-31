@@ -1,7 +1,7 @@
 'use strict';
 
 // A draft loads nothing, in real Chromium (docs/adr/0084). A draft that names pictures kept elsewhere
-// by every form of address, in every place a draft can hold one, with a drawing and a board that hold
+// by every form of address, in every place a draft can hold one, with a drawing (and a stored board) that hold
 // other pages, is opened, shown in every view, previewed, printed and exported; nothing but the app's
 // own files is asked for, a server that waits to be asked hears nothing, and no policy refuses
 // anything, because the page never asks. The page is opened as a file, served as static files are, and
@@ -85,10 +85,9 @@ async function goThrough(page) {
   return files;
 }
 
-/** The drawing and the board opened and left: each says what it left out, and is stored as it was. */
-async function openPlaces(page) {
+/** The drawing opened and left: it says what it left out, and is stored as it was. */
+async function openDrawing(page) {
   var drawing = await storedDrawing(page);
-  var board = await storedBoard(page);
   await page.evaluate(function () { document.querySelector('.wo-inline-image[data-img-id="drawn"]').click(); });
   await click(page, 'imgEditDrawingBtn');
   await page.waitForSelector('#drawingHost canvas.interactive');
@@ -103,13 +102,6 @@ async function openPlaces(page) {
     });
   }, elsewhere.drawing(ear.origin)), { kinds: ['rectangle', 'image'], inside: null, link: ear.origin + '/followed', files: [] }, 'the rest of the drawing is kept, its link too');
 
-  await click(page, 'boardBtn');
-  await page.waitForSelector('#boardHost .wo-drawing[data-wo-view]');
-  await page.locator('.wo-toast', { hasText: /^This board held/ }).waitFor({ state: 'visible' });
-  assert.equal(await page.locator('iframe').count(), 0);
-  await page.waitForTimeout(1800); // past the moment a changed board is stored
-  await page.click('#boardCloseBtn');
-  assert.equal(await storedBoard(page), board, 'opening it wrote nothing');
 }
 
 async function wholeDraft(browser, url, home) {
@@ -121,7 +113,9 @@ async function wholeDraft(browser, url, home) {
     var html = files.menuExportHtml.toString('utf8');
     elsewhere.addresses(ear.origin).forEach(function (address) { assert.ok(html.includes('<img src="' + address + '"'), 'the HTML export keeps ' + address); });
     assert.ok(html.includes('<img src="' + ear.origin + '/stored.png"'), 'and a stored picture’s');
-    await openPlaces(s.page);
+    var board = await storedBoard(s.page);
+    await openDrawing(s.page);
+    assert.equal(await storedBoard(s.page), board, 'the stored board, which has no place of its own, is kept as it was');
     assert.equal(await working(s.page), before, 'the working file is the same to the byte');
     await s.page.reload();
     await s.page.waitForSelector('.wo-inline-image-missing');

@@ -4,17 +4,16 @@
 // real Chromium: Tab from the top of the page to what follows it (the foot's Review, since FW-05 took
 // "+ Add paragraph" off the page) stops once in the draft, however
 // many paragraphs it has, and Alt+Enter opens a paragraph's menu (ED-07); the view switch is one
-// stop the arrows move, with Board its own stop beside it (ED-08); headings are headings of their
+// stop the arrows move (ED-08); headings are headings of their
 // level in the accessibility tree, each round its text box, and still typed in (ED-09); a new take
-// shows its word once and Esc leaves none behind (ED-05); and Tab goes right round the Board and
-// the drawing place without leaving them (#273's handover). The rules are in jsdom
+// shows its word once and Esc leaves none behind (ED-05); and Tab goes right round
+// the drawing place without leaving it (#273's handover). The rules are in jsdom
 // (tests/page-keys.e2e.test.js) and in tests/focus-loop.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
 var staticPage = require('./helpers/chromium.js').staticPage;
-var moves = require('./helpers/board-moves.js');
 
 var app = staticPage();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
@@ -179,16 +178,15 @@ test('Tab in a list item indents it and Tab in a table moves between its cells, 
   await t.context.close();
 });
 
-test('the view switch is one Tab stop; the arrows move and choose; Board beside it is its own stop (ED-08)', async function () {
+test('the view switch is one Tab stop; the arrows move and choose (ED-08)', async function () {
   var t = await openPage(TEN);
   var page = t.page;
   await page.click('#viewModeSwitch [data-mode="review"]');
-  var stops = await tabStopsTo(page, 'pageFootReviewBtn');
+  await tabStopsTo(page, 'pageFootReviewBtn');
   var names = await page.evaluate(function () {
     return Array.prototype.map.call(document.querySelectorAll('#viewModeSwitch button'), function (b) { return b.className + '|' + b.tabIndex; });
   });
-  assert.equal(names.filter(function (n) { return /\|0$/.test(n); }).length, 2, 'the chosen view and Board: ' + names.join(', '));
-  assert.ok(stops.indexOf('viewBoardBtn') !== -1, 'Board is a stop');
+  assert.equal(names.filter(function (n) { return /\|0$/.test(n); }).length, 1, 'the chosen view alone: ' + names.join(', '));
 
   await page.focus('#viewModeSwitch [data-mode="review"]');
   await page.keyboard.press('ArrowLeft');
@@ -205,7 +203,7 @@ test('the view switch is one Tab stop; the arrows move and choose; Board beside 
   await page.keyboard.press('ArrowDown');
   assert.equal(await page.evaluate(function () { return window.WriteOnApp.getViewMode(); }), 'edits');
   await page.keyboard.press('Tab');
-  assert.equal(await focused(page), 'viewBoardBtn', 'Tab leaves the group for Board');
+  assert.notEqual(await page.evaluate(function () { return document.activeElement.getAttribute('role'); }), 'radio', 'Tab leaves the group');
   await page.keyboard.press('Shift+Tab');
   assert.equal(await page.evaluate(function () { return document.activeElement.getAttribute('data-mode'); }), 'edits', 'and Shift+Tab comes back to the chosen view');
 
@@ -346,23 +344,6 @@ async function tabRound(page, viewId, key) {
   }
   throw new Error(key + ' never came round in #' + viewId);
 }
-
-test('Tab goes right round the Board and never leaves it; Shift+Tab from its title stays in too (#273)', async function () {
-  var t = await openPage(SECTIONS, FILE);
-  var page = t.page;
-  await moves.openBoard(page);
-  var forward = await tabRound(page, 'boardView', 'Tab');
-  assert.ok(forward.length > 5, 'the bar, the panel, the list and the canvas\'s controls: ' + forward.length);
-  await page.focus('#boardTitle');
-  await page.keyboard.press('Shift+Tab');
-  assert.equal(await page.evaluate(function () { return document.getElementById('boardView').contains(document.activeElement) && document.activeElement !== document.getElementById('boardTitle'); }), true);
-  var back = await tabRound(page, 'boardView', 'Shift+Tab');
-  assert.ok(back.length > 5);
-  await page.click('#boardCloseBtn');
-  assert.equal(await page.isHidden('#boardView'), true);
-  assert.deepEqual(t.errors, []);
-  await t.context.close();
-});
 
 test('Tab goes right round the drawing place and never leaves it (#273)', async function () {
   var t = await openPage(SECTIONS, FILE);

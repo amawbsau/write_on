@@ -221,12 +221,6 @@ html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-recap-card {
   }
 }
 
-/* The Board's buttons are a board's: white (or deep slate) pills with a hairline, not the browser's grey. */
-html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(.wo-board-bar, .wo-board-panel) .wo-btn:not(.wo-btn-accent) {
-  background: var(--wo-sheet);
-  border-color: var(--wo-border-strong);
-}
-
 /* The Library's rows are buttons: in the theme's face, not the browser's own. */
 html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-draft-row button {
   font-family: var(--wo-font-sans);
