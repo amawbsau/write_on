@@ -57,7 +57,8 @@ async function write(page, text) {
 
 /** Where the page's top row, its text and its first paragraph lie, and anything drawn across the top. */
 function top(page) {
-  return page.evaluate(function () {
+  return page.evaluate(async function () {
+    await document.fonts.ready; // the row's widths are its text's
     function box(selector) {
       var r = document.querySelector(selector).getBoundingClientRect();
       return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
@@ -72,6 +73,10 @@ function top(page) {
   });
 }
 
+function counted(page, words) {
+  return page.waitForFunction(function (n) { return new RegExp('(^|\\D)' + n + ' words').test(document.getElementById('statsPillBtn').textContent); }, words);
+}
+
 var HAD_GOAL = { dailyGoal: 3, goalBar: true, goalConfetti: true };
 var SCREENS = [['a desktop', { viewport: DESKTOP }], ['an iPad', { viewport: { width: 820, height: 1180 }, hasTouch: true }], ['a phone', { viewport: PHONE, hasTouch: true }]];
 
@@ -84,6 +89,7 @@ SCREENS.forEach(function (screen) {
         var never = await openWith({ theme: theme, chrome: chrome }, screen[1]);
         await write(had.page, 'one two three four five');
         await write(never.page, 'one two three four five');
+        for (var page of [had.page, never.page]) await counted(page, 5); // the count's digits set the row's widths
         var seen = await top(had.page);
         assert.deepEqual(seen, await top(never.page), where);
         assert.equal(seen.gone, 0, where);
