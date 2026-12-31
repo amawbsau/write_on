@@ -9,6 +9,7 @@ var Core = require('../src/core.js');
 var Critic = require('../src/critic-plain.js');
 var Docx = require('../src/docx.js');
 var Find = require('../src/find.js');
+var FlowMarks = require('../src/flow-marks.js');
 var FormatMarks = require('../src/format-marks.js');
 var Guides = require('../src/style-guides.js');
 var Latex = require('../src/latex.js');
@@ -141,6 +142,12 @@ test('a term leaves its words, whatever is in them', function () {
 
 test('the marks can be asked for, for a place in the app that shows them', function () {
   assert.equal(Core.resolveInlineClean('a [? n] {[= b] || c}', { keepMarks: true }), 'a [? n] [= b]');
+});
+
+test('the spaces that go with a note, in words about to leave the page', function () {
+  var G = FlowMarks.GONE;
+  var cases = [['a # b', [1]], ['a#b', []], ['a # # b', [1, 3]], ['a # #.', [1, 3]], ['a #.', [1]], ['a #\u200B', [1]], ['# a', [1]], ['a #b', []], ['a #\nb', [1]], ['a\u00a0#\u201d', [1]], ['a', []], ['#', []]];
+  cases.forEach(function (c) { assert.deepEqual(FlowMarks.spacesWith(c[0].replace(/#/g, G)), c[1], c[0]); });
 });
 
 /* The working .md ----------------------------------------------------------------------------- */

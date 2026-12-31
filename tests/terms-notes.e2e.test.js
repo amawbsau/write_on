@@ -135,3 +135,52 @@ test('the pass that reads aloud says a term\'s words and never a note', async fu
   var cues = ctx.win.WriteOnGuides.buildEarScript(ctx.App.getDoc());
   assert.deepEqual(Array.from(cues, function (c) { return c.text; }), ['Cold at the sill.', 'Then more.']);
 });
+
+/** What a place would print, for a DOM that lays nothing out: its words less what the stylesheet keeps off paper. */
+function onPaper(node) {
+  var copy = node.cloneNode(true);
+  Array.from(copy.querySelectorAll('.wo-develop, .wo-develop-gap, .wo-term-mark, .wo-ghost, .wo-ghost-gap')).forEach(function (n) { n.remove(); });
+  return copy.textContent.replace(/[\u200B\u2060]/g, '');
+}
+
+test('turning to paper draws what is being typed, closes the gaps the notes leave, and turning back undoes it', async function () {
+  var ctx = await open('Cold\n\nA [? one] [? two], and *more [? three]* so.\n\n[? only a note]\n\n| a | b |\n| --- | --- |\n| c [? d] | e |\n');
+  box(ctx, 0).focus();
+  box(ctx, 0).textContent = 'Cold [= sill] [? find it].';
+  typed(ctx, 0);
+  ctx.App.placeCaretAt && ctx.App.placeCaretAt(box(ctx, 0), 4);
+  ctx.win.dispatchEvent(new ctx.win.Event('beforeprint'));
+  assert.equal(onPaper(box(ctx, 0)), 'Cold sill.');
+  assert.equal(onPaper(box(ctx, 1)), 'A, and more so.');
+  assert.ok(box(ctx, 2).closest('.wo-block').classList.contains('is-only-notes'));
+  assert.equal(box(ctx, 1).closest('.wo-block').classList.contains('is-only-notes'), false);
+  ctx.win.dispatchEvent(new ctx.win.Event('afterprint'));
+  assert.equal(ctx.doc.querySelector('.wo-develop-gap'), null);
+  assert.equal(raw(ctx, 0), 'Cold [= sill] [? find it].');
+  var cell = ctx.doc.querySelectorAll('#editorContainer .wo-cell')[2];
+  cell.focus();
+  assert.equal(cell.textContent, 'c [? d]');
+  ctx.win.dispatchEvent(new ctx.win.Event('beforeprint'));
+  assert.equal(onPaper(cell), 'c');
+  assert.notEqual(ctx.doc.activeElement, cell);
+});
+
+test('what another app is given as HTML has neither mark, unless a note is all that was chosen', async function () {
+  var ctx = await open('A **cold [? find it]** corner [? why?], at the [= sill] `[? x]`.\n');
+  var Places = ctx.win.WriteOnWordPlaces;
+  var place = box(ctx, 0);
+  var all = ctx.doc.createRange();
+  all.selectNodeContents(place);
+  function given(range) {
+    var at = ctx.doc.createElement('div');
+    at.innerHTML = Places.shownHtml(place, range);
+    return at.textContent;
+  }
+  assert.equal(given(all), 'A cold corner, at the sill [? x].');
+  var one = ctx.doc.createRange();
+  one.selectNodeContents(place.querySelector('.wo-develop'));
+  assert.equal(given(one), '[? find it]');
+  assert.equal(Places.givenWords('a [? n] b', 'a [? n] b'), 'a b');
+  assert.equal(Places.givenWords('[? n]', '[? n]'), '[? n]');
+  assert.equal(Places.givenWords('a [? n]', 'a `[? n]`'), 'a [? n]');
+});
