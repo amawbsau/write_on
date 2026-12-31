@@ -135,8 +135,9 @@ test('an export is every draft with every version, as one JSON download that isn
   } finally { await s.running.close(); }
 });
 
-test('an export holds a draft\'s experiment cards and other readers as they were saved (ADR 0020; the cards are cut, stream #420)', async function () {
-  var meta = { experiments: [{ id: 'x1', belief: 'B', later: 1 }], readers: [{ role: 'audits', who: 'Auditor' }] };
+test('an export holds a draft\'s brief, other readers, backed claims and experiment cards as they were saved (their screens are cut, stream #420)', async function () {
+  var meta = { experiments: [{ id: 'x1', belief: 'B', later: 1 }], readers: [{ role: 'audits', who: 'Auditor' }],
+    brief: { audience: 'own', audienceOwn: 'The partners', oneThing: 'Measure first', later: 1 }, backedClaims: ['the best'], clearWriting: true };
   var s = await h.server();
   try {
     var c = (await h.twoPeople(s)).bo;

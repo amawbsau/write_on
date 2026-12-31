@@ -1051,11 +1051,13 @@ test('on a phone, the watch list fits Settings and is kept across a reload', asy
   }
 });
 
-// Clear writing and marketing, CM1 (issue #42): the brief card fits a phone in every theme, its
-// text is readable on its own background, Esc returns focus to the Lab's Brief button, and the
-// brief and the draft's switch are kept across a reload.
-test('on a phone, the brief card fits the screen in all four themes, and is kept across a reload', async function () {
+// Clear writing (issue #42, CM1 to CM3; the brief and the marketing checks are cut, docs/CUT.md): the
+// draft's switch with Ideas… beside it, a check's card, a card's note and the notes of Settings › Checks
+// fit a phone and are readable in every theme; and the switch is kept across a reload, a brief stored
+// before the cut as it was.
+test('on a phone, the clear writing switch, its cards and Settings › Checks fit and read well in all four themes, and the switch is kept', async function () {
   var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
+  var brief = { audience: 'own', audienceOwn: 'Self-builders', oneThing: 'Warm rooms for little heating', later: 1 };
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1068,197 +1070,62 @@ test('on a phone, the brief card fits the screen in all four themes, and is kept
       await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
+      await addParagraph(page, 'You will find many homes. You will find that the system is excellent and considerably better. You will find that we are here to help.');
+      await page.evaluate(function (b) { window.WriteOnApp.getDoc().meta.brief = b; }, brief);
       await clickById(page, 'labToggleBtn');
-      await page.click('#labBriefBtn');
-      await page.selectOption('#briefAudience', 'own');
-      await page.fill('#briefAudienceOwn', 'Self-builders');
-      await page.fill('#briefOneThing', 'Warm rooms for little heating');
-      await page.check('#briefChecksToggle');
-      var look = await page.evaluate(function () {
+      await page.check('#labClearWritingToggle');
+      await page.evaluate(function () { document.getElementById('craftCadenceToggle').click(); });
+      await page.waitForSelector('#labFindingsList [data-lens="vague"]');
+      await page.waitForSelector('#labFindingsList [data-lens="rhythm"] .wo-card-note');
+      var measure = function (ids) {
         function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
         function lum(c) {
           return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
             .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
         }
         function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        var modal = document.querySelector('#briefModal .wo-modal');
-        var box = modal.getBoundingClientRect();
-        var fields = Array.prototype.filter.call(modal.querySelectorAll('[data-brief], #briefChecksToggle'), function (f) {
-          return f.checkVisibility();
-        });
-        var outside = fields.filter(function (f) {
-          var r = f.getBoundingClientRect();
-          return !(r.width > 0 && r.left >= box.left && r.right <= box.right && r.right <= window.innerWidth);
-        }).map(function (f) { return f.id; });
-        var label = getComputedStyle(document.querySelector('label[for="briefOneThing"]')).color;
-        var field = getComputedStyle(document.getElementById('briefOneThing'));
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+        }
+        var nodes = ids.map(function (sel) { return document.querySelector(sel); });
         return {
-          inside: box.left >= 0 && box.right <= window.innerWidth,
-          outside: outside,
-          fields: fields.length,
+          outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.className; }),
           pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          labelContrast: contrast(label, getComputedStyle(modal).backgroundColor),
-          fieldContrast: contrast(field.color, field.backgroundColor)
+          contrasts: nodes.map(function (n) { return { id: n.id || n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
         };
-      });
-      assert.ok(look.inside, themes[t] + ': the card is inside the screen');
-      assert.deepEqual(look.outside, [], themes[t] + ': every field is inside the card');
-      assert.equal(look.fields, 9, themes[t] + ': the switch and all eight fields show');
-      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-      assert.ok(look.labelContrast >= 4.5, themes[t] + ': labels are readable: ' + look.labelContrast.toFixed(2));
-      assert.ok(look.fieldContrast >= 4.5, themes[t] + ': typed text is readable: ' + look.fieldContrast.toFixed(2));
-
-      await page.keyboard.press('Escape');
-      assert.equal(await visible(page, 'briefModal'), false, themes[t] + ': Esc closes the card');
-      assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'labBriefBtn', themes[t] + ': focus returns to Brief');
+      };
+      var cards = await page.evaluate(measure, [
+        '#labClearWriting label', '#labIdeasBtn', '#labFindingsList [data-lens="vague"] .wo-card-text',
+        '#labFindingsList [data-lens="vague"] button', '#labFindingsList [data-lens="rhythm"] .wo-card-note'
+      ]);
+      assert.match(await page.textContent('#labFindingsList [data-lens="vague"] .wo-card-text'), /“excellent”.*how much, how many, or what exactly\?/);
       await page.waitForTimeout(300);
       await reload(page);
+      await clickById(page, 'labToggleBtn');
       var kept = await page.evaluate(function () {
         var meta = window.WriteOnApp.getDoc().meta;
-        return { brief: meta.brief.audienceOwn + ' / ' + meta.brief.oneThing, on: meta.clearWriting };
+        return { brief: meta.brief, on: meta.clearWriting, shown: document.getElementById('labClearWritingToggle').checked };
       });
-      assert.deepEqual(kept, { brief: 'Self-builders / Warm rooms for little heating', on: true }, themes[t] + ': kept across a reload');
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-// Clear writing and marketing, CM2 (issue #42): with the checks on, a Passivhaus claim's card
-// and its green note fit a phone and are readable in every theme; a tick moves the claim to the
-// Lab's "Backed in this draft" list, which fits too, and the tick is kept across a reload.
-test('on a phone, the claim cards and the backed list fit and read well in all four themes, and a tick is kept', async function () {
-  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await addParagraph(page, 'Our net zero carbon homes are Passivhaus certified, with an airtightness of 0.3 ACH and no heating bills.');
-      await clickById(page, 'labToggleBtn');
-      await page.check('#labClearWritingToggle');
-      await page.waitForSelector('#labFindingsList [data-lens="claims"] .wo-card-note');
-      await page.click('#labFindingsList [data-lens="claims"] button:has-text("Backed: “net zero carbon”")');
-      await page.waitForSelector('#labBackedClaims:not(.wo-hidden)');
-      var look = await page.evaluate(function () {
-        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-        function lum(c) {
-          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-        }
-        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        function background(node) {
-          for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-          }
-          return 'rgb(255, 255, 255)';
-        }
-        function fits(node) {
-          var r = node.getBoundingClientRect();
-          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
-        }
-        var card = document.querySelector('#labFindingsList [data-lens="claims"] .wo-card-note').closest('.wo-finding-card');
-        var note = card.querySelector('.wo-card-note');
-        var question = card.querySelector('.wo-card-text');
-        var backed = document.getElementById('labBackedClaims');
-        var parts = [card, note].concat(Array.prototype.slice.call(card.querySelectorAll('button')), [backed],
-          Array.prototype.slice.call(backed.querySelectorAll('button')));
-        return {
-          outside: parts.filter(function (n) { return !fits(n); }).map(function (n) { return n.className || n.id; }),
-          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          noteContrast: contrast(getComputedStyle(note).color, background(note)),
-          questionContrast: contrast(getComputedStyle(question).color, background(question)),
-          backedText: backed.textContent,
-          asked: question.textContent
-        };
+      assert.deepEqual(kept, { brief: brief, on: true, shown: true }, themes[t] + ': kept across a reload');
+      await clickById(page, 'closeLabBtn');
+      await clickById(page, 'settingsBtn');
+      await clickById(page, 'settingsTab-checks');
+      var checks = await page.evaluate(measure, ['label[for="settingPhraseWatchList"]', '#settingPhraseWatchList', '#settingPhraseNeverCheck', '#settingPhraseNote']);
+      [cards, checks].forEach(function (look) {
+        assert.deepEqual(look.outside, [], themes[t] + ': inside the screen');
+        assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
+        look.contrasts.forEach(function (c) {
+          assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+        });
       });
-      assert.deepEqual(look.outside, [], themes[t] + ': the card, its note, its ticks and the backed list are inside the screen');
-      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-      assert.ok(look.noteContrast >= 4.5, themes[t] + ': the green note is readable: ' + look.noteContrast.toFixed(2));
-      assert.ok(look.questionContrast >= 4.5, themes[t] + ': the questions are readable: ' + look.questionContrast.toFixed(2));
-      assert.match(look.backedText, /net zero carbon/);
-      assert.doesNotMatch(look.asked, /“net zero carbon”/, themes[t] + ': a backed claim is asked no more');
-      await page.waitForTimeout(300);
-      await reload(page);
-      var kept = await page.evaluate(function () { return window.WriteOnApp.getDoc().meta.backedClaims; });
-      assert.deepEqual(kept, ['net zero carbon'], themes[t] + ': the tick is kept across a reload');
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-// Clear writing and marketing, CM3 (issue #42): with the checks on, a Passivhaus spec line with
-// no "so what" is a benefit card, and the Lab's Marketing meter (you vs we) fits a phone and its
-// text is readable in every theme.
-test('on a phone, the benefit card and the you-vs-we meter fit and read well in all four themes', async function () {
-  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await addParagraph(page, 'We fit MVHR with 90% heat recovery and triple glazing, U-value 0.8 W/m²K, in our homes.');
-      await clickById(page, 'labToggleBtn');
-      await page.check('#labClearWritingToggle');
-      await page.waitForSelector('#labFindingsList [data-lens="benefits"]');
-      await page.waitForSelector('#labMarketing:not(.wo-hidden)');
-      var look = await page.evaluate(function () {
-        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-        function lum(c) {
-          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-        }
-        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        function background(node) {
-          for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-          }
-          return 'rgb(255, 255, 255)';
-        }
-        function fits(node) {
-          var r = node.getBoundingClientRect();
-          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
-        }
-        var card = document.querySelector('#labFindingsList [data-lens="benefits"]');
-        var question = card.querySelector('.wo-card-text');
-        var marketing = document.getElementById('labMarketing');
-        var texts = ['labMarketingTitle', 'labYouWeLabel', 'labYouWeCounts', 'labYouWeText'].map(function (id) { return document.getElementById(id); });
-        var parts = [card, marketing, document.getElementById('labYouWe')].concat(texts);
-        return {
-          outside: parts.filter(function (n) { return !fits(n); }).map(function (n) { return n.className || n.id; }),
-          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          contrasts: texts.map(function (n) { return { id: n.id, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
-            .concat([{ id: 'question', ratio: contrast(getComputedStyle(question).color, background(question)) }]),
-          asked: question.textContent,
-          counts: document.getElementById('labYouWeCounts').textContent
-        };
-      });
-      assert.deepEqual(look.outside, [], themes[t] + ': the card and the meter are inside the screen');
-      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-      look.contrasts.forEach(function (c) {
-        assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
-      });
-      assert.match(look.asked, /“MVHR”: so what does that let them do or feel\?/);
-      assert.match(look.counts, /^you \d+ · we [1-9]\d*$/);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -1592,79 +1459,6 @@ test('on a phone, the readability gauge fits and reads well in all four themes, 
         return block ? block.querySelector('.wo-editable').textContent : '';
       });
       assert.match(focused, /^Notwithstanding/, themes[t] + ': the caret is in the hardest paragraph');
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-// Clear writing and marketing, CM4 (issue #42): with the checks on, a jargon card and a "compared
-// with what?" card fit a phone and read well in every theme, and "Edit the gloss" opens the
-// glossary in Settings, focused, where its label, field and note fit and read well too.
-test('on a phone, the jargon and comparison cards and the glossary fit and read well in all four themes', async function () {
-  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await addParagraph(page, 'Every home has MVHR and was tested to 0.3 ACH by an independent tester.');
-      await clickById(page, 'labToggleBtn');
-      await page.check('#labClearWritingToggle');
-      await page.waitForSelector('#labFindingsList [data-lens="jargon"]');
-      await page.waitForSelector('#labFindingsList [data-lens="compare"]');
-      var measure = function (ids) {
-        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-        function lum(c) {
-          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-        }
-        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        function background(node) {
-          for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-          }
-          return 'rgb(255, 255, 255)';
-        }
-        function fits(node) {
-          var r = node.getBoundingClientRect();
-          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
-        }
-        var nodes = ids.map(function (sel) { return document.querySelector(sel); });
-        return {
-          outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.className; }),
-          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          contrasts: nodes.map(function (n) { return { id: n.id || n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
-          focused: document.activeElement && document.activeElement.id
-        };
-      };
-      var cardsLook = await page.evaluate(measure, [
-        '#labFindingsList [data-lens="jargon"] .wo-card-text',
-        '#labFindingsList [data-lens="compare"] .wo-card-text'
-      ]);
-      var asked = await page.textContent('#labFindingsList [data-lens="jargon"] .wo-card-text');
-      assert.match(asked, /“MVHR”: will your reader know it\? In plain English: Mechanical ventilation with heat recovery/);
-      await page.click('#labFindingsList [data-lens="jargon"] button:has-text("Edit the gloss of “MVHR”")');
-      await page.waitForSelector('#settingsModal:not(.wo-hidden) #settingJargonGlossary');
-      var glossaryLook = await page.evaluate(measure, ['label[for="settingJargonGlossary"]', '#settingJargonGlossary', '#settingJargonNote']);
-      [cardsLook, glossaryLook].forEach(function (look) {
-        assert.deepEqual(look.outside, [], themes[t] + ': inside the screen');
-        assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-        look.contrasts.forEach(function (c) {
-          assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
-        });
-      });
-      assert.equal(glossaryLook.focused, 'settingJargonGlossary', themes[t] + ': the glossary has the focus');
-      assert.match(await page.inputValue('#settingJargonGlossary'), /^MVHR = Mechanical ventilation with heat recovery/);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -2978,7 +2772,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
   });
 });
 
-// Clear writing and marketing, CM5 (issue #42): Skim view, turned on in Settings, fits a phone and
+// Clear writing, CM5 (issue #42): Skim view, turned on in Settings, fits a phone and
 // reads well in every theme, its questions included; its lines take the keyboard with a focus
 // ring; and Settings' switch and note for it fit and read well too.
 test('on a phone, Skim view and its Settings switch fit and read well in all four themes', async function () {
@@ -3030,10 +2824,10 @@ test('on a phone, Skim view and its Settings switch fit and read well in all fou
       await page.evaluate(function () {
         var App = window.WriteOnApp;
         var draft = window.WriteOnCore.parseWorkingMarkdown(
-          'The Joneses bought their 1930s semi in 2015. Ten years on, it is warm for a fraction of the **bills**.\n\n' +
+          'We are delighted to show a semi bought in 2015. Ten years on, it is warm for a fraction of the **bills**.\n\n' +
           '## The team\n\nOur directors met at university in 1998, and have built forty-two low-energy homes across the north of England since then. They like cycling.\n',
           { title: 'A Passivhaus retrofit in Leeds, ten years on' });
-        draft.meta = { clearWriting: true, brief: { oneThing: 'A Passivhaus retrofit keeps the house warm for a fraction of the heating bills.' } };
+        draft.meta = { clearWriting: true };
         App.getState().docs.unshift(draft);
         App.switchDraft(draft.id);
         App.setViewMode('skim');
@@ -3041,7 +2835,7 @@ test('on a phone, Skim view and its Settings switch fit and read well in all fou
       await page.waitForSelector('#skimView .wo-skim-ask');
       assert.equal(await page.isVisible('#editorContainer'), false, themes[t] + ': the page gives way to the skim');
       var skimLook = await page.evaluate(measure, [
-        '#skimView .wo-skim-title', '#skimView .wo-skim-one', '#skimView .wo-skim-first .wo-skim-go',
+        '#skimView .wo-skim-title', '#skimView .wo-skim-first .wo-skim-go',
         '#skimView .wo-skim-label', '#skimView .wo-skim-ask', '#skimView .wo-skim-heading .wo-skim-go'
       ]);
       [settingsLook, skimLook].forEach(function (look) {
@@ -3709,7 +3503,7 @@ test('the Lab\'s counts each stay on one line inside their tile, in every theme,
 });
 
 // The Lab's × on a phone (slice U7): Midnight blue put it 56 px down, for the sidebar under focus
-// mode's icons, where on a phone it lay over the Brief… button. It covers no other control.
+// mode's icons, where on a phone it lay over a button of the Lab's header. It covers no other control.
 test('on a phone, the Lab\'s close button covers no other control, in every theme', async function () {
   var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {

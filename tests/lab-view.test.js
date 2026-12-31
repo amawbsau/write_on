@@ -451,10 +451,11 @@ test('a paragraph’s vague words are one card, and the phrase lists’ card on 
 });
 
 test('a vague word is asked before filler, even where a style guide flags the same words', function () {
-  var style = [{ kind: 'phrase', blockId: 'p1', phrase: 'significantly', guideName: 'GOV.UK', message: 'Say how much.' }];
-  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], style: style, vague: VAGUE.slice(1) }), BLOCKS, {});
-  assert.ok(list.some(function (f) { return f.lens === 'vague'; }));
-  assert.ok(list.map(function (f) { return f.lens; }).indexOf('vague') < list.map(function (f) { return f.lens; }).indexOf('lab'));
+  var list = Lab.worthALook(Lab.collect({ lab: [finding('filler', 'p2', 'just')], vague: VAGUE.slice(1) }), BLOCKS, {});
+  assert.deepEqual(list.map(function (f) { return f.lens + ':' + f.kind; }), ['vague:vague', 'lab:filler']);
+  var style = [styleFinding('cut', 'p1', 'significantly', { guideId: 'orwell', guideName: 'George Orwell' })];
+  var said = Lab.worthALook(Lab.collect({ style: style, vague: VAGUE.slice(1) }), BLOCKS, {});
+  assert.deepEqual(said.map(function (f) { return f.lens; }), ['vague', 'style']);
 });
 
 test('the weak ending is one card with its question', function () {

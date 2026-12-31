@@ -2,8 +2,8 @@
 
 // Slice U11c (issue #21; the owner's decisions of 13 December): the Overflow's and the Lab's card
 // buttons are quiet words with no box that keep a 44 px hit area by touch, and a card's actions row
-// is no taller than two lines of its text; the Lab's header is in rows (the checks' switch, then
-// Brief… and Ideas… side by side, left-aligned, above the sections); no checkbox is drawn in the
+// is no taller than two lines of its text; the Lab's header is one row (the checks' switch, then
+// Ideas… beside it) above the sections; no checkbox is drawn in the
 // browser's own blue.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -166,39 +166,43 @@ test('by touch, on an iPad and a phone, every Lab card\'s buttons are quiet with
   }
 });
 
-test('the Lab\'s header is in rows: the switch, then Brief… and Ideas… side by side, left-aligned, above the sections, in light at 1180 and on a phone', async function () {
+test('the Lab\'s header is one row: the switch, then Ideas… beside it while the checks are on, above the scores, in light at 1180 and on a phone', async function () {
   var setups = [['tock-light', IPAD, false], ['tock-light', PHONE, true]];
   for (var s = 0; s < setups.length; s += 1) {
     var app = await openIn(setups[s][0], setups[s][1], setups[s][2]);
     try {
       await app.page.evaluate(function () { window.WriteOnApp.toggleLabDrawer(true); });
       await frames(app.page);
-      var at = await app.page.evaluate(function () {
-        function box(id) {
-          var n = typeof id === 'string' ? document.getElementById(id) : id;
-          var r = n.getBoundingClientRect();
-          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-        }
-        var brief = document.getElementById('labBriefBtn');
-        return {
-          head: box(document.querySelector('#labDrawer .wo-drawer-header')),
-          row: box(document.querySelector('#labClearWriting .wo-lab-cw-row')),
-          brief: box(brief),
-          ideas: box('labIdeasBtn'),
-          marketing: box('labMarketing'),
-          sceptic: box('aiScepticBtn'),
-          briefBox: getComputedStyle(brief).borderTopColor + ' ' + getComputedStyle(brief).backgroundColor
-        };
-      });
+      var look = function () {
+        return app.page.evaluate(function () {
+          function box(n) {
+            var r = n.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, middle: (r.top + r.bottom) / 2 };
+          }
+          var ideas = document.getElementById('labIdeasBtn');
+          return {
+            head: box(document.querySelector('#labDrawer .wo-drawer-header')),
+            row: box(document.getElementById('labClearWriting')),
+            toggle: box(document.querySelector('#labClearWriting label')),
+            ideas: box(ideas),
+            scores: box(document.getElementById('labScores')),
+            ideasBox: getComputedStyle(ideas).borderTopColor + ' ' + getComputedStyle(ideas).backgroundColor
+          };
+        });
+      };
+      var at = await look();
       var where = setups[s][0] + ' at ' + setups[s][1].width;
-      assert.ok(at.head.bottom <= at.row.top + 0.5, where + ': the switch\'s row under the heading');
-      assert.ok(at.row.bottom <= at.brief.top + 0.5, where + ': the actions in a row of their own under the switch');
-      assert.ok(Math.abs(at.brief.top - at.ideas.top) < 1, where + ': Brief… and Ideas… side by side');
-      assert.ok(at.ideas.left >= at.brief.right, where + ': Ideas… after Brief…');
-      assert.ok(Math.abs(at.brief.left - at.row.left) < 1, where + ': left-aligned with the switch\'s row: ' + at.brief.left + ' and ' + at.row.left);
-      assert.ok(Math.max(at.brief.bottom, at.ideas.bottom) <= at.marketing.top + 0.5, where + ': then the sections');
-      assert.ok(at.sceptic.top >= at.marketing.top, where + ': the sceptic stays under Marketing');
-      assert.equal(at.briefBox, 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)', where + ': Brief… a quiet button');
+      assert.ok(at.head.bottom <= at.row.top + 0.5, where + ': the row under the heading');
+      assert.ok(Math.abs(at.toggle.left - at.row.left) < 1, where + ': the switch at the row\'s left: ' + at.toggle.left + ' and ' + at.row.left);
+      assert.ok(at.ideas.left >= at.toggle.right, where + ': Ideas… after the switch');
+      assert.ok(Math.abs(at.ideas.middle - at.toggle.middle) < 2, where + ': on one line: ' + at.ideas.middle + ' and ' + at.toggle.middle);
+      assert.ok(at.row.bottom <= at.scores.top + 0.5, where + ': then the scores');
+      assert.equal(at.ideasBox, 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)', where + ': Ideas… a quiet button');
+      if (setups[s][2]) await app.page.tap('#labClearWriting label'); else await app.page.click('#labClearWriting label');
+      await frames(app.page);
+      var off = await look();
+      assert.equal(off.ideas.right - off.ideas.left, 0, where + ': no Ideas… while the checks are off');
+      assert.ok(Math.abs(off.toggle.top - at.toggle.top) < 2 && Math.abs(off.scores.top - at.scores.top) < 6, where + ': and the switch stays under the pointer: ' + JSON.stringify([at, off]));
       assert.deepEqual(app.errors, []);
     } finally {
       await app.context.close();

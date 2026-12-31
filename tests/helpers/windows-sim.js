@@ -120,7 +120,7 @@ function simulate(drafts, options) {
         if (!DraftLists.live(state.docs).length) state.docs.unshift(blank());
         state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
       },
-      anyPopoverOpen: function () { return Boolean(win.busy); }, refreshBrief: function () {},
+      anyPopoverOpen: function () { return Boolean(win.busy); },
       fields: { inUse: function () { return false; }, keeping: function (id, draw) { draw(); }, listsCame: function () {} },
       showToast: function (text) { win.told.push(text); },
       stepsAfterSync: function () {}, renderPageBlocks: function () {}, renderDraftsList: function () {},
