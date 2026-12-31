@@ -91,7 +91,7 @@ function page(ctx) {
     }),
     chosen: Array.from(doc.querySelectorAll('input[name="settingTheme"]:checked')).map(function (r) { return r.value; }),
     classes: IDS.concat(['chromeToggleBtn', 'spineViewBtn', 'minOverflowBtn']).map(function (id) { return classes(ctx, id); }),
-    checks: ['settingMinimalChrome', 'craftSpineToggle', 'craftTodaysInkToggle'].map(function (id) { return byId(ctx, id).checked; }),
+    checks: ['settingMinimalChrome', 'craftSpineToggle'].map(function (id) { return byId(ctx, id).checked; }),
     spell: [byId(ctx, 'pageView').getAttribute('spellcheck'), byId(ctx, 'docTitleInput').getAttribute('spellcheck'),
       doc.querySelector('#editorContainer .wo-editable').getAttribute('spellcheck')],
     trim: byId(ctx, 'labTrimSourceTag') ? byId(ctx, 'labTrimSourceTag').textContent : null,
@@ -205,16 +205,12 @@ test('the view modes: the switch, and the Lab on Review and back', async functio
   await close(ctx);
 });
 
-test('outline view and Today\'s Ink', async function () {
+test('outline view', async function () {
   var ctx = await open();
   ctx.App.toggleSpineView();
   record('spine on', ctx);
   set(ctx, 'craftSpineToggle', false);
   record('spine off', ctx);
-  ctx.App.toggleTodaysInk();
-  record('ink on', ctx);
-  set(ctx, 'craftTodaysInkToggle', false);
-  record('ink off', ctx);
   await close(ctx);
 });
 

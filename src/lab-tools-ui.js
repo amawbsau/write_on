@@ -1,9 +1,7 @@
 /*
  * Write_On's Lab tools (ADR 0037): the idea tools (prompt cards, scaffolds, the headline workshop and the shrink
- * ladder) and Review ink (the Lab's findings as
- * ink on the page). A UI part: app.js builds the app context and calls install(app) once; what these places draw
- * and bind lives here, and every rule they follow lives in their gated logic modules (prompt-cards.js,
- * review-ink.js).
+ * ladder). A UI part: app.js builds the app context and calls install(app) once; what these places draw
+ * and bind lives here, and every rule they follow lives in their gated logic modules (prompt-cards.js).
  */
 (function (root) {
   'use strict';
@@ -13,35 +11,27 @@
   var Core = root.WriteOnCore;
   var PromptCards = root.WriteOnPromptCards;
   var MarketingLaws = root.WriteOnMarketingLaws;
-  var ReviewInk = root.WriteOnReviewInk;
-  var ViewMode = root.WriteOnViewMode;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the idea tools
-   * it opens and fills, and the ink it draws, hides and redraws.
+   * it opens and fills.
    */
   function install(app) {
     var activeDoc = app.activeDoc;
     var activeMeta = app.activeMeta;
-    var currentViewMode = app.currentViewMode;
     var el = app.el;
     var findBlock = app.findBlock;
     var findBlockIndex = app.findBlockIndex;
     var focusBlock = app.focusBlock;
-    var labButton = app.labButton;
-    var labFindingCard = app.labFindingCard;
-    var labWorthALook = app.labWorthALook;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var renderAiTakes = app.renderAiTakes;
     var renderPageBlocks = app.renderPageBlocks;
     var renderSingleBlock = app.renderSingleBlock;
-    var saveSettings = app.saveSettings;
     var saveToStorage = app.saveToStorage;
     var scheduleSave = app.scheduleSave;
     var showToast = app.showToast;
-    var popoverIds = app.popoverIds;
     var state = app.state;
     var openAccessibleModal = app.modal.open;
     var closeAccessibleModal = app.modal.close;
@@ -302,255 +292,6 @@
       PromptCards.RUNGS.forEach(function (limit, i) { box.appendChild(rungNode(limit, i, texts)); });
     }
 
-    /* --------------------------------------------------------------------------
-     * Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings as ink on
-     * the page in Review, for a draft with its checks on, once Settings chooses By hand
-     * ------------------------------------------------------------------------*/
-
-    var SVG_NS = app.SVG_NS;
-    var gutterLeft = app.gutterLeft;
-    var relRect = app.relRect;
-    var svgPath = app.svgPath;
-    var textNodesOf = app.textNodesOf;
-
-    /** Whether the ink would show for the open draft, Esc aside. */
-    function handInkWanted(doc) {
-      return ReviewInk.shows({
-        review: ViewMode.shows(currentViewMode(), 'lab'), style: state.settings.reviewNotes,
-        checksOn: Boolean(doc && ClearWriting.isOn(doc.meta)), hidden: false
-      });
-    }
-
-    function handText(tag, className, text) {
-      var node = document.createElement(tag);
-      node.className = className;
-      node.textContent = text;
-      return node;
-    }
-
-    /** A note's number, its figures and the oval round them, drawn once they are measured (ringNumbers). */
-    function handNumber(n) {
-      var span = handText('span', 'wo-hand-n', '');
-      span.appendChild(handText('span', 'wo-hand-figures', String(n)));
-      var svg = document.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.setAttribute('focusable', 'false');
-      span.appendChild(svg);
-      return span;
-    }
-
-    /** Size each number's oval to its figures as they stand on the page (CM7b, 5A): clear of them by 3 px. */
-    function ringNumbers(list) {
-      Array.prototype.forEach.call(list.querySelectorAll('.wo-hand-n'), function (span, i) {
-        var figures = span.firstChild;
-        var size = parseFloat(window.getComputedStyle(figures).fontSize) || 0;
-        var oval = ReviewInk.oval({ width: figures.getBoundingClientRect().width, height: size * ReviewInk.FIGURE_HEIGHT }, i + 1);
-        var svg = span.lastChild;
-        svg.setAttribute('width', String(oval.width));
-        svg.setAttribute('height', String(oval.height));
-        svg.innerHTML = '';
-        svgPath(svg, oval.d, 'wo-hand-oval');
-        span.style.width = oval.width + 'px';
-      });
-    }
-
-    /** One note: a button with its number, its question and its source's tag; it opens its tidy card. */
-    function handNoteItem(note) {
-      var li = document.createElement('li');
-      li.className = 'wo-hand-item';
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-hand-note';
-      btn.setAttribute('data-key', note.key);
-      var open = state.handCard === note.key;
-      btn.setAttribute('aria-expanded', String(open));
-      btn.appendChild(handNumber(note.n));
-      btn.appendChild(handText('span', 'wo-hand-q', note.question));
-      btn.appendChild(handText('span', 'wo-hand-tag', note.source));
-      btn.addEventListener('click', function () {
-        state.handCard = state.handCard === note.key ? null : note.key;
-        renderHandInk();
-      });
-      li.appendChild(btn);
-      if (open) {
-        var card = document.createElement('div');
-        card.className = 'wo-hand-card';
-        card.appendChild(labFindingCard(note.finding));
-        li.appendChild(card);
-      }
-      return li;
-    }
-
-    /** Draw the ink for the open draft, or clear it: the notes, the tally line, then the marks. */
-    function renderHandInk() {
-      var box = el('handInk');
-      var doc = activeDoc();
-      var wanted = Boolean(doc) && handInkWanted(doc);
-      box.innerHTML = '';
-      box.className = 'wo-hand-ink wo-pen-' + state.settings.reviewPen;
-      if (!wanted || state.handInkHidden) {
-        if (wanted) box.appendChild(labButton('Show the ink (hidden with Esc)', 'wo-btn-plain wo-hand-show', showHandInk));
-        box.classList.toggle('wo-hidden', !wanted);
-        return;
-      }
-      var findings = labWorthALook();
-      var notes = ReviewInk.notes(findings);
-      if (!notes.some(function (n) { return n.key === state.handCard; })) state.handCard = null;
-      var list = document.createElement('ol');
-      list.className = 'wo-hand-notes';
-      notes.forEach(function (note) { list.appendChild(handNoteItem(note)); });
-      box.appendChild(list);
-      ringNumbers(list);
-      var tally = document.createElement('p');
-      tally.className = 'wo-hand-tally';
-      ReviewInk.tally(findings).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
-      box.appendChild(tally);
-      drawHandInk(box, list, notes);
-    }
-
-    function showHandInk() {
-      state.handInkHidden = false;
-      renderHandInk();
-    }
-
-    /** Settings' choice of notes and pen: stored, and the ink drawn again, shown afresh. */
-    function setReviewNotes(style, pen) {
-      state.settings.reviewNotes = style;
-      state.settings.reviewPen = pen;
-      state.handInkHidden = false;
-      saveSettings();
-      renderHandInk();
-    }
-
-    function anyPopoverOpen() {
-      return popoverIds().some(function (id) { return el(id) && !el(id).classList.contains('wo-hidden'); }) ||
-        !el('selectionToolbar').classList.contains('wo-hidden');
-    }
-
-    /** Esc: an open card closes first; then, with nothing else open, the ink hides. False when Esc is for something else. */
-    function escapeHandInk() {
-      if (state.handCard) {
-        state.handCard = null;
-        renderHandInk();
-        return true;
-      }
-      if (state.handInkHidden || anyPopoverOpen() || !handInkWanted(activeDoc())) return false;
-      state.handInkHidden = true;
-      renderHandInk();
-      return true;
-    }
-
-    /** Where a phrase sits in a paragraph, a rect a line, relative to origin; none when it isn't there as typed. */
-    function phraseRects(editable, phrase, origin) {
-      var nodes = textNodesOf(editable);
-      var at = ReviewInk.locate(nodes.map(function (t) { return t.nodeValue; }), phrase);
-      var range = document.createRange();
-      if (!at || !range.getClientRects) return [];
-      range.setStart(nodes[at.start.node], at.start.offset);
-      range.setEnd(nodes[at.end.node], at.end.offset);
-      return Array.prototype.filter.call(range.getClientRects(), function (r) { return r.width > 0; }).map(function (r) {
-        return relRect(r, origin);
-      });
-    }
-
-    /** A note's marks, as SVG paths, and the point its arrow goes to; null when its paragraph isn't on the page. */
-    function handMarks(note, origin) {
-      var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + note.blockId + '"] .wo-editable');
-      if (!editable) return null;
-      var rects = [];
-      if (note.mark !== 'bracket') {
-        note.phrases.forEach(function (p) { rects = rects.concat(phraseRects(editable, p, origin)); });
-      }
-      if (!rects.length) {
-        var block = relRect(editable.getBoundingClientRect(), origin);
-        var x = gutterLeft(editable, origin) - 8;
-        return { paths: [ReviewInk.rule(block, x, note.n)], to: { x: x, y: block.top + 12 } };
-      }
-      var draw = ReviewInk[note.mark];
-      return {
-        paths: rects.map(function (r, i) { return draw(r, note.n + i); }),
-        to: { x: rects[0].right + 4, y: rects[0].top + (rects[0].bottom - rects[0].top) / 2 }
-      };
-    }
-
-    function svgNumber(svg, n, at) {
-      var text = document.createElementNS(SVG_NS, 'text');
-      text.setAttribute('x', String(at.x + 2));
-      text.setAttribute('y', String(at.y - 6));
-      text.setAttribute('class', 'wo-hand-num');
-      text.textContent = String(n);
-      svg.appendChild(text);
-    }
-
-    /** The author's own margin notes, as obstacles down the margin, relative to origin. */
-    function authorNotesInMargin(origin, pageRight) {
-      var bodies = el('editorContainer').querySelectorAll('.wo-note-body');
-      return Array.prototype.map.call(bodies, function (b) { return relRect(b.getBoundingClientRect(), origin); })
-        .filter(function (r) { return r.right > pageRight - origin.left; });
-    }
-
-    /** The room beside the page, up to the window's edge or an open panel's (slice U9). */
-    function inkRoom(page) {
-      var panels = Array.prototype.map.call(document.querySelectorAll('.wo-drawer:not(.wo-hidden)'), function (d) {
-        return d.getBoundingClientRect();
-      });
-      return ReviewInk.room(page.right, document.documentElement.clientWidth, panels);
-    }
-
-    /**
-     * Measure the page and draw: the marks on the words, then, where there is room beside the page,
-     * the notes stacked down the margin with arrows to their marked lines, ending in the gutter so
-     * they never cross the text; else the notes at the page's
-     * foot, and a number by each mark.
-     */
-    function drawHandInk(box, list, notes) {
-      var origin = box.getBoundingClientRect();
-      var page = el('pageView').getBoundingClientRect();
-      var room = inkRoom(page);
-      var inMargin = ReviewInk.placement(room) === 'margin';
-      box.classList.toggle('is-margin', inMargin);
-      var svg = document.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('class', 'wo-hand-svg');
-      svg.setAttribute('aria-hidden', 'true');
-      box.insertBefore(svg, box.firstChild);
-      var items = list.children;
-      var placed = [];
-      notes.forEach(function (note, i) {
-        var marks = handMarks(note, origin);
-        if (!marks) return;
-        marks.paths.forEach(function (d) { svgPath(svg, d, 'wo-hand-mark'); });
-        if (!inMargin) svgNumber(svg, note.n, marks.to);
-        placed.push({ item: items[i], to: marks.to });
-      });
-      if (!inMargin) return;
-      placed.sort(function (a, b) { return a.to.y - b.to.y; });
-      var left = page.right - origin.left + 28;
-      var gutter = el('editorContainer').getBoundingClientRect().right - origin.left + 8;
-      box.style.setProperty('--wo-hand-left', left + 'px');
-      box.style.setProperty('--wo-hand-width', Math.min(260, room - 48) + 'px');
-      var tops = ReviewInk.stack(placed.map(function (p) {
-        return { top: p.to.y - 14, height: p.item.offsetHeight };
-      }), authorNotesInMargin(origin, page.right), 10);
-      placed.forEach(function (p, i) {
-        p.item.style.top = tops[i] + 'px';
-        svgPath(svg, ReviewInk.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
-      });
-    }
-
-    /** Draw the ink again once the window settles at a new size. */
-    function bindHandInk() {
-      var queued = false;
-      window.addEventListener('resize', function () {
-        if (queued) return;
-        queued = true;
-        window.requestAnimationFrame(function () {
-          queued = false;
-          renderHandInk();
-        });
-      });
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderHandInk);
-    }
-
     return {
       ideas: ideas,
       openIdeas: openIdeas,
@@ -562,11 +303,7 @@
       frameworkNode: frameworkNode,
       workshopBlock: workshopBlock,
       renderWorkshop: renderWorkshop,
-      addTake: addTake,
-      renderHandInk: renderHandInk,
-      setReviewNotes: setReviewNotes,
-      escapeHandInk: escapeHandInk,
-      bindHandInk: bindHandInk
+      addTake: addTake
     };
   }
 

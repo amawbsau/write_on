@@ -2,6 +2,8 @@
 
 **Status: accepted, 13 December 2026.** The owner's decisions for writing help item 8 are recorded in issue #22 ("Owner decisions", item 8): keep every snapshot by default, an optional shorter time limit in Settings, never required, and a warning before storage is full rather than snapshots dropped silently. If `localStorage` can't hold them, the storage is chosen in an ADR in that slice. Slice WH8 brings this.
 
+**Amended 31 December 2026, by the cut** ([CUT.md](../CUT.md), removal 23): Today's Ink is gone, so decision 1's list of what reads the recent thirty loses it. The "Start of day" snapshot it brought in is still taken, and stored ones are still listed.
+
 ## Context
 
 Time-Lapse's snapshots live in each draft's own data, `doc.meta.historySnapshots`, which is saved with every draft to `localStorage` (the primary copy) and IndexedDB (the recovery copy, ADR 0002). Until now each draft kept its last 30 and dropped the oldest.

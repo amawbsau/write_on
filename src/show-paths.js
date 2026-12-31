@@ -52,7 +52,7 @@
   var WOBBLE = 1.2;
 
   /**
-   * A paragraph's bracket in the review ink (CM7b, 3C and 4A), and Show me's (U18): a gently
+   * Show me's bracket (CM7b, 3C and 4A; U18): a gently
    * wavy rule down its height, leaning a touch, with no hooks, never right of x (8 px left of the
    * gutter's contents).
    */
@@ -71,9 +71,6 @@
   }
 
   var WriteOnShowPaths = {
-    GROW: GROW,
-    pt: pt,
-    loop: loop,
     circle: circle,
     rule: rule
   };

@@ -14,7 +14,6 @@
   var Lab = root.WriteOnLab;
   var Readability = root.WriteOnReadability;
   var Snapshots = root.WriteOnSnapshots;
-  var TodaysInk = root.WriteOnTodaysInk;
 
   var UNREAD = 'The older snapshots couldn’t be read just now. They are still stored: open Time-Lapse again to try once more.';
   var DAMAGED = 'Some older snapshots are damaged and can’t be shown. They are kept as they are.';
@@ -147,8 +146,8 @@
 
     /**
      * Before the first change of a new day, a "Start of day" snapshot of the draft as it stands, so
-     * Today's Ink can tell what changed today (slice U3). Kept even when it matches the last snapshot,
-     * since typing between snapshots leaves the last one behind. Checked once per draft per day.
+     * history and Compare hold where the day began (slice U3). Kept even when it matches the last
+     * snapshot, since typing between snapshots leaves the last one behind. Checked once per draft per day.
      */
     function ensureStartOfDay() {
       var doc = activeDoc();
@@ -172,19 +171,6 @@
       if (state.sessionStarted[doc.id]) return;
       state.sessionStarted[doc.id] = true;
       recordHistorySnapshot(Snapshots.SESSION_LABEL, true);
-    }
-
-    /** Today's Ink: { [blockId]: true } for each paragraph of the open draft changed today. */
-    function todaysInkBlocks() {
-      var doc = activeDoc();
-      if (!doc) return {};
-      return TodaysInk.todaysInk({
-        blocks: doc.blocks,
-        createdAt: doc.createdAt,
-        snapshots: doc.meta.historySnapshots,
-        sessionTouched: state.sessionTouchedBlocks,
-        now: Date.now()
-      });
     }
 
     function markSessionActivity(blockId, kind) {
@@ -402,7 +388,6 @@
       recordHistorySnapshot: recordHistorySnapshot,
       markSessionActivity: markSessionActivity,
       ensureStartOfDay: ensureStartOfDay,
-      todaysInkBlocks: todaysInkBlocks,
       warnOnce: warnOnce,
       checkStorageSpace: checkStorageSpace,
       applySnapshotLimit: applySnapshotLimit,

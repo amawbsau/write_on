@@ -213,3 +213,13 @@ test('a Lab card\'s Show me toggles to Hide; the next Show me puts the first bac
   assert.equal(echo.textContent, 'Hide');
   assert.equal(show.textContent, 'Show me', 'the first is back');
 });
+
+test('the bracket stands left of a bullet, handle or takes counter in the gutter', function () {
+  var ctx = open([OPENER], 300);
+  var part = ctx.doc.querySelector('.wo-block .wo-block-gutter > *');
+  part.getBoundingClientRect = function () { return { left: 250, top: 100, right: 274, bottom: 124, width: 24, height: 24 }; };
+  ctx.App.showLabFinding({ kind: 'opener', matches: ['You'], blockId: 'b0' });
+  var xs = box(ctx).querySelector('.wo-shown-bracket').getAttribute('d').match(/-?\d+(\.\d+)?/g)
+    .map(Number).filter(function (_, i) { return i % 2 === 0; });
+  assert.ok(Math.max.apply(null, xs) <= 242, 'left of the gutter’s 250, not of the text’s 300: ' + Math.max.apply(null, xs));
+});

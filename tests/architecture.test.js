@@ -70,7 +70,6 @@ var LOGIC_MODULES = {
   'src/marketing-laws.js': [],
   'src/prompt-cards.js': [],
   'src/skim.js': [],
-  'src/review-ink.js': [],
   'src/show-words.js': [],
   'src/show-paths.js': [],
   'src/rhythm.js': [],
@@ -101,7 +100,6 @@ var LOGIC_MODULES = {
   'src/sprints.js': [],
   'src/left-off.js': [],
   'src/starting.js': [],
-  'src/todays-ink.js': [],
   'src/starter.js': [],
   'src/account-holds.js': [], // what the account holds, in words (HE-06); the names of keys only
   'src/account.js': [], // fetch and the browser's passkeys are passed in (the hosted app's sign-in, ADR 0006)

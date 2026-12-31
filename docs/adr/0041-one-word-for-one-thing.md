@@ -2,6 +2,8 @@
 
 **Status: decided by the owner (the words for copies, 20 December 2026, https://github.com/amawbsau/write_on/issues/184#issuecomment-7878387945) and by Claude (the rest), 20 December 2026 (stream #189, slice 5 `names`).** From the design review of 19 December, which the owner accepted whole. Nothing stored or sent changes.
 
+**Amended 31 December 2026, by the cut** ([CUT.md](../CUT.md), removal 23): the Lab's hand-drawn findings are gone, so decision 5's ink has nothing to name, and `src/review-ink.js`, its stylesheet and the words "ink" and "Show the ink" with it. A margin note is still a Tufte note. `settings.reviewNotes` stays stored (decision 6), read by nothing.
+
 ## Context
 
 Four words each named two or more things. "Version" was a take ("One version so far… Write another version"), a Time-Lapse snapshot ("Restore this version"), a copy on the server and a linked copy for another channel, in an app whose tagline is "Alternative control, not version control". "ghost" was ghosted text and the Ghost blog platform, sometimes in one function. "Shelf" was the Drafts sidebar's three lists and the proof shelf. "Margin note" was the Tufte note and the Lab's hand-drawn findings (`src/margin-notes.js`); Overflow's scratch notes were called margin notes in a comment too.

@@ -2583,8 +2583,7 @@ input[type="checkbox"] {
 
 /* From 641 to 960 px (an iPad held upright) the Lab, Overflow and the Outline sit beside the page,
  * as the Lab does above 960, not over it: the page column narrows by the panel's 280 px and no
- * line runs under it. The review ink measures up to the panel (ReviewInk.room) and goes to the
- * page's foot when the margin is too narrow. Drafts, which opens from the left and closes once a
+ * line runs under it. Drafts, which opens from the left and closes once a
  * draft is chosen, and a phone's full-screen panels stay as they are. Only one of these panels is
  * open at a time under 961 px (app.js). */
 @media (min-width: 641px) and (max-width: 960px) {
@@ -4929,7 +4928,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   text-decoration: line-through;
 }
 
-/* Inline Craft Overlays: Cadence, Abstraction, Spine View, Lens Marks, Today's Ink */
+/* Inline Craft Overlays: Cadence, Abstraction, Spine View, Lens Marks */
 .wo-cadence-rail {
   display: flex;
   flex-direction: column;
@@ -5207,32 +5206,6 @@ html[data-scheme="dark"] {
   border: 1px solid var(--wo-accent);
   cursor: pointer;
   margin-right: 4px;
-}
-
-/* Today's Ink (slice U3): a thin bar in the left margin beside each paragraph changed today,
-   neighbours joined into one bar (--wo-ink-gap spans the space between them). No ticks, no motion. */
-html[data-todays-ink="on"] .wo-block.is-todays-ink::after {
-  content: "";
-  position: absolute;
-  left: -12px;
-  top: 2px;
-  bottom: 2px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--wo-accent);
-  pointer-events: none;
-}
-
-html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-start)::after {
-  top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
-  bottom: calc(-1 * var(--wo-ink-gap, 18px));
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
 }
 
 /* Multi-Block Selection (Cross-bullet / Cross-paragraph in Edge & Desktop Browsers) */
@@ -5779,11 +5752,6 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-skim-go:focus-visible {
   outline: 2px solid var(--wo-accent);
   outline-offset: 1px;
-}
-
-.wo-hand-note:focus-visible {
-  outline: 2px solid var(--wo-pen);
-  outline-offset: 2px;
 }
 
 /* Checks: a group of ticks, and a short list. */
@@ -7355,177 +7323,6 @@ html.wo-mode-skim .wo-page-footer-actions {
   font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
-}
-
-/* Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings in ink, in
-   Review. Caveat is the font already embedded (one weight, so nothing is bolded). Each pen has an
-   ink for light paper and one for dark, each readable as small text on its paper. */
-:root {
-  --wo-pen-red: #b22d2a;
-  --wo-pen-blue: #1f4fa3;
-  --wo-pen-pencil: #55524c;
-  --wo-hand-source: #6e6a62;
-}
-
-html[data-scheme="dark"] {
-  --wo-pen-red: #f08c82;
-  --wo-pen-blue: #8fb6ff;
-  --wo-pen-pencil: #c4beb3;
-  --wo-hand-source: #958f86;
-}
-
-.wo-pen-red { --wo-pen: var(--wo-pen-red); }
-.wo-pen-blue { --wo-pen: var(--wo-pen-blue); }
-.wo-pen-pencil { --wo-pen: var(--wo-pen-pencil); }
-
-.wo-hand-ink {
-  position: relative;
-  margin-top: 28px;
-  color: var(--wo-pen);
-  font-family: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
-}
-
-.wo-hand-svg {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.wo-hand-mark,
-.wo-hand-arrow {
-  fill: none;
-  stroke: var(--wo-pen);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.wo-hand-arrow {
-  stroke-width: 1.6;
-}
-
-.wo-hand-num {
-  fill: var(--wo-pen);
-  font: 20px 'Caveat', cursive;
-}
-
-.wo-hand-notes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.wo-hand-ink.is-margin .wo-hand-item {
-  position: absolute;
-  left: var(--wo-hand-left);
-  width: var(--wo-hand-width);
-  z-index: 3;
-}
-
-.wo-hand-note {
-  display: block;
-  width: 100%;
-  min-height: 32px;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: var(--wo-radius);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 23px;
-  line-height: 1.1;
-  text-align: left;
-  cursor: pointer;
-}
-
-.wo-hand-item:nth-child(odd) .wo-hand-note { transform: rotate(-1.2deg); }
-.wo-hand-item:nth-child(even) .wo-hand-note { transform: rotate(0.8deg); }
-
-/* A note's number in a hand-drawn oval sized to its figures (CM7b, 5A; ringNumbers in app.js sets
-   the width and the path): the figures at its centre, 3 px clear of the stroke all round. */
-.wo-hand-n {
-  position: relative;
-  display: inline-block;
-  min-width: 1em;
-  margin-right: 4px;
-  font-size: 0.75em;
-  line-height: 1;
-  text-align: center;
-}
-
-.wo-hand-n svg {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  overflow: visible;
-  pointer-events: none;
-}
-
-.wo-hand-oval {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-/* The idea's source, after the question, in the same hand in a lighter pencil grey, no box
-   (CM7b, 1D): 4.5:1 or more on each theme's paper. */
-.wo-hand-tag {
-  margin-left: 6px;
-  color: var(--wo-hand-source);
-  font-size: 0.85em;
-  white-space: nowrap;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-hand-note:hover {
-    background: color-mix(in srgb, var(--wo-pen) 8%, transparent);
-  }
-}
-
-.wo-hand-card {
-  position: relative;
-  z-index: 4;
-  margin-top: 6px;
-  font-family: var(--wo-font-sans);
-  color: var(--wo-ink);
-}
-
-.wo-hand-card .wo-finding-card {
-  background: var(--wo-sheet);
-  box-shadow: var(--wo-shadow-sm);
-}
-
-.wo-hand-tally {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 22px;
-  margin: 18px 0 0;
-  padding-top: 12px;
-  border-top: 1.5px dashed var(--wo-pen);
-  font-size: 23px;
-  line-height: 1.2;
-}
-
-.wo-hand-tally:empty {
-  display: none;
-}
-
-.wo-hand-show {
-  font-family: var(--wo-font-sans);
-}
-
-@media print {
-  .wo-hand-ink {
-    display: none !important;
-  }
 }
 
 /* "Show me" marks the repeated words (slice U8, issue #21). The owner's decision of 13 December:
@@ -10404,7 +10201,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <div class="wo-session-row">
                 <span id="sessionStatsText" class="wo-budget-status">Session: +0 drafted · 0 ghosted · 0 kept</span>
                 <div class="wo-session-btns">
-                  <button id="todaysInkToggleBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Today’s Ink</button>
                   <button id="openTimelapseBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Time-Lapse</button>
                   <button id="sprintBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal">Sprint</button>
                 </div>
@@ -10658,9 +10454,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
           <!-- OQ-17: the reference list a printed piece ends with, drawn when the page is printed (src/citation-ui.js); never on the screen -->
           <section id="printReferences" class="wo-print-references"></section>
-
-          <!-- Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings drawn by hand on the page, in Review -->
-          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="The Lab’s ink, by hand"></section>
 
           <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
           <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
@@ -11022,7 +10815,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Echoes: a word repeated nearby</span></label>
               <label class="wo-craft-check"><input id="craftRepeatsToggle" type="checkbox" /><span>Used often: words and phrases across the draft</span></label>
               <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Outline &amp; reorder</span></label>
-              <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink highlights</span></label>
             </div>
             <div id="rhythmView" class="wo-rhythm-view wo-hidden">
               <p id="rhythmSummary" class="wo-rhythm-summary"></p>
@@ -11668,22 +11460,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <label for="settingSkimView">Skim view in the view switch</label>
             </div>
             <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks for the point when the opening starts slowly, and for the next step when the ending is weak.</p>
-            <div class="wo-setting-row">
-              <label for="settingReviewNotes">Review’s notes</label>
-              <select id="settingReviewNotes" aria-describedby="settingReviewNotesNote">
-                <option value="tidy">Tidy: cards in the Lab</option>
-                <option value="hand">By hand: questions in the margin</option>
-              </select>
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingReviewPen">Pen for notes by hand</label>
-              <select id="settingReviewPen" aria-describedby="settingReviewNotesNote">
-                <option value="red">Red pen</option>
-                <option value="blue">Blue pen</option>
-                <option value="pencil">Pencil</option>
-              </select>
-            </div>
-            <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
@@ -29893,7 +29669,7 @@ SOFTWARE.</pre>
     aiSendShelves: false,
     // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
     skimView: false,
-    // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
+    // The cut choice of Review's notes and their pen (docs/CUT.md): kept as stored, read by nothing.
     reviewNotes: 'tidy',
     reviewPen: 'red',
     // Backups (EN-01, ADR 0049; src/backups.js): when the drafts were last backed up, the days since on
@@ -31129,7 +30905,7 @@ SOFTWARE.</pre>
  * Write_On prompt cards and idea tools
  * Clear writing and marketing (issue #42, slice CM9): for getting ideas moving. A deck of prompt
  * cards in three groups (Clarity, Marketing, Stuck), with cards after Ogilvy, Sutherland,
- * Bernbach, Hopkins, Sharp and Kahneman, each tagged as the review ink tags the same ideas;
+ * Bernbach, Hopkins, Sharp and Kahneman, each tagged with its source;
  * frameworks as scaffolds (Problem, Agitate, Solve; AIDA; Before, After, Bridge) to insert as
  * headed blocks; a headline workshop that rates the heading's takes; and a shrink ladder, the
  * piece again in 100, 50, 25 and 10 words. The cards and prompts are Write_On's own wording.
@@ -31149,7 +30925,7 @@ SOFTWARE.</pre>
     return source ? { text: text, source: source } : { text: text };
   }
 
-  /** The groups, in the order offered. Sources use the review ink's names (src/review-ink.js). */
+  /** The groups, in the order offered. */
   var DECKS = [
     {
       id: 'clarity', label: 'Clarity', cards: [
@@ -31635,7 +31411,7 @@ SOFTWARE.</pre>
   var WOBBLE = 1.2;
 
   /**
-   * A paragraph's bracket in the review ink (CM7b, 3C and 4A), and Show me's (U18): a gently
+   * Show me's bracket (CM7b, 3C and 4A; U18): a gently
    * wavy rule down its height, leaning a touch, with no hooks, never right of x (8 px left of the
    * gutter's contents).
    */
@@ -31654,9 +31430,6 @@ SOFTWARE.</pre>
   }
 
   var WriteOnShowPaths = {
-    GROW: GROW,
-    pt: pt,
-    loop: loop,
     circle: circle,
     rule: rule
   };
@@ -31664,298 +31437,6 @@ SOFTWARE.</pre>
   root.WriteOnShowPaths = WriteOnShowPaths;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnShowPaths;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On review ink: the Lab's findings by hand
- * A Review setting (issue #42, slice CM7): Tidy, the default, keeps the Lab's findings as cards;
- * By hand draws them on the page as handwritten questions in the margin, in Caveat, with circles,
- * wavy underlines, crossings-out, brackets and arrows to the words, in a pen colour the author
- * picks, each note tagged with its idea's source, and a tally line at the foot. Pure: which mark,
- * which question, which tag, the tally, where a phrase is among a paragraph's text nodes, how the
- * notes stack and the hand-drawn paths. src/app.js measures the page and draws.
- */
-(function (root) {
-  'use strict';
-
-  var Paths = root.WriteOnShowPaths || require('./show-paths.js');
-  var pt = Paths.pt;
-  var loop = Paths.loop;
-  var GROW = Paths.GROW;
-  var circle = Paths.circle;
-  var rule = Paths.rule;
-
-  var STYLES = ['tidy', 'hand'];
-
-  /** The pens, in the order offered: the stored id and the name. Their inks are in src/styles/review-ink.css. */
-  var PENS = [
-    { id: 'red', name: 'Red pen' },
-    { id: 'blue', name: 'Blue pen' },
-    { id: 'pencil', name: 'Pencil' }
-  ];
-
-  /** The room beside the page, in px, below which the notes go to its foot instead. */
-  var MARGIN_ROOM = 180;
-
-  /** The longest question a margin holds. */
-  var LONGEST = 90;
-
-  function style(stored) {
-    return STYLES.indexOf(stored) > 0 ? stored : 'tidy';
-  }
-
-  function pen(stored) {
-    return PENS.some(function (p) { return p.id === stored; }) ? stored : 'red';
-  }
-
-  /** The ink shows in Review, set to By hand, with the draft's checks on, until Esc hides it. */
-  function shows(o) {
-    return Boolean(o.review && o.style === 'hand' && o.checksOn && !o.hidden);
-  }
-
-  var MARKS = {
-    vague: 'circle', slip: 'circle', nearEcho: 'circle',
-    filler: 'cross', cut: 'cross', swap: 'cross',
-    point: 'bracket', ending: 'bracket', longSentence: 'bracket', veryLongSentence: 'bracket',
-    sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket',
-    concrete: 'bracket', firstSentence: 'bracket'
-  };
-
-  /** How a finding is marked: a phrase circled, crossed out or underlined; a whole paragraph bracketed. */
-  function mark(f) {
-    return MARKS[f.kind] || 'wavy';
-  }
-
-  function q(words) {
-    return '“' + words + '”';
-  }
-
-  function first(f) {
-    return q(f.matches[0]);
-  }
-
-  var QUESTIONS = {
-    vague: function (f) { return first(f) + '? How many, exactly?'; },
-    point: function () { return 'Where’s your point? Lead with it.'; },
-    ending: function () { return 'How does it end? Give them the next step.'; },
-    longSentence: function (f) { return f.wordCount + ' words. Two sentences?'; },
-    veryLongSentence: function (f) { return f.wordCount + ' words. Two sentences?'; },
-    passive: function (f) { return first(f) + ': who did it?'; },
-    filler: function (f) { return 'Cut ' + f.matches.map(q).join(', ') + '?'; },
-    adverb: function (f) { return first(f) + ': a stronger verb?'; },
-    buzzword: function (f) { return first(f) + ': what do you mean, exactly?'; },
-    concrete: function () { return 'An example, a number or a story?'; },
-    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; }
-  };
-
-  function clip(text) {
-    return text.length <= LONGEST ? text : text.slice(0, LONGEST - 1).replace(/\s+\S*$/, '') + '…';
-  }
-
-  /** The note's question: short, in the margin's voice; else the finding's own question or description. */
-  function question(f) {
-    var ask = QUESTIONS[f.kind];
-    if (ask) return ask(f);
-    return clip((f.questions && f.questions[0]) || f.description);
-  }
-
-  var SOURCES = {
-    vague: 'Ogilvy',
-    ending: 'Kahneman, peak-end',
-    point: 'Minto, point first',
-    passive: 'Orwell',
-    filler: 'Strunk & White',
-    longSentence: 'Gowers, Plain Words',
-    veryLongSentence: 'Gowers, Plain Words',
-    buzzword: 'GOV.UK style guide',
-    concrete: 'Heath, Made to Stick',
-    firstSentence: 'Sugarman, the first sentence'
-  };
-
-  var LENS_NAMES = {
-    slips: 'Likely slips',
-    phrases: 'Phrase lists',
-    consistency: 'Consistency',
-    rhythm: 'Rhythm',
-    repeats: 'Used often',
-    stumbles: 'Read aloud',
-    echo: 'Echo Radar',
-    abstract: 'Abstraction'
-  };
-
-  /** The tag naming where the note's idea comes from: a writer, a code, a style guide or a lens. */
-  function source(f) {
-    if (f.lens === 'style' && f.guideName) return f.guideName;
-    return SOURCES[f.kind] || LENS_NAMES[f.lens] || 'The Lab';
-  }
-
-  /** The notes, one a finding, in the page's order (by paragraph, then as ranked), numbered from 1. */
-  function notes(findings) {
-    var ordered = (findings || []).map(function (f, i) { return { f: f, i: i }; }).sort(function (a, b) {
-      return (a.f.paragraph || 0) - (b.f.paragraph || 0) || a.i - b.i;
-    }).map(function (x) { return x.f; });
-    return ordered.map(function (f, i) {
-      return {
-        n: i + 1, key: f.key, blockId: f.blockId, mark: mark(f), phrases: f.matches,
-        question: question(f), source: source(f), finding: f
-      };
-    });
-  }
-
-  var TALLY = [
-    ['vague', 'vague word', 'vague words'],
-    ['point', 'point to lead with', 'points to lead with'],
-    ['end', 'weak ending', 'weak endings']
-  ];
-
-  function counted(n, one, many) {
-    return n + ' ' + (n === 1 ? one : many);
-  }
-
-  /** The tally line: what the notes ask, lens by lens, the rest as "more from the Lab". */
-  function tally(findings) {
-    var by = {};
-    var rest = 0;
-    var named = TALLY.map(function (t) { return t[0]; });
-    findings.forEach(function (f) {
-      if (named.indexOf(f.lens) === -1) rest += 1;
-      else by[f.lens] = (by[f.lens] || 0) + f.matches.length;
-    });
-    var parts = TALLY.filter(function (t) { return by[t[0]]; }).map(function (t) { return counted(by[t[0]], t[1], t[2]); });
-    if (rest) parts.push(rest + ' more from the Lab');
-    return parts;
-  }
-
-  function nodeAt(texts, at) {
-    var i = 0;
-    while (at > texts[i].length && i < texts.length - 1) {
-      at -= texts[i].length;
-      i += 1;
-    }
-    return { node: i, offset: at };
-  }
-
-  /** Where phrase is among a paragraph's text nodes, ignoring case: its start and end, or null. */
-  function locate(texts, phrase) {
-    var all = texts.join('').toLowerCase();
-    var at = phrase ? all.indexOf(String(phrase).toLowerCase()) : -1;
-    if (at === -1) return null;
-    var start = nodeAt(texts, at);
-    if (start.offset === texts[start.node].length && start.node < texts.length - 1) start = { node: start.node + 1, offset: 0 };
-    return { start: start, end: nodeAt(texts, at + phrase.length) };
-  }
-
-  /**
-   * The room beside the page for the notes (slice U9): up to the window's right edge, or to the
-   * left of an open panel along it (the Lab, Overflow), so no note is drawn under a panel. A panel
-   * elsewhere (the drafts, on the left) or hidden (no width) takes nothing.
-   */
-  function room(pageRight, windowRight, panels) {
-    var edge = (panels || []).reduce(function (at, p) {
-      return p.width > 0 && p.right >= windowRight - 1 ? Math.min(at, p.left) : at;
-    }, windowRight);
-    return edge - pageRight;
-  }
-
-  function placement(room) {
-    return room >= MARGIN_ROOM ? 'margin' : 'foot';
-  }
-
-  /** The first top at or below top where a note of height h clears every obstacle. */
-  function clear(top, h, obstacles, gap) {
-    obstacles.forEach(function (o) {
-      if (top < o.bottom + gap && top + h + gap > o.top) top = o.bottom + gap;
-    });
-    return top;
-  }
-
-  /** The notes' tops down the margin: each as near its words as it can be, none over another or an obstacle. */
-  function stack(items, obstacles, gap) {
-    var sorted = obstacles.slice().sort(function (a, b) { return a.top - b.top; });
-    var floor = -Infinity;
-    return items.map(function (it) {
-      var top = clear(Math.max(it.top, floor), it.height, sorted, gap);
-      floor = top + it.height + gap;
-      return top;
-    });
-  }
-
-  /** How tall Caveat's figures stand, in em: what a number's oval clears. */
-  var FIGURE_HEIGHT = 0.72;
-
-  /** How far a number's oval keeps from its figures, in px: 3 clear and half the stroke. */
-  var OVAL_CLEAR = 4;
-
-  /**
-   * A number's oval (CM7b, 5A), sized to its figures (their width and height in px) and clear of
-   * them all round: the smallest ellipse round the figures' box grown by the clearance. Its box's
-   * size and the path within it, the figures at its centre.
-   */
-  function oval(figures, seed) {
-    var rx = (figures.width / 2 + OVAL_CLEAR) * Math.SQRT2;
-    var ry = (figures.height / 2 + OVAL_CLEAR) * Math.SQRT2;
-    var width = Math.ceil(2 * rx * (1 + GROW) + 2);
-    var height = Math.ceil(2 * ry * (1 + GROW) + 2);
-    return { width: width, height: height, d: loop({ cx: width / 2, cy: height / 2, rx: rx, ry: ry }, 3.4 + (seed % 3) * 0.5) };
-  }
-
-  /** A wavy line under the words. */
-  function wavy(r) {
-    var y = r.bottom + 3;
-    var d = 'M' + pt(r.left, y);
-    for (var x = r.left, up = true; x < r.right; x += 6, up = !up) {
-      d += ' Q' + pt(x + 3, y + (up ? -2.5 : 2.5)) + ' ' + pt(Math.min(x + 6, r.right), y);
-    }
-    return d;
-  }
-
-  /** A stroke through the words, a little aslant. */
-  function cross(r, seed) {
-    var mid = (r.top + r.bottom) / 2;
-    var tilt = 1.5 + (seed % 3);
-    return 'M' + pt(r.left - 3, mid + tilt) + ' L' + pt(r.right + 3, mid - tilt);
-  }
-
-  /** A curved arrow from the note to its words, with a head pointing at them. */
-  function arrow(from, to) {
-    var c1 = { x: from.x - (from.x - to.x) * 0.4, y: from.y };
-    var c2 = { x: to.x + (from.x - to.x) * 0.25, y: to.y + (from.y - to.y) * 0.5 };
-    var angle = Math.atan2(to.y - c2.y, to.x - c2.x);
-    var head = function (turn) { return pt(to.x - Math.cos(angle + turn) * 10, to.y - Math.sin(angle + turn) * 10); };
-    return 'M' + pt(from.x, from.y) + ' C' + pt(c1.x, c1.y) + ' ' + pt(c2.x, c2.y) + ' ' + pt(to.x, to.y) +
-      ' M' + head(0.45) + ' L' + pt(to.x, to.y) + ' M' + head(-0.45) + ' L' + pt(to.x, to.y);
-  }
-
-  var WriteOnReviewInk = {
-    STYLES: STYLES,
-    PENS: PENS,
-    MARGIN_ROOM: MARGIN_ROOM,
-    style: style,
-    pen: pen,
-    shows: shows,
-    mark: mark,
-    question: question,
-    source: source,
-    notes: notes,
-    tally: tally,
-    locate: locate,
-    room: room,
-    placement: placement,
-    stack: stack,
-    FIGURE_HEIGHT: FIGURE_HEIGHT,
-    circle: circle,
-    oval: oval,
-    rule: rule,
-    wavy: wavy,
-    cross: cross,
-    arrow: arrow
-  };
-
-  root.WriteOnReviewInk = WriteOnReviewInk;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnReviewInk;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -37129,7 +36610,7 @@ SOFTWARE.</pre>
 
   /**
    * A snapshot's blocks, read afresh from its blocksJson, or null when they can't be read (not JSON,
-   * or not a list). The one reader of a stored snapshot: Time-Lapse shows these, Today's Ink compares.
+   * or not a list). The one reader of a stored snapshot: Time-Lapse shows these.
    */
   function blocksOf(snapshot) {
     var blocks = null;
@@ -37360,7 +36841,6 @@ SOFTWARE.</pre>
     SESSION_LABEL: SESSION_LABEL,
     START_LABEL: START_LABEL,
     dayStart: dayStart,
-    isTodaysStart: isTodaysStart,
     needsStartOfDay: needsStartOfDay,
     KEEP_CHOICES: KEEP_CHOICES,
     LOCAL_LIMIT: LOCAL_LIMIT,
@@ -37388,105 +36868,6 @@ SOFTWARE.</pre>
   root.WriteOnSnapshots = WriteOnSnapshots;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnSnapshots;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On Today's Ink
- * Which paragraphs were changed today, whenever and in whichever session (slice U3 of the UI
- * slices, issue #21). The start of today is taken from Time-Lapse's snapshots
- * (doc.meta.historySnapshots): today's "Start of day" snapshot, which the page records before the
- * first change of a new day, or else the last snapshot before local midnight. A paragraph that is
- * new since then, or whose shown text differs, is today's ink; a draft created today is all
- * today's ink; with no start of today, the paragraphs touched in this session stand in. Pure: the
- * time is passed in.
- */
-(function (root) {
-  'use strict';
-
-  var parsed = { json: null, blocks: null };
-
-  /** The snapshot that holds the draft as it stood at `start`, or null. */
-  function baseline(kept, start) {
-    var list = kept || [];
-    var found = null;
-    for (var i = 0; i < list.length; i += 1) {
-      if (snapshots().isTodaysStart(list[i], start)) return list[i];
-      if (list[i].timestamp < start) found = list[i];
-    }
-    return found;
-  }
-
-  /** { [blockId]: true } for each block that is not in `before` or whose shown text differs. */
-  function changedBlocks(blocks, before) {
-    var was = {};
-    before.forEach(function (b) {
-      was[b.id] = snapshots().shownText(b);
-    });
-    var out = {};
-    blocks.forEach(function (b) {
-      if (was[b.id] !== snapshots().shownText(b)) out[b.id] = true;
-    });
-    return out;
-  }
-
-  /** Snapshots, which loads before this module in the page. */
-  function snapshots() {
-    return root.WriteOnSnapshots || require('./snapshots.js');
-  }
-
-  /** The snapshot's blocks (Snapshots.blocksOf), or null when they can't be read. The last one read is kept. */
-  function blocksOf(snapshot) {
-    if (parsed.json !== snapshot.blocksJson) {
-      parsed = { json: snapshot.blocksJson, blocks: snapshots().blocksOf(snapshot) };
-    }
-    return parsed.blocks;
-  }
-
-  function allBlocks(blocks) {
-    var out = {};
-    blocks.forEach(function (b) {
-      out[b.id] = true;
-    });
-    return out;
-  }
-
-  /**
-   * Today's ink as { [blockId]: true }, given { blocks, createdAt, snapshots, sessionTouched, now }.
-   */
-  function todaysInk(input) {
-    var start = snapshots().dayStart(input.now);
-    if (input.createdAt >= start) return allBlocks(input.blocks);
-    var base = baseline(input.snapshots, start);
-    var before = base && blocksOf(base);
-    if (!before) return Object.assign({}, input.sessionTouched);
-    return changedBlocks(input.blocks, before);
-  }
-
-  /** For each flag, null, or where it sits in its run of neighbours: { start, mid, end }. */
-  function runs(flags) {
-    return flags.map(function (on, i) {
-      if (!on) return null;
-      var prev = i > 0 && flags[i - 1];
-      var next = i + 1 < flags.length && flags[i + 1];
-      return { start: !prev, mid: prev && next, end: !next };
-    });
-  }
-
-  var WriteOnTodaysInk = {
-    START_LABEL: snapshots().START_LABEL,
-    dayStart: snapshots().dayStart,
-    baseline: baseline,
-    needsStartOfDay: snapshots().needsStartOfDay,
-    changedBlocks: changedBlocks,
-    todaysInk: todaysInk,
-    runs: runs
-  };
-
-  root.WriteOnTodaysInk = WriteOnTodaysInk;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnTodaysInk;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -45398,7 +44779,6 @@ SOFTWARE.</pre>
       if (el('craftEchoToggle')) el('craftEchoToggle').checked = Boolean(state.craftEcho);
       el('craftRepeatsToggle').checked = Boolean(state.craftRepeats);
       if (el('craftSpineToggle')) el('craftSpineToggle').checked = Boolean(state.spineView);
-      if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = Boolean(state.todaysInk);
 
       if (!state.craftEcho || !Guides.analyzeEchoRadar) return;
       var echoes = Guides.analyzeEchoRadar(activeDoc(), 60);
@@ -46041,10 +45421,8 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's Lab tools (ADR 0037): the idea tools (prompt cards, scaffolds, the headline workshop and the shrink
- * ladder) and Review ink (the Lab's findings as
- * ink on the page). A UI part: app.js builds the app context and calls install(app) once; what these places draw
- * and bind lives here, and every rule they follow lives in their gated logic modules (prompt-cards.js,
- * review-ink.js).
+ * ladder). A UI part: app.js builds the app context and calls install(app) once; what these places draw
+ * and bind lives here, and every rule they follow lives in their gated logic modules (prompt-cards.js).
  */
 (function (root) {
   'use strict';
@@ -46054,35 +45432,27 @@ SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var PromptCards = root.WriteOnPromptCards;
   var MarketingLaws = root.WriteOnMarketingLaws;
-  var ReviewInk = root.WriteOnReviewInk;
-  var ViewMode = root.WriteOnViewMode;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the idea tools
-   * it opens and fills, and the ink it draws, hides and redraws.
+   * it opens and fills.
    */
   function install(app) {
     var activeDoc = app.activeDoc;
     var activeMeta = app.activeMeta;
-    var currentViewMode = app.currentViewMode;
     var el = app.el;
     var findBlock = app.findBlock;
     var findBlockIndex = app.findBlockIndex;
     var focusBlock = app.focusBlock;
-    var labButton = app.labButton;
-    var labFindingCard = app.labFindingCard;
-    var labWorthALook = app.labWorthALook;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var renderAiTakes = app.renderAiTakes;
     var renderPageBlocks = app.renderPageBlocks;
     var renderSingleBlock = app.renderSingleBlock;
-    var saveSettings = app.saveSettings;
     var saveToStorage = app.saveToStorage;
     var scheduleSave = app.scheduleSave;
     var showToast = app.showToast;
-    var popoverIds = app.popoverIds;
     var state = app.state;
     var openAccessibleModal = app.modal.open;
     var closeAccessibleModal = app.modal.close;
@@ -46343,255 +45713,6 @@ SOFTWARE.</pre>
       PromptCards.RUNGS.forEach(function (limit, i) { box.appendChild(rungNode(limit, i, texts)); });
     }
 
-    /* --------------------------------------------------------------------------
-     * Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings as ink on
-     * the page in Review, for a draft with its checks on, once Settings chooses By hand
-     * ------------------------------------------------------------------------*/
-
-    var SVG_NS = app.SVG_NS;
-    var gutterLeft = app.gutterLeft;
-    var relRect = app.relRect;
-    var svgPath = app.svgPath;
-    var textNodesOf = app.textNodesOf;
-
-    /** Whether the ink would show for the open draft, Esc aside. */
-    function handInkWanted(doc) {
-      return ReviewInk.shows({
-        review: ViewMode.shows(currentViewMode(), 'lab'), style: state.settings.reviewNotes,
-        checksOn: Boolean(doc && ClearWriting.isOn(doc.meta)), hidden: false
-      });
-    }
-
-    function handText(tag, className, text) {
-      var node = document.createElement(tag);
-      node.className = className;
-      node.textContent = text;
-      return node;
-    }
-
-    /** A note's number, its figures and the oval round them, drawn once they are measured (ringNumbers). */
-    function handNumber(n) {
-      var span = handText('span', 'wo-hand-n', '');
-      span.appendChild(handText('span', 'wo-hand-figures', String(n)));
-      var svg = document.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.setAttribute('focusable', 'false');
-      span.appendChild(svg);
-      return span;
-    }
-
-    /** Size each number's oval to its figures as they stand on the page (CM7b, 5A): clear of them by 3 px. */
-    function ringNumbers(list) {
-      Array.prototype.forEach.call(list.querySelectorAll('.wo-hand-n'), function (span, i) {
-        var figures = span.firstChild;
-        var size = parseFloat(window.getComputedStyle(figures).fontSize) || 0;
-        var oval = ReviewInk.oval({ width: figures.getBoundingClientRect().width, height: size * ReviewInk.FIGURE_HEIGHT }, i + 1);
-        var svg = span.lastChild;
-        svg.setAttribute('width', String(oval.width));
-        svg.setAttribute('height', String(oval.height));
-        svg.innerHTML = '';
-        svgPath(svg, oval.d, 'wo-hand-oval');
-        span.style.width = oval.width + 'px';
-      });
-    }
-
-    /** One note: a button with its number, its question and its source's tag; it opens its tidy card. */
-    function handNoteItem(note) {
-      var li = document.createElement('li');
-      li.className = 'wo-hand-item';
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-hand-note';
-      btn.setAttribute('data-key', note.key);
-      var open = state.handCard === note.key;
-      btn.setAttribute('aria-expanded', String(open));
-      btn.appendChild(handNumber(note.n));
-      btn.appendChild(handText('span', 'wo-hand-q', note.question));
-      btn.appendChild(handText('span', 'wo-hand-tag', note.source));
-      btn.addEventListener('click', function () {
-        state.handCard = state.handCard === note.key ? null : note.key;
-        renderHandInk();
-      });
-      li.appendChild(btn);
-      if (open) {
-        var card = document.createElement('div');
-        card.className = 'wo-hand-card';
-        card.appendChild(labFindingCard(note.finding));
-        li.appendChild(card);
-      }
-      return li;
-    }
-
-    /** Draw the ink for the open draft, or clear it: the notes, the tally line, then the marks. */
-    function renderHandInk() {
-      var box = el('handInk');
-      var doc = activeDoc();
-      var wanted = Boolean(doc) && handInkWanted(doc);
-      box.innerHTML = '';
-      box.className = 'wo-hand-ink wo-pen-' + state.settings.reviewPen;
-      if (!wanted || state.handInkHidden) {
-        if (wanted) box.appendChild(labButton('Show the ink (hidden with Esc)', 'wo-btn-plain wo-hand-show', showHandInk));
-        box.classList.toggle('wo-hidden', !wanted);
-        return;
-      }
-      var findings = labWorthALook();
-      var notes = ReviewInk.notes(findings);
-      if (!notes.some(function (n) { return n.key === state.handCard; })) state.handCard = null;
-      var list = document.createElement('ol');
-      list.className = 'wo-hand-notes';
-      notes.forEach(function (note) { list.appendChild(handNoteItem(note)); });
-      box.appendChild(list);
-      ringNumbers(list);
-      var tally = document.createElement('p');
-      tally.className = 'wo-hand-tally';
-      ReviewInk.tally(findings).forEach(function (t) { tally.appendChild(handText('span', '', t)); });
-      box.appendChild(tally);
-      drawHandInk(box, list, notes);
-    }
-
-    function showHandInk() {
-      state.handInkHidden = false;
-      renderHandInk();
-    }
-
-    /** Settings' choice of notes and pen: stored, and the ink drawn again, shown afresh. */
-    function setReviewNotes(style, pen) {
-      state.settings.reviewNotes = style;
-      state.settings.reviewPen = pen;
-      state.handInkHidden = false;
-      saveSettings();
-      renderHandInk();
-    }
-
-    function anyPopoverOpen() {
-      return popoverIds().some(function (id) { return el(id) && !el(id).classList.contains('wo-hidden'); }) ||
-        !el('selectionToolbar').classList.contains('wo-hidden');
-    }
-
-    /** Esc: an open card closes first; then, with nothing else open, the ink hides. False when Esc is for something else. */
-    function escapeHandInk() {
-      if (state.handCard) {
-        state.handCard = null;
-        renderHandInk();
-        return true;
-      }
-      if (state.handInkHidden || anyPopoverOpen() || !handInkWanted(activeDoc())) return false;
-      state.handInkHidden = true;
-      renderHandInk();
-      return true;
-    }
-
-    /** Where a phrase sits in a paragraph, a rect a line, relative to origin; none when it isn't there as typed. */
-    function phraseRects(editable, phrase, origin) {
-      var nodes = textNodesOf(editable);
-      var at = ReviewInk.locate(nodes.map(function (t) { return t.nodeValue; }), phrase);
-      var range = document.createRange();
-      if (!at || !range.getClientRects) return [];
-      range.setStart(nodes[at.start.node], at.start.offset);
-      range.setEnd(nodes[at.end.node], at.end.offset);
-      return Array.prototype.filter.call(range.getClientRects(), function (r) { return r.width > 0; }).map(function (r) {
-        return relRect(r, origin);
-      });
-    }
-
-    /** A note's marks, as SVG paths, and the point its arrow goes to; null when its paragraph isn't on the page. */
-    function handMarks(note, origin) {
-      var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + note.blockId + '"] .wo-editable');
-      if (!editable) return null;
-      var rects = [];
-      if (note.mark !== 'bracket') {
-        note.phrases.forEach(function (p) { rects = rects.concat(phraseRects(editable, p, origin)); });
-      }
-      if (!rects.length) {
-        var block = relRect(editable.getBoundingClientRect(), origin);
-        var x = gutterLeft(editable, origin) - 8;
-        return { paths: [ReviewInk.rule(block, x, note.n)], to: { x: x, y: block.top + 12 } };
-      }
-      var draw = ReviewInk[note.mark];
-      return {
-        paths: rects.map(function (r, i) { return draw(r, note.n + i); }),
-        to: { x: rects[0].right + 4, y: rects[0].top + (rects[0].bottom - rects[0].top) / 2 }
-      };
-    }
-
-    function svgNumber(svg, n, at) {
-      var text = document.createElementNS(SVG_NS, 'text');
-      text.setAttribute('x', String(at.x + 2));
-      text.setAttribute('y', String(at.y - 6));
-      text.setAttribute('class', 'wo-hand-num');
-      text.textContent = String(n);
-      svg.appendChild(text);
-    }
-
-    /** The author's own margin notes, as obstacles down the margin, relative to origin. */
-    function authorNotesInMargin(origin, pageRight) {
-      var bodies = el('editorContainer').querySelectorAll('.wo-note-body');
-      return Array.prototype.map.call(bodies, function (b) { return relRect(b.getBoundingClientRect(), origin); })
-        .filter(function (r) { return r.right > pageRight - origin.left; });
-    }
-
-    /** The room beside the page, up to the window's edge or an open panel's (slice U9). */
-    function inkRoom(page) {
-      var panels = Array.prototype.map.call(document.querySelectorAll('.wo-drawer:not(.wo-hidden)'), function (d) {
-        return d.getBoundingClientRect();
-      });
-      return ReviewInk.room(page.right, document.documentElement.clientWidth, panels);
-    }
-
-    /**
-     * Measure the page and draw: the marks on the words, then, where there is room beside the page,
-     * the notes stacked down the margin with arrows to their marked lines, ending in the gutter so
-     * they never cross the text; else the notes at the page's
-     * foot, and a number by each mark.
-     */
-    function drawHandInk(box, list, notes) {
-      var origin = box.getBoundingClientRect();
-      var page = el('pageView').getBoundingClientRect();
-      var room = inkRoom(page);
-      var inMargin = ReviewInk.placement(room) === 'margin';
-      box.classList.toggle('is-margin', inMargin);
-      var svg = document.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('class', 'wo-hand-svg');
-      svg.setAttribute('aria-hidden', 'true');
-      box.insertBefore(svg, box.firstChild);
-      var items = list.children;
-      var placed = [];
-      notes.forEach(function (note, i) {
-        var marks = handMarks(note, origin);
-        if (!marks) return;
-        marks.paths.forEach(function (d) { svgPath(svg, d, 'wo-hand-mark'); });
-        if (!inMargin) svgNumber(svg, note.n, marks.to);
-        placed.push({ item: items[i], to: marks.to });
-      });
-      if (!inMargin) return;
-      placed.sort(function (a, b) { return a.to.y - b.to.y; });
-      var left = page.right - origin.left + 28;
-      var gutter = el('editorContainer').getBoundingClientRect().right - origin.left + 8;
-      box.style.setProperty('--wo-hand-left', left + 'px');
-      box.style.setProperty('--wo-hand-width', Math.min(260, room - 48) + 'px');
-      var tops = ReviewInk.stack(placed.map(function (p) {
-        return { top: p.to.y - 14, height: p.item.offsetHeight };
-      }), authorNotesInMargin(origin, page.right), 10);
-      placed.forEach(function (p, i) {
-        p.item.style.top = tops[i] + 'px';
-        svgPath(svg, ReviewInk.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
-      });
-    }
-
-    /** Draw the ink again once the window settles at a new size. */
-    function bindHandInk() {
-      var queued = false;
-      window.addEventListener('resize', function () {
-        if (queued) return;
-        queued = true;
-        window.requestAnimationFrame(function () {
-          queued = false;
-          renderHandInk();
-        });
-      });
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderHandInk);
-    }
-
     return {
       ideas: ideas,
       openIdeas: openIdeas,
@@ -46603,11 +45724,7 @@ SOFTWARE.</pre>
       frameworkNode: frameworkNode,
       workshopBlock: workshopBlock,
       renderWorkshop: renderWorkshop,
-      addTake: addTake,
-      renderHandInk: renderHandInk,
-      setReviewNotes: setReviewNotes,
-      escapeHandInk: escapeHandInk,
-      bindHandInk: bindHandInk
+      addTake: addTake
     };
   }
 
@@ -47546,8 +46663,7 @@ SOFTWARE.</pre>
     }
 
     /**
-     * Fold the Lab to f's card: only on a phone, with the Lab open (a card in the review ink's notes
-     * folds nothing). The focus goes to Next. False when it does not fold.
+     * Fold the Lab to f's card: only on a phone, with the Lab open. The focus goes to Next. False when it does not fold.
      */
     function fold(f) {
       if (!state.labOpen || !app.phoneWidth()) return false;
@@ -55611,7 +54727,6 @@ SOFTWARE.</pre>
     var phoneWidth = app.phoneWidth;
     var onlyPanelWhenNarrow = app.onlyPanelWhenNarrow;
     var syncOpenDrawersLayout = app.syncOpenDrawersLayout;
-    var renderHandInk = app.renderHandInk;
 
     /** Overflow's tab of the panel it shares with Sources (src/source-cards-ui.js, ADR 0069). */
     function toggleOverflowDrawer(force) {
@@ -55625,7 +54740,6 @@ SOFTWARE.</pre>
       el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
       syncOpenDrawersLayout();
       if (state.overflowOpen) renderOverflowDrawer();
-      renderHandInk();
     }
 
     /** Overflow with the caret in its note box: the palette's "new card and scratch notes". */
@@ -56747,7 +55861,6 @@ SOFTWARE.</pre>
   var Lab = root.WriteOnLab;
   var Readability = root.WriteOnReadability;
   var Snapshots = root.WriteOnSnapshots;
-  var TodaysInk = root.WriteOnTodaysInk;
 
   var UNREAD = 'The older snapshots couldn’t be read just now. They are still stored: open Time-Lapse again to try once more.';
   var DAMAGED = 'Some older snapshots are damaged and can’t be shown. They are kept as they are.';
@@ -56880,8 +55993,8 @@ SOFTWARE.</pre>
 
     /**
      * Before the first change of a new day, a "Start of day" snapshot of the draft as it stands, so
-     * Today's Ink can tell what changed today (slice U3). Kept even when it matches the last snapshot,
-     * since typing between snapshots leaves the last one behind. Checked once per draft per day.
+     * history and Compare hold where the day began (slice U3). Kept even when it matches the last
+     * snapshot, since typing between snapshots leaves the last one behind. Checked once per draft per day.
      */
     function ensureStartOfDay() {
       var doc = activeDoc();
@@ -56905,19 +56018,6 @@ SOFTWARE.</pre>
       if (state.sessionStarted[doc.id]) return;
       state.sessionStarted[doc.id] = true;
       recordHistorySnapshot(Snapshots.SESSION_LABEL, true);
-    }
-
-    /** Today's Ink: { [blockId]: true } for each paragraph of the open draft changed today. */
-    function todaysInkBlocks() {
-      var doc = activeDoc();
-      if (!doc) return {};
-      return TodaysInk.todaysInk({
-        blocks: doc.blocks,
-        createdAt: doc.createdAt,
-        snapshots: doc.meta.historySnapshots,
-        sessionTouched: state.sessionTouchedBlocks,
-        now: Date.now()
-      });
     }
 
     function markSessionActivity(blockId, kind) {
@@ -57135,7 +56235,6 @@ SOFTWARE.</pre>
       recordHistorySnapshot: recordHistorySnapshot,
       markSessionActivity: markSessionActivity,
       ensureStartOfDay: ensureStartOfDay,
-      todaysInkBlocks: todaysInkBlocks,
       warnOnce: warnOnce,
       checkStorageSpace: checkStorageSpace,
       applySnapshotLimit: applySnapshotLimit,
@@ -60425,7 +59524,6 @@ SOFTWARE.</pre>
       app.syncPointerMode();
       app.renderViewMode(mode);
       html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
-      html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
       setSizesOnRoot(html);
       app.keepWriting.renderEntryPoints();
       app.starterUi.renderEntryPoints();
@@ -60574,8 +59672,7 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's view modes (ADR 0037; stream #188, app-split step 6 part 20): the mode on the page, its
- * switches, the Lab that opens on Review, and the two views beside them, Outline & reorder
- * and Today's Ink. The rules are src/view-mode.js.
+ * switches, the Lab that opens on Review, and Outline & reorder beside them. The rules are src/view-mode.js.
  * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
  * later that a view redraws (arrivalUi, pageKeysUi, finishUi, the Lab's) are read from `app` when used.
  */
@@ -60610,7 +59707,6 @@ SOFTWARE.</pre>
       app.pageKeysUi.syncRadios();
       app.tuckedNotesUi.follow();
       if (mode === ViewMode.SKIM) app.renderSkimView();
-      app.renderHandInk();
     }
 
     /**
@@ -60678,15 +59774,6 @@ SOFTWARE.</pre>
       return state.spineView;
     }
 
-    function toggleTodaysInk(force) {
-      state.todaysInk = typeof force === 'boolean' ? force : !state.todaysInk;
-      app.applySettingsToDom();
-      if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = state.todaysInk;
-      app.renderPageBlocks();
-      showToast(state.todaysInk ? "Today's Ink highlights ON" : "Today's Ink highlights OFF");
-      return state.todaysInk;
-    }
-
     return {
       VIEW_MODE_RADIOS: VIEW_MODE_RADIOS,
       chooseViewMode: chooseViewMode,
@@ -60695,7 +59782,6 @@ SOFTWARE.</pre>
       renderViewMode: renderViewMode,
       setViewMode: setViewMode,
       toggleSpineView: toggleSpineView,
-      toggleTodaysInk: toggleTodaysInk,
       viewModeForLab: viewModeForLab
     };
   }
@@ -61073,7 +60159,6 @@ SOFTWARE.</pre>
   var AiProviders = root.WriteOnAiProviders;
   var Azure = root.WriteOnAzureOpenAI;
   var Commands = root.WriteOnCommands;
-  var ReviewInk = root.WriteOnReviewInk;
   var Settings = root.WriteOnSettings;
   var SettingsView = root.WriteOnSettingsView;
   var Snapshots = root.WriteOnSnapshots;
@@ -61263,8 +60348,6 @@ SOFTWARE.</pre>
       el('settingSnapshotKeep').value = String(s.snapshotKeepDays);
       el('settingAiFeedbackOnly').checked = s.aiFeedbackOnly;
       el('settingSkimView').checked = s.skimView;
-      el('settingReviewNotes').value = s.reviewNotes;
-      el('settingReviewPen').value = s.reviewPen;
     }
 
     /** The fields other parts draw, then the window's own two. */
@@ -61380,12 +60463,6 @@ SOFTWARE.</pre>
       keeps('settingAiFeedbackOnly', 'change', 'aiFeedbackOnly', ticked);
       el('settingSkimView').addEventListener('change', function (e) {
         app.setSkimView(Boolean(e.target.checked));
-      });
-      el('settingReviewNotes').addEventListener('change', function (e) {
-        app.setReviewNotes(ReviewInk.style(e.target.value), state.settings.reviewPen);
-      });
-      el('settingReviewPen').addEventListener('change', function (e) {
-        app.setReviewNotes(state.settings.reviewNotes, ReviewInk.pen(e.target.value));
       });
       el('settingSnapshotKeep').addEventListener('change', function (e) {
         state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
@@ -61630,7 +60707,7 @@ SOFTWARE.</pre>
     /** An empty draft, made now. No title yet: "Untitled draft" is the title line's placeholder (WH17). */
     function blankDraft() {
       var doc = Starting.blankDraft();
-      doc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
+      doc.createdAt = Date.now();
       return doc;
     }
 
@@ -66275,11 +65352,9 @@ SOFTWARE.</pre>
   var FocusView = globalThis.WriteOnFocusView;
   var FocusLoop = globalThis.WriteOnFocusLoop;
   var ViewMode = globalThis.WriteOnViewMode;
-  var ReviewInk = globalThis.WriteOnReviewInk;
   var WritingLog = globalThis.WriteOnWritingLog;
   var Sprints = globalThis.WriteOnSprints;
   var LogSync = globalThis.WriteOnLogSync;
-  var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
@@ -66311,14 +65386,10 @@ SOFTWARE.</pre>
     otherLogs: [],
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
     sprint: null,
-    // Review ink (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
-    handCard: null,
-    handInkHidden: false,
     sprintResult: '',
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
     focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
-    todaysInk: false,
     craftCadence: false,
     craftAbstract: false,
     craftEcho: true,
@@ -66548,10 +65619,8 @@ SOFTWARE.</pre>
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
-    // What the Lab's tools (src/lab-tools-ui.js: the idea tools and Review ink) still use of app.js.
-    popoverIds: function () { return POPOVER_IDS; },
+    // What the Lab's tools (src/lab-tools-ui.js: the idea tools) still use of app.js.
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
-    labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
     findBlockIndex: findBlockIndex
   };
 
@@ -66719,7 +65788,6 @@ SOFTWARE.</pre>
   var openLabOnReview = viewModesUi.openLabOnReview;
   var viewModeForLab = viewModesUi.viewModeForLab;
   var toggleSpineView = viewModesUi.toggleSpineView;
-  var toggleTodaysInk = viewModesUi.toggleTodaysInk;
   Object.assign(appContext, {
     applySettingsToDom: applySettingsToDom,
     shownTheme: lookUi.shownTheme,
@@ -66763,7 +65831,6 @@ SOFTWARE.</pre>
     openModalId: function () { return activeModalContext && activeModalContext.id; },
     toggleMinimalChrome: toggleMinimalChrome,
     setSkimView: function (on) { setSkimView(on); },
-    setReviewNotes: function (notes, pen) { setReviewNotes(notes, pen); },
     applySnapshotLimit: function () { applySnapshotLimit(); },
     formatDocumentTypography: function () { formatDocumentTypography(); }
   });
@@ -66785,7 +65852,6 @@ SOFTWARE.</pre>
   var recordHistorySnapshot = timelapseUi.recordHistorySnapshot;
   var markSessionActivity = timelapseUi.markSessionActivity;
   var ensureStartOfDay = timelapseUi.ensureStartOfDay;
-  var todaysInkBlocks = timelapseUi.todaysInkBlocks;
   var warnOnce = timelapseUi.warnOnce;
   var checkStorageSpace = timelapseUi.checkStorageSpace;
   var applySnapshotLimit = timelapseUi.applySnapshotLimit;
@@ -67116,8 +66182,6 @@ SOFTWARE.</pre>
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
     state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
-    state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
-    state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
     state.settings.backup = Backups.stored(state.settings.backup);
     Object.assign(state.settings, Typewriter.options(state.settings));
     Object.assign(state.settings, QuietPage.options(state.settings));
@@ -67294,9 +66358,8 @@ SOFTWARE.</pre>
   // Marks drawn on the page (src/drawn-marks-ui.js): measuring a paragraph and adding a path.
   Object.assign(appContext, globalThis.WriteOnDrawnMarksUi.install(appContext));
 
-  // The Lab's tools (src/lab-tools-ui.js): the idea tools and Review ink.
+  // The Lab's tools (src/lab-tools-ui.js): the idea tools.
   var labToolsUi = globalThis.WriteOnLabToolsUi.install(appContext);
-  appContext.renderHandInk = labToolsUi.renderHandInk;
   var ideas = labToolsUi.ideas;
   var openIdeas = labToolsUi.openIdeas;
   var renderIdeas = labToolsUi.renderIdeas;
@@ -67308,10 +66371,6 @@ SOFTWARE.</pre>
   var workshopBlock = labToolsUi.workshopBlock;
   var renderWorkshop = labToolsUi.renderWorkshop;
   var addTake = labToolsUi.addTake;
-  var renderHandInk = labToolsUi.renderHandInk;
-  var setReviewNotes = labToolsUi.setReviewNotes;
-  var escapeHandInk = labToolsUi.escapeHandInk;
-  var bindHandInk = labToolsUi.bindHandInk;
 
   // The takes popover (src/takes-popover-ui.js): opening, placing and cycling. The list's parts install later.
   Object.assign(appContext, {
@@ -67469,7 +66528,6 @@ SOFTWARE.</pre>
     appendGhostDisplayRuns: appendGhostDisplayRuns,
     onlyPanelWhenNarrow: onlyPanelWhenNarrow,
     syncOpenDrawersLayout: syncOpenDrawersLayout,
-    renderHandInk: renderHandInk,
     movingWords: function () { return dropUi.moving(); }, // installed later
     toggleSidePanel: function (tab, force) { sourceCardsUi.toggle(tab, force); }
   });
@@ -67820,7 +66878,6 @@ SOFTWARE.</pre>
     }
     sourceCardsUi.render();
     applyLabMarkersToBlocks();
-    renderHandInk();
   }
 
   function applyLabMarkersToBlocks() {
@@ -67837,37 +66894,12 @@ SOFTWARE.</pre>
       });
     }
     var nodes = container.querySelectorAll('.wo-block');
-    var ink = todaysInkBlocks();
-    var inkFlags = [];
-    for (var t = 0; t < nodes.length; t += 1) {
-      inkFlags.push(Boolean(ink[nodes[t].getAttribute('data-block-id')]));
-    }
-    var inkRuns = TodaysInk.runs(inkFlags);
     for (var i = 0; i < nodes.length; i += 1) {
       var bid = nodes[i].getAttribute('data-block-id');
       var sev = severityByBlock[bid];
-      var run = inkRuns[i];
       nodes[i].classList.toggle('is-lab-high', sev === 'high');
       nodes[i].classList.toggle('is-lab-warn', sev === 'warn');
       nodes[i].classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[bid]));
-      nodes[i].classList.toggle('is-todays-ink', Boolean(run));
-      nodes[i].classList.toggle('is-ink-start', Boolean(run && run.start));
-      nodes[i].classList.toggle('is-ink-mid', Boolean(run && run.mid));
-      nodes[i].classList.toggle('is-ink-end', Boolean(run && run.end));
-      if (
-        run &&
-        !run.end &&
-        typeof nodes[i].getBoundingClientRect === 'function' &&
-        typeof nodes[i + 1].getBoundingClientRect === 'function'
-      ) {
-        var curRect = nodes[i].getBoundingClientRect();
-        var nextRect = nodes[i + 1].getBoundingClientRect();
-        var rawGap = nextRect.top - curRect.bottom;
-        var gapPx = rawGap > 0 ? Math.round(rawGap + 2) + 'px' : '18px';
-        nodes[i].style.setProperty('--wo-ink-gap', gapPx);
-      } else {
-        nodes[i].style.removeProperty('--wo-ink-gap');
-      }
     }
   }
 
@@ -68266,7 +67298,7 @@ SOFTWARE.</pre>
   }
 
   /* --------------------------------------------------------------------------
-   * Target Budget, Minimal Chrome, Plain Mode, Spine View, Today's Ink,
+   * Target Budget, Minimal Chrome, Plain Mode, Spine View,
    * Spoken-Ear Pass & Time-Lapse Scrubber
    * ------------------------------------------------------------------------*/
 
@@ -69078,7 +68110,6 @@ SOFTWARE.</pre>
     }
     applyLabMarkersToBlocks();
     // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
-    renderHandInk();
   }
 
   /*
@@ -69102,7 +68133,6 @@ SOFTWARE.</pre>
     el('outlinePanelBtn').classList.toggle('is-active', state.outlineOpen);
     syncOpenDrawersLayout();
     if (state.outlineOpen) renderOutlinePanel();
-    renderHandInk();
     return state.outlineOpen;
   }
 
@@ -69377,11 +68407,6 @@ SOFTWARE.</pre>
         runBudgetTrim();
       });
     }
-    if (el('todaysInkToggleBtn')) {
-      el('todaysInkToggleBtn').addEventListener('click', function () {
-        toggleTodaysInk();
-      });
-    }
     ['openTimelapseBtn', 'menuTimelapse'].forEach(function (id) {
       el(id).addEventListener('click', function () {
         closeAllPopoversExcept(null);
@@ -69544,7 +68569,6 @@ SOFTWARE.</pre>
 
     settingsUi.bind();
     keepWriting.bind();
-    bindHandInk();
     bindShownWords();
     starterUi.bind();
     drawingUi.bind();
@@ -69641,12 +68665,6 @@ SOFTWARE.</pre>
         toggleSpineView(Boolean(e.target.checked));
       });
     }
-    if (el('craftTodaysInkToggle')) {
-      el('craftTodaysInkToggle').addEventListener('change', function (e) {
-        toggleTodaysInk(Boolean(e.target.checked));
-      });
-    }
-
     earPassUi.bind();
 
     timelapseUi.bind();
@@ -69728,7 +68746,6 @@ SOFTWARE.</pre>
           if (!escapeStopsReading(ev)) toggleMinimalChrome(false);
           return;
         }
-        if (!activeModalContext && escapeHandInk()) return;
         if (escapeStopsReading(ev)) return;
         dropUntouchedTake();
         var popoverWasOpen = anyPopoverOpen();
@@ -70017,7 +69034,6 @@ SOFTWARE.</pre>
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
-    toggleTodaysInk: toggleTodaysInk,
     moveBlock: moveBlock,
     startEarPass: startEarPass,
     readFromHere: readFromHere,

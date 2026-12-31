@@ -182,7 +182,6 @@ src/recovery-ui.js
 src/references.js
 src/repeats.js
 src/restore-ui.js
-src/review-ink.js
 src/rhythm.js
 src/selection-ui.js
 src/settings-ui.js
@@ -219,7 +218,6 @@ src/takes-ui.js
 src/thesaurus-data.js
 src/thesaurus.js
 src/timelapse-ui.js
-src/todays-ink.js
 src/toolbar.js
 src/transport.js
 src/tucked-notes-ui.js

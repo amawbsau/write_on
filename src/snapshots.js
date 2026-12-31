@@ -81,7 +81,7 @@
 
   /**
    * A snapshot's blocks, read afresh from its blocksJson, or null when they can't be read (not JSON,
-   * or not a list). The one reader of a stored snapshot: Time-Lapse shows these, Today's Ink compares.
+   * or not a list). The one reader of a stored snapshot: Time-Lapse shows these.
    */
   function blocksOf(snapshot) {
     var blocks = null;
@@ -312,7 +312,6 @@
     SESSION_LABEL: SESSION_LABEL,
     START_LABEL: START_LABEL,
     dayStart: dayStart,
-    isTodaysStart: isTodaysStart,
     needsStartOfDay: needsStartOfDay,
     KEEP_CHOICES: KEEP_CHOICES,
     LOCAL_LIMIT: LOCAL_LIMIT,

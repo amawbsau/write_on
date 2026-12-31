@@ -93,7 +93,7 @@
     /** An empty draft, made now. No title yet: "Untitled draft" is the title line's placeholder (WH17). */
     function blankDraft() {
       var doc = Starting.blankDraft();
-      doc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
+      doc.createdAt = Date.now();
       return doc;
     }
 

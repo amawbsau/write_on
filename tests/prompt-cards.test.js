@@ -27,14 +27,13 @@ test('the Marketing cards name Ogilvy, Sutherland, Bernbach, Hopkins, Sharp and 
     .forEach(function (idea) { assert.ok(texts.indexOf(idea) !== -1, idea); });
 });
 
-test('the tags match the margin notes\' names for the same ideas', function () {
-  var Notes = require('../src/review-ink.js');
+test('the cards tag point first, the peak-end rule and Orwell by those names', function () {
   var all = [];
   Ideas.DECKS.forEach(function (d) { all = all.concat(d.cards); });
   var tags = all.map(function (c) { return c.source; }).filter(Boolean);
-  assert.ok(tags.indexOf(Notes.source({ kind: 'point' })) !== -1, 'Minto, point first');
-  assert.ok(tags.indexOf(Notes.source({ kind: 'ending' })) !== -1, 'Kahneman, peak-end');
-  assert.ok(tags.indexOf(Notes.source({ kind: 'passive' })) !== -1, 'Orwell');
+  ['Minto, point first', 'Kahneman, peak-end', 'Orwell'].forEach(function (tag) {
+    assert.ok(tags.indexOf(tag) !== -1, tag);
+  });
 });
 
 test('the Plans cards: a red team and Rumelt’s questions; the pre-mortem is cut (#420, removal 12)', function () {

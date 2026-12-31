@@ -29,7 +29,7 @@ function chromeOnly(node) {
   // The draft's own text (the page, its title line, the takes) and the welcome content are not labels.
   return !node.closest('script, style, template, #editor, .wo-page, .wo-block, #docTitleInput, .wo-take-list, ' +
     '#overflowList, #draftList, .wo-drafts-list, #outlineList, #timelapsePreview, #publishPreview, #ghostPreview, ' +
-    '#liPreview, .wo-preview, #findResults, #handInk, .wo-finding-quote, .wo-lab-findings, #labFindings');
+    '#liPreview, .wo-preview, #findResults, .wo-finding-quote, .wo-lab-findings, #labFindings');
 }
 
 // A control's words, its parts apart and its key hint left out.

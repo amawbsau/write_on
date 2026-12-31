@@ -630,10 +630,6 @@ test('Style Guides Desk, Floating Lab Guide lenses, Walkthrough, Budget, Craft L
   assert.equal(App.getDoc().blocks[2].id, beforeMoveId);
   App.toggleSpineView(false);
 
-  doc.getElementById('craftTodaysInkToggle').click();
-  assert.equal(doc.documentElement.getAttribute('data-todays-ink'), 'on');
-  App.toggleTodaysInk(false);
-
   // 3. Floating Lab Guide (6 lenses) + Trim Walkthrough + Budget Cut-to-Fit
   App.openLabGuideOverlay(true);
   var fillerCheck = doc.querySelector('.js-lab-lens[value="filler"]');
@@ -1069,7 +1065,7 @@ test('Bug 2 regression: dragging or Shift-selecting multiple bullet points suppo
   dom.window.close();
 });
 
-test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typography & Publish Studio modal', async function () {
+test('inline KaTeX math, inline images, Smart Typography & Publish Studio modal', async function () {
   var dom = createDom();
   var win = dom.window;
   var doc = win.document;
@@ -1086,20 +1082,6 @@ test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typ
     Core.createBlock('p', ['Third paragraph continues.'])
   ];
   App.switchDraft(curDoc.id);
-
-  // 1. Continuous Today's Ink bar across contiguous blocks 1, 2, 3. A draft created today is all
-  // today's ink (slice U3), so this one is made older, with no snapshot before today: the blocks
-  // touched in this session stand in.
-  delete curDoc.createdAt;
-  var st = App.getState();
-  st.sessionTouchedBlocks[curDoc.blocks[1].id] = true;
-  st.sessionTouchedBlocks[curDoc.blocks[2].id] = true;
-  st.sessionTouchedBlocks[curDoc.blocks[3].id] = true;
-  App.toggleTodaysInk(true);
-  var domBlocks = doc.querySelectorAll('.wo-block');
-  assert.ok(domBlocks[1].classList.contains('is-ink-start') && !domBlocks[1].classList.contains('is-ink-end'));
-  assert.ok(domBlocks[2].classList.contains('is-ink-mid'));
-  assert.ok(domBlocks[3].classList.contains('is-ink-end') && !domBlocks[3].classList.contains('is-ink-start'));
 
   // 2. Smart Typography command formats quotes & dashes across draft
   App.formatDocumentTypography();

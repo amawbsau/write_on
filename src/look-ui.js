@@ -221,7 +221,6 @@
       app.syncPointerMode();
       app.renderViewMode(mode);
       html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
-      html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
       setSizesOnRoot(html);
       app.keepWriting.renderEntryPoints();
       app.starterUi.renderEntryPoints();

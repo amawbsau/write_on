@@ -136,7 +136,6 @@
               <div class="wo-session-row">
                 <span id="sessionStatsText" class="wo-budget-status">Session: +0 drafted · 0 ghosted · 0 kept</span>
                 <div class="wo-session-btns">
-                  <button id="todaysInkToggleBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Today’s Ink</button>
                   <button id="openTimelapseBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Time-Lapse</button>
                   <button id="sprintBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal">Sprint</button>
                 </div>
@@ -390,9 +389,6 @@
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
           <!-- OQ-17: the reference list a printed piece ends with, drawn when the page is printed (src/citation-ui.js); never on the screen -->
           <section id="printReferences" class="wo-print-references"></section>
-
-          <!-- Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings drawn by hand on the page, in Review -->
-          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="The Lab’s ink, by hand"></section>
 
           <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
           <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
@@ -754,7 +750,6 @@
               <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Echoes: a word repeated nearby</span></label>
               <label class="wo-craft-check"><input id="craftRepeatsToggle" type="checkbox" /><span>Used often: words and phrases across the draft</span></label>
               <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Outline &amp; reorder</span></label>
-              <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink highlights</span></label>
             </div>
             <div id="rhythmView" class="wo-rhythm-view wo-hidden">
               <p id="rhythmSummary" class="wo-rhythm-summary"></p>
@@ -1400,22 +1395,6 @@
               <label for="settingSkimView">Skim view in the view switch</label>
             </div>
             <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks for the point when the opening starts slowly, and for the next step when the ending is weak.</p>
-            <div class="wo-setting-row">
-              <label for="settingReviewNotes">Review’s notes</label>
-              <select id="settingReviewNotes" aria-describedby="settingReviewNotesNote">
-                <option value="tidy">Tidy: cards in the Lab</option>
-                <option value="hand">By hand: questions in the margin</option>
-              </select>
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingReviewPen">Pen for notes by hand</label>
-              <select id="settingReviewPen" aria-describedby="settingReviewNotesNote">
-                <option value="red">Red pen</option>
-                <option value="blue">Blue pen</option>
-                <option value="pencil">Pencil</option>
-              </select>
-            </div>
-            <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
