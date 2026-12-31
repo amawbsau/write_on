@@ -2692,6 +2692,7 @@
     if (picked) el('findInput').value = picked.text;
     el('findBar').classList.remove('wo-hidden');
     el('findReplaceRow').classList.toggle('wo-hidden', !withReplace);
+    appContext.tuckedNotesUi.follow(); // Find and Replace read the notes too: they are in sight while the bar is
     runFind(picked ? picked.blockId : null);
     el('findInput').focus();
     el('findInput').select();
@@ -2700,6 +2701,7 @@
   function closeFindBar() {
     var m = finder.matches[finder.index];
     el('findBar').classList.add('wo-hidden');
+    appContext.tuckedNotesUi.follow();
     finder.matches = [];
     finder.index = -1;
     showFindMatch();
@@ -3459,6 +3461,7 @@
     bindTypingPause();
     focusHelpUi.bindFocusHelp();
     caretUi.bind();
+    appContext.tuckedNotesUi.bind(); // after the toolbar's: what is chosen is known first
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
@@ -3672,6 +3675,9 @@
   // Notes to develop and terms, drawn on leaving and kept off paper (src/flow-marks-ui.js, ADR 0097).
   var flowMarksUi = globalThis.WriteOnFlowMarksUi.install(appContext);
   appContext.flowMarksUi = flowMarksUi;
+  // A note out of sight in Write, with its dot in the margin (src/tucked-notes-ui.js), and both marks' lists in the Lab (src/open-notes-ui.js).
+  appContext.tuckedNotesUi = globalThis.WriteOnTuckedNotesUi.install(appContext);
+  appContext.openNotesUi = globalThis.WriteOnOpenNotesUi.install(appContext);
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }

@@ -295,7 +295,8 @@ test('in the four themes a note is quieter than the text and can be read, and a 
           };
         });
         var where = [size, theme, mode, JSON.stringify(look)].join(' ');
-        assert.ok(look.shown === 'inline' && look.note >= 4.5 && look.note < look.text * 0.75, where);
+        assert.equal(look.shown, mode === 'write' ? 'none' : 'inline', where); // tucked away in Write: tests/tucked-notes.journey.test.js
+        assert.ok(look.note >= 4.5 && look.note < look.text * 0.75, where);
         assert.equal(look.brackets, 'none', where);
         assert.equal(look.term, mode === 'write' ? 'none solid' : 'underline double', where);
         assert.ok(look.take.indexOf('double') === -1 && look.take[1] === 'none', where);

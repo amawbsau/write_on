@@ -1,6 +1,6 @@
 # Notes to develop and terms, typed in the flow
 
-**Status: accepted, 31 December 2026 (stream #420, brief T1). The owner bet on the two marks and what they leave out on 29 December (`docs/pitches/terms-and-notes/pitch.md`). Amends [ADR 0008](0008-notes-in-pandoc-markdown.md); follows [ADR 0096](0096-raised-and-lowered-words-in-pandocs-marks.md) through the code.**
+**Status: accepted, 31 December 2026 (stream #420, brief T1); decision 8 replaced and 9 to 12 added the same day (brief T2). The owner bet on the two marks and what they leave out on 29 December (`docs/pitches/terms-and-notes/pitch.md`). Amends [ADR 0008](0008-notes-in-pandoc-markdown.md); follows [ADR 0096](0096-raised-and-lowered-words-in-pandocs-marks.md) through the code.**
 
 Mid-sentence in a report, the owner meets a claim that needs a reference or a term the reader will need defined. Both must be quick to type, stay in the draft, and never reach a reader. It changes how the working `.md` is read, which is hard to change once files hold it.
 
@@ -17,7 +17,17 @@ Mid-sentence in a report, the owner meets a claim that needs a reference or a te
 5. **Inside the app the marks stay:** the working `.md`, Source, sync, backups, Overflow, and words moved, cut or copied and pasted back.
 6. **On the page both stay letters in the paragraph,** never pieces the caret steps over, so typing in one or losing its bracket can't lose anything. They are drawn when the caret leaves the paragraph. While it is there they show as typed.
 7. **How they look.** A note is in quieter ink with its brackets on, which ghosted words don't have. **A term stands on a double line, not the pitch's dotted one:** in gwilym.blog's look a dotted line is a take.
-8. **In Write, until the note has its dot in the margin (T2), it shows as in Edits.** Hidden with nothing in its place, it could be forgotten or deleted unseen. A term is plain words there.
+8. **In Write a note is out of sight while you are elsewhere, with a dot in the margin beside its paragraph** (`src/tucked-notes-ui.js`). The words close up as an export's do: the space that went with the note is hidden with it (`src/note-gaps.js`). A term is plain words there. Edits and Review show both, as above.
+   - **One dot for a paragraph, level with its first line,** with a number when it holds more than one note; a table has one too. Pressed, it brings all of the paragraph's notes back into sight, with the caret after the first.
+   - The dot stands in a ring. Nothing else on the page does: a list's bullets are plain and in the text's own column, and a take's dots never show in Write.
+   - A paragraph that is only a note keeps its line. A side note that is only one goes whole, number and all, as in an export.
+   - By key, the dots are one Tab stop, the next one after the caret's paragraph: Tab, Enter, Tab, Enter goes through them. This is a second stop on the page beside the text's own ([ADR 0062](0062-the-page-for-the-keyboard-and-a-screen-reader.md)). The arrows go into the paragraph as before, which shows its notes too.
+9. **A note is in sight wherever something can act on it.** This is the guard on hidden notes, and it is not the one ghosted words have. A ghost stays hidden while you type beside it, so each way of deleting has to step round it. A note is shown instead, before any of them can reach it: while the caret or any chosen words are in its paragraph, while the paragraph is one of several chosen, while a menu or dialog opened from there is open, and while the find bar is, as Replace reads notes too. The ways of deleting, cutting, moving and sweeping words are unchanged.
+   - A press shows them when it ends, so the words don't move under the pointer. A key that comes before that shows them, and does nothing else if it would have reached a note.
+   - It fails into sight: anything the rule doesn't expect leaves a note showing, not hidden.
+10. **The Lab lists them** (`src/open-notes.js`), each list only when it has something in it, and nothing is stored. "To develop" has every note in the draft, down the page, with Show me. "Glossary" has each term once, in alphabetical order, whatever its capitals or bold, written the way that has the fewest capitals.
+11. **Every note counts as open, wherever it is.** One in a take that isn't showing, in ghosted text or in a side note is listed, and its line says so. One that a copied take holds too is one note. Those in Overflow are not listed, and the list says how many there are. Code holds none.
+12. **The check before an export counts the same notes,** paragraph by paragraph beside TK and TODO, with their total. A draft with an open note is therefore asked about before it goes out; "Export anyway" goes on, as before.
 
 ## What each way out does
 
@@ -40,6 +50,11 @@ An older copy of the app, or a tab opened before this, shows and exports the bra
 
 - Another Markdown tool shows the brackets as typed: they are the app's own, not Pandoc's.
 - On paper a numbered list keeps the page's numbers, so an item that is only a note leaves a gap in them. Exports number the list again.
+- A paragraph's words move a little as you click into it, when its notes come back.
 - A ghosted list item used to print, because the lists' rule came after the one that hides it. The same rule now hides both.
 
 ![Both marks in Edits in the four themes, on a desktop and a phone, and with the caret in the paragraph](../reviews/2026-12-31-terms-notes/themes.png)
+
+![Notes tucked away in Write in the four themes, on a desktop and a phone](../reviews/2026-12-31-terms-notes/write.png)
+
+![The Lab's lists, a paragraph whose dot was pressed, the check before an export, and an iPad](../reviews/2026-12-31-terms-notes/lab-and-check.png)

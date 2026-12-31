@@ -162,7 +162,7 @@
     content: none !important;
   }
 
-  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap, .wo-develop, .wo-develop-gap, .wo-term-mark) {
+  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap, .wo-develop, .wo-develop-gap, .wo-note.is-only-develop, .wo-term-mark) {
     display: none !important;
   }
 

@@ -147,10 +147,13 @@ src/md-import.js
 src/md-sections.js
 src/media-ui.js
 src/milestones.js
+src/note-gaps.js
 src/notes-ui.js
 src/notes.js
 src/offline-takes.js
 src/open-fields-ui.js
+src/open-notes-ui.js
+src/open-notes.js
 src/outline.js
 src/overflow-bin.js
 src/overflow-cards.js
@@ -218,6 +221,7 @@ src/timelapse-ui.js
 src/todays-ink.js
 src/toolbar.js
 src/transport.js
+src/tucked-notes-ui.js
 src/typewriter.js
 src/typing-pause.js
 src/undo-ui.js

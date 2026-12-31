@@ -191,7 +191,7 @@ test('the Source view: its button holds its words and its hint keeps each piece 
         assert.ok(look.fits && look.wordsInside, where + ': the button holds its words');
         assert.ok(look.onScreen, where + ': the button on the screen');
         assert.ok(look.buttonUnderHint, where + ': the hint runs above the button, not beside it');
-        assert.equal(look.items.length, 5, where + ': five pieces of syntax');
+        assert.equal(look.items.length, 7, where + ': seven pieces of syntax');
         look.items.forEach(function (item) {
           assert.equal(item.lines, 1, where + ': “' + item.text + '” on one line');
           assert.ok(item.inside, where + ': “' + item.text + '” inside the header');

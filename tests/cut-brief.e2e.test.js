@@ -125,7 +125,7 @@ test('nothing of the brief, the marketing checks or the AI readers is in the app
     byId(ctx, 'settingsBtn').click();
     byId(ctx, 'closeSettingsBtn').click();
     byId(ctx, 'labIdeasBtn').click();
-    var gone = /\bbrief\b|marketing checks|sceptic’s objections|read as:|you vs we|jargon|glossar|\bgloss\b|call to action|your one thing|compared with what|so what\?|who else says so|backed in this draft|backed:|claims? that need|THE-TERM/i;
+    var gone = /\bbrief\b|marketing checks|sceptic’s objections|read as:|you vs we|jargon|your glossary|\bgloss\b|call to action|your one thing|compared with what|so what\?|who else says so|backed in this draft|backed:|claims? that need|THE-TERM/i;
     ['cards', 'scaffolds', 'headlines', 'ladder'].forEach(function (tab) {
       ctx.doc.querySelector('[data-ideas-tab="' + tab + '"]').click();
       var said = words(ctx);

@@ -15,6 +15,7 @@
   var Latex = root.WriteOnLatex;
   var LatexBundle = root.WriteOnLatexBundle;
   var Notes = root.WriteOnNotes;
+  var OpenNotes = root.WriteOnOpenNotes;
   var Preflight = root.WriteOnPreflight;
   var Publish = root.WriteOnPublish;
   var Quotes = root.WriteOnQuotes;
@@ -191,7 +192,7 @@
     function preflightItems(doc) {
       if (!doc) return [];
       var clean = plainParagraphs(doc);
-      return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes) });
+      return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes), develop: OpenNotes.notes(doc) });
     }
 
     /** The items as lines, each with Show me: it closes the check and goes to the paragraph. */
@@ -211,7 +212,7 @@
         btn.textContent = 'Show me';
         btn.addEventListener('click', function () {
           modal.close('preflightModal');
-          focusAndPulseBlock(item.blockId);
+          if (item.kind !== 'develop' || !app.tuckedNotesUi.show(item.blockId)) focusAndPulseBlock(item.blockId);
         });
         li.appendChild(text);
         li.appendChild(btn);
