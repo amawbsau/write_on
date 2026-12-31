@@ -17,7 +17,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 var app = staticPage();
 
 var OWNER = { width: 384, height: 685 }; // the owner's phone, in CSS px of page
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
 var WIDTHS = [360, 384, 412];
 var DAY = 24 * 3600 * 1000;
 // Room the search keeps beyond its placeholder, in every theme and size: another machine's or a

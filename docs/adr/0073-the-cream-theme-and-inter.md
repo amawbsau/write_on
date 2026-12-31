@@ -1,6 +1,6 @@
 # The cream theme, in two rows, and Inter shipped as one variable subset
 
-**Status: decided by Claude, 25 December 2026 (stream #309, slice T2). The owner's yes to the theme and to shipping Inter is in the stream's issue ("Owner decisions", 3).**
+**Status: decided by Claude, 25 December 2026 (stream #309, slice T2). The owner's yes to the theme and to shipping Inter is in the stream's issue ("Owner decisions", 3).** **Amended by the cut ([CUT.md](../CUT.md), removal 17): the Fizzy look of the 28 December amendment is gone, and no link may ask for `fizzy`. A stored `fizzy-light` or `fizzy-dark` is kept and drawn as `tock-light` or `tock-dark` until a theme is picked (`GONE_THEMES`, [ADR 0036](0036-a-theme-is-one-row.md)). The eased change of look stays.**
 
 The owner's weekly check-in opens Write_On for a ninety-minute session (ADR 0072) and wants it to look like the same family as the check-in and Tock: cream paper, white cards, near-black ink, a yellow highlighter, Inter for everything. The planner's brief, its two trial pictures and Tock's colours are in `docs/briefs/2026-12-25-tock-session/`. The trial was a direction: its author said which Write_On role each colour took was a guess, and that the dark theme was not built.
 
@@ -52,7 +52,7 @@ The owner's weekly check-in opens Write_On for a ninety-minute session (ADR 0072
 
 The owner asked for "a theme to match fizzy.do" with "a smooth transition from one to the other".
 
-### The Fizzy look
+### The Fizzy look (gone: the cut, removal 17)
 
 - Two more rows, `fizzy-light` ("Light, Fizzy white with blue") and `fizzy-dark` ("Dark, Fizzy navy with blue"), and `fizzy`, which follows the device and which a link may ask for (`#theme=fizzy`, ADR 0072), never stored. What is stored gains only the two ids as values of the theme setting.
 - The values were read from the stylesheets of github.com/basecamp/fizzy (`app/assets/stylesheets`, commit 3ef3edc, 28 December 2026): `_global.css` for the OKLCH colours of light and dark, type and the focus ring; `buttons.css`, `inputs.css`, `cards.css`, `card-columns.css`, `popup.css`, `panels.css` and `header.css` for shapes. They were checked the same day against computed styles on www.fizzy.do and on the sign-in page at app.fizzy.do, at 1280 and 384 px, light and dark (the values are in `docs/reviews/2026-12-28-fizzy-theme/matched-against.md`); the boards behind sign-in were not seen, so their look is the source's. They are written as Write_On's own tokens in `src/styles/themes/fizzy.css`. None of Fizzy's files, logo, icons or marks are in the app (its licence is O'Saasy).

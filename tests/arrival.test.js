@@ -30,9 +30,9 @@ test('a draft is an id of the app\'s own shape', function () {
 });
 
 test('a theme is one on the list of those a link may ask for, letter for letter', function () {
-  assert.deepEqual(Arrival.THEMES, ['tock', 'fizzy'], 'the check-in\'s look and Fizzy\'s (ADR 0073), and no other');
-  assert.deepEqual(parse('#theme=fizzy'), { theme: 'fizzy' });
-  assert.deepEqual(parse('#theme=fizzy-light'), {}, 'nor one side of it');
+  assert.deepEqual(Arrival.THEMES, ['tock'], 'the check-in\'s look (ADR 0073), and no other');
+  assert.deepEqual(parse('#theme=fizzy'), {}, 'a look the cut took');
+  assert.deepEqual(parse('#session=90&theme=fizzy'), { session: 90 }, 'the rest of its link is read as ever');
   assert.deepEqual(parse('#theme=dark'), {}, 'a real theme, not on the list');
   assert.deepEqual(parse('#theme=tock-dark'), {}, 'nor one side of it: the device chooses the side');
   assert.deepEqual(parse('#theme=tock'), { theme: 'tock' });

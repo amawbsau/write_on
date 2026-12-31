@@ -125,7 +125,7 @@ function set(ctx, id, value, type) {
 
 function click(ctx, selector) { ctx.doc.querySelector(selector).click(); }
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
 
 test('a first boot, and the themes chosen one after another', async function () {
   var ctx = await open();

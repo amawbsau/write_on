@@ -391,8 +391,8 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
 // theme; in the dark themes it is muted, as the bar's icons are, at no more than 5:1. On a phone it
 // gave way to the title, as the wordmark did, until U12 made it the save status: now it stays.
 [DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
-  test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all eight themes', async function () {
-    var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+  test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all six themes', async function () {
+    var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
     for (var t = 0; t < themes.length; t += 1) {
       var context = await app.browser.newContext({ viewport: viewport });
       var page = await context.newPage();
@@ -1689,14 +1689,14 @@ function appearanceLooks(page) {
   });
 }
 
-test('Appearance shows eight swatches in nine colours and three markers that each look different', async function () {
+test('Appearance shows six swatches in six colours and three markers that each look different', async function () {
   var s = await openApp();
   try {
     await clickById(s.page, 'settingsBtn');
     var looks = await appearanceLooks(s.page);
-    assert.equal(looks.swatches.length, 8);
+    assert.equal(looks.swatches.length, 6);
     looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
-    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 8, JSON.stringify(looks.swatches));
+    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 6, JSON.stringify(looks.swatches));
     assert.equal(looks.markers.length, 3);
     assert.equal(new Set(looks.markers).size, 3, JSON.stringify(looks.markers, null, 1));
 
@@ -2442,7 +2442,7 @@ test('Shift+Down extends to the start of the next line, and from the last line i
 // top bar has no room for the switch beside the title, so More shows there too, its sheet holding
 // only the View row, opened under the button.
 var VIEW_BAND = [1099, 1100, 1180, 1279, 1280];
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
 
 /** The view switches a person can see now: the top bar's and More's row. */
 function shownSwitches(page) {
@@ -2545,7 +2545,7 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
 });
 
 [1100, 1180, 1279].forEach(function (width) {
-  test('at ' + width + ' px More fits the top bar in all eight themes without crowding the title', async function () {
+  test('at ' + width + ' px More fits the top bar in all six themes without crowding the title', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
       var context = await app.browser.newContext({ viewport: { width: width, height: 820 } });
       var page = await context.newPage();
@@ -2676,10 +2676,10 @@ test('side and margin notes sit in the margin on a wide screen and inline on a p
 
 // L1 (issue #21, from #42's CM5 notes): Settings' small notes, statuses, subheads and keys used
 // --wo-ink-muted, which can fall short of 4.5:1. Every word Settings shows, in
-// every section, is readable on its own background in all eight themes. The marker samples are
+// every section, is readable on its own background in all six themes. The marker samples are
 // left out: they are aria-hidden and copy the page's own marks.
-test('in all eight themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
-  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+test('in all six themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: { width: 1280, height: 900 } });
     var page = await context.newPage();
@@ -2906,7 +2906,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
 // passage; it has no side bar; it is indented from both sides (less on a phone); its large
 // opening mark is in the accent colour, inside the column. Measured in every theme.
 [['desktop', DESKTOP, 20], ['phone', PHONE, 8]].forEach(function (place) {
-  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its faint pair of marks, in all eight themes', async function () {
+  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its faint pair of marks, in all six themes', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
       var context = await app.browser.newContext({ viewport: place[1] });
       var page = await context.newPage();
@@ -3545,7 +3545,7 @@ test('a paragraph\'s shorter take shows each take once, whole and in its row, in
 // with no weight at all, added first, is what the browser's own default would be: no button may
 // keep it. The colours chosen on purpose stay: the ink on the accent buttons.
 test('every button takes its text colour from the theme, in every theme, keeping the accent and the top bar\'s own', async function () {
-  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
     try {
