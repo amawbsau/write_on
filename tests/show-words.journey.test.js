@@ -84,7 +84,8 @@ function lookAtMarks(page, words) {
     var box = document.getElementById('shownWords');
     var note = box.querySelector('.wo-shown-note');
     var fill = box.querySelector('.wo-shown-fill');
-    var page = getComputedStyle(document.getElementById('pageContainer')).backgroundColor;
+    // The margin the note stands in shows the body's paper; #pageContainer over it has no colour of its own.
+    var page = getComputedStyle(document.body).backgroundColor;
     return {
       layout: box.getAttribute('data-layout'),
       words: wordRects,

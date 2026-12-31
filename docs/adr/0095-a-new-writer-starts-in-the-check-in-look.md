@@ -28,5 +28,8 @@ Two looks stay, each light and dark: the check-in's (`tock-light`, `tock-dark`) 
 ## Consequences
 
 - Most existing writers see the change: their page turns from warm paper and a serif to cream and Inter. One pick in Settings gives any other look; the serif is still in the list until removal 19.
+- A medium line holds about 61 characters in Inter, not the 70 Settings says: the column is set in ems and was counted in the serif. The look is drawn as it was, so this is left for removal 19, which fixes the line length.
 - Nothing new is stored or sent. Themes are not synced, so each device decides for itself.
 - Removal 19 takes the typeface and marker choices, and with them decisions 3 and 4.
+
+![Settings › Appearance for a new writer, on a phone and on a desktop](../reviews/2026-12-31-two-looks/settings.png)

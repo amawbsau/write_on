@@ -3472,6 +3472,7 @@ function settled(page) {
 /** Where the takes sit: each row, its textarea and its lines, and the scope tabs above them. */
 function takesGeometry(page) {
   return page.evaluate(function () {
+    document.getElementById('altOptionsList').scrollTop = 0; // Inter's longer takes scroll on a phone: read from the first
     function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }
     var tabs = document.querySelector('#altPopover .wo-alt-scope-tabs');
     var tabsShown = tabs && getComputedStyle(tabs).display !== 'none';

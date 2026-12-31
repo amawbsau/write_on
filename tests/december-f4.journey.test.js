@@ -306,8 +306,17 @@ test('at 1440 px: the three line lengths in characters, at the usual and the lar
   await page.keyboard.press('Enter');
   await page.keyboard.insertText(LINE + ' ' + LINE + ' ' + LINE);
 
-  var medium = await measure(page);
   assert.equal(await page.getAttribute('html', 'data-measure'), 'medium', 'the default');
+  // The column is set in ems and its characters were counted in the serif. Inter, the face a new writer
+  // starts in, is wider: a medium line holds about 61 (docs/adr/0095).
+  var inter = await measure(page);
+  assert.ok(inter >= 58 && inter <= 66, 'medium in Inter is about 61: ' + inter);
+  await page.evaluate(function () {
+    var face = document.getElementById('settingFont');
+    face.value = 'serif';
+    face.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  var medium = await measure(page);
   assert.ok(medium >= 66 && medium <= 74, 'medium is about 70: ' + medium);
   await chooseLength(page, 'narrow');
   var narrow = await measure(page);
@@ -379,6 +388,9 @@ test('at 390 px by touch: the bar rests; a tap on the dimmed title or the page\'
   assert.equal(await resting(page), true);
   await page.tap('#editorContainer .wo-block:last-child .wo-editable');
   assert.equal(await resting(page), true, 'a tap in the text');
+  // Nor does the mouse move a browser makes up after a tap, wherever in the text the tap is.
+  await page.tap('#editorContainer .wo-block:nth-last-child(2) .wo-editable');
+  assert.equal(await resting(page), true, 'a tap elsewhere in the text');
   await page.touchscreen.tap(6, 420);
   assert.equal(await resting(page), false, 'the page\'s edge');
   await page.tap('#editorContainer .wo-block:last-child .wo-editable');

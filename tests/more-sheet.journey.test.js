@@ -106,7 +106,8 @@ function checkSheet(look, where, theme) {
   look.labels.forEach(function (l) {
     assert.equal(l.color, titleInk, where + ': "' + l.text + '" is in the soft ink');
     assert.equal(l.transform, 'uppercase', where + ': "' + l.text + '" is in capitals');
-    assert.ok(l.size < 12, where + ': "' + l.text + '" stays small');
+    // The check-in look sets every section label at 12 px (ADR 0073), still well under the entries' 16.
+    assert.ok(/^tock-/.test(theme) ? l.size === 12 : l.size < 12, where + ': "' + l.text + '" stays small');
     assert.ok(l.contrast >= 4.5, where + ': "' + l.text + '" is ' + l.contrast.toFixed(2) + ':1 against the sheet');
     if (l.first) {
       assert.equal(l.borderWidth, 0, where + ': no hairline above the first title');

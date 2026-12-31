@@ -62,7 +62,7 @@ function barBox(page) {
     var b = bar.getBoundingClientRect();
     var f = fill.getBoundingClientRect();
     var probe = document.createElement('span');
-    probe.style.color = 'var(--wo-accent)';
+    probe.style.color = 'var(--wo-tock-amber, var(--wo-accent))'; // the check-in look's bars are amber: its accent is ink (ADR 0073)
     document.body.appendChild(probe);
     var accent = getComputedStyle(probe).color;
     probe.remove();
@@ -296,7 +296,7 @@ function sprintBox(page) {
     var fill = document.getElementById('sprintBarFill');
     var b = bar.getBoundingClientRect();
     var probe = document.createElement('span');
-    probe.style.color = 'var(--wo-accent)';
+    probe.style.color = 'var(--wo-tock-amber, var(--wo-accent))'; // the check-in look's bars are amber: its accent is ink (ADR 0073)
     document.body.appendChild(probe);
     var accent = getComputedStyle(probe).color;
     probe.remove();

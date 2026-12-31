@@ -27,6 +27,7 @@
     var html = document.documentElement;
     var mouse = null; // where the mouse last was: a move that goes nowhere is the page shifting under it
     var keepCaret = false; // the press that brought the resting bar back: its mousedown moves no focus
+    var tapped = false; // the last press was a finger's: the browser makes up one mouse move after it
     var onlyWakes = false; // that press, on a control the resting bar had faded: its click presses nothing
 
     /* The bar rests (FW-06, FW-07) --------------------------------------------------------------- */
@@ -52,7 +53,8 @@
     function onMouseMove(ev) {
       var moved = !mouse || mouse.x !== ev.screenX || mouse.y !== ev.screenY;
       mouse = { x: ev.screenX, y: ev.screenY };
-      if (moved) bar.wake();
+      if (moved && !tapped) bar.wake();
+      tapped = false;
     }
 
     function onKeydown(ev) {
@@ -64,6 +66,7 @@
      * the resting bar only brings it back, so it must not take the caret (and the keyboard) away.
      */
     function onPointerDown(ev) {
+      tapped = ev.pointerType === 'touch';
       keepCaret = bar.resting() && Boolean(ev.target.closest(CHROME));
       onlyWakes = keepCaret && !ev.target.closest(SHOWN_AT_REST);
       if (!inText(ev.target)) bar.wake();
