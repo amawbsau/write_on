@@ -122,7 +122,7 @@ test('the page draws each made-up paragraph as it did, and drawing stores nothin
     all += blocks.join('');
   }
   await appDom.settle(ctx);
-  ctx.win.close();
+  await appDom.closeApp(ctx.dom);
 
   // The drafts reach what they set out to: every kind of thing and of mark is somewhere on the page.
   ['wo-alt-dots', 'wo-alt-chord-tag', 'wo-ghost-gap', 'wo-newthought', 'wo-note-side', 'wo-note-margin', 'wo-math is-display',
@@ -184,7 +184,7 @@ test('typing in a quote and in code keeps the marks, the words and the HTML', as
   note('q3', type(ctx, 'q3', '”'));
   note('c1', type(ctx, 'c1', '*b*'));
   await appDom.settle(ctx);
-  ctx.win.close();
+  await appDom.closeApp(ctx.dom);
   var got = seen.map(function (row) { return [row[0], row[1], hash(row[2])]; });
   var file = path.join(__dirname, 'fixtures', 'inline-render-typed.json');
   if (process.env.PIN_DRAWN) fs.writeFileSync(file, JSON.stringify(got, null, 1) + '\n');

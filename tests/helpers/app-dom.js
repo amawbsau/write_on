@@ -146,12 +146,38 @@ function stubBrowserServices(win) {
 
 var SAVE_DEBOUNCE_MS = 180; // scheduleSave in src/app.js
 
+var SAVE_DEADLINE_MS = 30000;
+
+/** Whether a save is still waiting its turn, or still at the database (tests/helpers/memory-idb.js). */
+function saving(win) {
+  if (!win.document) return false; // closed already: its timers are gone, and the save with them
+  var app = win.WriteOnApp;
+  var state = app && app.getState ? app.getState() : null;
+  if (state && state.dirtySaveTimer) return true;
+  var db = win.indexedDB;
+  return Boolean(db && db.pending && db.pending() > 0);
+}
+
+/**
+ * Wait until the page has finished saving. Closing a window takes its document and its timers, but
+ * not the in-memory database's steps, which run on Node's: a save still there would go on in a page
+ * with no document, and fail the file after its tests had passed.
+ */
+async function saved(win) {
+  var deadline = Date.now() + SAVE_DEADLINE_MS;
+  while (saving(win)) {
+    if (Date.now() > deadline) throw new Error('the page did not finish saving in ' + SAVE_DEADLINE_MS + ' ms');
+    await new Promise(function (resolve) { setTimeout(resolve, 5); });
+  }
+}
+
 /** Wait for the app's boot (the recovery store read) and any pending save, then close it. */
 async function closeApp(dom) {
   var app = dom.window.WriteOnApp;
   var state = app && app.getState ? app.getState() : null;
   if (state && state.recoveryReady) await state.recoveryReady;
   await new Promise(function (resolve) { setTimeout(resolve, SAVE_DEBOUNCE_MS + 60); });
+  await saved(dom.window);
   dom.window.close();
 }
 
