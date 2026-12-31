@@ -106,7 +106,7 @@ async function open(before) {
 async function close(ctx) {
   await appDom.settle(ctx);
   await ctx.app.saveToStorage();
-  ctx.win.close();
+  await appDom.closeApp(ctx.dom);
 }
 
 /** Arrays put into the page's state are made with the page's own JSON. */

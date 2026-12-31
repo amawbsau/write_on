@@ -90,7 +90,7 @@ async function open() {
 async function close(ctx) {
   await appDom.settle(ctx);
   await ctx.app.saveToStorage();
-  ctx.win.close();
+  await appDom.closeApp(ctx.dom);
 }
 
 function inPage(ctx, value) { return ctx.win.JSON.parse(JSON.stringify(value)); }
