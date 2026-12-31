@@ -73,7 +73,7 @@
   }
 
   function cleanOf(block) {
-    return Core.resolveCleanBlocks({ blocks: [block] }, { keepNotes: true, citations: 'keep' })[0];
+    return Core.resolveCleanBlocks({ blocks: [block] }, { keepNotes: true, keepMarks: true, citations: 'keep' })[0];
   }
 
   /** Every take of the words in a paragraph, one after another, in the place of the one showing. */
@@ -115,10 +115,16 @@
     return [Core.createBlock(words.type, [words.text])];
   }
 
-  /** The words a card shows, and gives when it is copied or dragged to another app: a plain card's are its text. */
+  /** The words a card shows: a plain card's are its text. */
   function shown(text) {
     var whole = wholeOf(text);
     return whole ? wordsOf(whole) : text;
+  }
+
+  /** What a card gives another app: what it shows, less its notes to develop and its terms' brackets (ADR 0097), unless a note is all it is. */
+  function given(text) {
+    var words = shown(text).split('\n').map(Core.withoutMarks).join('\n');
+    return words.trim() ? words : shown(text);
   }
 
   /** What a block holds beside the words it shows: how many other takes, and whether it has ghosted text. */
@@ -166,6 +172,7 @@
     write: write,
     read: read,
     shown: shown,
+    given: given,
     more: more,
     editable: editable,
     edited: edited,

@@ -12,6 +12,7 @@
   var WORD = '[\\p{L}\\p{N}_]';
   var Emphasis = root.WriteOnEmphasis || require('./emphasis.js');
   var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+  var FlowMarks = root.WriteOnFlowMarks || require('./flow-marks.js');
 
   /** The core, loaded before this module on the page; required in Node only when first used. */
   function core() {
@@ -87,20 +88,15 @@
     return parts ? { parts: parts, end: close + 1 } : null;
   }
 
-  /** The next place to look from at i: past a substitution, which is typed text (src/inline-runs.js), or null. */
-  function typedEnd(text, i) {
-    var end = InlineRuns.substitutionEnd(text, i);
-    return end === -1 ? null : end;
-  }
-
   /** A take, split into the searchable runs between its markup, each marked text, alternative or ghost. */
   function segments(text) {
     var out = [];
     var plainFrom = 0;
     var i = 0;
+    var typedEnd = InlineRuns.typedEnds(text); // past a substitution or a note to develop, which are typed text
     while (i < text.length) {
-      var typed = typedEnd(text, i);
-      if (typed !== null) {
+      var typed = typedEnd(i);
+      if (typed !== -1) {
         i = typed;
         continue;
       }
@@ -157,11 +153,19 @@
     if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
     var one = hiddenOne(s, e, token);
     if (one) return one;
+    if (FlowMarks.kindOf(token)) return hiddenInMark(s, token);
     var tail = token[0] === '[' ? LINK_TAIL.exec(token) : null;
     if (tail) return round(token, { start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true });
     var d = markLength(token);
     if (d < 0) return [{ start: s, end: e, atom: true }];
     return round(token, { start: s, end: s + d }, { start: e - d, end: e });
+  }
+
+  /** What a note to develop or a term hides: nothing of the note, whose marks show with it, and of the term only the marks in its words. */
+  function hiddenInMark(s, token) {
+    if (FlowMarks.kindOf(token) === 'develop') return [];
+    var from = FlowMarks.partsOf(token).open.length;
+    return hiddenIn(token, from, token.length - 1).map(function (h) { return Object.assign({}, h, { start: h.start + s, end: h.end + s }); });
   }
 
   /** The two marks, and those between them: a link's, and struck, raised or lowered, words have marks of their own. */
@@ -290,7 +294,9 @@
   function runOf(text, at) {
     var n = 0;
     var from = 0;
+    var typedEnd = InlineRuns.typedEnds(text);
     for (var i = 0; i < text.length; i += 1) {
+      if (typedEnd(i) !== -1) i = typedEnd(i);
       var markup = text[i] === '{' ? markupAt(text, i) : null;
       if (!markup) continue;
       if (at < i) return run(n, false, from, i);

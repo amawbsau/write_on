@@ -18,9 +18,9 @@
   /** Whether two texts hold the same words: browsers and systems each write line ends and spaces their own way. */
   function same(one, other) { return spaced(one) === spaced(other); }
 
-  /** Whether a paragraph's text holds a take or ghosted words, which its words alone don't. */
+  /** Whether a paragraph's text holds a take, ghosted words, a note to develop or a term, which its words alone don't. */
   function holdsMore(md) {
-    return Core.parseInlineTokens(md).some(function (tok) { return tok.kind === 'alt' || tok.kind === 'ghost'; });
+    return Core.withoutMarks(md) !== String(md) || Core.parseInlineTokens(md).some(function (tok) { return tok.kind === 'alt' || tok.kind === 'ghost'; });
   }
 
   /** Whether any of these paragraphs has something that isn't in the Markdown of what shows: other takes, ghosted text. */

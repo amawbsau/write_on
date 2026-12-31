@@ -1,7 +1,8 @@
 /*
  * Write_On inline runs
  * A line's inline Markdown read as runs: words, bold, italic, both, code, equations, images,
- * links, struck words, and raised and lowered words (m^2^, H~2~O), emphasis nested as CommonMark
+ * links, struck words, raised and lowered words (m^2^, H~2~O), and notes to develop and terms
+ * ([? find it], [= sill], src/flow-marks.js), emphasis nested as CommonMark
  * nests it (src/emphasis.js) unless the app's older flat reading leaves fewer marks showing. Moved out of core.js so words.js can take
  * Markdown off a line without core (stream #187, plainText). Pure.
  */
@@ -10,6 +11,7 @@
 
   var Links = sibling('WriteOnLinks', './links.js');
   var Emphasis = sibling('WriteOnEmphasis', './emphasis.js');
+  var FlowMarks = sibling('WriteOnFlowMarks', './flow-marks.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -34,8 +36,8 @@
   var WORDS_INSIDE = /(?:\\\S|[^\s~^\\])+/.source;
   var LOWERED = /(?<!\\|(?<!~)~)~(?!~|[*_]+~)/.source + WORDS_INSIDE + /~(?!~(?!~))/.source;
   var RAISED_OPEN = /(?<!\\)\^(?!\[|[*_]+\^)/.source + WORDS_INSIDE + /\^/.source;
-  // Brackets that are something else than a note, even straight after ^: a citation, a link, a margin note, a new thought.
-  var OWN_BRACKETS = /\[(?:-?@|(?:\\.|[^\]\\\n[])*\](?:\([^()\s]+\)|\{\.(?:marginnote|newthought)\}))/.source;
+  // Brackets that are something else than a note, even straight after ^: a citation, a link, a margin note, a new thought, a note to develop, a term.
+  var OWN_BRACKETS = /\[(?:-?@|[?=]\s+[^\s\]]|(?:\\.|[^\]\\\n[])*\](?:\([^()\s]+\)|\{\.(?:marginnote|newthought)\}))/.source;
   var RAISED = RAISED_OPEN + '(?!(?!' + OWN_BRACKETS + ')' + /\[[^\]\n]*\]/.source + ')';
   var SCRIPT = RAISED + '|' + LOWERED;
   // Struck words with a lowered one among them are left as typed: ~~H~2~O~~.
@@ -44,7 +46,7 @@
   var RAISED_HERE = new RegExp(RAISED_OPEN + '$');
   var OWN_BRACKETS_HERE = new RegExp(OWN_BRACKETS, 'y');
 
-  /** Whether the ^ at i ends raised words, and the brackets after it are a citation, a link, a margin note or a new thought: no side note begins there. */
+  /** Whether the ^ at i ends raised words, and the brackets after it are its own kind (OWN_BRACKETS): no side note begins there. */
   function endsRaised(str, i) {
     OWN_BRACKETS_HERE.lastIndex = i + 1;
     return OWN_BRACKETS_HERE.test(str) && RAISED_HERE.test(str.slice(0, i + 1));
@@ -99,7 +101,7 @@
   }
 
   function createInlineRunRegex() {
-    return new RegExp('(' + [SUBSTITUTION, RUNS.source, STRUCK_AS_TYPED, SCRIPT].join('|') + ')', 'g');
+    return new RegExp('(' + [SUBSTITUTION, RUNS.source, STRUCK_AS_TYPED, SCRIPT, FlowMarks.EITHER].join('|') + ')', 'g');
   }
 
   var RUNS = /(?:`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/;
@@ -123,8 +125,18 @@
 
   var SCRIPT_APART = new RegExp('(' + [SUBSTITUTION, STRUCK_AS_TYPED, SCRIPT].join('|') + ')');
 
-  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
+  /** Push a run, cut at its notes to develop and its terms, then as pushStruckRuns. */
   function pushLinkedRuns(runs, run) {
+    var at = 0;
+    marksIn(run.text, FlowMarks.EITHER).concat({ start: run.text.length, end: run.text.length }).forEach(function (mark) {
+      if (mark.start > at) pushStruckRuns(runs, Object.assign({}, run, { text: run.text.slice(at, mark.start) }));
+      if (mark.end > mark.start) markRuns(run.text.slice(mark.start, mark.end)).forEach(function (r) { runs.push(withEmphasis(r, run)); });
+      at = mark.end;
+    });
+  }
+
+  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
+  function pushStruckRuns(runs, run) {
     var at = 0;
     var str = run.text;
     STRUCK.lastIndex = 0;
@@ -154,10 +166,95 @@
   }
 
   // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
-  // images, links (and <address> links), struck words, and raised and lowered ones. Bold and italic around them are paired by
-  // src/emphasis.js. Group 1 is a code span's backticks.
-  var ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
-  var INLINE_ATOMS = new RegExp([SUBSTITUTION, ATOMS.source, STRUCK_AS_TYPED, SCRIPT].join('|'));
+  // images, links (and <address> links), struck words, raised and lowered ones, and notes to develop and terms. Bold and
+  // italic around them are paired by src/emphasis.js. Group 1 is a code span's backticks.
+  var KEPT = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>/;
+  var INLINE_ATOMS = new RegExp([SUBSTITUTION, KEPT.source, /(?<!\{)~~[^~\n]+~~(?!\})/.source, STRUCK_AS_TYPED, SCRIPT, FlowMarks.EITHER].join('|'));
+
+  /**
+   * Where the marks `source` finds are in a text, { start, end }: none in code, an equation, a picture or a link, nor
+   * where the bracket is a side note's (^[? really]).
+   */
+  function marksIn(text, source) {
+    var out = [];
+    if (!FlowMarks.mayHold(text)) return out;
+    var pattern = new RegExp(KEPT.source + '|' + source, 'g');
+    for (var m = pattern.exec(text); m; m = pattern.exec(text)) {
+      if (!FlowMarks.kindOf(m[0])) continue;
+      var ofSideNote = text[m.index - 1] === '^' && !endsRaised(text, m.index - 1);
+      if (ofSideNote) pattern.lastIndex = m.index + 1;
+      else out.push({ start: m.index, end: pattern.lastIndex });
+    }
+    return out;
+  }
+
+  /** Where the notes to develop are in a text, one in a term's words included. */
+  function notesIn(text) { return marksIn(text, FlowMarks.NOTE); }
+
+  /**
+   * What passes over typed text that only looks like the app's own braces, a substitution or a note to develop:
+   * (i) → where the one that starts at i in the text ends, or -1.
+   */
+  function typedEnds(text) {
+    var notes = notesIn(text);
+    return function (i) {
+      var note = notes.find(function (n) { return n.start === i; });
+      return note ? note.end : substitutionEnd(text, i);
+    };
+  }
+
+  function joined(a, b) { return a + b; }
+
+  /** Where the terms are in a text, one in another's words left to it. */
+  function termsIn(text) { return marksIn(text, FlowMarks.TERM); }
+
+  /** A text with each term's brackets taken off, and its words left; `join` puts two pieces together, side by side unless given. */
+  function withoutTerms(text, join) {
+    var put = join || joined;
+    var at = 0;
+    var before = termsIn(text).reduce(function (out, m) {
+      var words = withoutTerms(FlowMarks.partsOf(text.slice(m.start, m.end)).words, put);
+      var next = put(put(out, text.slice(at, m.start)), words);
+      at = m.end;
+      return next;
+    }, '');
+    return at ? put(before, text.slice(at)) : text;
+  }
+
+  /** A take's words with no note to develop and no term's brackets, for a label: the spaces are left as they fall. */
+  function wordsOnly(text) {
+    var at = 0;
+    var str = String(text);
+    return withoutTerms(notesIn(str).reduce(function (out, n) {
+      var before = str.slice(at, n.start);
+      at = n.end;
+      return out + before;
+    }, '') + str.slice(at));
+  }
+
+  /** A note to develop as its one run: no words of its own (`text` is empty), and `develop`, the note as typed. */
+  function noteRun(token) { return { text: '', develop: token }; }
+
+  /**
+   * A term's words as their runs, each with `term`: { open, text, bold, italic, strike }, the one term they are all
+   * in, its bracket as typed, its words' Markdown and the looks round it. What only wants words needs to know nothing of it.
+   */
+  function markRuns(token) {
+    if (FlowMarks.kindOf(token) === 'develop') return [noteRun(token)];
+    var parts = FlowMarks.partsOf(token);
+    var term = { open: parts.open, text: parts.words };
+    return parseInlineRuns(parts.words).map(function (r) { return Object.assign(r, { term: term }); });
+  }
+
+  /** The runs with each term's as one: { text (its Markdown), term, bold, italic, strike }, for what draws it. */
+  function whole(runs) {
+    return runs.reduce(function (out, r) {
+      var last = out[out.length - 1];
+      if (!r.term) out.push(r);
+      else if (!last || last.term !== r.term) out.push({ text: r.term.text, term: r.term, bold: r.term.bold, italic: r.term.italic, strike: r.term.strike });
+      return out;
+    }, []);
+  }
 
   /** Whether the token is words that show their marks: a substitution, or struck words left as typed. */
   function showsMarks(token) { return token.startsWith('{~~') || isStruckAsTyped(token); }
@@ -191,10 +288,15 @@
     });
   }
 
-  /** The run with the bold and italic of the emphasis around it added. */
+  var LOOKS = ['bold', 'italic', 'strike'];
+
+  /** The run with the bold, italic and strikethrough around it added, to it and to the term it is in. */
   function withEmphasis(run, style) {
-    if (style.bold) run.bold = true;
-    if (style.italic) run.italic = true;
+    LOOKS.forEach(function (look) {
+      if (!style[look]) return;
+      run[look] = true;
+      if (run.term) run.term[look] = true;
+    });
     return run;
   }
 
@@ -203,11 +305,11 @@
     var script = scriptOf(token);
     if (!script && !token.startsWith('~~')) return null;
     return parseInlineRuns(script ? token.slice(1, -1) : token.slice(2, -2)).map(function (r) {
-      return Object.assign(r, script ? { script: script } : { strike: true });
+      return script ? Object.assign(r, { script: script }) : withEmphasis(r, { strike: true });
     });
   }
 
-  /** Push an atom's runs: a link, or struck, raised or lowered words, take the emphasis around them; code, equations and images keep their own look. */
+  /** Push an atom's runs: a link, a mark, or struck, raised or lowered words, take the emphasis around them; code, equations and images keep their own look. */
   function pushAtomRuns(runs, token, style) {
     var own = atomRun(token);
     if (own) {
@@ -219,6 +321,8 @@
     } else if (token[0] === '<') {
       var address = token.slice(1, -1);
       runs.push(withEmphasis({ text: address, link: true, href: address }, style));
+    } else if (FlowMarks.kindOf(token)) {
+      markRuns(token).forEach(function (r) { runs.push(withEmphasis(r, style)); });
     } else if (token.startsWith('[')) {
       pushLinkedRuns(runs, withEmphasis({ text: token }, style));
     } else {
@@ -252,6 +356,11 @@
     return readInline(String(text == null ? '' : text)).runs;
   }
 
+  /** The notes and terms among the runs, as one text: a reading that finds others has broken one with a * in it. */
+  function marksRead(runs) {
+    return whole(runs).map(function (r) { return r.develop || (r.term ? r.term.open + r.term.text : ''); }).join('');
+  }
+
   /** The line's runs, and whether they are the app's old reading (flat) rather than CommonMark's. */
   function readInline(str) {
     var nested = parseNestedRuns(str);
@@ -259,7 +368,7 @@
     if (stray === 0 && !nested.doubled) return { runs: nested.runs, flat: false };
     var flat = parseFlatRuns(str);
     var flatStray = Emphasis.strayMarks(flat);
-    var useFlat = flatStray < stray || (nested.doubled && flatStray === stray);
+    var useFlat = (flatStray < stray || (nested.doubled && flatStray === stray)) && marksRead(flat) === marksRead(nested.runs);
     return useFlat ? { runs: flat, flat: true } : { runs: nested.runs, flat: false };
   }
 
@@ -374,6 +483,12 @@
     plainCharacters: plainCharacters,
     INLINE_ATOMS: INLINE_ATOMS,
     substitutionEnd: substitutionEnd,
+    notesIn: notesIn,
+    termsIn: termsIn,
+    typedEnds: typedEnds,
+    wordsOnly: wordsOnly,
+    withoutTerms: withoutTerms,
+    whole: whole,
     endsRaised: endsRaised,
     withoutScripts: withoutScripts,
     scriptsIn: scriptsIn,

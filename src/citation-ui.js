@@ -20,7 +20,7 @@
   var MAX_RESULTS = 8;
   // What a paragraph keeps whole: a citation inside one of these is part of it, not a piece of its own.
   var INSIDE = '.wo-alt, .wo-ghost, .wo-note';
-  var NOT_TYPED = '.wo-cite, .wo-alt, .wo-ghost, .wo-note, .wo-math, code, a';
+  var NOT_TYPED = '.wo-cite, .wo-alt, .wo-ghost, .wo-note, .wo-develop, .wo-math, code, a';
   // What a removed citation's chip carries until its paragraph is written back, and it with the space before it.
   var GONE = '\uE000';
   var GONE_PATTERN = /^\uE000 ?| ?\uE000/;
@@ -383,13 +383,20 @@
       });
     }
 
+    function toPaper() {
+      app.flowMarksUi.toPaper(); // no notes to develop on paper (src/flow-marks-ui.js)
+      drawPrinted();
+    }
+
     /** Print says so before it lays the page out; a browser that doesn't still says its media is now print. */
     function bindPrint() {
-      root.addEventListener('beforeprint', drawPrinted);
+      root.addEventListener('beforeprint', toPaper);
+      root.addEventListener('afterprint', app.flowMarksUi.fromPaper);
       if (!root.matchMedia) return;
       var paper = root.matchMedia('print');
       paper.addEventListener('change', function () {
-        if (paper.matches) drawPrinted();
+        if (paper.matches) toPaper();
+        else app.flowMarksUi.fromPaper();
       });
     }
 

@@ -57,7 +57,7 @@
 
   /** A take's words with their formatting marks taken off: **orange** → orange. */
   function plainTake(take) {
-    return InlineRuns.withoutScripts(take == null ? '' : take).replace(/[*_~`]+/g, '').trim();
+    return InlineRuns.withoutScripts(InlineRuns.wordsOnly(take == null ? '' : take)).replace(/[*_~`]+/g, '').trim();
   }
 
   /**

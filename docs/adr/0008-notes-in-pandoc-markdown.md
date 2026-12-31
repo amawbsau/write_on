@@ -30,3 +30,7 @@ A ghost is written `{~~words~~}`. A `{~~…~~}` pair that holds `~>` between its
 ## Amendment, 31 December 2026: raised and lowered words
 
 `m^2^` and `H~2~O` are read as Pandoc's superscript and subscript ([ADR 0096](0096-raised-and-lowered-words-in-pandocs-marks.md), which says what changes for old drafts). So "nothing else is added to the format" (decision 1) has these two exceptions. `^[` still begins a side note, and `x^2^[note]` is one. After a raised word, brackets that are a citation, a link, a margin note or a new thought are not a side note.
+
+## Amendment, 31 December 2026: notes to develop and terms
+
+`[? find a reference]` and `[= thermal bridge]` are read as a note to develop and a term ([ADR 0097](0097-notes-to-develop-and-terms-typed-in-the-flow.md)): the app's own marks, not Pandoc's. `^[? really]` is still a side note, and `[? x]{.marginnote}` a margin note.

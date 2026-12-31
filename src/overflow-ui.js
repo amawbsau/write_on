@@ -72,7 +72,7 @@
       var shown = blk.type === 'code' ? parts : parts.asShown();
       var before = parts.beforeMd === hiddenQuoteMark(editable) ? '' : parts.beforeMd;
       var after = parts.afterMd === withQuoteClosing(editable, '') ? '' : parts.afterMd;
-      var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true }) : before + after;
+      var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true, keepMarks: true }) : before + after;
       if (!stays.trim()) return { kept: blk, left: null };
       var kept = OverflowCards.part(blk, shown.selectedMd.trim() ? shown.selectedMd : fallback);
       if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
@@ -272,7 +272,7 @@
           ev.dataTransfer.effectAllowed = 'move';
           try {
             ev.dataTransfer.setData('text/wo-overflow-id', card.id);
-            ev.dataTransfer.setData('text/plain', OverflowCards.shown(card.text));
+            ev.dataTransfer.setData('text/plain', OverflowCards.given(card.text));
           } catch (_) {
             // ignore
           }
@@ -359,7 +359,7 @@
       actions.appendChild(useBtn);
       actions.appendChild(overflowCardButton('Edit', edit));
       actions.appendChild(overflowCardButton('Copy', function () {
-        copyToClipboard(OverflowCards.shown(card.text), 'Copied Overflow card');
+        copyToClipboard(OverflowCards.given(card.text), 'Copied Overflow card');
       }));
       // Delete at the right end of the row, apart from Copy (ED-02 B).
       var deleteBtn = deletedCardButton('Delete', 'Delete this card', function () {

@@ -328,11 +328,19 @@
     return renderHtmlRuns(text, Object.assign({}, opts, { onScreen: true }));
   }
 
+  /** A note to develop or a term in a table's cell on the app's own screen, as a paragraph draws them (ADR 0097). */
+  function markOnScreen(r, o) {
+    var words = r.develop ? '<span class="wo-develop">' + escapeHtml(r.develop) + '</span>' :
+      '<span class="wo-term"><span class="wo-term-mark">' + escapeHtml(r.term.open) + '</span>' + renderHtmlRuns(r.text, o).html + '<span class="wo-term-mark">]</span></span>';
+    return r.strike ? '<s>' + htmlStyled(r, words) + '</s>' : htmlStyled(r, words);
+  }
+
   function renderHtmlRuns(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
     var parseRuns = o.parseInlineRuns;
     var runs = parseRuns ? parseRuns(text) : [{ text: String(text || '') }];
+    if (o.onScreen) runs = InlineRuns.whole(runs);
     var containsMath = false;
 
     var html = runs
@@ -347,6 +355,7 @@
           return renderLatex(r.text, Boolean(r.display));
         }
         if (r.hardBreak) return '<br />';
+        if (o.onScreen && (r.develop || r.term)) return markOnScreen(r, o);
         var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
         var words = htmlStyled(r, content);
         if (r.script) words = '<' + r.script + '>' + words + '</' + r.script + '>';

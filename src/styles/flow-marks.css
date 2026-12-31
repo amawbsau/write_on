@@ -1,0 +1,31 @@
+/* A note to develop, [? find a reference], and a term, [= thermal bridge], in the flow (ADR 0097).
+   The note stays in its place, in quieter ink, its brackets with it: they tell it from ghosted words,
+   which are fainter and have none. The term's words stand on a double line, which nothing else on the
+   page has: a take's is dotted or a squiggle, a citation's one thin line, a misspelt word's dotted and
+   a grammar mark's dashed. Its brackets show only while the caret is in the paragraph. */
+.wo-develop {
+  color: var(--wo-ink-muted);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.wo-term {
+  text-decoration: underline double var(--wo-ink-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.wo-term-mark {
+  display: none;
+  color: var(--wo-ink-muted);
+}
+
+.wo-editable:focus .wo-term-mark {
+  display: inline;
+}
+
+/* Write is the text alone: a term is its words. A note stays in sight there until it has a place of its
+   own to be seen in (stream #420, T2). */
+html.wo-mode-write .wo-term {
+  text-decoration: none;
+}

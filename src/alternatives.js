@@ -110,7 +110,7 @@
   var WORDS_IN = /\[((?:\\.|[^\]\\\n[])+)\](?:\([^()\s]+\)|\{\.newthought\})/g;
 
   /** A take without the marks of its formats. */
-  function unmarked(take) { return InlineRuns.withoutScripts(take).replace(/\*\*|__|~~|[*`]/g, ''); }
+  function unmarked(take) { return InlineRuns.withoutScripts(InlineRuns.wordsOnly(take)).replace(/\*\*|__|~~|[*`]/g, ''); }
 
   /** A take as plain words, clipped to the Keep button's length at a space. */
   function clipTake(take) {

@@ -6885,6 +6885,38 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-recap-card {
   }
 }
 
+/* A note to develop, [? find a reference], and a term, [= thermal bridge], in the flow (ADR 0097).
+   The note stays in its place, in quieter ink, its brackets with it: they tell it from ghosted words,
+   which are fainter and have none. The term's words stand on a double line, which nothing else on the
+   page has: a take's is dotted or a squiggle, a citation's one thin line, a misspelt word's dotted and
+   a grammar mark's dashed. Its brackets show only while the caret is in the paragraph. */
+.wo-develop {
+  color: var(--wo-ink-muted);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.wo-term {
+  text-decoration: underline double var(--wo-ink-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.wo-term-mark {
+  display: none;
+  color: var(--wo-ink-muted);
+}
+
+.wo-editable:focus .wo-term-mark {
+  display: inline;
+}
+
+/* Write is the text alone: a term is its words. A note stays in sight there until it has a place of its
+   own to be seen in (stream #420, T2). */
+html.wo-mode-write .wo-term {
+  text-decoration: none;
+}
+
 /* The hosted app's account (src/account.js, docs/adr/0006 W4a), in Settings' Account tab (U11c):
  * one view at a time, signed in with the account settings under it. */
 .wo-account-body {
@@ -8757,13 +8789,12 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
     content: none !important;
   }
 
-  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap),
-  #editorContainer .wo-block.is-ghosted {
+  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap, .wo-develop, .wo-develop-gap, .wo-term-mark) {
     display: none !important;
   }
 
-  /* A take, a citation, a finding, a found or a misspelt word: on paper, plain words. */
-  #editorContainer :is(.wo-alt, .wo-alt-label, .wo-cite, .wo-cite-item, .wo-lens-mark, .wo-style-mark, .wo-newthought, mark, .wo-find-hit) {
+  /* A take, a citation, a term, a finding, a found or a misspelt word: on paper, plain words. */
+  #editorContainer :is(.wo-alt, .wo-alt-label, .wo-cite, .wo-cite-item, .wo-lens-mark, .wo-style-mark, .wo-newthought, .wo-term, mark, .wo-find-hit) {
     background: none !important;
     border: 0 !important;
     padding: 0 !important;
@@ -8812,6 +8843,11 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 
   #editorContainer .wo-list-marker {
     color: #000 !important;
+  }
+
+  /* A ghosted block, or one that is only a note to develop: after the lists' own rule, whose items it takes out too. */
+  #editorContainer .wo-block:is(.is-ghosted, .is-only-notes)[data-type] {
+    display: none !important;
   }
 
   #editorContainer .wo-block:is([data-type="ul"], [data-type="ol"]) + .wo-block:not([data-type="ul"], [data-type="ol"]) {
@@ -14889,9 +14925,96 @@ SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On's two marks typed in the flow (ADR 0097): [? find a reference], a note to develop later, and
+ * [= thermal bridge], a term. Here is what each looks like and its parts; where they are read in a line is
+ * src/inline-runs.js's, and taking them off for the counts and every way out is src/core.js's. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  // A backslash keeps a bracket as typed, unless it is itself typed (\\[).
+  var TYPED = /(?<!(?<!\\)\\(?:\\\\)*)/.source;
+  // The sign, then a space, then words: [?], [?1820] and [? ] are typed text.
+  var WORDS_FOLLOW = /\s+(?=[^\s\]])/.source;
+  // [? x]{.marginnote} is a margin note's own bracket, as before.
+  var NO_NAME = /(?!\{\.(?:marginnote|newthought)\})/.source;
+  var DEEPEST = 6;
+
+  /** The words of a mark, as far as its own closing bracket: brackets inside pair up, `deep` of them one in another. */
+  function balanced(deep) {
+    return '(?:\\\\[\\s\\S]|[^[\\]\\\\]' + (deep ? '|\\[' + balanced(deep - 1) + '\\]' : '') + ')*';
+  }
+
+  function pattern(sign) { return TYPED + '\\[' + sign + WORDS_FOLLOW + balanced(DEEPEST) + '\\]' + NO_NAME; }
+
+  var NOTE = pattern('\\?');
+  var TERM = pattern('=');
+  var EITHER = pattern('[?=]');
+
+  /** 'develop' for a note, 'term' for a term, '' for any other token: [= x](address) is a link. */
+  function kindOf(token) {
+    var m = /^\[([?=])\s[\s\S]*\]$/.exec(token);
+    return m ? (m[1] === '?' ? 'develop' : 'term') : '';
+  }
+
+  /** A mark's { open, words }: its bracket and sign with the spaces after them, and what is between that and the last bracket. */
+  function partsOf(token) {
+    var open = /^\[[?=]\s+/.exec(token)[0];
+    return { open: open, words: token.slice(open.length, -1) };
+  }
+
+  /** Whether a text may hold a mark: asked of every line, so it is only a look. */
+  function mayHold(text) { return /\[[?=]\s/.test(text); }
+
+  /** Stands where a note to develop was, in words about to leave the page. */
+  var GONE = '\uE005';
+  var CLOSES = /[,.;:?!)\]\u201d\u2019\u00bb\u2026"']/;
+
+  /** Whether a letter shows nothing: a note's place, or a place the page keeps for the caret. */
+  function isNothing(ch) { return ch === GONE || ch === '\u200B' || ch === '\u2060'; }
+
+  function isSpace(ch) { return ch === ' ' || ch === '\u00a0'; }
+
+  /** Whether the space before a note goes with it: before another space, what closes, a new line or the end. */
+  function closesUp(after) { return after === '' || after === '\n' || isSpace(after) || CLOSES.test(after); }
+
+  /** The places of the spaces that go with the notes, in words with GONE where each note was: no double space is left, and none before a full stop. */
+  function spacesWith(text) {
+    var out = [];
+    for (var at = text.indexOf(GONE); at !== -1; at = text.indexOf(GONE, at + 1)) {
+      var before = at - 1;
+      var after = at + 1;
+      while (isNothing(text[before]) || out.indexOf(before) !== -1) before -= 1;
+      while (isNothing(text[after])) after += 1;
+      if (isSpace(text[before]) && closesUp(text.charAt(after))) out.push(before);
+      else if (before < 0 && isSpace(text[after])) out.push(after);
+    }
+    return out;
+  }
+
+  var WriteOnFlowMarks = {
+    GONE: GONE,
+    spacesWith: spacesWith,
+     NOTE: NOTE,
+    TERM: TERM,
+    EITHER: EITHER,
+    kindOf: kindOf,
+    partsOf: partsOf,
+    mayHold: mayHold
+  };
+
+  root.WriteOnFlowMarks = WriteOnFlowMarks;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnFlowMarks;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On inline runs
  * A line's inline Markdown read as runs: words, bold, italic, both, code, equations, images,
- * links, struck words, and raised and lowered words (m^2^, H~2~O), emphasis nested as CommonMark
+ * links, struck words, raised and lowered words (m^2^, H~2~O), and notes to develop and terms
+ * ([? find it], [= sill], src/flow-marks.js), emphasis nested as CommonMark
  * nests it (src/emphasis.js) unless the app's older flat reading leaves fewer marks showing. Moved out of core.js so words.js can take
  * Markdown off a line without core (stream #187, plainText). Pure.
  */
@@ -14900,6 +15023,7 @@ SOFTWARE.</pre>
 
   var Links = sibling('WriteOnLinks', './links.js');
   var Emphasis = sibling('WriteOnEmphasis', './emphasis.js');
+  var FlowMarks = sibling('WriteOnFlowMarks', './flow-marks.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -14924,8 +15048,8 @@ SOFTWARE.</pre>
   var WORDS_INSIDE = /(?:\\\S|[^\s~^\\])+/.source;
   var LOWERED = /(?<!\\|(?<!~)~)~(?!~|[*_]+~)/.source + WORDS_INSIDE + /~(?!~(?!~))/.source;
   var RAISED_OPEN = /(?<!\\)\^(?!\[|[*_]+\^)/.source + WORDS_INSIDE + /\^/.source;
-  // Brackets that are something else than a note, even straight after ^: a citation, a link, a margin note, a new thought.
-  var OWN_BRACKETS = /\[(?:-?@|(?:\\.|[^\]\\\n[])*\](?:\([^()\s]+\)|\{\.(?:marginnote|newthought)\}))/.source;
+  // Brackets that are something else than a note, even straight after ^: a citation, a link, a margin note, a new thought, a note to develop, a term.
+  var OWN_BRACKETS = /\[(?:-?@|[?=]\s+[^\s\]]|(?:\\.|[^\]\\\n[])*\](?:\([^()\s]+\)|\{\.(?:marginnote|newthought)\}))/.source;
   var RAISED = RAISED_OPEN + '(?!(?!' + OWN_BRACKETS + ')' + /\[[^\]\n]*\]/.source + ')';
   var SCRIPT = RAISED + '|' + LOWERED;
   // Struck words with a lowered one among them are left as typed: ~~H~2~O~~.
@@ -14934,7 +15058,7 @@ SOFTWARE.</pre>
   var RAISED_HERE = new RegExp(RAISED_OPEN + '$');
   var OWN_BRACKETS_HERE = new RegExp(OWN_BRACKETS, 'y');
 
-  /** Whether the ^ at i ends raised words, and the brackets after it are a citation, a link, a margin note or a new thought: no side note begins there. */
+  /** Whether the ^ at i ends raised words, and the brackets after it are its own kind (OWN_BRACKETS): no side note begins there. */
   function endsRaised(str, i) {
     OWN_BRACKETS_HERE.lastIndex = i + 1;
     return OWN_BRACKETS_HERE.test(str) && RAISED_HERE.test(str.slice(0, i + 1));
@@ -14989,7 +15113,7 @@ SOFTWARE.</pre>
   }
 
   function createInlineRunRegex() {
-    return new RegExp('(' + [SUBSTITUTION, RUNS.source, STRUCK_AS_TYPED, SCRIPT].join('|') + ')', 'g');
+    return new RegExp('(' + [SUBSTITUTION, RUNS.source, STRUCK_AS_TYPED, SCRIPT, FlowMarks.EITHER].join('|') + ')', 'g');
   }
 
   var RUNS = /(?:`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/;
@@ -15013,8 +15137,18 @@ SOFTWARE.</pre>
 
   var SCRIPT_APART = new RegExp('(' + [SUBSTITUTION, STRUCK_AS_TYPED, SCRIPT].join('|') + ')');
 
-  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
+  /** Push a run, cut at its notes to develop and its terms, then as pushStruckRuns. */
   function pushLinkedRuns(runs, run) {
+    var at = 0;
+    marksIn(run.text, FlowMarks.EITHER).concat({ start: run.text.length, end: run.text.length }).forEach(function (mark) {
+      if (mark.start > at) pushStruckRuns(runs, Object.assign({}, run, { text: run.text.slice(at, mark.start) }));
+      if (mark.end > mark.start) markRuns(run.text.slice(mark.start, mark.end)).forEach(function (r) { runs.push(withEmphasis(r, run)); });
+      at = mark.end;
+    });
+  }
+
+  /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
+  function pushStruckRuns(runs, run) {
     var at = 0;
     var str = run.text;
     STRUCK.lastIndex = 0;
@@ -15044,10 +15178,95 @@ SOFTWARE.</pre>
   }
 
   // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
-  // images, links (and <address> links), struck words, and raised and lowered ones. Bold and italic around them are paired by
-  // src/emphasis.js. Group 1 is a code span's backticks.
-  var ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
-  var INLINE_ATOMS = new RegExp([SUBSTITUTION, ATOMS.source, STRUCK_AS_TYPED, SCRIPT].join('|'));
+  // images, links (and <address> links), struck words, raised and lowered ones, and notes to develop and terms. Bold and
+  // italic around them are paired by src/emphasis.js. Group 1 is a code span's backticks.
+  var KEPT = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>/;
+  var INLINE_ATOMS = new RegExp([SUBSTITUTION, KEPT.source, /(?<!\{)~~[^~\n]+~~(?!\})/.source, STRUCK_AS_TYPED, SCRIPT, FlowMarks.EITHER].join('|'));
+
+  /**
+   * Where the marks `source` finds are in a text, { start, end }: none in code, an equation, a picture or a link, nor
+   * where the bracket is a side note's (^[? really]).
+   */
+  function marksIn(text, source) {
+    var out = [];
+    if (!FlowMarks.mayHold(text)) return out;
+    var pattern = new RegExp(KEPT.source + '|' + source, 'g');
+    for (var m = pattern.exec(text); m; m = pattern.exec(text)) {
+      if (!FlowMarks.kindOf(m[0])) continue;
+      var ofSideNote = text[m.index - 1] === '^' && !endsRaised(text, m.index - 1);
+      if (ofSideNote) pattern.lastIndex = m.index + 1;
+      else out.push({ start: m.index, end: pattern.lastIndex });
+    }
+    return out;
+  }
+
+  /** Where the notes to develop are in a text, one in a term's words included. */
+  function notesIn(text) { return marksIn(text, FlowMarks.NOTE); }
+
+  /**
+   * What passes over typed text that only looks like the app's own braces, a substitution or a note to develop:
+   * (i) → where the one that starts at i in the text ends, or -1.
+   */
+  function typedEnds(text) {
+    var notes = notesIn(text);
+    return function (i) {
+      var note = notes.find(function (n) { return n.start === i; });
+      return note ? note.end : substitutionEnd(text, i);
+    };
+  }
+
+  function joined(a, b) { return a + b; }
+
+  /** Where the terms are in a text, one in another's words left to it. */
+  function termsIn(text) { return marksIn(text, FlowMarks.TERM); }
+
+  /** A text with each term's brackets taken off, and its words left; `join` puts two pieces together, side by side unless given. */
+  function withoutTerms(text, join) {
+    var put = join || joined;
+    var at = 0;
+    var before = termsIn(text).reduce(function (out, m) {
+      var words = withoutTerms(FlowMarks.partsOf(text.slice(m.start, m.end)).words, put);
+      var next = put(put(out, text.slice(at, m.start)), words);
+      at = m.end;
+      return next;
+    }, '');
+    return at ? put(before, text.slice(at)) : text;
+  }
+
+  /** A take's words with no note to develop and no term's brackets, for a label: the spaces are left as they fall. */
+  function wordsOnly(text) {
+    var at = 0;
+    var str = String(text);
+    return withoutTerms(notesIn(str).reduce(function (out, n) {
+      var before = str.slice(at, n.start);
+      at = n.end;
+      return out + before;
+    }, '') + str.slice(at));
+  }
+
+  /** A note to develop as its one run: no words of its own (`text` is empty), and `develop`, the note as typed. */
+  function noteRun(token) { return { text: '', develop: token }; }
+
+  /**
+   * A term's words as their runs, each with `term`: { open, text, bold, italic, strike }, the one term they are all
+   * in, its bracket as typed, its words' Markdown and the looks round it. What only wants words needs to know nothing of it.
+   */
+  function markRuns(token) {
+    if (FlowMarks.kindOf(token) === 'develop') return [noteRun(token)];
+    var parts = FlowMarks.partsOf(token);
+    var term = { open: parts.open, text: parts.words };
+    return parseInlineRuns(parts.words).map(function (r) { return Object.assign(r, { term: term }); });
+  }
+
+  /** The runs with each term's as one: { text (its Markdown), term, bold, italic, strike }, for what draws it. */
+  function whole(runs) {
+    return runs.reduce(function (out, r) {
+      var last = out[out.length - 1];
+      if (!r.term) out.push(r);
+      else if (!last || last.term !== r.term) out.push({ text: r.term.text, term: r.term, bold: r.term.bold, italic: r.term.italic, strike: r.term.strike });
+      return out;
+    }, []);
+  }
 
   /** Whether the token is words that show their marks: a substitution, or struck words left as typed. */
   function showsMarks(token) { return token.startsWith('{~~') || isStruckAsTyped(token); }
@@ -15081,10 +15300,15 @@ SOFTWARE.</pre>
     });
   }
 
-  /** The run with the bold and italic of the emphasis around it added. */
+  var LOOKS = ['bold', 'italic', 'strike'];
+
+  /** The run with the bold, italic and strikethrough around it added, to it and to the term it is in. */
   function withEmphasis(run, style) {
-    if (style.bold) run.bold = true;
-    if (style.italic) run.italic = true;
+    LOOKS.forEach(function (look) {
+      if (!style[look]) return;
+      run[look] = true;
+      if (run.term) run.term[look] = true;
+    });
     return run;
   }
 
@@ -15093,11 +15317,11 @@ SOFTWARE.</pre>
     var script = scriptOf(token);
     if (!script && !token.startsWith('~~')) return null;
     return parseInlineRuns(script ? token.slice(1, -1) : token.slice(2, -2)).map(function (r) {
-      return Object.assign(r, script ? { script: script } : { strike: true });
+      return script ? Object.assign(r, { script: script }) : withEmphasis(r, { strike: true });
     });
   }
 
-  /** Push an atom's runs: a link, or struck, raised or lowered words, take the emphasis around them; code, equations and images keep their own look. */
+  /** Push an atom's runs: a link, a mark, or struck, raised or lowered words, take the emphasis around them; code, equations and images keep their own look. */
   function pushAtomRuns(runs, token, style) {
     var own = atomRun(token);
     if (own) {
@@ -15109,6 +15333,8 @@ SOFTWARE.</pre>
     } else if (token[0] === '<') {
       var address = token.slice(1, -1);
       runs.push(withEmphasis({ text: address, link: true, href: address }, style));
+    } else if (FlowMarks.kindOf(token)) {
+      markRuns(token).forEach(function (r) { runs.push(withEmphasis(r, style)); });
     } else if (token.startsWith('[')) {
       pushLinkedRuns(runs, withEmphasis({ text: token }, style));
     } else {
@@ -15142,6 +15368,11 @@ SOFTWARE.</pre>
     return readInline(String(text == null ? '' : text)).runs;
   }
 
+  /** The notes and terms among the runs, as one text: a reading that finds others has broken one with a * in it. */
+  function marksRead(runs) {
+    return whole(runs).map(function (r) { return r.develop || (r.term ? r.term.open + r.term.text : ''); }).join('');
+  }
+
   /** The line's runs, and whether they are the app's old reading (flat) rather than CommonMark's. */
   function readInline(str) {
     var nested = parseNestedRuns(str);
@@ -15149,7 +15380,7 @@ SOFTWARE.</pre>
     if (stray === 0 && !nested.doubled) return { runs: nested.runs, flat: false };
     var flat = parseFlatRuns(str);
     var flatStray = Emphasis.strayMarks(flat);
-    var useFlat = flatStray < stray || (nested.doubled && flatStray === stray);
+    var useFlat = (flatStray < stray || (nested.doubled && flatStray === stray)) && marksRead(flat) === marksRead(nested.runs);
     return useFlat ? { runs: flat, flat: true } : { runs: nested.runs, flat: false };
   }
 
@@ -15264,6 +15495,12 @@ SOFTWARE.</pre>
     plainCharacters: plainCharacters,
     INLINE_ATOMS: INLINE_ATOMS,
     substitutionEnd: substitutionEnd,
+    notesIn: notesIn,
+    termsIn: termsIn,
+    typedEnds: typedEnds,
+    wordsOnly: wordsOnly,
+    withoutTerms: withoutTerms,
+    whole: whole,
     endsRaised: endsRaised,
     withoutScripts: withoutScripts,
     scriptsIn: scriptsIn,
@@ -15619,7 +15856,8 @@ SOFTWARE.</pre>
 
   var FENCE = /^ {0,3}(`{3,}|~{3,})/;
   var FOOTNOTE_DEF = /^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/;
-  var LINK_DEF = /^ {0,3}\[([^\]^\n][^\]\n]*)\]:[ \t]*(<[^>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/;
+  // [? source]: tbd is a note to develop and what follows it (ADR 0097), not a link's address.
+  var LINK_DEF = /^ {0,3}\[(?![?=]\s)([^\]^\n][^\]\n]*)\]:[ \t]*(<[^>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/;
   var CONTINUED = /^(?: {4}|\t)/;
   var CODE_SPAN = /(`+)[\s\S]*?\1/g;
   var FOOTNOTE_REF = /\[\^([^\]\n]+)\]/g;
@@ -17270,7 +17508,8 @@ SOFTWARE.</pre>
  * Write_On's CriticMarkup export (writing help WH14c, issue #22): the draft with what is still open in
  * it, for review in a tool that reads CriticMarkup. Each open alternative is a substitution from the
  * take not chosen to the take showing ({~~old~>new~~}, with any further takes in a comment), ghosted
- * words a deletion ({--words--}), and side, margin and paragraph notes comments ({>>note<<}). Accepting
+ * words a deletion ({--words--}), and side, margin and paragraph notes comments ({>>note<<}). Notes to
+ * develop are left out and terms are plain words, as in every export (ADR 0097). Accepting
  * every change gives the settled text the Markdown export gives. Nothing reads it back (ADR 0079).
  * Pure: the draft, Core and the paragraph notes in, the text out.
  */
@@ -17319,7 +17558,7 @@ SOFTWARE.</pre>
   }
 
   function inline(raw, Core) {
-    return Core.joinPieces(Core.parseInlineTokens(raw).map(tokenText)).trim();
+    return Core.joinPieces(Core.parseInlineTokens(Core.withoutMarks(raw)).map(tokenText)).trim();
   }
 
   /** A table's shown take, each cell's own takes, ghosts and notes marked; a ghosted table is left out, as code is. */
@@ -17805,7 +18044,7 @@ SOFTWARE.</pre>
 
   /** A take's words with their formatting marks taken off: **orange** → orange. */
   function plainTake(take) {
-    return InlineRuns.withoutScripts(take == null ? '' : take).replace(/[*_~`]+/g, '').trim();
+    return InlineRuns.withoutScripts(InlineRuns.wordsOnly(take == null ? '' : take)).replace(/[*_~`]+/g, '').trim();
   }
 
   /**
@@ -18522,6 +18761,7 @@ SOFTWARE.</pre>
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var FlowMarks = sibling('WriteOnFlowMarks', './flow-marks.js');
   var Links = sibling('WriteOnLinks', './links.js');
   var Tables = sibling('WriteOnTables', './tables.js');
   var Citations = sibling('WriteOnCitations', './citations.js');
@@ -18552,6 +18792,8 @@ SOFTWARE.</pre>
    *   { kind: 'text', value: string }
    *   { kind: 'alt', id: string, options: string[], active: number }
    *   { kind: 'ghost', id: string, text: string }
+   * A note to develop and a term (ADR 0097) stay in the text, as typed; a note is passed over whole, so braces and
+   * carets in it are its words.
    */
   function parseInlineTokens(input) {
     var str = String(input == null ? '' : input);
@@ -18559,6 +18801,7 @@ SOFTWARE.</pre>
     var len = str.length;
     var i = 0;
     var textBuf = '';
+    var typedEnd = InlineRuns.typedEnds(str);
 
     function flushText() {
       if (textBuf.length > 0) {
@@ -18568,7 +18811,7 @@ SOFTWARE.</pre>
     }
 
     while (i < len) {
-      var typed = InlineRuns.substitutionEnd(str, i);
+      var typed = typedEnd(i);
       if (typed !== -1) {
         textBuf += str.slice(i, typed);
         i = typed;
@@ -18587,6 +18830,19 @@ SOFTWARE.</pre>
 
     flushText();
     return tokens;
+  }
+
+  /**
+   * The terms of a paragraph that hold a take, a ghost or a side note, as typed: the only ones that are in more than
+   * one of its tokens, their brackets in the text on either side.
+   */
+  function termsAcross(raw) {
+    var notes = InlineRuns.notesIn(raw);
+    return InlineRuns.termsIn(raw).filter(function (at) {
+      return !notes.some(function (note) { return note.start < at.start && at.end < note.end; });
+    }).map(function (at) { return raw.slice(at.start, at.end); }).filter(function (term) {
+      return parseInlineTokens(term).some(function (tok) { return tok.kind !== 'text'; });
+    });
   }
 
   /** An inline ghost {~~ … ~~} starting at i: its token and where it ends, or null. */
@@ -18884,6 +19140,8 @@ SOFTWARE.</pre>
    * - strips ghosted spans cleanly without leaving doubled spaces or stray space before punctuation
    * - leaves side and margin notes out, and keeps a new thought's words (opts.keepNotes keeps both
    *   in their Pandoc syntax, for the exports that show notes)
+   * - leaves notes to develop out and a term's brackets off (withoutMarks), unless opts.keepMarks: for a place in the
+   *   app that shows them
    */
   function resolveNoteToken(tok, keepNotes) {
     if (keepNotes) return Notes.serialize(tok);
@@ -18891,8 +19149,61 @@ SOFTWARE.</pre>
   }
 
   function resolveInlineClean(rawVariantStr, opts) {
-    var keepNotes = Boolean(opts && opts.keepNotes);
-    return moveSpacesOutOfMarks(joinPieces(parseInlineTokens(rawVariantStr).map(function (tok) { return cleanToken(tok, keepNotes); }))).trim();
+    var o = opts || {};
+    var raw = o.keepMarks ? rawVariantStr : withoutMarks(rawVariantStr);
+    return moveSpacesOutOfMarks(joinPieces(parseInlineTokens(raw).map(function (tok) { return cleanToken(tok, Boolean(o.keepNotes)); }))).trim();
+  }
+
+  /** What stands close to the word before it: a side note's number, a closing quote or bracket. closeGap sees to the full stops. */
+  var STANDS_CLOSE = /^(?:\^\[|[\]\u201d\u2019\u00bb\u2026"'])/;
+
+  /** The pieces of a text, with '' where each note to develop was. */
+  function openedAtNotes(text) {
+    var at = 0;
+    var pieces = InlineRuns.notesIn(text).reduce(function (out, note) {
+      var before = text.slice(at, note.start);
+      at = note.end;
+      return out.concat(before || [], '');
+    }, []);
+    return pieces.concat(text.slice(at) || []);
+  }
+
+  /** The pieces with no space left where a note was, before what stands close to a word, or after a [. */
+  function closeUp(pieces) {
+    return pieces.map(function (piece, i) {
+      var next = pieces[i + 1] === '' ? pieces.slice(i + 1).find(Boolean) : '';
+      var words = STANDS_CLOSE.test(next || '') ? piece.replace(/[ \t]+$/, '') : piece;
+      return pieces[i - 1] === '' && /\[$/.test(pieces[i - 2] || '') ? words.replace(/^[ \t]+/, '') : words;
+    });
+  }
+
+  /** A text with its notes to develop taken out, wherever they are in it. */
+  function withoutNotes(text) {
+    var pieces = openedAtNotes(text);
+    return pieces.indexOf('') !== -1 ? joinPieces(closeUp(pieces)) : text;
+  }
+
+  /** A token's Markdown with no note to develop in it, in pieces; a side note or new thought that was only one goes whole. */
+  function piecesWithoutNotes(tok) {
+    if (tok.kind === 'text') return openedAtNotes(tok.value);
+    if (tok.kind === 'alt') return [serializeAltToken(Object.assign({}, tok, { options: tok.options.map(withoutNotes) }))];
+    var words = withoutNotes(tok.text);
+    return [tok.text && !words ? '' : serializeInlineTokens([Object.assign({}, tok, { text: words })])];
+  }
+
+  /**
+   * A paragraph's Markdown as if its notes to develop had never been typed and its terms had been plain words
+   * (ADR 0097): what the counts, the checks, every export and every request to an AI provider start from. The one
+   * place the two marks are taken off. A text with neither comes back as it is.
+   */
+  function withoutMarks(raw) {
+    var text = String(raw == null ? '' : raw);
+    if (!FlowMarks.mayHold(text)) return text;
+    var left = text;
+    if (InlineRuns.notesIn(text).length) {
+      left = joinPieces(closeUp(parseInlineTokens(text).reduce(function (out, tok) { return out.concat(piecesWithoutNotes(tok)); }, [])));
+    }
+    return InlineRuns.withoutTerms(left, joinMarkdownSegments);
   }
 
   /** What an inline token leaves in the settled text: '' for one left out. */
@@ -18950,7 +19261,7 @@ SOFTWARE.</pre>
    * Extract only ghosted words inside an inline string (for ghosted word counts).
    */
   function extractInlineGhostText(rawVariantStr) {
-    var tokens = parseInlineTokens(rawVariantStr);
+    var tokens = parseInlineTokens(withoutMarks(rawVariantStr));
     var parts = [];
     for (var i = 0; i < tokens.length; i += 1) {
       if (tokens[i].kind === 'ghost') {
@@ -19587,9 +19898,9 @@ SOFTWARE.</pre>
   }
 
   /** A table's settled text: each cell's takes chosen and ghosts gone, its citations as `cite` writes them. A cell's notes are left out of every export (ADR 0053). */
-  function cleanTable(text, cite) {
+  function cleanTable(text, cite, opts) {
     var write = cite || unchanged;
-    return Tables.map(text, function (cell) { return write(resolveInlineClean(cell)); });
+    return Tables.map(text, function (cell) { return write(resolveInlineClean(cell, { keepMarks: Boolean(opts && opts.keepMarks) })); });
   }
 
   /** What each way of reading a draft makes of a citation (ADR 0055): (citation, index) → its words. */
@@ -19630,7 +19941,7 @@ SOFTWARE.</pre>
   /** A shown block's clean text ({ id, type, text }, and fullwidth when it is wide), or null when it has none. */
   function cleanBlockOf(b, opts, cite) {
     var settle = Object.prototype.hasOwnProperty.call(CLEAN_TEXT, b.type) ? CLEAN_TEXT[b.type] : null;
-    var text = settle ? settle(shownVariant(b), cite || unchanged) : (cite || unchanged)(resolveInlineClean(shownVariant(b), opts));
+    var text = settle ? settle(shownVariant(b), cite || unchanged, opts) : (cite || unchanged)(resolveInlineClean(shownVariant(b), opts));
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
     ['fullwidth', 'indent', 'start', 'lang'].forEach(function (key) {
@@ -19640,7 +19951,8 @@ SOFTWARE.</pre>
   }
 
   /**
-   * The draft's shown, unghosted blocks as clean text. opts.keepNotes keeps side and margin notes;
+   * The draft's shown, unghosted blocks as clean text. opts.keepNotes keeps side and margin notes; opts.keepMarks,
+   * the notes to develop and the terms as typed, which only a place in the app may ask for;
    * opts.citations says what a citation becomes (ADR 0055): left out of the words by default,
    * 'text' for (Author, year) with the reference list as the last blocks, 'keep' for Pandoc's syntax.
    */
@@ -19723,7 +20035,8 @@ SOFTWARE.</pre>
     cleanBlocks.forEach(function (cb) {
       if (cb.type === 'hr') return;
       var plain = cb.type === 'table' ? tableWords(cb.text) : stripMarkdownFormatting(cb.text);
-      totals.words += countWords(plain);
+      // Brackets still there were typed as such (in code, or after a backslash): read as Markdown again, they would go.
+      totals.words += FlowMarks.mayHold(plain) ? Words.countWords(plain) : countWords(plain);
       totals.chars += plain.length;
       if (cb.type !== 'table') totals.sentences += splitSentences(plain).length || (plain.trim() ? 1 : 0);
     });
@@ -19797,6 +20110,8 @@ SOFTWARE.</pre>
     parseWorkingMarkdown: parseWorkingMarkdown,
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
+    withoutMarks: withoutMarks,
+    termsAcross: termsAcross,
     citedKeys: citedKeys,
     citationsAsText: citationsAsText,
     serializeCleanMarkdown: serializeCleanMarkdown,
@@ -19841,10 +20156,15 @@ SOFTWARE.</pre>
     return run.hardBreak ? { kind: 'break', md: '\\\n' } : undefined;
   }
 
-  function leavesOfRun(run, style) {
-    var own = Object.assign({}, style, {
+  /** The leaf's style with the run's looks added. */
+  function lookedAt(run, style) {
+    return Object.assign({}, style, {
       bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike), script: run.script || style.script
     });
+  }
+
+  function leavesOfRun(run, style) {
+    var own = lookedAt(run, style);
     var whole = wholeOf(run);
     if (whole) return [Object.assign(own, whole)];
     if (run.link) return leavesOfRuns(run.text, Object.assign(own, { link: { id: run, href: run.href, bold: own.bold, italic: own.italic } }));
@@ -19852,8 +20172,17 @@ SOFTWARE.</pre>
     return [Object.assign(own, { kind: run.escaped ? 'mark' : '', text: run.text })];
   }
 
+  /** A note to develop, or a term with its brackets, as the letters they are typed in, which the page has too. */
+  function leavesOfMark(run, style) {
+    var own = lookedAt(run, style);
+    if (run.develop) return [Object.assign(own, { text: run.develop })];
+    return [Object.assign({}, own, { text: run.term.open })].concat(leavesOfRuns(run.text, own), Object.assign({}, own, { text: ']' }));
+  }
+
   function leavesOfRuns(md, style) {
-    return InlineRuns.parseInlineRuns(md).reduce(function (out, run) { return out.concat(leavesOfRun(run, style)); }, []);
+    return InlineRuns.whole(InlineRuns.parseInlineRuns(md)).reduce(function (out, run) {
+      return out.concat(run.develop || run.term ? leavesOfMark(run, style) : leavesOfRun(run, style));
+    }, []);
   }
 
   function read(md) {
@@ -21703,10 +22032,14 @@ SOFTWARE.</pre>
     return run ? ghostInRun(value, idx, proposal, run) : ghostInText(value, idx, proposal);
   }
 
-  /** Where the phrase first stands in a text, of the places proposal.accept(value, index) takes (all, without one); -1 for none. */
+  /** Where the phrase first stands in a text, outside its notes to develop, of the places proposal.accept(value, index) takes (all, without one); -1 for none. */
   function phraseIn(value, proposal) {
+    var notes = InlineRuns.notesIn(value);
+    var refused = function (at) {
+      return notes.some(function (n) { return at >= n.start && at < n.end; }) || (proposal.accept && !proposal.accept(value, at));
+    };
     var idx = value.indexOf(proposal.phrase);
-    while (idx !== -1 && proposal.accept && !proposal.accept(value, idx)) idx = value.indexOf(proposal.phrase, idx + 1);
+    while (idx !== -1 && refused(idx)) idx = value.indexOf(proposal.phrase, idx + 1);
     return idx;
   }
 
@@ -24119,11 +24452,19 @@ SOFTWARE.</pre>
     return renderHtmlRuns(text, Object.assign({}, opts, { onScreen: true }));
   }
 
+  /** A note to develop or a term in a table's cell on the app's own screen, as a paragraph draws them (ADR 0097). */
+  function markOnScreen(r, o) {
+    var words = r.develop ? '<span class="wo-develop">' + escapeHtml(r.develop) + '</span>' :
+      '<span class="wo-term"><span class="wo-term-mark">' + escapeHtml(r.term.open) + '</span>' + renderHtmlRuns(r.text, o).html + '<span class="wo-term-mark">]</span></span>';
+    return r.strike ? '<s>' + htmlStyled(r, words) + '</s>' : htmlStyled(r, words);
+  }
+
   function renderHtmlRuns(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
     var parseRuns = o.parseInlineRuns;
     var runs = parseRuns ? parseRuns(text) : [{ text: String(text || '') }];
+    if (o.onScreen) runs = InlineRuns.whole(runs);
     var containsMath = false;
 
     var html = runs
@@ -24138,6 +24479,7 @@ SOFTWARE.</pre>
           return renderLatex(r.text, Boolean(r.display));
         }
         if (r.hardBreak) return '<br />';
+        if (o.onScreen && (r.develop || r.term)) return markOnScreen(r, o);
         var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
         var words = htmlStyled(r, content);
         if (r.script) words = '<' + r.script + '>' + words + '</' + r.script + '>';
@@ -26622,6 +26964,7 @@ SOFTWARE.</pre>
   'use strict';
 
   var InlineRuns = root.WriteOnInlineRuns;
+  var FlowMarks = root.WriteOnFlowMarks;
 
   var Core = root.WriteOnCore;
   var Drops = root.WriteOnDrops;
@@ -26697,9 +27040,9 @@ SOFTWARE.</pre>
     return grown;
   }
 
-  /** Whether the words hold more than words: a take, a note, a link, a picture. */
+  /** Whether the words hold more than words: a take, a note, a link, a picture, a note to develop, a term. */
   function holdsPieces(range) {
-    return Boolean(range.cloneContents().querySelector(PIECES + ', a'));
+    return Boolean(range.cloneContents().querySelector(PIECES + ', a, .wo-develop, .wo-term'));
   }
 
   /** Whether the words hold a take, ghosted words or a note: another app is then given the HTML of what shows (shownHtml). */
@@ -26817,8 +27160,47 @@ SOFTWARE.</pre>
     return copy;
   }
 
+  /* A note to develop never leaves the app with the words round it, nor a term's brackets (ADR 0097). */
+
+  /** The words of a selection as another app is given them, from `words`, what the browser says they are, and `md`, their Markdown. A note chosen by itself is given as it is. */
+  function givenWords(words, md) {
+    if (Core.withoutMarks(md) === md) return words;
+    var given = Core.withoutMarks(words);
+    return given.trim() ? given : words;
+  }
+
+  /** The words in a text node of code are as they are; of any other, its notes are each GONE and its terms words. */
+  function markGone(node) {
+    if (!node.parentElement || node.parentElement.closest('code')) return;
+    var at = 0;
+    var text = node.data;
+    var out = InlineRuns.notesIn(text).reduce(function (before, note) {
+      var part = text.slice(at, note.start) + FlowMarks.GONE;
+      at = note.end;
+      return before + part;
+    }, '') + text.slice(at);
+    node.data = InlineRuns.withoutTerms(out);
+  }
+
+  /** What was copied for another app without its notes and its terms' brackets, or as it is when there was nothing else. */
+  function withoutMarks(line) {
+    var copy = line.cloneNode(true);
+    var nodes = textNodes(copy);
+    nodes.forEach(markGone);
+    var text = nodes.map(function (node) { return node.data; }).join('');
+    var spaces = FlowMarks.spacesWith(text);
+    var from = 0;
+    nodes.forEach(function (node) {
+      var words = node.data;
+      node.data = words.split('').filter(function (ch, i) { return ch !== FlowMarks.GONE && spaces.indexOf(from + i) === -1; }).join('');
+      from += words.length;
+    });
+    return copy.textContent.trim() || copy.querySelector('img, math') ? copy : line;
+  }
+
   function copyOf(node, range, parentStyle) {
     if (node.nodeType === 3) return textIn(node, range);
+    if (node.classList && node.classList.contains('wo-term-mark')) return null;
     var style = node.nodeType === 1 ? styleOf(node, parentStyle) : null;
     if (!style || outOfSight(node, style)) return null;
     var copy = bare(node, style, parentStyle);
@@ -26836,7 +27218,7 @@ SOFTWARE.</pre>
     var line = box.ownerDocument.createElement('span');
     line.setAttribute('style', copy.getAttribute('style') || '');
     line.append.apply(line, Array.from(copy.childNodes));
-    return line.outerHTML;
+    return (FlowMarks.mayHold(line.textContent) ? withoutMarks(line) : line).outerHTML;
   }
 
   /** The words some HTML shows, on one line. Read apart from the page, so nothing in it loads or runs. */
@@ -26846,6 +27228,7 @@ SOFTWARE.</pre>
 
   root.WriteOnWordPlaces = {
     asCharacters: asCharacters,
+    givenWords: givenWords,
     withMarks: withMarks,
     holdsPieces: holdsPieces,
     holdsMoreThanShows: holdsMoreThanShows,
@@ -26862,6 +27245,7 @@ SOFTWARE.</pre>
     shownHtml: shownHtml,
     takenBy: takenBy,
     takesMarkdown: takesMarkdown,
+    textNodes: textNodes,
     typeInField: typeInField,
     wordsInHtml: wordsInHtml
   };
@@ -27057,7 +27441,7 @@ SOFTWARE.</pre>
   }
 
   function cleanOf(block) {
-    return Core.resolveCleanBlocks({ blocks: [block] }, { keepNotes: true, citations: 'keep' })[0];
+    return Core.resolveCleanBlocks({ blocks: [block] }, { keepNotes: true, keepMarks: true, citations: 'keep' })[0];
   }
 
   /** Every take of the words in a paragraph, one after another, in the place of the one showing. */
@@ -27099,10 +27483,16 @@ SOFTWARE.</pre>
     return [Core.createBlock(words.type, [words.text])];
   }
 
-  /** The words a card shows, and gives when it is copied or dragged to another app: a plain card's are its text. */
+  /** The words a card shows: a plain card's are its text. */
   function shown(text) {
     var whole = wholeOf(text);
     return whole ? wordsOf(whole) : text;
+  }
+
+  /** What a card gives another app: what it shows, less its notes to develop and its terms' brackets (ADR 0097), unless a note is all it is. */
+  function given(text) {
+    var words = shown(text).split('\n').map(Core.withoutMarks).join('\n');
+    return words.trim() ? words : shown(text);
   }
 
   /** What a block holds beside the words it shows: how many other takes, and whether it has ghosted text. */
@@ -27150,6 +27540,7 @@ SOFTWARE.</pre>
     write: write,
     read: read,
     shown: shown,
+    given: given,
     more: more,
     editable: editable,
     edited: edited,
@@ -27183,9 +27574,9 @@ SOFTWARE.</pre>
   /** Whether two texts hold the same words: browsers and systems each write line ends and spaces their own way. */
   function same(one, other) { return spaced(one) === spaced(other); }
 
-  /** Whether a paragraph's text holds a take or ghosted words, which its words alone don't. */
+  /** Whether a paragraph's text holds a take, ghosted words, a note to develop or a term, which its words alone don't. */
   function holdsMore(md) {
-    return Core.parseInlineTokens(md).some(function (tok) { return tok.kind === 'alt' || tok.kind === 'ghost'; });
+    return Core.withoutMarks(md) !== String(md) || Core.parseInlineTokens(md).some(function (tok) { return tok.kind === 'alt' || tok.kind === 'ghost'; });
   }
 
   /** Whether any of these paragraphs has something that isn't in the Markdown of what shows: other takes, ghosted text. */
@@ -28509,6 +28900,7 @@ SOFTWARE.</pre>
   var WORD = '[\\p{L}\\p{N}_]';
   var Emphasis = root.WriteOnEmphasis || require('./emphasis.js');
   var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+  var FlowMarks = root.WriteOnFlowMarks || require('./flow-marks.js');
 
   /** The core, loaded before this module on the page; required in Node only when first used. */
   function core() {
@@ -28584,20 +28976,15 @@ SOFTWARE.</pre>
     return parts ? { parts: parts, end: close + 1 } : null;
   }
 
-  /** The next place to look from at i: past a substitution, which is typed text (src/inline-runs.js), or null. */
-  function typedEnd(text, i) {
-    var end = InlineRuns.substitutionEnd(text, i);
-    return end === -1 ? null : end;
-  }
-
   /** A take, split into the searchable runs between its markup, each marked text, alternative or ghost. */
   function segments(text) {
     var out = [];
     var plainFrom = 0;
     var i = 0;
+    var typedEnd = InlineRuns.typedEnds(text); // past a substitution or a note to develop, which are typed text
     while (i < text.length) {
-      var typed = typedEnd(text, i);
-      if (typed !== null) {
+      var typed = typedEnd(i);
+      if (typed !== -1) {
         i = typed;
         continue;
       }
@@ -28654,11 +29041,19 @@ SOFTWARE.</pre>
     if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
     var one = hiddenOne(s, e, token);
     if (one) return one;
+    if (FlowMarks.kindOf(token)) return hiddenInMark(s, token);
     var tail = token[0] === '[' ? LINK_TAIL.exec(token) : null;
     if (tail) return round(token, { start: s, end: s + 1 }, { start: e - tail[0].length, end: e, atom: true });
     var d = markLength(token);
     if (d < 0) return [{ start: s, end: e, atom: true }];
     return round(token, { start: s, end: s + d }, { start: e - d, end: e });
+  }
+
+  /** What a note to develop or a term hides: nothing of the note, whose marks show with it, and of the term only the marks in its words. */
+  function hiddenInMark(s, token) {
+    if (FlowMarks.kindOf(token) === 'develop') return [];
+    var from = FlowMarks.partsOf(token).open.length;
+    return hiddenIn(token, from, token.length - 1).map(function (h) { return Object.assign({}, h, { start: h.start + s, end: h.end + s }); });
   }
 
   /** The two marks, and those between them: a link's, and struck, raised or lowered, words have marks of their own. */
@@ -28787,7 +29182,9 @@ SOFTWARE.</pre>
   function runOf(text, at) {
     var n = 0;
     var from = 0;
+    var typedEnd = InlineRuns.typedEnds(text);
     for (var i = 0; i < text.length; i += 1) {
+      if (typedEnd(i) !== -1) i = typedEnd(i);
       var markup = text[i] === '{' ? markupAt(text, i) : null;
       if (!markup) continue;
       if (at < i) return run(n, false, from, i);
@@ -29112,7 +29509,7 @@ SOFTWARE.</pre>
   var WORDS_IN = /\[((?:\\.|[^\]\\\n[])+)\](?:\([^()\s]+\)|\{\.newthought\})/g;
 
   /** A take without the marks of its formats. */
-  function unmarked(take) { return InlineRuns.withoutScripts(take).replace(/\*\*|__|~~|[*`]/g, ''); }
+  function unmarked(take) { return InlineRuns.withoutScripts(InlineRuns.wordsOnly(take)).replace(/\*\*|__|~~|[*`]/g, ''); }
 
   /** A take as plain words, clipped to the Keep button's length at a space. */
   function clipTake(take) {
@@ -48721,8 +49118,8 @@ SOFTWARE.</pre>
       if (!ctx) return null;
       var text = ctx.token.options[ctx.token.active] || ctx.token.options[0] || '';
       return {
-        targetText: text,
-        existingOptions: ctx.token.options.slice(),
+        targetText: Core.withoutMarks(text),
+        existingOptions: ctx.token.options.map(Core.withoutMarks),
         level: OfflineTakes.inferAlternativeLevel(text, 'inline'),
         blockType: ctx.block.type || 'p',
         surroundingText: OfflineTakes.buildAlternativeContext(app.activeDoc(), {
@@ -50926,9 +51323,9 @@ SOFTWARE.</pre>
       return map;
     }
 
-    /** A cell's words as they will read: its takes settled, its Markdown as an export renders it. */
+    /** A cell's words as they will read: its takes settled, its Markdown as an export renders it; its notes to develop and terms marked, as no export has them. */
     function shownHtml(source) {
-      return Publish.renderScreenRuns(Core.citationsAsText(Core.resolveInlineClean(source), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
+      return Publish.renderScreenRuns(Core.citationsAsText(Core.resolveInlineClean(source, { keepMarks: true }), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
     }
 
     /** A cell's Markdown in the draft, or '' once its table has gone or changed shape. */
@@ -51332,7 +51729,7 @@ SOFTWARE.</pre>
   var MAX_RESULTS = 8;
   // What a paragraph keeps whole: a citation inside one of these is part of it, not a piece of its own.
   var INSIDE = '.wo-alt, .wo-ghost, .wo-note';
-  var NOT_TYPED = '.wo-cite, .wo-alt, .wo-ghost, .wo-note, .wo-math, code, a';
+  var NOT_TYPED = '.wo-cite, .wo-alt, .wo-ghost, .wo-note, .wo-develop, .wo-math, code, a';
   // What a removed citation's chip carries until its paragraph is written back, and it with the space before it.
   var GONE = '\uE000';
   var GONE_PATTERN = /^\uE000 ?| ?\uE000/;
@@ -51695,13 +52092,20 @@ SOFTWARE.</pre>
       });
     }
 
+    function toPaper() {
+      app.flowMarksUi.toPaper(); // no notes to develop on paper (src/flow-marks-ui.js)
+      drawPrinted();
+    }
+
     /** Print says so before it lays the page out; a browser that doesn't still says its media is now print. */
     function bindPrint() {
-      root.addEventListener('beforeprint', drawPrinted);
+      root.addEventListener('beforeprint', toPaper);
+      root.addEventListener('afterprint', app.flowMarksUi.fromPaper);
       if (!root.matchMedia) return;
       var paper = root.matchMedia('print');
       paper.addEventListener('change', function () {
-        if (paper.matches) drawPrinted();
+        if (paper.matches) toPaper();
+        else app.flowMarksUi.fromPaper();
       });
     }
 
@@ -51752,8 +52156,9 @@ SOFTWARE.</pre>
 /*
  * Write_On's raised and lowered words as they are typed (ADR 0096, ADR 0037): m^2^ and H~2~O drawn once the
  * caret leaves their paragraph, as a typed citation is; and letters typed at either edge of a raised or
- * lowered word, which a browser would put in it, put beside it. How they read is src/inline-runs.js's; how
- * they are drawn and read back, src/inline-render-ui.js's and src/inline-read-ui.js's.
+ * lowered word, or of a drawn note to develop or term (ADR 0097), which a browser would put in it, put beside
+ * it. How they read is src/inline-runs.js's; how they are drawn and read back, src/inline-render-ui.js's and
+ * src/inline-read-ui.js's.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
 (function (root) {
@@ -51773,12 +52178,14 @@ SOFTWARE.</pre>
     return InlineRuns.parseInlineRuns(copy.textContent).some(function (run) { return run.script; });
   }
 
-  /** The raised or lowered words round the caret, and the letters before it in them and after it; null when it is in none. */
+  var EDGED = ['sup:not([class])', 'sub', '.wo-develop', '.wo-term'].map(function (mark) { return '.wo-editable ' + mark; }).join(', ');
+
+  /** The raised or lowered words, the note or the term round the caret, and the letters before it in them and after it; null when it is in none. */
   function wordsRound(sel) {
     if (!sel.rangeCount || !sel.isCollapsed) return null;
     var range = sel.getRangeAt(0);
     var at = range.startContainer;
-    var script = (at.nodeType === 1 ? at : at.parentElement || document.body).closest('.wo-editable sup:not([class]), .wo-editable sub');
+    var script = (at.nodeType === 1 ? at : at.parentElement || document.body).closest(EDGED);
     return script && Object.assign({ script: script }, Places.shownBeside(script, range));
   }
 
@@ -51832,6 +52239,133 @@ SOFTWARE.</pre>
   }
 
   root.WriteOnRaisedUi = { install: install };
+})(globalThis);
+
+;
+/*
+ * Write_On's notes to develop and terms on the page (ADR 0097, ADR 0037): [? find it] and [= sill] drawn once the
+ * caret leaves the paragraph they were typed or changed in, never while it is there; and kept off paper, with the
+ * space that would be left where a note was. How they read is src/flow-marks.js's and src/inline-runs.js's; what
+ * they are drawn as, src/inline-render-ui.js's.
+ * A UI part: app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var FlowMarks = root.WriteOnFlowMarks;
+  var InlineRuns = root.WriteOnInlineRuns;
+  var Places = root.WriteOnWordPlaces;
+
+  var DRAWN = '.wo-develop, .wo-term';
+  /** What a mark may be in that is written from what it keeps, not from what it shows. */
+  var KEEPERS = '.wo-alt, .wo-ghost, .wo-note, .wo-term, .wo-develop';
+  /** Words that never reach paper. */
+  var UNPRINTED = '.wo-ghost, .wo-term-mark, .wo-alt-dots, .wo-alt-badge, .wo-alt-chord-tag, .wo-note, .wo-math';
+
+  /** Each note and term the Markdown holds in its own words, as it is written, in no order that means anything. */
+  function written(md) {
+    return Core.parseInlineTokens(md).reduce(function (out, tok) {
+      var words = { text: tok.value, newthought: tok.text }[tok.kind] || '';
+      return out.concat(InlineRuns.whole(InlineRuns.parseInlineRuns(words)).map(function (r) {
+        return r.develop || (r.term ? r.term.open + r.term.text + ']' : '');
+      }));
+    }, Core.termsAcross(md)).filter(Boolean).sort();
+  }
+
+  function install(app) {
+    /** Whether the notes and terms drawn in a paragraph are no longer those its words hold. */
+    function isBehind(box) {
+      var drawn = Array.from(box.querySelectorAll(DRAWN)).filter(function (mark) { return !mark.parentElement.closest(KEEPERS); });
+      if (box.classList.contains('wo-code') || (!drawn.length && !FlowMarks.mayHold(box.textContent))) return false;
+      var was = drawn.map(function (mark) { return app.serializeDomNodes(mark); }).sort();
+      return JSON.stringify(was) !== JSON.stringify(written(app.serializeDomNodes(box, true)));
+    }
+
+    function onLeave(ev) {
+      var box = ev.target;
+      if (box === document.activeElement) return; // the window was left, not the paragraph
+      if (box.classList.contains('wo-editable') && isBehind(box)) app.renderSingleBlock(box.getAttribute('data-block-id'));
+    }
+
+    /* ---- Paper ---- */
+
+    /** The words of a place that paper would show, in order: { node, text }, a note as the one letter GONE. */
+    function printedWords(box) {
+      return Places.textNodes(box).filter(function (node) {
+        return !node.parentElement.closest(UNPRINTED);
+      }).map(function (node) {
+        return { node: node, text: node.parentElement.closest('.wo-develop') ? FlowMarks.GONE : node.data };
+      });
+    }
+
+    /** The space at a place in a text put in a span of its own, which paper leaves out. */
+    function setApart(node, at) {
+      var space = node.splitText(at);
+      space.splitText(1);
+      var gap = document.createElement('span');
+      gap.className = 'wo-develop-gap';
+      space.replaceWith(gap);
+      gap.appendChild(space);
+    }
+
+    function closeGapsIn(box) {
+      var words = printedWords(box);
+      var text = words.map(function (w) { return w.text; }).join('');
+      FlowMarks.spacesWith(text).sort(function (a, b) { return b - a; }).forEach(function (at) {
+        var before = 0;
+        var on = words.find(function (w) {
+          before += w.text.length;
+          return at < before;
+        });
+        setApart(on.node, at - before + on.text.length);
+      });
+    }
+
+    /** A cell shows its words once the caret leaves it, and a paragraph being typed in is drawn, its caret kept. */
+    function drawWhereCaretIs() {
+      var box = Places.placeOf(document.activeElement);
+      if (!box) return;
+      if (Places.isCell(box)) return void box.blur();
+      if (!isBehind(box)) return;
+      var id = box.getAttribute('data-block-id');
+      var caret = app.caretOffsetIn(box);
+      app.renderSingleBlock(id);
+      if (caret >= 0) app.placeCaretAt(app.blockEditable(id), caret);
+    }
+
+    /** Whether a block has words but none that leave the app: a note is all it is. */
+    function isOnlyNotes(block) {
+      return Boolean(block) && !Core.resolveCleanBlocks({ blocks: [block] }).length;
+    }
+
+    function toPaper() {
+      fromPaper();
+      drawWhereCaretIs();
+      var page = app.el('editorContainer');
+      var boxes = new Set(Array.from(page.querySelectorAll('.wo-develop')).map(function (note) { return Places.placeOf(note); }));
+      boxes.forEach(function (box) {
+        closeGapsIn(box);
+        var node = box.closest('.wo-block');
+        node.classList.toggle('is-only-notes', isOnlyNotes(app.findBlock(app.activeDoc(), node.getAttribute('data-block-id'))));
+      });
+    }
+
+    function fromPaper() {
+      Array.from(app.el('editorContainer').querySelectorAll('.wo-develop-gap')).forEach(function (gap) {
+        var beside = gap.parentNode;
+        gap.replaceWith(document.createTextNode(gap.textContent));
+        beside.normalize();
+      });
+    }
+
+    function bind() { app.el('editorContainer').addEventListener('focusout', onLeave); }
+
+    /** toPaper as the page turns to paper and fromPaper as it turns back: src/citation-ui.js hears the browser say so. */
+    return { bind: bind, toPaper: toPaper, fromPaper: fromPaper };
+  }
+
+  root.WriteOnFlowMarksUi = { install: install };
 })(globalThis);
 
 ;
@@ -54278,7 +54812,7 @@ SOFTWARE.</pre>
 
     /** Whether nothing that shows is before the caret. */
     function beginsBlock(parts) {
-      return !(parts.kept ? Core.resolveInlineClean(parts.beforeMd, { keepNotes: true }) : parts.beforeMd).trim();
+      return !(parts.kept ? Core.resolveInlineClean(parts.beforeMd, { keepNotes: true, keepMarks: true }) : parts.beforeMd).trim();
     }
 
     /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */
@@ -54632,10 +55166,15 @@ SOFTWARE.</pre>
       return { box: box, range: range.cloneRange(), text: range.toString() };
     }
 
-    /** Another app is given what shows of the words, as Copy gives it (ADR 0089). */
+    /** Another app is given what shows of the words, as Copy gives it (ADR 0089), and no notes to develop (ADR 0097). */
     function giveShown(ev) {
-      if (!ev.dataTransfer || !dragged.box || !Places.holdsMoreThanShows(takenBy(dragged.box, dragged.range))) return;
+      if (!ev.dataTransfer || !dragged.box || isCell(dragged.box) || isCode(dragged.box)) return;
+      var given = Places.givenWords(dragged.clip, app.serializeDomNodes(dragged.range.cloneContents()));
+      if (given === dragged.clip && !Places.holdsMoreThanShows(takenBy(dragged.box, dragged.range))) return;
       ev.dataTransfer.setData('text/html', Places.shownHtml(dragged.box, dragged.range));
+      if (given === dragged.clip) return;
+      ev.dataTransfer.setData('text/plain', given);
+      dragged.clip = given;
     }
 
     function onDragStart(ev) {
@@ -55119,7 +55658,8 @@ SOFTWARE.</pre>
 
     /**
      * The selected words as the browser would write them (it gives a picture's description before it), but
-     * raised and lowered digits and signs as characters (ADR 0096). `flat` is left as the browser's own.
+     * raised and lowered digits and signs as characters (ADR 0096) and no notes to develop, nor terms' brackets
+     * (ADR 0097), but in a cell or code, which show what is typed. `flat` is left as the browser's own.
      */
     function selectedWords(at) {
       var said = Array.from(at.box.querySelectorAll('img[alt]')).filter(function (img) { return at.range.intersectsNode(img); }).map(function (img) {
@@ -55129,7 +55669,7 @@ SOFTWARE.</pre>
       flat = read();
       var words = Places.asCharacters(at.box, at.range, read);
       said.forEach(function (node) { node.remove(); });
-      return words;
+      return isPlain(at.box) ? words : Places.givenWords(words, app.serializeDomNodes(at.range.cloneContents()));
     }
 
     function onCopy(ev) {
@@ -55447,7 +55987,7 @@ SOFTWARE.</pre>
       var shown = blk.type === 'code' ? parts : parts.asShown();
       var before = parts.beforeMd === hiddenQuoteMark(editable) ? '' : parts.beforeMd;
       var after = parts.afterMd === withQuoteClosing(editable, '') ? '' : parts.afterMd;
-      var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true }) : before + after;
+      var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true, keepMarks: true }) : before + after;
       if (!stays.trim()) return { kept: blk, left: null };
       var kept = OverflowCards.part(blk, shown.selectedMd.trim() ? shown.selectedMd : fallback);
       if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
@@ -55647,7 +56187,7 @@ SOFTWARE.</pre>
           ev.dataTransfer.effectAllowed = 'move';
           try {
             ev.dataTransfer.setData('text/wo-overflow-id', card.id);
-            ev.dataTransfer.setData('text/plain', OverflowCards.shown(card.text));
+            ev.dataTransfer.setData('text/plain', OverflowCards.given(card.text));
           } catch (_) {
             // ignore
           }
@@ -55734,7 +56274,7 @@ SOFTWARE.</pre>
       actions.appendChild(useBtn);
       actions.appendChild(overflowCardButton('Edit', edit));
       actions.appendChild(overflowCardButton('Copy', function () {
-        copyToClipboard(OverflowCards.shown(card.text), 'Copied Overflow card');
+        copyToClipboard(OverflowCards.given(card.text), 'Copied Overflow card');
       }));
       // Delete at the right end of the row, apart from Copy (ED-02 B).
       var deleteBtn = deletedCardButton('Delete', 'Delete this card', function () {
@@ -64799,7 +65339,7 @@ SOFTWARE.</pre>
     return out;
   }
 
-  var KEPT_WHOLE = PIECE_CLASSES.concat(['wo-esc', 'wo-newthought', 'wo-br']);
+  var KEPT_WHOLE = PIECE_CLASSES.concat(['wo-esc', 'wo-newthought', 'wo-br', 'wo-develop', 'wo-term']);
   var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
@@ -65293,6 +65833,8 @@ SOFTWARE.</pre>
   'use strict';
 
   var Core = root.WriteOnCore;
+  var FlowMarks = root.WriteOnFlowMarks;
+  var InlineRuns = root.WriteOnInlineRuns;
   var Links = root.WriteOnLinks;
   var Notes = root.WriteOnNotes;
   var Shown = root.WriteOnShownImages;
@@ -65463,12 +66005,12 @@ SOFTWARE.</pre>
     }
 
     function appendFormattedRuns(parent, text) {
-      var runs = Core.parseInlineRuns(text);
+      var runs = InlineRuns.whole(Core.parseInlineRuns(text));
       var doc = activeDoc();
       var imgs = (doc && doc.meta && doc.meta.images) || {};
       for (var i = 0; i < runs.length; i += 1) {
         var r = runs[i];
-        if (!r.text && !r.image && !r.math) continue;
+        if (!r.text && !r.image && !r.math && !r.develop) continue;
         if (r.strike) {
           var struck = document.createElement('s');
           appendLook(struck, Object.assign({}, r, { strike: false }), imgs, besideRun(runs, i), runs[i - 1]);
@@ -65518,10 +66060,72 @@ SOFTWARE.</pre>
     function appendRun(parent, r, imgs) {
       if (r.math) parent.appendChild(mathElement(r));
       else if (r.image) parent.appendChild(imageElement(r, imgs));
+      else if (r.develop) parent.appendChild(inLooks(r, noteElement(r.develop)));
+      else if (r.term) parent.appendChild(inLooks(r, termElement(r)));
       else if (r.link) parent.appendChild(linkElement(r));
       else if (r.code) parent.appendChild(codeElement(r.text));
       else if (r.hardBreak) parent.appendChild(hardBreakElement());
       else parent.appendChild(app.citationUi.words(r, styledWords, parent)); // a citation among the words is (Author, year), ADR 0055
+    }
+
+    /** A note to develop as typed, brackets and all, dimmed by the stylesheet: what the page holds is what is stored (ADR 0097). */
+    function noteElement(note) {
+      var span = document.createElement('span');
+      span.className = 'wo-develop';
+      span.title = 'A note to develop: left out of the word count and every export';
+      span.textContent = note;
+      return span;
+    }
+
+    /** A term: its words, marked, between its brackets, which the stylesheet shows only while the caret is in the paragraph. */
+    function termElement(r) {
+      var span = document.createElement('span');
+      span.className = 'wo-term';
+      span.appendChild(termMark(r.term.open));
+      appendFormattedRuns(span, r.text);
+      span.appendChild(termMark(']'));
+      return span;
+    }
+
+    /** The bracket that closes the one open at the text's end, in the text nodes after it: { node, at }, or null. Elements between have pairs of their own. */
+    function closingAfter(opening) {
+      var depth = 1;
+      for (var node = opening.nextSibling; node; node = node.nextSibling) {
+        if (node.nodeType !== 3) continue;
+        for (var i = 0; i < node.data.length; i += 1) {
+          if (node.data[i] === '[') depth += 1;
+          else if (node.data[i] === ']' && --depth === 0) return { node: node, at: i };
+        }
+      }
+      return null;
+    }
+
+    /** A term that holds a take, ghosted words or a side note (Core.termsAcross): its brackets, still words on either side, and all between them, put in one element. */
+    function gatherTerm(editable, open) {
+      var before = Array.from(editable.childNodes).find(function (node) { return node.nodeType === 3 && node.data.indexOf(open) !== -1; });
+      if (!before) return;
+      var inside = before.splitText(before.data.lastIndexOf(open));
+      var words = inside.splitText(open.length);
+      var close = closingAfter(inside);
+      if (!close) return;
+      close.node.splitText(close.at).splitText(1).previousSibling.remove();
+      var span = document.createElement('span');
+      span.className = 'wo-term';
+      inside.replaceWith(span);
+      span.appendChild(termMark(open));
+      while (words) {
+        var next = words === close.node ? null : words.nextSibling;
+        span.appendChild(words);
+        words = next;
+      }
+      span.appendChild(termMark(']'));
+    }
+
+    function termMark(text) {
+      var mark = document.createElement('span');
+      mark.className = 'wo-term-mark';
+      mark.textContent = text;
+      return mark;
     }
 
     function mathElement(r) {
@@ -65621,7 +66225,12 @@ SOFTWARE.</pre>
         a.title = href;
       }
       appendFormattedRuns(a, r.text);
-      var node = r.italic ? wrapIn('em', a) : a;
+      return inLooks(r, a);
+    }
+
+    /** An element in the bold and italic of its run. */
+    function inLooks(r, element) {
+      var node = r.italic ? wrapIn('em', element) : element;
       return r.bold ? wrapIn('strong', node) : node;
     }
 
@@ -65662,6 +66271,7 @@ SOFTWARE.</pre>
       editable.innerHTML = '';
       var tokens = Core.parseInlineTokens(rawVariant);
       for (var i = 0; i < tokens.length; i += 1) appendToken(editable, tokens, i);
+      Core.termsAcross(String(rawVariant || '')).forEach(function (term) { gatherTerm(editable, FlowMarks.partsOf(term).open); });
       Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost);
     }
 
@@ -65792,7 +66402,7 @@ SOFTWARE.</pre>
     }
 
     /** What a phrase mark never reaches into: the page's own pieces, and words already marked. */
-    var UNMARKED = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-lens-mark', 'wo-trim-dim'];
+    var UNMARKED = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-lens-mark', 'wo-trim-dim', 'wo-develop', 'wo-term-mark'];
 
     function leftUnmarked(node) {
       return Boolean(node.classList) && UNMARKED.some(function (name) { return node.classList.contains(name); });
@@ -68514,11 +69124,19 @@ SOFTWARE.</pre>
     return out;
   }
 
+  /** What a paragraph is made of, a term that holds a take or a ghost taken apart (src/inline-render-ui.js, gatherTerm). */
+  function runParts(editable) {
+    return Array.from(editable.childNodes).reduce(function (out, child) {
+      var apart = child.nodeType === 1 && child.matches('.wo-term') && child.querySelector('.wo-alt, .wo-ghost');
+      return out.concat(apart ? Array.from(child.childNodes) : child);
+    }, []);
+  }
+
   /** The text nodes of a run of words (Find.pagePlace): after the n-th alternative or ghost, or in its shown take. */
   function runTextNodes(editable, place) {
     var n = 0;
     var out = [];
-    Array.prototype.forEach.call(editable.childNodes, function (child) {
+    runParts(editable).forEach(function (child) {
       var isMarkup = child.nodeType === 1 && child.matches('.wo-alt, .wo-ghost');
       if (isMarkup && place.inMarkup && n === place.markup) shownTextNodes(child.querySelector('.wo-alt-label'), out);
       if (!isMarkup && !place.inMarkup && n === place.markup) shownTextNodes(child, out);
@@ -69296,6 +69914,7 @@ SOFTWARE.</pre>
     pageKeysUi.bind();
     citationUi.bind();
     raisedUi.bind();
+    flowMarksUi.bind();
     bindPhraseSettings();
     settingsUi.bindRest();
 
@@ -69626,6 +70245,9 @@ SOFTWARE.</pre>
 
   // Raised and lowered words as they are typed (src/raised-ui.js, ADR 0096).
   var raisedUi = globalThis.WriteOnRaisedUi.install(appContext);
+  // Notes to develop and terms, drawn on leaving and kept off paper (src/flow-marks-ui.js, ADR 0097).
+  var flowMarksUi = globalThis.WriteOnFlowMarksUi.install(appContext);
+  appContext.flowMarksUi = flowMarksUi;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }

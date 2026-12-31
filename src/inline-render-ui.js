@@ -10,6 +10,8 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var FlowMarks = root.WriteOnFlowMarks;
+  var InlineRuns = root.WriteOnInlineRuns;
   var Links = root.WriteOnLinks;
   var Notes = root.WriteOnNotes;
   var Shown = root.WriteOnShownImages;
@@ -180,12 +182,12 @@
     }
 
     function appendFormattedRuns(parent, text) {
-      var runs = Core.parseInlineRuns(text);
+      var runs = InlineRuns.whole(Core.parseInlineRuns(text));
       var doc = activeDoc();
       var imgs = (doc && doc.meta && doc.meta.images) || {};
       for (var i = 0; i < runs.length; i += 1) {
         var r = runs[i];
-        if (!r.text && !r.image && !r.math) continue;
+        if (!r.text && !r.image && !r.math && !r.develop) continue;
         if (r.strike) {
           var struck = document.createElement('s');
           appendLook(struck, Object.assign({}, r, { strike: false }), imgs, besideRun(runs, i), runs[i - 1]);
@@ -235,10 +237,72 @@
     function appendRun(parent, r, imgs) {
       if (r.math) parent.appendChild(mathElement(r));
       else if (r.image) parent.appendChild(imageElement(r, imgs));
+      else if (r.develop) parent.appendChild(inLooks(r, noteElement(r.develop)));
+      else if (r.term) parent.appendChild(inLooks(r, termElement(r)));
       else if (r.link) parent.appendChild(linkElement(r));
       else if (r.code) parent.appendChild(codeElement(r.text));
       else if (r.hardBreak) parent.appendChild(hardBreakElement());
       else parent.appendChild(app.citationUi.words(r, styledWords, parent)); // a citation among the words is (Author, year), ADR 0055
+    }
+
+    /** A note to develop as typed, brackets and all, dimmed by the stylesheet: what the page holds is what is stored (ADR 0097). */
+    function noteElement(note) {
+      var span = document.createElement('span');
+      span.className = 'wo-develop';
+      span.title = 'A note to develop: left out of the word count and every export';
+      span.textContent = note;
+      return span;
+    }
+
+    /** A term: its words, marked, between its brackets, which the stylesheet shows only while the caret is in the paragraph. */
+    function termElement(r) {
+      var span = document.createElement('span');
+      span.className = 'wo-term';
+      span.appendChild(termMark(r.term.open));
+      appendFormattedRuns(span, r.text);
+      span.appendChild(termMark(']'));
+      return span;
+    }
+
+    /** The bracket that closes the one open at the text's end, in the text nodes after it: { node, at }, or null. Elements between have pairs of their own. */
+    function closingAfter(opening) {
+      var depth = 1;
+      for (var node = opening.nextSibling; node; node = node.nextSibling) {
+        if (node.nodeType !== 3) continue;
+        for (var i = 0; i < node.data.length; i += 1) {
+          if (node.data[i] === '[') depth += 1;
+          else if (node.data[i] === ']' && --depth === 0) return { node: node, at: i };
+        }
+      }
+      return null;
+    }
+
+    /** A term that holds a take, ghosted words or a side note (Core.termsAcross): its brackets, still words on either side, and all between them, put in one element. */
+    function gatherTerm(editable, open) {
+      var before = Array.from(editable.childNodes).find(function (node) { return node.nodeType === 3 && node.data.indexOf(open) !== -1; });
+      if (!before) return;
+      var inside = before.splitText(before.data.lastIndexOf(open));
+      var words = inside.splitText(open.length);
+      var close = closingAfter(inside);
+      if (!close) return;
+      close.node.splitText(close.at).splitText(1).previousSibling.remove();
+      var span = document.createElement('span');
+      span.className = 'wo-term';
+      inside.replaceWith(span);
+      span.appendChild(termMark(open));
+      while (words) {
+        var next = words === close.node ? null : words.nextSibling;
+        span.appendChild(words);
+        words = next;
+      }
+      span.appendChild(termMark(']'));
+    }
+
+    function termMark(text) {
+      var mark = document.createElement('span');
+      mark.className = 'wo-term-mark';
+      mark.textContent = text;
+      return mark;
     }
 
     function mathElement(r) {
@@ -338,7 +402,12 @@
         a.title = href;
       }
       appendFormattedRuns(a, r.text);
-      var node = r.italic ? wrapIn('em', a) : a;
+      return inLooks(r, a);
+    }
+
+    /** An element in the bold and italic of its run. */
+    function inLooks(r, element) {
+      var node = r.italic ? wrapIn('em', element) : element;
       return r.bold ? wrapIn('strong', node) : node;
     }
 
@@ -379,6 +448,7 @@
       editable.innerHTML = '';
       var tokens = Core.parseInlineTokens(rawVariant);
       for (var i = 0; i < tokens.length; i += 1) appendToken(editable, tokens, i);
+      Core.termsAcross(String(rawVariant || '')).forEach(function (term) { gatherTerm(editable, FlowMarks.partsOf(term).open); });
       Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost);
     }
 
@@ -509,7 +579,7 @@
     }
 
     /** What a phrase mark never reaches into: the page's own pieces, and words already marked. */
-    var UNMARKED = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-lens-mark', 'wo-trim-dim'];
+    var UNMARKED = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-lens-mark', 'wo-trim-dim', 'wo-develop', 'wo-term-mark'];
 
     function leftUnmarked(node) {
       return Boolean(node.classList) && UNMARKED.some(function (name) { return node.classList.contains(name); });
