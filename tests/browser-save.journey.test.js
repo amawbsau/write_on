@@ -43,10 +43,6 @@ function onDisk(page, text) { return page.evaluate(function (t) { return window.
 function says(page, words) {
   return page.waitForFunction(function (w) { return document.getElementById('saveStatus').textContent.indexOf(w) !== -1; }, words);
 }
-function texts(page) {
-  return page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[0]; }); });
-}
-
 test('Ctrl+O, a change and Ctrl+S write the browser\'s real file; one changed meanwhile is asked about, not written over', async function () {
   var s = await open({ width: 1280, height: 800 });
   var page = s.page;
