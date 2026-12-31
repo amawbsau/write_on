@@ -39,7 +39,7 @@
   var RAISED = RAISED_OPEN + '(?!(?!' + OWN_BRACKETS + ')' + /\[[^\]\n]*\]/.source + ')';
   var SCRIPT = RAISED + '|' + LOWERED;
   // Struck words with a lowered one among them are left as typed: ~~H~2~O~~.
-  var STRUCK_AS_TYPED = /(?<!\{)~~/.source + '(?:[^~\\n]|' + LOWERED + ')+' + /~~(?!\})/.source;
+  var STRUCK_AS_TYPED = /(?<![{~])~~(?!~)/.source + '(?:[^~\\n]|' + LOWERED + ')+' + /~~(?!\})/.source;
 
   var RAISED_HERE = new RegExp(RAISED_OPEN + '$');
   var OWN_BRACKETS_HERE = new RegExp(OWN_BRACKETS, 'y');

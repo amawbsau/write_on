@@ -91,6 +91,7 @@ test('the older flat reading of a line knows the marks too', function () {
 test('struck words can hold a superscript; a subscript in them leaves the whole as typed', function () {
   reads({ '~~x^2^~~': [['x', 'strike'], ['2', 'sup', 'strike']], '~~H~~~2~~~O~~': [['H', 'strike'], ['2', 'sub'], ['O', 'strike']] });
   staysAsTyped(['~~H~2~O~~', '~~CO~2~~~']);
+  reads({ '~~~~x~~~~': ['~~', ['x', 'strike'], '~~'] });
   assert.equal(Words.plainText('was ~~*H*~2~O~~ now'), 'was ~~*H*~2~O~~ now');
   assert.equal(Words.plainText('**a ~~H~2~O~~ **b'), 'a ~~H~2~O~~ b');
   assert.deepEqual(read('*~~H~2~O~~*'), [['~~H~2~O~~', 'italic']]);

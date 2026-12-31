@@ -188,10 +188,10 @@
         if (!r.text && !r.image && !r.math) continue;
         if (r.strike) {
           var struck = document.createElement('s');
-          appendLook(struck, Object.assign({}, r, { strike: false }), imgs, runs[i - 1]);
+          appendLook(struck, Object.assign({}, r, { strike: false }), imgs, besideRun(runs, i), runs[i - 1]);
           parent.appendChild(struck);
         } else {
-          appendLook(parent, r, imgs, runs[i - 1]);
+          appendLook(parent, r, imgs, besideRun(runs, i), runs[i - 1]);
         }
       }
     }
@@ -200,17 +200,35 @@
       return Boolean(a) && ['script', 'bold', 'italic', 'strike'].every(function (look) { return (a[look] || '') === (b[look] || ''); });
     }
 
-    /** A run in its place: raised or lowered words in an element of their own, one for the pieces of the same words (an escaped mark among them), bold and italic round it. */
-    function appendLook(parent, r, imgs, before) {
+    /** The runs either side of the words run i is one piece of. */
+    function besideRun(runs, i) {
+      var from = i;
+      var to = i;
+      while (sameLook(runs[from], runs[i])) from -= 1;
+      while (sameLook(runs[to], runs[i])) to += 1;
+      return [runs[from], runs[to]];
+    }
+
+    /**
+     * A run in its place: raised or lowered words in an element of their own, one for the pieces of the same
+     * words (an escaped mark among them). Bold and italic go round it when a run `beside` has them too, as in
+     * **m^2^**; else inside, where marks beside a letter always read (^**2**^a).
+     */
+    function appendLook(parent, r, imgs, beside, before) {
       if (!r.script) return void appendRun(parent, r, imgs);
       var last = sameLook(before, r) ? parent.lastElementChild : null;
       var script = last && (last.closest(r.script) || last.querySelector(r.script));
+      var round = { bold: goesRound(r, 'bold', beside), italic: goesRound(r, 'italic', beside) };
       if (!script) {
         script = document.createElement(r.script);
-        var outer = r.italic ? wrapIn('em', script) : script;
-        parent.appendChild(r.bold ? wrapIn('strong', outer) : outer);
+        var outer = round.italic ? wrapIn('em', script) : script;
+        parent.appendChild(round.bold ? wrapIn('strong', outer) : outer);
       }
-      appendRun(script, Object.assign({}, r, { script: '', bold: false, italic: false }), imgs);
+      appendRun(script, Object.assign({}, r, { script: '', bold: r.bold && !round.bold, italic: r.italic && !round.italic }), imgs);
+    }
+
+    function goesRound(r, look, beside) {
+      return Boolean(r[look]) && beside.some(function (other) { return Boolean(other && other[look]); });
     }
 
     /** One run of words, a link, an equation or an image, as the page shows it. */
