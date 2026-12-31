@@ -232,8 +232,6 @@
   --wo-z-toast: 120;
   --wo-z-top: 10000;        /* over everything: the goal and sprint bars, the skip link */
   --wo-z-confetti: 10001;
-  --wo-z-tour: 10002;       /* the tour's ring */
-  --wo-z-tour-card: 10003;
 
   /* The least a finger can hit (WCAG 2.5.5, Apple's 44 pt). */
   --wo-touch: 44px;
@@ -417,8 +415,7 @@ body {
 }
 
 /* The top bar is its own layer (a flex item with a z-index), under the Lab and Overflow beside the
-   page: while one of its menus is open it rises above them, so File's items aren't behind the Lab
-   (found in slice T2, where the tutorial's publishing lesson follows its Lab lesson). */
+   page: while one of its menus is open it rises above them, so File's items aren't behind the Lab. */
 .wo-topbar:has(.wo-menu:not(.wo-hidden)) {
   z-index: var(--wo-z-menu);
 }
@@ -5774,11 +5771,6 @@ html[data-high-contrast="on"] select:focus-visible {
   outline-offset: 2px;
 }
 
-/* Focus goes to the heading on each step; a focused heading draws no outline (as DR6 settles). */
-.wo-tour-title:focus {
-  outline: none;
-}
-
 /* Keep writing (issue #26): today's words against the goal, a 2 px bar across the top of the page. */
 .wo-setting-row input.wo-input-goal {
   width: 110px;
@@ -6607,11 +6599,6 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-panel-tab[aria-
 html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .wo-modal-body .wo-btn {
   align-self: flex-start;
   padding: 6px 14px;
-}
-
-/* The tour's "Next" is a short word in a 44 px target: without room of its own the pill is a circle. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-tour-card .wo-tour-next {
-  padding-inline: 22px;
 }
 
 /* The weekly recap is a card as the others are, on the sheet and not on the paper behind it. */
@@ -9128,84 +9115,6 @@ html[data-boot="failed"] .wo-boot-late { display: none; }
 /* With scripts off the browser reads the noscript line as markup: it stands alone. */
 .wo-boot:has(.wo-boot-noscript) > p { display: none; }
 
-/* The tour of the controls (slice T1): a small card beside each control and a 2 px accent ring
-   round it, in the theme's own colours; above the page and its menus, never taking clicks from
-   the control under the ring. */
-.wo-tour-ring {
-  position: fixed;
-  z-index: var(--wo-z-tour);
-  border: 2px solid var(--wo-accent);
-  border-radius: var(--wo-radius-lg);
-  pointer-events: none;
-  box-sizing: border-box;
-}
-
-.wo-tour-card {
-  position: fixed;
-  z-index: var(--wo-z-tour-card);
-  left: 8px;
-  top: 8px;
-  box-sizing: border-box;
-  width: min(340px, calc(100vw - 16px));
-  padding: 14px 16px 12px;
-  background: var(--wo-popover-bg);
-  color: var(--wo-ink);
-  border: 1px solid var(--wo-border-strong);
-  border-radius: var(--wo-radius-card);
-  box-shadow: var(--wo-shadow-lg);
-  font-family: var(--wo-font-sans);
-}
-
-.wo-tour-title {
-  margin: 0 0 6px;
-  font-size: calc(16px + var(--wo-chrome-step));
-  font-weight: 600;
-  color: var(--wo-ink);
-}
-
-.wo-tour-text {
-  margin: 0 0 12px;
-  font-size: calc(14px + var(--wo-chrome-step));
-  line-height: 1.45;
-  color: var(--wo-ink);
-}
-
-.wo-tour-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-/* The last step's "Open the tutorial draft" (slice T2): a row of its own under Back and Done. */
-.wo-tour-foot .wo-tour-tutorial {
-  flex: 1 0 100%;
-}
-
-.wo-tour-count {
-  margin-right: auto;
-  font-size: calc(12px + var(--wo-chrome-step));
-  color: var(--wo-ink-soft);
-}
-
-.wo-tour-card .wo-btn-plain {
-  color: var(--wo-ink);
-}
-
-/* By touch, every button a 44 px target. */
-.wo-tour-card.is-touch .wo-btn {
-  min-height: var(--wo-touch);
-  min-width: var(--wo-touch);
-}
-
-/* Next (Done) in the accent's readable ink, outlined: the accent fill is under 4.5:1 with its text in some themes. */
-.wo-tour-card .wo-tour-next {
-  background: transparent;
-  color: var(--wo-accent-ink);
-  border: 1px solid var(--wo-accent);
-  font-weight: 600;
-}
-
 /* About Write_On and the line under an empty key box (src/desktop-ui.js, ADR 0051). */
 .wo-about-btn {
   margin-left: auto;
@@ -9359,7 +9268,7 @@ html[data-boot="failed"] .wo-boot-late { display: none; }
   }
 }
 
-/* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample,
+/* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the sample,
    offered at the foot of the window. It goes at the first word typed. */
 .wo-start-offer {
   position: fixed;
@@ -10680,10 +10589,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <div class="wo-menu-divider"></div>
             <button id="menuFind" class="wo-menu-item" type="button" title="Find in the draft"><span>Find…</span><kbd></kbd></button>
             <button id="menuReplace" class="wo-menu-item" type="button" title="Find and replace in the draft"><span>Replace…</span><kbd></kbd></button>
-            <div class="wo-menu-divider"></div>
-            <div class="wo-menu-section-label">Help</div>
-            <button id="menuTour" class="wo-menu-item" type="button" title="Tour of the controls: where things are, one at a time"><span>Tour of the controls</span></button>
-            <button id="menuTutorial" class="wo-menu-item" type="button" title="Tutorial draft: learn drafti.ng by doing, in a draft of its own"><span>Tutorial draft</span></button>
           </div>
         </div>
 
@@ -10772,9 +10677,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
       <button id="mobileAccountBtn" class="wo-btn wo-btn-plain wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
-      <div class="wo-mobile-group-label">Help</div>
-      <button id="mobileTourBtn" class="wo-btn wo-btn-plain" type="button">Tour of the controls</button>
-      <button id="mobileTutorialBtn" class="wo-btn wo-btn-plain" type="button">Tutorial draft</button>
     </nav>
 
     <!-- Focus mode (minimal chrome): a hairline towards the target, one quiet line, a small dock -->
@@ -11987,11 +11889,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>
             </div>
-            <div class="wo-setting-row">
-              <span class="wo-setting-status">Learn drafti.ng</span>
-              <button id="settingsTourBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Take the tour</button>
-              <button id="settingsTutorialBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open the tutorial draft</button>
-            </div>
           </section>
 
           <section id="settingsPanel-goals" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-goals">
@@ -12506,12 +12403,10 @@ SOFTWARE.</pre>
       <a id="arrivalBackLink" class="wo-arrival-link wo-arrival-back wo-hidden" rel="noopener noreferrer"></a>
       <button id="arrivalCloseBtn" class="wo-arrival-close" type="button">×</button>
     </div>
-    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample, offered. After the
+    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the sample, offered. After the
          visit's line: where both show, the way back is read first (ADR 0072, amended). -->
     <div id="startOffer" class="wo-start-offer wo-hidden" role="group">
       <span id="startOfferLead" class="wo-start-offer-lead"></span>
-      <button id="startOfferTourBtn" class="wo-start-offer-link" type="button"></button>
-      <span id="startOfferDot" aria-hidden="true">·</span>
       <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
       <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
     </div>
@@ -12526,21 +12421,6 @@ SOFTWARE.</pre>
     <h2 id="drawingTitle" class="wo-drawing-title" tabindex="-1">Drawing</h2>
     <p id="drawingNote" class="wo-drawing-note" role="status"></p>
     <div id="drawingHost" class="wo-drawing-host"></div>
-  </section>
-
-  <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
-       Outside #appRoot, so a dialog that makes the page inert doesn't take it too. -->
-  <div id="tourRing" class="wo-tour-ring wo-hidden" aria-hidden="true"></div>
-  <section id="tourCard" class="wo-tour-card wo-hidden" role="dialog" aria-modal="false" aria-labelledby="tourTitle" aria-describedby="tourText">
-    <h2 id="tourTitle" class="wo-tour-title" tabindex="-1"></h2>
-    <p id="tourText" class="wo-tour-text"></p>
-    <div class="wo-tour-foot">
-      <span id="tourCount" class="wo-tour-count"></span>
-      <button id="tourSkipBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-tour-skip" type="button">Skip tour</button>
-      <button id="tourBackBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Back</button>
-      <button id="tourNextBtn" class="wo-btn wo-btn-xs wo-tour-next" type="button">Next</button>
-      <button id="tourTutorialBtn" class="wo-btn wo-btn-xs wo-tour-next wo-tour-tutorial wo-hidden" type="button">Open the tutorial draft</button>
-    </div>
   </section>
 
   <script>
@@ -20508,9 +20388,11 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On's Welcome draft (stream #187, core-split; ADR 0039): the draft a first visit opens with,
- * written in the working Markdown so it shows the app's own marks. Pure: it reads nothing and
- * returns a document through core.js's parser.
+ * Write_On's sample draft (streams #187 and #420; ADR 0039, ADR 0067): the one a first launch keeps in
+ * the Library and offers. A short piece of writing that shows the app by using it, in the working
+ * Markdown alone: nothing in it needs a field the .md can't hold, so it saves and opens again whole.
+ * The sample before it is here too, only so that a copy nobody has touched is still known.
+ * Pure: drafts and text through core.js; nothing is read or kept.
  */
 (function (root) {
   'use strict';
@@ -20522,40 +20404,175 @@ SOFTWARE.</pre>
     return root[name] || require(file);
   }
 
-  function createWelcomeDocument() {
-    var md = [
-      '# Settling Into the Right Words',
-      '',
-      'Most writing software treats a draft like code: you overwrite a line, save a copy, and hope the {older || >earlier || previous} version is buried somewhere in undo history. Writing rarely feels {like that || >so linear || that tidy}.',
-      '',
-      'Usually you hesitate over a single {word || >turn of phrase || beat}, test two openings side by side, or dim a sentence until you know whether the piece truly needs it.',
-      '',
-      ':::alt',
-      'In Edits, click a dotted phrase above—or press Alt+[ and Alt+]—to hear how each take lands inside the sentence without leaving your place.',
-      '---',
-      'Press Alt+[ or Alt+] on any underlined phrase to swap options right inside the rhythm of the page, then hit Ctrl+Enter when one finally settles.',
-      ':::',
-      '',
-      '## Places to Think Without Clutter',
-      '',
-      'drafti.ng separates the page into calm places. Keep active prose up front, {~~fade doubtful lines into the background with Ghosting instead of deleting them outright,~~} and sweep spare paragraphs into **Overflow** whenever they deserve a safe pocket nearby.',
-      '',
-      'In order to actually keep your momentum going, it is important to note that you should really open **The Lab** to inspect winding sentences that wander past twenty-five or thirty-five words with extra filler words and passive phrasing that was written in haste.',
-      '',
-      '<!-- overflow -->',
-      '',
-      'Spare opening: What if editing felt more like laying cards on a wooden desk than committing files to a repository?',
-      '',
-      '<!-- card -->',
-      '',
-      'Note to self: Try reading the middle paragraph aloud once before exporting clean Markdown, Microsoft Word (.docx), or LaTeX (.tex).'
-    ].join('\n');
+  /** The figure in the sample, drawn in the app's own drawing place: an SVG that carries its scene, so it opens again there. */
+  var TWO_DOUGHS = 'data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgdmlld0JveD0iMCAwIDUwMC40MjYwMzI4MTg4MTcyIDIxMS42MjQzMzkyNzQ0NTU3IiB3aWR0aD0iNTAwLjQyNjAzMjgxODgxNzIiIGhlaWdodD0iMjExLjYyNDMzOTI3NDQ1NTciPjwhLS0gc3ZnLXNvdXJjZTpleGNhbGlkcmF3IC0tPjxtZXRhZGF0YT48IS0tIHBheWxvYWQtdHlwZTphcHBsaWNhdGlvbi92bmQuZXhjYWxpZHJhdytqc29uIC0tPjwhLS0gcGF5bG9hZC12ZXJzaW9uOjIgLS0+PCEtLSBwYXlsb2FkLXN0YXJ0IC0tPmV5SjJaWEp6YVc5dUlqb2lNU0lzSW1WdVkyOWthVzVuSWpvaVluTjBjbWx1WnlJc0ltTnZiWEJ5WlhOelpXUWlPblJ5ZFdVc0ltVnVZMjlrWldRaU9pSjRuTjFYejIvYU1GeDFNREF4T0wzelYwVHBsYW5ZU1NEcGJlMTY2R0hUSkZ4MU1EQXdaVHRNUGJpeElWeDFNREF4TnNiT1lsTmdYSFV3TURFMS8vdHNrOGFKZ2FaTTJvOWNkVEF3TVRZa2hKKy81Kyt6L2Q1SGVGeDFNREF4WVZ4MU1EQXdORUdvdGlWY2RLK0NrR3h5eENpdTBEcGNkVEF3TVdOY2RUQXdNV0g4a1ZTU1hHNnVwNkJjZFRBd01XUkxzYXB5WEhVd01ERmlPYU9NWEZ4ZFh1N0RYR0lqUzhLVjFGeDFNREF4TTkvMU9GeGludXlubnFIWVhIVXdNREEwbzF4eWxUYlNZcy9KWEhVd01ERTQ1Y1NoWEhVd01ERmlYSEtObXRHMk0xcFRyRnh1amNTcHcxeHVRdWVGMGlESVhIVXdNREZqaVBpY2tWeDFNREF3WlZXcVNpeklqV0NpTWprdlhIVXdNREF3TVcrWDlseDFNREF3TWVXTGVTVldYSFV3TURGak56R3FRbHhjbHFqU08zSnhlcjlzcXJaMmRYMWNadnFRUWkvSHQ3cEk0T0duV0RycHZPQkV5bHgxTURBd1pVZVVLS2ZLYkZ4MU1EQXhab3pjTGt5RjVWeDFNREF4WkxaY2RUQXdNRGQ4NzJxcTBKTGNtVngxTURBeE0rWXJ4dHBjZFRBd01HSnpYRnd2M0ptUWhKamdTVngxTURBd00zalgyOGErWEdKdUwxeDFNREF4WVl4aFhIVXdNREEyUjlsY2RUQXdNRFFrVFZ4MU1EQXdOSldmOUlVcnU5WmNaakZKM0dHYXpMY3RNYmhhVnlWR2UxeHVtR1NwWG01Y2RUQXdNRExHWTF4MU1EQXhNRGZ6V2x4bVhIVXdNREJpdjE0bThzV1JMS1dnYmEyWmwvdGNkVEF3TVRhNHU3ZUQ1dnY5c0Q5YVM2a3Z2aVhCWEhVd01EQXp4c0JqaGx4bVNYVWpsa3VxOU5hL21ySmNkVEF3TUdhdVJLRktYVk9PS1ovN2M0VGpYSFV3TURFek01YjFzYXJFdWlEbzRQNDE3K1NjWG85c3JDVkhvY1YydzJPRy9iR2krZUkxam5XNnNaSk5YSFV3TURCbFBWeDFNREF3WXJQMGlHZmhPWjdOb1ZaY2RUQXdNR0w2azU2RlhIVXdNREZsM3JBd2tseDFNREF3TmZuYnBuMXFKUFY4OHJCR2RyNlhvM084bktSUlBNbWl4RFdBZDJYbEtHMkhmNGg2WEhScDFDRm9VZll4WEhVd01EQXc5Q2lqcEplU2RzdUtlNU8wWEhVd01ERmpzMC9TeXZHbVdseG1lS25GU0NiV3Y5TmgzTGg1S2x4MU1EQXhPRngxTURBeFp1MHdUcEQvdzFQQnlWeDFNREF3WmZNdm5seHV6bWd3d0Z4MU1EQXhOZkdLWEhVd01EQmxrNlpSbHFWY2RUQXdNVEMrMDF4MU1EQXdaVngxTURBd000RG56SDR2ZTAwcG1mUjJzZGpMWEhVd01EQXhlaWt0WEhVd01EQXo3Q2t3ZnFOY2RUQXdNV1JjZFRBd01EUFdYSFV3TURGa1kxQmNkVEF3TVRkY2RUQXdNV09pc3B3cXJZVkd0RnIwWEhVd01ERTBUK2xQSzlyNjl2YVlYQ0tsK1kxclFaOWNkVEF3TURVbXQxeDFNREF4WXowd1gxeDFNREF4TitFakpldnJRNDlmek96TFhIVXdNREUwWVkxZy8rVll3K3hjZFRBd01EYTdYMXgxTURBd01jcGNkVEF3TUdaR0luMD08IS0tIHBheWxvYWQtZW5kIC0tPjwvbWV0YWRhdGE+PGRlZnM+PHN0eWxlIGNsYXNzPSJzdHlsZS1mb250cyI+CiAgICAgIDwvc3R5bGU+PC9kZWZzPjxyZWN0IHg9IjAiIHk9IjAiIHdpZHRoPSI1MDAuNDI2MDMyODE4ODE3MiIgaGVpZ2h0PSIyMTEuNjI0MzM5Mjc0NDU1NyIgZmlsbD0iI2ZmZmZmZiIvPjxnIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuNDI2MDMyODE4ODE3MTczIDEwKSByb3RhdGUoMCAyNDAgOTUpIj48cGF0aCBkPSJNMCAwIEMtMS42NCAzNi43NSwgMi4xMiA3Ni4xNSwgMCAxOTAgTTAgMCBDLTAuNzMgNTguMjUsIDAuMyAxMTQuNTMsIDAgMTkwIE0wIDE5MCBDMTE3Ljc4IDE5Mi40NSwgMjM1Ljg0IDE5MS44NywgNDgwIDE5MCBNMCAxOTAgQzEwOC43NyAxODguMTMsIDIxNy44NCAxODguMzQsIDQ4MCAxOTAiIHN0cm9rZT0iIzFlMWUxZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIi8+PC9nPjwvZz48bWFzay8+PGcgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMi40MjYwMzI4MTg4MTcxNzMgMTYwKSByb3RhdGUoMCAxNDkgLTYwKSI+PHBhdGggZD0iTTAuNzMgLTAuODYgQzcuMTUgLTUuODUsIDIzLjY3IC0xMC41NSwgMzcuMzMgLTMwLjU4IEM1MSAtNTAuNiwgNjguNTQgLTEwOC43NywgODIuNjkgLTEyMS4wMSBDOTYuODUgLTEzMy4yNSwgMTA0LjYyIC0xMTcuNDYsIDEyMi4yOSAtMTA0LjAzIEMxMzkuOTUgLTkwLjYsIDE1OS41NiAtNTUuMTMsIDE4OC43MSAtNDAuNDMgQzIxNy44NSAtMjUuNzMsIDI3OC45NSAtMjAuMjQsIDI5Ny4xOCAtMTUuODUiIHN0cm9rZT0iI2MyNTcxYSIgc3Ryb2tlLXdpZHRoPSIyLjUiIGZpbGw9Im5vbmUiIHN0cm9rZS1kYXNoYXJyYXk9IjggMTAiLz48L2c+PC9nPjxtYXNrLz48ZyBzdHJva2UtbGluZWNhcD0icm91bmQiPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEyLjQyNjAzMjgxODgxNzE3MyAxNjIpIHJvdGF0ZSgwIDIzNCAtNjIpIj48cGF0aCBkPSJNMC4yOCAwLjg2IEMyMCAtMC45MywgNzcuNDYgLTAuMjUsIDExNy4xNiAtOS43MSBDMTU2Ljg2IC0xOS4xNywgMTk5LjkxIC0zNy45NCwgMjM4LjQ4IC01NS45IEMyNzcuMDUgLTczLjg1LCAzMTAuMyAtMTA1Ljk2LCAzNDguNTggLTExNy40NCBDMzg2Ljg3IC0xMjguOTIsIDQ0OC4zOSAtMTIzLjg0LCA0NjguMTkgLTEyNC43OCBNLTEuMDQgMC4yNiBDMTkuMTcgLTEuMzksIDc5LjYgLTIuMDMsIDExOS40MyAtMTEuNjggQzE1OS4yNyAtMjEuMzMsIDE5OS42OCAtNDAuMTgsIDIzNy45NiAtNTcuNjYgQzI3Ni4yNCAtNzUuMTQsIDMxMC45OSAtMTA1LjM3LCAzNDkuMTMgLTExNi41NiBDMzg3LjI4IC0xMjcuNzUsIDQ0Ni45MyAtMTIzLjYyLCA0NjYuODIgLTEyNC44IiBzdHJva2U9IiMxZTFlMWUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvZz48L2c+PG1hc2svPjwvc3ZnPg==';
 
-    return Core.parseWorkingMarkdown(md, { title: 'Settling Into the Right Words' });
+  var SAMPLE = [
+    '# Leave the Bread Alone',
+    '',
+    '[For years I made bread in a hurry.]{.newthought} Two hours from flour to table, a whole sachet of yeast,^[This is a side note. It keeps an aside out of the way of the sentence, and out of the word count.] and a loaf that tasted {of nothing || >mostly of yeast || like a warm sponge}. Then one night I mixed a dough, forgot it and went to bed. In the morning it had risen without me, and it was the best bread I had made.',
+    '',
+    'I have wondered since whether a draft is the same. This one isn’t finished, though in **Write** it looks it, because Write shows only the words. Choose **Edits**, at the top of the window or under More, and the second thoughts appear. An underlined phrase is one I {haven’t settled || >am still arguing with}: click or tap it to see the other ways I put it, and choose. Faint words are ghosts, still in the draft but out of the count and the finished copy.{~~ I keep the sentences I’m not brave enough to delete.~~} A whole paragraph can have a second version too, and the next one does.',
+    '',
+    ':::alt [2]',
+    'The secret of good bread is time, and time costs nothing.',
+    '---',
+    'Bread is flour, water, salt, yeast and time. Time is the only one that’s free, and it’s the one we leave out.',
+    ':::',
+    '',
+    '## What the dough is doing',
+    '',
+    'Wet some flour and leave it, and it starts to turn into dough by itself. Kneading hurries that along; a night on the counter gets there without you. The yeast makes flavour as well as gas, and flavour is the slower of the two. The one book I trust on the subject [@slowloaf, p. 4] puts it in four words.[There is no such book. I needed something to cite.]{.marginnote}',
+    '',
+    '> Do less.\\',
+    '> Start sooner.',
+    '',
+    '![Two doughs, sketched and not measured. The dashed one was in a hurry: up fast, then down. The other took all night and stayed up.](wo-img://two-doughs)',
+    '',
+    'So now I use {#1:a whole sachet || >a quarter of a teaspoon} of dried yeast^[In Edits these three choices are tied. Change one and the others follow.] and leave the dough {#1:for an hour || >overnight}, {#1:somewhere warm || >out on the counter}.',
+    '',
+    '| For one loaf | In a hurry | Overnight |',
+    '| :--- | ---: | ---: |',
+    '| Strong white flour | 500 g | 500 g |',
+    '| Water | 300 g | 375 g |',
+    '| Salt | 10 g | 10 g |',
+    '| Dried yeast | 7 g | 1 g |',
+    '| First rise | 1 hour | 12 hours |',
+    '',
+    'Bakers weigh the water against the flour. Mine used to be $300 / 500$, a firm dough that wanted kneading. This one is wetter, and does the work itself:',
+    '',
+    '$$\\frac{\\text{water}}{\\text{flour}} = \\frac{375}{500} = 0.75$$',
+    '',
+    '### The method',
+    '',
+    '1. Stir everything together until no dry flour is left.',
+    '',
+    '2. ~~Knead for ten minutes.~~ Cover the bowl and go to bed.',
+    '',
+    '3. In the morning, shape it.',
+    '',
+    '    - Wet your hands first, and less of it will stick to them.',
+    '',
+    '    - A rough ball is *fine*.',
+    '',
+    '4. Give it another hour, then bake it in a hot pot with a lid: 30 minutes at 230 °C, and 15 more with the lid off.',
+    '',
+    '---',
+    '',
+    '## What the draft is doing',
+    '',
+    'A page you wrote today looks finished because you still know what you meant. Leave it overnight and you read what you wrote instead. Here is that thought as it first came out:',
+    '',
+    'In order to actually improve a piece of writing, it is important to note that the draft should really be left alone for a while, because the mistakes that were made by the person who was writing it are very hard to see until the thing that was meant has been forgotten and only the words that were written are left on the page.',
+    '',
+    'Open the **Lab** and it marks that paragraph and says why: too long, too many spare words, too much done by nobody in particular. It never changes anything by itself.',
+    '',
+    'In the morning I handle the page as I would the dough, gently. I have it read aloud, because the ear trips where the eye slides. I look down its outline, where paragraphs can change places. If I have made things worse, Time-Lapse has the earlier version. (All three are in Tools, or under More.) What I can’t use and can’t throw away I sweep into **Overflow**, where two cards are waiting now.',
+    '',
+    '### In the cupboard',
+    '',
+    'Some things stay put away until you want them. **Focus mode** clears the screen and dims all but the paragraph you’re in. **Sources**, beside Overflow, keeps passages from your reading, ready to quote. The Lab has a switch for clear writing checks, and turning it on puts a drawer of ideas beside it. Stuck for a take? Type ?? and you are offered a few. Settings has a light and a dark look, the size of the text, a timer for a stretch of writing and, for days when nothing comes, something to start from. With a keyboard, Ctrl+K (⌘K on a Mac) finds any of it by name.',
+    '',
+    '### Out of the tin',
+    '',
+    'When it’s done, **File** turns it into a Word document, a web page, LaTeX or plain Markdown. Your takes go out as they stand and the ghosts stay behind. Underneath, it is all plain text. Choose **Source**, and that first loaf is written like this:',
+    '',
+    '```text',
+    '{of nothing || >mostly of yeast || like a warm sponge}',
+    '```',
+    '',
+    'So a draft saved as a file opens in any text editor. The app itself can be a file on your own computer, and then your words stay there. With an account at [drafti.ng](https://drafti.ng), they follow you from one device to the next.',
+    '',
+    'Now the bowl is yours. Choose New in the Library, write something badly, cover it and go to bed.',
+    '',
+    '<!-- overflow -->',
+    '',
+    'Spare opening: My grandmother never weighed her flour. She never wrote anything down either, which is why nobody can make her bread.',
+    '',
+    '<!-- card -->',
+    '',
+    'Before anyone else reads this: find every “very”. Tick off the numbers in the Lab, under Things to verify. Decide about the sponge.',
+    '',
+    '<!-- overflow-notes -->',
+    '',
+    'Words to use somewhere: crumb, crust, spring, prove.',
+    'Another title? Give It a Night. The Forgotten Loaf.',
+    '',
+    '<!-- references -->',
+    '',
+    '```bibtex',
+    '@book{slowloaf,',
+    '  author = {{Slow Loaf Society}},',
+    '  title = {Give It a Night},',
+    '  year = {2016},',
+    '  publisher = {Invented for this page}',
+    '}',
+    '```',
+    '',
+    '<!-- writeon-images -->',
+    '',
+    '<!-- img:two-doughs {"filename":"drawing-1.svg","mimeType":"image/svg+xml","cardWidth":"regular"} -->',
+    TWO_DOUGHS
+  ].join('\n');
+
+  /** The sample until the cut (docs/CUT.md), word for word. Never made again: only compared with. */
+  var SAMPLE_BEFORE = [
+    '# Settling Into the Right Words',
+    '',
+    'Most writing software treats a draft like code: you overwrite a line, save a copy, and hope the {older || >earlier || previous} version is buried somewhere in undo history. Writing rarely feels {like that || >so linear || that tidy}.',
+    '',
+    'Usually you hesitate over a single {word || >turn of phrase || beat}, test two openings side by side, or dim a sentence until you know whether the piece truly needs it.',
+    '',
+    ':::alt',
+    'In Edits, click a dotted phrase above—or press Alt+[ and Alt+]—to hear how each take lands inside the sentence without leaving your place.',
+    '---',
+    'Press Alt+[ or Alt+] on any underlined phrase to swap options right inside the rhythm of the page, then hit Ctrl+Enter when one finally settles.',
+    ':::',
+    '',
+    '## Places to Think Without Clutter',
+    '',
+    'drafti.ng separates the page into calm places. Keep active prose up front, {~~fade doubtful lines into the background with Ghosting instead of deleting them outright,~~} and sweep spare paragraphs into **Overflow** whenever they deserve a safe pocket nearby.',
+    '',
+    'In order to actually keep your momentum going, it is important to note that you should really open **The Lab** to inspect winding sentences that wander past twenty-five or thirty-five words with extra filler words and passive phrasing that was written in haste.',
+    '',
+    '<!-- overflow -->',
+    '',
+    'Spare opening: What if editing felt more like laying cards on a wooden desk than committing files to a repository?',
+    '',
+    '<!-- card -->',
+    '',
+    'Note to self: Try reading the middle paragraph aloud once before exporting clean Markdown, Microsoft Word (.docx), or LaTeX (.tex).'
+  ].join('\n');
+
+  /** A sample as a draft, titled by its first heading. */
+  function draftOf(sample) {
+    return Core.parseWorkingMarkdown(sample, { title: sample.slice(2, sample.indexOf('\n')) });
+  }
+
+  function createWelcomeDocument() {
+    return draftOf(SAMPLE);
+  }
+
+  /** All a draft's file would hold, its pictures too: "Edit drawing" changes a picture and no word of the text. */
+  function written(doc) {
+    return Core.serializeWorkingMarkdown(doc, { forComparing: true });
+  }
+
+  /**
+   * Whether a draft is a sample, this one or the one before it, as it was made. Its title is asked
+   * first, so that a writer's own drafts are not written out to be compared. What a writer marks
+   * beside the text (a tag, a tick in the Lab) is not a change to it, as it never was.
+   */
+  function untouched(doc) {
+    return [SAMPLE, SAMPLE_BEFORE].some(function (sample) {
+      var made = draftOf(sample);
+      return doc.title === made.title && written(doc) === written(made);
+    });
   }
 
   var WriteOnWelcome = {
-    createWelcomeDocument: createWelcomeDocument
+    createWelcomeDocument: createWelcomeDocument,
+    untouched: untouched
   };
 
   root.WriteOnWelcome = WriteOnWelcome;
@@ -27907,8 +27924,6 @@ SOFTWARE.</pre>
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
-    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough' }),
-    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice' }),
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list' }),
     command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'licence license fonts' }),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
@@ -34350,7 +34365,7 @@ SOFTWARE.</pre>
 /*
  * Write_On: starting (focused writing review FW-01 to FW-04; docs/adr/0067). The rules of the first
  * launch and of coming back: a first launch opens an empty draft with the sample kept in the
- * Library, and offers the tour and the sample in one line, owed until it is answered; "Where you left off" is on until the
+ * Library, and offers the sample in one line, owed until it is answered; "Where you left off" is on until the
  * writer says otherwise; and the place the caret was in, so that a place that closes can put it
  * back. Pure: the page draws and keeps focus (src/starting-ui.js).
  */
@@ -34364,7 +34379,6 @@ SOFTWARE.</pre>
   var OFFER = {
     name: 'New to drafti.ng',
     lead: 'New here?',
-    tour: 'Take the tour',
     sample: 'Open the sample draft',
     sampleShort: 'Sample draft',
     close: 'Close'
@@ -34401,8 +34415,8 @@ SOFTWARE.</pre>
   }
 
   /**
-   * The line is owed from a first launch until it is answered: the tour started, the sample opened
-   * from it, or × pressed (T6, ADR 0067 as amended). That is kept in the settings record, on this
+   * The line is owed from a first launch until it is answered: the sample opened from it, or ×
+   * pressed (T6, ADR 0067 as amended). That is kept in the settings record, on this
    * device only, as `startOwed`: the openings it may still be offered at, and the sample to offer
    * with it. A copy stored before this has none and owes nothing: a writer already at work is never
    * offered it. Typing past it is no answer, so it is offered at no more than OPENINGS openings.
@@ -39630,395 +39644,6 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On Tour
- * The tour of the controls (issue #21, "Tutorial", slice T1): a short first-run walk through the
- * app's controls, one card at a time. Which steps show and with what words, from the context
- * (touch or keys, the build) and which controls are visible; the tour's state; and where its card
- * goes beside its control. The app draws the card and ring, and keeps focus.
- */
-(function (root) {
-  'use strict';
-
-  var MORE = 'mobileMoreBtn';
-  var MARGIN = 8; // the card's distance from the viewport's edges
-  var GAP = 12; // and from its control
-  var SIDES = ['below', 'above', 'right', 'left'];
-
-  function exportsList(ctx) {
-    return 'Markdown, Word, LaTeX, HTML' + (ctx.pdf ? ', PDF' : '');
-  }
-
-  function shareLine(ctx) {
-    return ctx.canShare ? ' Share sends a copy to another app.' : '';
-  }
-
-  function settingsHolds(ctx) {
-    return 'themes, shortcuts' + (ctx.hosted ? ' and your account' : '');
-  }
-
-  function viewsText(ctx, via) {
-    return (via ? 'Under More, three views. ' : '') +
-      'Write shows the text only, Edits your takes and ghosts, Review everything. Hiding a mark never removes it.';
-  }
-
-  function toolsText(ctx, via) {
-    if (via) return 'More holds the rest: Time-Lapse, read aloud, Find, and File, which opens, saves and exports ' + exportsList(ctx) + '.' + shareLine(ctx);
-    return 'Tools holds Time-Lapse, read aloud and Find. File opens, saves and exports ' + exportsList(ctx) + '.' + shareLine(ctx);
-  }
-
-  function settingsText(ctx, via) {
-    return (via ? 'Under More: ' : '') + 'Settings holds ' + settingsHolds(ctx) + '.';
-  }
-
-  function commandsControls(ctx) {
-    return ctx.touch ? ['mobileFormatBtn', null] : [null];
-  }
-
-  function commandsTitle(ctx) {
-    return ctx.touch ? 'Bold, takes and ghosts' : 'Any command';
-  }
-
-  function commandsText(ctx, via, control) {
-    var again = ' Take the tour again from Settings › Writing.';
-    if (!ctx.touch) return (ctx.mac ? '⌘K' : 'Ctrl+K') + ' finds any command by its name.' + again;
-    return (control ? 'Select words, or tap Format, ' : 'Select words ') + 'for Bold, a take or a ghost.' + again;
-  }
-
-  function fixed(text) {
-    return function () { return text; };
-  }
-
-  /** The tour's steps, in order: each names its controls, best first, and its words by context. */
-  var STEPS = [
-    { id: 'page', title: 'Your draft', controls: ['docTitleInput'], also: ['saveNib'],
-      text: fixed('This is your draft. Write here; it saves as you go. The pen nib by the title shows a red exclamation mark only when something needs you.') },
-    { id: 'views', title: 'Three views', controls: ['viewModeSwitch', MORE], text: viewsText },
-    { id: 'drafts', title: 'Library', controls: ['draftsMenuBtn'],
-      text: fixed('Your Library keeps every draft you start. Switch, search or start a new one.') },
-    { id: 'lab', title: 'The Lab', controls: ['labToggleBtn', 'mobileBarLabBtn', MORE],
-      text: fixed('The Lab lists what’s worth a look: long sentences, repeats, filler. It changes nothing until you choose.') },
-    { id: 'overflow', title: 'Overflow', controls: ['overflowToggleBtn', 'mobileBarOverflowBtn', MORE],
-      text: fixed('Sweep a passage out and it waits here as a card, out of the count, until you bring it back.') },
-    { id: 'tools', title: 'Tools and File', controls: ['toolsMenuBtn', MORE], also: ['fileMenuBtn'], text: toolsText },
-    { id: 'settings', title: 'Settings', controls: ['settingsBtn', MORE], text: settingsText },
-    { id: 'commands', title: commandsTitle, controls: commandsControls, text: commandsText }
-  ];
-
-  function valueOf(field, ctx) {
-    return typeof field === 'function' ? field(ctx) : field;
-  }
-
-  /** The first of `ids` that `visible` says shows; null stands for the page, always there. */
-  function firstShown(ids, visible) {
-    for (var i = 0; i < ids.length; i += 1) {
-      if (ids[i] === null || visible(ids[i])) return { control: ids[i], best: i === 0 };
-    }
-    return null;
-  }
-
-  function stepFor(step, ctx, visible) {
-    var found = firstShown(valueOf(step.controls, ctx), visible);
-    if (!found) return null;
-    var via = found.control === MORE && !found.best;
-    return {
-      id: step.id,
-      title: valueOf(step.title, ctx),
-      text: step.text(ctx, via, found.control),
-      control: found.control,
-      also: found.best ? (step.also || []).filter(visible) : [],
-      last: false
-    };
-  }
-
-  /**
-   * The steps to show, from ctx `{ touch, hosted, desktop, file, mac, canShare, pdf }` and
-   * `visible(id)`: each pointed at its first visible control, left out when none is.
-   */
-  function steps(ctx, visible) {
-    var out = STEPS.map(function (step) { return stepFor(step, ctx, visible); }).filter(Boolean);
-    if (out.length) out[out.length - 1].last = true;
-    return out;
-  }
-
-  function at(s, index) {
-    return { index: index, steps: s.steps, done: false };
-  }
-
-  function start(list) {
-    return { index: 0, steps: list, done: list.length === 0 };
-  }
-
-  function current(s) {
-    return s.done ? null : s.steps[s.index];
-  }
-
-  function next(s) {
-    return s.index >= s.steps.length - 1 ? skip(s) : at(s, s.index + 1);
-  }
-
-  function back(s) {
-    return at(s, Math.max(0, s.index - 1));
-  }
-
-  function skip(s) {
-    return { index: s.index, steps: s.steps, done: true };
-  }
-
-  /** "2 of 8". */
-  function count(s) {
-    return (s.index + 1) + ' of ' + s.steps.length;
-  }
-
-  /** The same step in a new list of steps (the controls moved), or the nearest one left. */
-  function refresh(s, list) {
-    if (s.done || list.length === 0) return { index: 0, steps: list, done: true };
-    var id = current(s).id;
-    var index = list.map(function (step) { return step.id; }).indexOf(id);
-    return { index: index === -1 ? Math.min(s.index, list.length - 1) : index, steps: list, done: false };
-  }
-
-  function clamp(value, low, high) {
-    return Math.round(Math.max(low, Math.min(value, high)));
-  }
-
-  function inBounds(pos, card, b) {
-    return {
-      left: clamp(pos.left, b.left + MARGIN, b.left + b.width - card.width - MARGIN),
-      top: clamp(pos.top, b.top + MARGIN, b.top + b.height - card.height - MARGIN),
-      side: pos.side
-    };
-  }
-
-  function roomBySide(rect, b) {
-    return { below: b.top + b.height - rect.bottom, above: rect.top - b.top, right: b.left + b.width - rect.right, left: rect.left - b.left };
-  }
-
-  function chooseSide(card, room) {
-    var need = { below: card.height, above: card.height, right: card.width, left: card.width };
-    var fits = SIDES.filter(function (side) { return room[side] >= need[side] + GAP + MARGIN; })[0];
-    if (fits) return fits;
-    return SIDES.reduce(function (best, side) { return room[side] - need[side] > room[best] - need[best] ? side : best; }, SIDES[0]);
-  }
-
-  function hits(pos, card, area) {
-    return pos.left < area.right && pos.left + card.width > area.left && pos.top < area.bottom && pos.top + card.height > area.top;
-  }
-
-  /** Moved down out of `avoid` (Windows' caption buttons, over the title bar) when it would sit under it. */
-  function clearOf(pos, card, avoid, bounds) {
-    if (!avoid || !hits(pos, card, avoid)) return pos;
-    return inBounds({ left: pos.left, top: avoid.bottom + MARGIN, side: pos.side }, card, bounds);
-  }
-
-  /**
-   * Where the card goes: below, above, right or left of the control's rect, the first with room,
-   * clamped inside `bounds` (the viewport, or what the on-screen keyboard leaves of it) and clear of
-   * `avoid` if given (the caption buttons on Windows). With no control (the page), centred at the foot.
-   */
-  function place(card, rect, bounds, avoid) {
-    if (!rect) {
-      return inBounds({ left: bounds.left + (bounds.width - card.width) / 2, top: bounds.top + bounds.height, side: 'foot' }, card, bounds);
-    }
-    var side = chooseSide(card, roomBySide(rect, bounds));
-    var pos = {
-      below: { left: rect.left, top: rect.bottom + GAP },
-      above: { left: rect.left, top: rect.top - GAP - card.height },
-      right: { left: rect.right + GAP, top: rect.top },
-      left: { left: rect.left - GAP - card.width, top: rect.top }
-    }[side];
-    pos.side = side;
-    return clearOf(inBounds(pos, card, bounds), card, avoid, bounds);
-  }
-
-  var WriteOnTour = {
-    STEPS: STEPS,
-    steps: steps,
-    start: start,
-    current: current,
-    next: next,
-    back: back,
-    skip: skip,
-    count: count,
-    refresh: refresh,
-    place: place
-  };
-
-  root.WriteOnTour = WriteOnTour;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnTour;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On Tutorial
- * The tutorial draft (issue #21, "Tutorial", slice T2): "Learn Write_On by doing", five short
- * lessons (takes, ghosting, Overflow, the Lab, exporting), each saying what a feature is for,
- * giving practice text built to set it off, what to do on this device and how to tell it worked.
- * Its text is made from the context ({ touch, mac, canShare }) in the working .md format, so
- * it is a real draft with real takes, ghosts and an Overflow card. Also finding one to open again:
- * by its exact title, on the Drafts list only. src/app.js makes, stores and opens it.
- */
-(function (root) {
-  'use strict';
-
-  var Commands = root.WriteOnCommands || require('./commands.js');
-  var DraftLists = root.WriteOnDraftLists || require('./draft-lists.js');
-
-  var TITLE = 'Learn drafti.ng by doing';
-
-  /** A step's words: by touch, or with the keys as this keyboard shows them. */
-  function words(ctx) {
-    return {
-      key: function (keys) { return Commands.keyLabel(keys, ctx.mac); },
-      pick: function (byKeys, byTouch) { return ctx.touch ? byTouch : byKeys; }
-    };
-  }
-
-  function takes(ctx, w) {
-    return {
-      heading: '1. Takes',
-      why: 'A take is another way to say something, kept beside the words until you keep one.',
-      practice: ['The fox made a {quick || >brisk || hasty} exit through the hedge, and the evening was *gentle* after that.'],
-      steps: [
-        w.pick('Flip *brisk*: with the caret in that sentence, press ' + w.key('Alt+]') + ' or ' + w.key('Alt+[') + '.',
-          'Flip *brisk*: tap the dotted word and pick another.'),
-        w.pick('Add your own: select *gentle* and press ' + w.key('Mod+/') + ', then type a word.',
-          'Add your own: select *gentle*, tap + Take, then type a word.'),
-        '?? on the new take line asks for ideas, offline: no AI account needed.',
-        w.pick('Keep it: ' + w.key('Mod+Enter') + ' keeps the take showing.', 'Keep it: tap Keep…'),
-        w.pick('The next paragraph has two takes: ' + w.key('Alt+]') + ' there flips them.',
-          'The next paragraph has two takes: tap 1/2 in its margin and pick the other.')
-      ],
-      after: [
-        ':::alt',
-        'Morning came slowly, the light spilling across the floorboards one plank at a time.',
-        '---',
-        'The light came in plank by plank, and the morning with it.',
-        ':::'
-      ]
-    };
-  }
-
-  function ghosting(ctx, w) {
-    return {
-      heading: '2. Ghosting',
-      why: 'Ghosting hides words without deleting them: faint in Edits, gone from Write, left out of the count, and still in the draft.',
-      practice: ['The meeting ran long on a Friday afternoon, and nobody minded{~~, though everyone said they did~~}.'],
-      steps: [
-        w.pick('Select “on a Friday afternoon” and press ' + w.key('Mod+Shift+G') + '.',
-          'Select “on a Friday afternoon”, then tap Ghost.'),
-        w.pick('Switch to Write: ', 'Switch to Write (under More on a phone): ') +
-          'it’s gone from the page, not from the draft, and the word count leaves it out.',
-        'Back in Edits, the paragraph below is ghosted: open its menu (⋮ in its margin) and choose Ghost / restore paragraph.'
-      ],
-      after: [':::ghost', 'This paragraph is ghosted. Restore it and it shows in Write and counts again.', ':::']
-    };
-  }
-
-  function overflow(ctx, w) {
-    return {
-      heading: '3. Overflow',
-      why: 'Overflow keeps passages you cut but may want back, as cards beside the page, out of the count.',
-      practice: ['This paragraph is spare. Sweep it out and see where it waits.'],
-      steps: [
-        w.pick('Put the caret in the paragraph above and press ' + w.key('Mod+Shift+O') + '.',
-          'Tap ⋮ in the margin of the paragraph above and choose Sweep to Overflow.'),
-        w.pick('Open Overflow', 'Tap Overflow') + ': it’s there as a card, beside one already waiting.',
-        w.pick('Press', 'Tap') + ' the card’s Use to bring it back after the paragraph you’re in.'
-      ],
-      after: []
-    };
-  }
-
-  function lab(ctx, w) {
-    return {
-      heading: '4. The Lab',
-      why: 'The Lab lists what’s worth a look: long sentences, filler, the passive. It changes nothing until you do.',
-      practice: ['In order to actually explain what was decided, it is important to note that the plan that was agreed by the committee was really quite basically a list of many small things that were going to be done by someone at some point, which nobody in the room could remember by the end of the day.'],
-      steps: [
-        w.pick('Press ' + w.key('Mod+Shift+L') + ' to open the Lab.', 'Tap Lab to open it.') +
-          ' The page shows Review, with the Lab’s marks on it.',
-        w.pick('Pick a finding and press Show me.', 'Pick a finding and tap Show me.'),
-        'Trim the winding paragraph above and watch its findings go.'
-      ],
-      after: []
-    };
-  }
-
-  function exporting(ctx, w) {
-    var file = w.pick('File', 'File (More › Open, save & export on a phone)');
-    var share = ctx.canShare ? ' Or Share Markdown (.md)… hands it to another app.' : '';
-    return {
-      heading: '5. Exporting',
-      why: 'File saves or copies a draft, but first it says what’s still open.',
-      practice: [],
-      steps: [
-        'Choose ' + file + ' › Markdown (.md): a check lists what’s still open, such as this draft’s takes.',
-        'Export anyway saves only the settled text.' + share
-      ],
-      after: []
-    };
-  }
-
-  var LESSONS = [takes, ghosting, overflow, lab, exporting];
-
-  /** The five lessons for this context: heading, why, practice, steps (the instructions) and after. */
-  function lessons(ctx) {
-    var w = words(ctx || {});
-    return LESSONS.map(function (lesson) { return lesson(ctx || {}, w); });
-  }
-
-  function lessonLines(lesson) {
-    var lines = ['## ' + lesson.heading, '', lesson.why, ''];
-    lesson.practice.forEach(function (p) { lines.push(p, ''); });
-    lesson.steps.forEach(function (s) { lines.push('- ' + s); });
-    lines.push('');
-    lesson.after.forEach(function (a) { lines.push(a); });
-    if (lesson.after.length) lines.push('');
-    return lines;
-  }
-
-  var INTRO = 'drafti.ng is for drafts you’re still deciding about. This one is yours to practise on: change it, ghost it, or delete it when you’re done.';
-
-  var CLOSING = [
-    '## Where next',
-    '',
-    'Take the tour again from Tools › Help (More › Help on a phone) or Settings › Writing. Settings › Shortcuts lists every shortcut. Time-Lapse and read aloud are in Tools; goals and AI keys in Settings. The README explains the .md format drafts are kept in.',
-    '',
-    '<!-- overflow -->',
-    '',
-    'A card already waiting: Overflow keeps what you sweep out until you use it or let it go.'
-  ];
-
-  /** The tutorial draft's text, in the working .md format. */
-  function markdown(ctx) {
-    var lines = ['# ' + TITLE, '', INTRO, ''];
-    lessons(ctx).forEach(function (lesson) { lines = lines.concat(lessonLines(lesson)); });
-    return lines.concat(CLOSING).join('\n');
-  }
-
-  /** The tutorial draft to open again: titled exactly so, on the Drafts list; else null. */
-  function find(docs) {
-    var list = Array.isArray(docs) ? docs : [];
-    return list.filter(function (d) { return d.title === TITLE && DraftLists.listOf(d) === 'drafts'; })[0] || null;
-  }
-
-  var WriteOnTutorial = {
-    TITLE: TITLE,
-    lessons: lessons,
-    markdown: markdown,
-    find: find
-  };
-
-  root.WriteOnTutorial = WriteOnTutorial;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnTutorial;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
  * Write_On Full Screen
  * The iPad full-screen tip (issue #21, slice U13). iPad Safari leaves element full screen when a
  * tap brings up the keyboard, so on an iPad the Full screen button keeps working and also says how
@@ -44350,32 +43975,32 @@ SOFTWARE.</pre>
     }
 
     /*
-     * The first run's tour and an invitation (HO-06 A, stream #259): an invitation link is nearly always a first
-     * visit, so the tour would open over the join form. With an invitation in the address the tour waits until it
+     * The first launch's line and an invitation (HO-06 A, stream #259): an invitation link is nearly always a first
+     * visit, so the line would show under the join form. With an invitation in the address it waits until that
      * is dealt with: joined and the codes kept, put aside, or found dead; whichever, Settings closing is the
-     * moment, since the tour never shows over Settings. Where the page isn't Write_On's server nothing holds it.
+     * moment. Where the page isn't Write_On's server nothing holds it.
      */
-    var tourHold = { waiting: false, run: null };
+    var offerHold = { waiting: false, run: null };
 
-    /** app.js hands the first launch's line here (once, the tour's start; FW-01): run now, or once the invitation in the address has been dealt with. */
+    /** app.js hands the first launch's line here (once; FW-01): run now, or once the invitation in the address has been dealt with. */
     function afterInvitation(run) {
-      if (tourHold.waiting) tourHold.run = run;
+      if (offerHold.waiting) offerHold.run = run;
       else run();
     }
 
-    function letTourStart() {
-      var run = tourHold.run;
-      tourHold.waiting = false;
-      tourHold.run = null;
+    function letOfferShow() {
+      var run = offerHold.run;
+      offerHold.waiting = false;
+      offerHold.run = null;
       if (run) run();
     }
 
-    /** Settings was opened for the invitation: the tour is let go when it closes. */
-    function holdTourWhileSettingsOpen() {
+    /** Settings was opened for the invitation: the line is let go when it closes. */
+    function holdOfferWhileSettingsOpen() {
       var seen = new MutationObserver(function () {
         if (!el('settingsModal').classList.contains('wo-hidden')) return;
         seen.disconnect();
-        letTourStart();
+        letOfferShow();
       });
       seen.observe(el('settingsModal'), { attributes: true, attributeFilter: ['class'] });
     }
@@ -44383,7 +44008,7 @@ SOFTWARE.</pre>
     /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
     function startAccount() {
       if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
-      tourHold.waiting = Account.invitationLink(location.hash) !== 'none';
+      offerHold.waiting = Account.invitationLink(location.hash) !== 'none';
       bindAccount();
       bindAccountSettings();
       bindSaveTip();
@@ -44399,7 +44024,7 @@ SOFTWARE.</pre>
         if (found.user) startSync();
         if (found.hosted) window.addEventListener('hashchange', arriveByNewLink);
         if (found.hosted) return arriveAtAccount(found);
-        letTourStart();
+        letOfferShow();
         return found;
       });
     }
@@ -44416,7 +44041,7 @@ SOFTWARE.</pre>
         account.invitation = arrived.invitation;
         openAccount();
         setAccountStatus(arrived.message);
-        holdTourWhileSettingsOpen();
+        holdOfferWhileSettingsOpen();
         return found;
       });
     }
@@ -44424,7 +44049,6 @@ SOFTWARE.</pre>
     /** An invitation link pasted into a tab that already shows the app (fq-41): only the address's end changes, so nothing reloads, and it is read here. */
     function arriveByNewLink() {
       if (Account.invitationLink(location.hash) === 'none') return;
-      app.endTour(false); // the tour never shows over Settings
       arriveAtAccount(null);
     }
 
@@ -44437,7 +44061,7 @@ SOFTWARE.</pre>
 
     var SYNC_AFTER_SAVE_MS = 3000;
     var SYNC_EVERY_MS = 60000;
-    var sync = { running: null, again: false, soon: null, every: null, retry: null, limits: Sync.limits(), welcome: null, blank: null };
+    var sync = { running: null, again: false, soon: null, every: null, retry: null, limits: Sync.limits(), blank: null };
 
     function syncBody(doc) {
       return Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }));
@@ -44446,11 +44070,6 @@ SOFTWARE.</pre>
     /** The sum of what a draft would send, to tell whether it changed: the same as an older app's (ADR 0074). */
     function syncSum(doc) {
       return Sync.sum(Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true })));
-    }
-
-    function untouchedWelcome(text) {
-      if (sync.welcome === null) sync.welcome = Core.serializeWorkingMarkdown(Welcome.createWelcomeDocument(), { omitImagePayloads: true });
-      return text === sync.welcome;
     }
 
     /** An empty draft nobody has written in, as a first launch opens (FW-01): nothing to send yet. */
@@ -44466,7 +44085,7 @@ SOFTWARE.</pre>
     function syncItems() {
       return state.docs.map(function (doc) {
         var sent = syncBody(doc);
-        return { id: doc.id, body: sent, sum: syncSum(doc), skip: untouchedWelcome(sent.text) || nothingWritten(sent.text) };
+        return { id: doc.id, body: sent, sum: syncSum(doc), skip: Welcome.untouched(doc) || nothingWritten(sent.text) };
       });
     }
 
@@ -44578,7 +44197,7 @@ SOFTWARE.</pre>
         renderPageBlocks();
         saveToStorage();
       }
-      if (applied.touched.length) app.tourAnswered(); // a writer whose account has drafts is not new (ADR 0067, amended)
+      if (applied.touched.length) app.offerAnswered(); // a writer whose account has drafts is not new (ADR 0067, amended)
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
       var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
       noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date(), full: run.full > 0, busy: run.busy });
@@ -53317,8 +52936,8 @@ SOFTWARE.</pre>
 /*
  * Write_On: starting, on the page (focused writing review FW-01, FW-03; docs/adr/0067). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, then bind(). It shows the
- * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
- * sample draft"), which goes at the first word typed, by its × or when either is taken; typed past
+ * first launch's one quiet line at the foot of the window ("New here? Open the sample draft"),
+ * which goes at the first word typed, by its × or when the sample is opened from it; typed past
  * and never answered, it is offered at a later opening too, three in all (`settings.startOwed`, on
  * this device); held back for a session that came by a link, it is offered when that session is over (ADR 0072); and it
  * keeps the place the caret was in when the focus left the page, so that a place that closes (the
@@ -53370,11 +52989,9 @@ SOFTWARE.</pre>
       if (!done && Starting.owes(boot)) keep(Starting.owing(boot.sampleId));
     }
 
-    /** The line shown; the sample only while it is still a draft here. `staying`: a key typed leaves it. */
+    /** The line shown, while the sample it offers is still a draft here. `staying`: a key typed leaves it. */
     function show(staying) {
-      var noSample = !Starting.sampleIn(state.docs, sampleId);
-      el('startOfferSampleBtn').classList.toggle('wo-hidden', noSample);
-      el('startOfferDot').classList.toggle('wo-hidden', noSample);
+      if (!Starting.sampleIn(state.docs, sampleId)) return;
       el('startOffer').classList.remove('wo-hidden');
       document.documentElement.classList.add(AT_FOOT);
       waits = staying;
@@ -53402,7 +53019,7 @@ SOFTWARE.</pre>
       if (owed) show(afterSprint);
     }
 
-    /** The line used or closed, the tour taken from anywhere, or drafts brought by signing in: it is not owed again. */
+    /** The line used or closed, or drafts brought by signing in: it is not owed again. */
     function answered() {
       hideOffer();
       owed = false;
@@ -53448,12 +53065,6 @@ SOFTWARE.</pre>
       close.title = Starting.WRITE_NOTE.close;
       writeNote.appendChild(close);
       el('toastContainer').appendChild(writeNote);
-    }
-
-    function takeTour() {
-      answered();
-      backToCaret(); // the tour ends where the caret was
-      app.startTour();
     }
 
     function openSample() {
@@ -53517,13 +53128,11 @@ SOFTWARE.</pre>
     function bind() {
       el('startOffer').setAttribute('aria-label', Starting.OFFER.name);
       el('startOfferLead').textContent = Starting.OFFER.lead;
-      el('startOfferTourBtn').textContent = Starting.OFFER.tour;
       el('startOfferSampleBtn').setAttribute('aria-label', Starting.OFFER.sample);
       el('startOfferSampleWide').textContent = Starting.OFFER.sample;
       el('startOfferSampleNarrow').textContent = Starting.OFFER.sampleShort; // on a phone, where the line is one row
       el('startOfferCloseBtn').setAttribute('aria-label', Starting.OFFER.close);
       el('startOfferCloseBtn').title = Starting.OFFER.close;
-      el('startOfferTourBtn').addEventListener('click', takeTour);
       el('startOfferSampleBtn').addEventListener('click', openSample);
       el('startOfferCloseBtn').addEventListener('click', closeOffer);
       document.addEventListener('input', onInput);
@@ -58209,7 +57818,7 @@ SOFTWARE.</pre>
 
     /** A first launch's own drafts, not written in: not worth keeping beside the drafts that came back. */
     function untouched(doc) {
-      return [Welcome.createWelcomeDocument(), Starting.blankDraft()].some(function (own) { return textOf(own) === textOf(doc); });
+      return Welcome.untouched(doc) || textOf(Starting.blankDraft()) === textOf(doc);
     }
 
     function textOf(doc) {
@@ -65868,7 +65477,6 @@ SOFTWARE.</pre>
   var Snapshots = globalThis.WriteOnSnapshots;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
-  var Tour = globalThis.WriteOnTour;
   var Starting = globalThis.WriteOnStarting;
   var Whose = globalThis.WriteOnWhose;
   var TypingPause = globalThis.WriteOnTypingPause;
@@ -65876,7 +65484,6 @@ SOFTWARE.</pre>
   var Backups = globalThis.WriteOnBackups;
   var Typewriter = globalThis.WriteOnTypewriter;
   var QuietPage = globalThis.WriteOnQuietPage;
-  var Tutorial = globalThis.WriteOnTutorial;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
@@ -66431,7 +66038,7 @@ SOFTWARE.</pre>
 
   // Boot state for the recovery copy (src/recovery-ui.js, docs/adr/0002-boot-from-the-newer-stored-copy.md).
   var bootLocalDocsRaw = null;
-  // A first run (FW-01, ADR 0067): this boot made the drafts, so the tour and the sample are offered.
+  // A first run (FW-01, ADR 0067): this boot made the drafts, so the sample is offered.
   var firstRun = { made: false, sampleId: null };
   // The journeys written on the sample draft open on it, in Review, with nothing offered (tests/helpers/sample-first.js).
   var sampleFirst = typeof window !== 'undefined' && window.__WRITE_ON_SAMPLE_FIRST__ === true;
@@ -68155,9 +67762,7 @@ SOFTWARE.</pre>
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
     blockMenu: function () { pageKeysUi.openMenu(); },
     revisionPass: openRevisionPass,
-    readersReport: openReadersReport,
-    tour: replayTour,
-    tutorial: openTutorialDraft
+    readersReport: openReadersReport
   };
   // About and Print (src/desktop-ui.js).
   Object.assign(commandActions, desktopUi.actions);
@@ -69410,7 +69015,7 @@ SOFTWARE.</pre>
   appContext.sourceCardsUi = sourceCardsUi;
   globalThis.WriteOnReadwisePickerUi.install(appContext);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
-  Object.assign(appContext, { startTour: startTour, endTour: endTour, skipToPage: skipToPage });
+  Object.assign(appContext, { skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // The quiet page (src/quiet-page-ui.js, ADR 0068): the resting bar, the room under the line, the draft's foot.
   Object.assign(appContext, {
@@ -69428,8 +69033,8 @@ SOFTWARE.</pre>
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
-  // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the tour's offer (K1).
-  Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, tourAnswered: startingUi.answered });
+  // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the first launch's offer (K1).
+  Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, offerAnswered: startingUi.answered });
   // What the places installed below use of app.js: a draft going out.
   Object.assign(appContext, {
     wentOut: finishUi.wentOut,
@@ -69485,256 +69090,8 @@ SOFTWARE.</pre>
   function aiTransport() { return hostedUi.aiTransport(); }
   function renderStoredAiKeys() { hostedUi.renderStoredAiKeys(); }
 
-  /* --------------------------------------------------------------------------
-   * The tour of the controls (issue #21's tutorial, slice T1; the steps, their words and the
-   * card's place are src/tour.js). This is the edge: what shows, the rects, the card and ring,
-   * focus, the first-run start and the replays. It stores nothing.
-   * ------------------------------------------------------------------------*/
-
-  var tour = { state: null, saved: null };
-  var TOUR_RING_PAD = 4;
-
-  function tourContext() {
-    return {
-      touch: touchMode(),
-      hosted: account.hosted,
-      file: location.protocol === 'file:',
-      mac: Commands.isMac(navigator.platform),
-      canShare: Toolbar.canShare(navigator),
-      pdf: !el('filePdfSection').classList.contains('wo-hidden')
-    };
-  }
-
-  /** With a layout (a browser), a control shows when it has boxes; without one (jsdom), when nothing round it is hidden. */
-  function tourControlShown(id) {
-    var node = el(id);
-    if (!node || node.closest('.wo-hidden, [hidden]')) return false;
-    if (document.documentElement.getBoundingClientRect().width === 0) return true;
-    return node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden';
-  }
-
-  function unionRect(a, b) {
-    return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) };
-  }
-
-  /** The step's control (and what goes with it) as one rect, or null for the page. */
-  function tourRect(step) {
-    if (!step.control) return null;
-    return [step.control].concat(step.also).map(function (id) { return el(id).getBoundingClientRect(); }).reduce(unionRect);
-  }
-
-  /** The viewport, or what the on-screen keyboard leaves of it. */
-  function tourBounds() {
-    var vv = window.visualViewport;
-    if (vv) return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height };
-    return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-  }
-
-  /** Windows' caption buttons over the title bar (Window Controls Overlay): the card keeps clear of them (slice T3). */
-  function tourCaptionArea() {
-    var wco = navigator.windowControlsOverlay;
-    if (!wco || !wco.visible) return null;
-    var r = wco.getTitlebarAreaRect();
-    return { left: r.right, top: 0, right: window.innerWidth, bottom: r.bottom };
-  }
-
-  function placeTourRing(rect) {
-    var ring = el('tourRing');
-    ring.classList.toggle('wo-hidden', !rect);
-    if (!rect) return;
-    ring.style.left = (rect.left - TOUR_RING_PAD) + 'px';
-    ring.style.top = (rect.top - TOUR_RING_PAD) + 'px';
-    ring.style.width = (rect.right - rect.left + TOUR_RING_PAD * 2) + 'px';
-    ring.style.height = (rect.bottom - rect.top + TOUR_RING_PAD * 2) + 'px';
-  }
-
-  /** The card beside its control, inside the viewport, never over it; the ring round the control. */
-  function placeTour() {
-    var card = el('tourCard');
-    var rect = tourRect(Tour.current(tour.state));
-    placeTourRing(rect);
-    var size = card.getBoundingClientRect();
-    var pos = Tour.place({ width: size.width, height: size.height }, rect, tourBounds(), tourCaptionArea());
-    card.style.left = pos.left + 'px';
-    card.style.top = pos.top + 'px';
-    card.setAttribute('data-side', pos.side);
-  }
-
-  function drawTour() {
-    var step = Tour.current(tour.state);
-    el('tourTitle').textContent = step.title;
-    el('tourText').textContent = step.text;
-    el('tourCount').textContent = Tour.count(tour.state);
-    el('tourBackBtn').classList.toggle('wo-hidden', tour.state.index === 0);
-    el('tourNextBtn').textContent = step.last ? 'Done' : 'Next';
-    el('tourTutorialBtn').classList.toggle('wo-hidden', !step.last);
-    el('tourCard').classList.toggle('is-touch', touchMode());
-    el('tourCard').setAttribute('data-control', step.control || 'page');
-    placeTour();
-  }
-
-  function showTourStep() {
-    drawTour();
-    el('tourTitle').focus();
-  }
-
-  /** The window resized, rotated or changed theme: the same step, its control picked again. */
-  function refreshTour() {
-    if (!tour.state) return;
-    tour.state = Tour.refresh(tour.state, Tour.steps(tourContext(), tourControlShown));
-    if (tour.state.done) endTour(false);
-    else drawTour();
-  }
-
-  function startTour() {
-    startingUi.answered(); // the tour taken, from the line or from Help: the line is not owed again (ADR 0072)
-    var started = Tour.start(Tour.steps(tourContext(), tourControlShown));
-    if (started.done) return;
-    if (!tour.state) {
-      var range = liveRange();
-      tour.saved = range && el('editorContainer').contains(range.startContainer) ? range.cloneRange() : null;
-      listenWhileTouring(true);
-    }
-    tour.state = started;
-    el('tourCard').classList.remove('wo-hidden');
-    showTourStep();
-  }
-
-  /** The page again, the caret where it was (or at the start of the first paragraph). */
-  function returnToPage(saved) {
-    var at = saved && document.contains(saved.startContainer) ? saved.startContainer : null;
-    // An empty line's caret is in the line itself, not in a text node of it (a new draft's title, FW-01).
-    var editable = at ? (at.nodeType === 1 ? at : at.parentElement).closest('.wo-editable') : null;
-    if (!editable) {
-      skipToPage();
-      return;
-    }
-    editable.focus();
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(saved);
-  }
-
-  function endTour(focusPage) {
-    if (!tour.state) return;
-    var saved = tour.saved;
-    tour.state = null;
-    tour.saved = null;
-    listenWhileTouring(false);
-    el('tourCard').classList.add('wo-hidden');
-    el('tourRing').classList.add('wo-hidden');
-    if (focusPage) returnToPage(saved);
-  }
-
-  function stepTour(move) {
-    tour.state = move(tour.state);
-    if (tour.state.done) endTour(true);
-    else showTourStep();
-  }
-
-  /** Tab and Shift+Tab go round the card's buttons. */
-  function trapTourTab(ev) {
-    var buttons = Array.prototype.filter.call(el('tourCard').querySelectorAll('button'), function (b) {
-      return !b.classList.contains('wo-hidden');
-    });
-    var i = buttons.indexOf(ev.target);
-    var last = buttons.length - 1;
-    var to = ev.shiftKey ? (i <= 0 ? last : i - 1) : (i === last ? 0 : i + 1);
-    ev.preventDefault();
-    buttons[to].focus();
-  }
-
-  function isTypingKey(ev) {
-    return ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.target.tagName !== 'BUTTON';
-  }
-
-  /** Esc ends the tour; Tab stays in its card; typing ends it, the keys going to the page. */
-  function onTourKeydown(ev) {
-    var inCard = el('tourCard').contains(ev.target);
-    if (ev.key === 'Escape') {
-      ev.preventDefault();
-      ev.stopPropagation();
-      endTour(true);
-    } else if (ev.key === 'Tab' && inCard) {
-      trapTourTab(ev);
-    } else if (isTypingKey(ev)) {
-      endTour(inCard);
-    }
-  }
-
-  /** A click or tap anywhere but the card ends the tour, and does what it does. */
-  function onTourPointerdown(ev) {
-    if (!el('tourCard').contains(ev.target)) endTour(false);
-  }
-
-  function listenWhileTouring(on) {
-    var method = on ? 'addEventListener' : 'removeEventListener';
-    window[method]('keydown', onTourKeydown, true);
-    document[method]('pointerdown', onTourPointerdown, true);
-    window[method]('resize', refreshTour);
-    if (window.visualViewport) window.visualViewport[method]('resize', refreshTour);
-  }
-
-  /** A Help item's menu, sheet or Settings closes before what it opens. */
-  function closeHelpSource() {
-    closeAllPopoversExcept(null);
-    el('mobileActions').classList.add('wo-hidden');
-    el('mobileMoreBtn').setAttribute('aria-expanded', 'false');
-    if (!el('settingsModal').classList.contains('wo-hidden')) closeAccessibleModal('settingsModal');
-  }
-
-  /** Take the tour again: what it came from closes first, and it starts at step 1. */
-  function replayTour() {
-    closeHelpSource();
-    setTimeout(startTour, 0);
-  }
-
-  /* --------------------------------------------------------------------------
-   * The tutorial draft (issue #21's tutorial, slice T2; its text is src/tutorial.js): an ordinary
-   * draft, "Learn Write_On by doing", made when asked for and opened again by its title.
-   * ------------------------------------------------------------------------*/
-
-  function tutorialContext() {
-    return {
-      touch: touchMode(),
-      mac: Commands.isMac(navigator.platform),
-      canShare: Toolbar.canShare(navigator)
-    };
-  }
-
-  /** A new tutorial draft at the top of Drafts, as New draft makes one. */
-  function makeTutorialDraft() {
-    var doc = Core.parseWorkingMarkdown(Tutorial.markdown(tutorialContext()), { title: Tutorial.TITLE });
-    doc.createdAt = Date.now(); // Today's Ink, as for any new draft
-    state.docs.unshift(doc);
-    return doc;
-  }
-
   /**
-   * Open the tutorial draft: the one on the Drafts list by its title, else a new one at its top.
-   * Its takes and ghosts must be seen, so Write turns to Edits, and says so.
-   */
-  function openTutorialDraft() {
-    closeHelpSource();
-    var found = Tutorial.find(state.docs);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = found || makeTutorialDraft();
-    state.draftsList = 'drafts';
-    state.activeDocId = doc.id;
-    state.trimProposals = [];
-    if (!found) state.activeBlockId = doc.blocks[1].id;
-    if (currentViewMode() === 'write') {
-      setViewMode('edits', true);
-      showToast('Showing Edits, so you can see the takes');
-    }
-    renderPageBlocks();
-    saveToStorage();
-    if (found) keepWriting.openWhereLeftOff();
-    else focusBlock(doc.blocks[1].id, false);
-  }
-
-  /**
-   * A first run offers the tour and the sample in one line; nothing opens by itself (FW-01). Not over
+   * A first run offers the sample in one line; nothing opens by itself (FW-01). Not over
    * a recovered copy. An invitation in the address is dealt with first (HO-06): the line comes after.
    */
   function offerOnFirstRun(source) {
@@ -69742,24 +69099,6 @@ SOFTWARE.</pre>
     arrivalUi.settled(source);
     startingUi.owe(boot); // a first launch's line is owed until it is answered, on this device (ADR 0067, amended)
     accountUi.afterInvitation(function () { startingUi.offer(boot, arrivalUi.offering()); }); // a sprint offered has the foot: the line is held for after it (ADR 0072)
-  }
-
-  function bindTour() {
-    el('tourNextBtn').addEventListener('click', function () { stepTour(Tour.next); });
-    el('tourBackBtn').addEventListener('click', function () { stepTour(Tour.back); });
-    el('tourSkipBtn').addEventListener('click', function () { endTour(true); });
-    el('tourTutorialBtn').addEventListener('click', function () {
-      endTour(false);
-      openTutorialDraft();
-    });
-    ['menuTutorial', 'mobileTutorialBtn', 'settingsTutorialBtn'].forEach(function (id) {
-      el(id).addEventListener('click', openTutorialDraft);
-    });
-    ['menuTour', 'mobileTourBtn', 'settingsTourBtn'].forEach(function (id) {
-      el(id).addEventListener('click', replayTour);
-    });
-    // A theme or pointer change while it's open re-places the card.
-    new MutationObserver(refreshTour).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-pointer'] });
   }
 
   function init() {
@@ -69795,7 +69134,6 @@ SOFTWARE.</pre>
     settingsUi.renderShortcutsList();
     lookUi.followDevice();
     bindUi();
-    bindTour();
     startingUi.bind();
     quietUi.bind();
     arrivalUi.bind();

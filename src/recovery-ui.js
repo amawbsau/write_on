@@ -63,7 +63,7 @@
 
     /** A first launch's own drafts, not written in: not worth keeping beside the drafts that came back. */
     function untouched(doc) {
-      return [Welcome.createWelcomeDocument(), Starting.blankDraft()].some(function (own) { return textOf(own) === textOf(doc); });
+      return Welcome.untouched(doc) || textOf(Starting.blankDraft()) === textOf(doc);
     }
 
     function textOf(doc) {

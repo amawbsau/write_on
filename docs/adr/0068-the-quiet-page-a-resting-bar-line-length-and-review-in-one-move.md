@@ -16,7 +16,7 @@ Three things were already there to build on: `src/typing-pause.js` (ADR 0049) ho
 
 ### Nothing under the line being written (FW-05)
 
-1. **The hint line and "+ Add paragraph" are off the page.** The shortcuts stay on the selection toolbar, in the palette and in the tutorial draft.
+1. **The hint line and "+ Add paragraph" are off the page.** The shortcuts stay on the selection toolbar, in the palette and in Settings (the tutorial draft, which had them too, went with the cut, removal 20).
 2. **There is still somewhere to type after a draft's last block.** A draft always has a paragraph (deleting the last one leaves an empty one), Enter makes the next, and Enter in a table's last row or in a code block's last empty line leaves it, as before. Two things replace the button: a click or tap on the empty page under the text puts the caret at the end of the last block, or in a new paragraph when the draft ends in a rule, a table, a code block or a figure (`QuietPage.needsParagraphAfter`); and Down at the end of the last paragraph, when only rules follow it, makes that paragraph. Both are undone by Undo.
 
 ### The bar rests while you type (FW-06)

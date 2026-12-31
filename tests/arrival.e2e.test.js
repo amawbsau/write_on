@@ -31,7 +31,7 @@ function lineText(ctx) {
 }
 function own(ctx, id) { return !$(ctx, id).classList.contains('wo-hidden'); }
 /** The first launch's line as it reads (ADR 0067), and whether the settings stored on this device say it is still owed (T6). */
-function tourLine(ctx) {
+function startLine(ctx) {
   return Array.prototype.filter.call($(ctx, 'startOffer').children, function (n) { return !n.classList.contains('wo-hidden'); })
     .map(function (n) { return (n.getAttribute('aria-label') || n.textContent).trim(); }).join(' ');
 }
@@ -48,7 +48,7 @@ function useSwitch(ctx, on) {
   $(ctx, 'settingSprints').checked = on;
   $(ctx, 'settingSprints').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
 }
-var TOUR_LINE = 'New here? Take the tour · Open the sample draft Close';
+var START_LINE = 'New here? Open the sample draft Close';
 var SPRINTS_NOTE = 'On for this visit, as the link that opened it asked. Your own choice is this switch; using it ends the visit’s.';
 
 function drafts() {
@@ -148,7 +148,7 @@ test('T5: the sprint timer is on for the visit before a sprint starts; the store
   assert.ok(own(full, 'visitSprintsNote'));
   assert.equal($(full, 'visitSprintsNote').textContent, SPRINTS_NOTE);
   assert.match($(full, 'settingSprints').getAttribute('aria-describedby'), /visitSprintsNote/);
-  assert.ok(!shown(full, 'startOffer') && !owed(full), 'a return is owed no tour');
+  assert.ok(!shown(full, 'startOffer') && !owed(full), 'a return is owed no line');
 });
 
 test('the way back is a link with the host it goes to, for the writer to press, in this tab', function () {
@@ -215,7 +215,7 @@ test('check 2: it runs 90 minutes and ends in the usual line, logged as any spri
   assert.equal(lineText(full), 'Back to checkin.example ×');
   assert.equal($(full, 'arrivalOffer').getAttribute('aria-label'), 'Where you came from');
   assert.ok(sprintWays(full), 'T5: the timer is on for the whole visit, so the ways in stay when the sprint ends');
-  assert.ok(!shown(full, 'startOffer'), 'and a return is not offered the tour');
+  assert.ok(!shown(full, 'startOffer'), 'and a return is not offered it');
   type(full, 'Most mornings I walk the long way, by the canal, and.');
   assert.ok(!shown(full, 'arrivalOffer'), 'it goes at the next key');
   assert.equal(state(full).sprint, null, 'and no second sprint starts');
@@ -273,11 +273,11 @@ test('nothing was sent because of the link: no request carries a parameter of it
 
 /* A first launch with a session: the sprint's offer has the foot. --------------------------------- */
 
-test('T5, a first launch: the sprint\'s offer has the foot; when the sprint ends the way back and then the tour\'s line are there, and the line waits for an answer', async function () {
+test('T5, a first launch: the sprint\'s offer has the foot; when the sprint ends the way back and then the first launch\'s line are there, and the line waits for an answer', async function () {
   var ctx = await arrive('#session=25&back=' + encodeURIComponent(BACK), { drafts: null });
   assert.equal(address(ctx), '/');
   assert.equal(lineText(ctx), '25 minutes · Start · Back to checkin.example ×');
-  assert.ok(!shown(ctx, 'startOffer'), 'the tour\'s line gives way while the session is offered');
+  assert.ok(!shown(ctx, 'startOffer'), 'the first launch\'s line gives way while the session is offered');
   assert.ok(owed(ctx), 'and this device keeps that it is owed');
   assert.equal(stored(ctx).startOwed.left, 3, 'held back, it has used up no opening');
   assert.equal(ctx.win.history.state, null, 'nothing is kept in the tab\'s history entry (T6)');
@@ -295,18 +295,18 @@ test('T5, a first launch: the sprint\'s offer has the foot; when the sprint ends
   assert.equal(state(ctx).sprint, null);
   assert.ok(toasts(ctx).some(function (t) { return /^25-minute sprint: \d+ words?\.$/.test(t); }), toasts(ctx).join(' | '));
   assert.equal(lineText(ctx), 'Back to checkin.example ×');
-  assert.ok(shown(ctx, 'startOffer'), 'the session is over: the tour is offered again');
-  assert.equal(tourLine(ctx), TOUR_LINE);
+  assert.ok(shown(ctx, 'startOffer'), 'the session is over: the sample is offered again');
+  assert.equal(startLine(ctx), START_LINE);
   assert.ok(html(ctx).classList.contains('wo-arrival-foot') && html(ctx).classList.contains('wo-start-foot'), 'each knows the other shares the foot');
-  assert.ok($(ctx, 'arrivalOffer').compareDocumentPosition($(ctx, 'startOffer')) & ctx.win.Node.DOCUMENT_POSITION_FOLLOWING, 'the way back is read first, the tour\'s line after');
+  assert.ok($(ctx, 'arrivalOffer').compareDocumentPosition($(ctx, 'startOffer')) & ctx.win.Node.DOCUMENT_POSITION_FOLLOWING, 'the way back is read first, the first launch\'s line after');
   type(ctx, 'First words, and more', $(ctx, 'docTitleInput'));
   assert.ok(!shown(ctx, 'arrivalOffer'), 'the way back goes at the next key, as ever');
-  assert.ok(shown(ctx, 'startOffer'), 'the tour\'s line does not: the sprint ended mid-sentence');
+  assert.ok(shown(ctx, 'startOffer'), 'the first launch\'s line does not: the sprint ended mid-sentence');
   assert.ok(sprintWays(ctx));
   $(ctx, 'startOfferSampleBtn').click();
   assert.ok(!shown(ctx, 'startOffer') && !html(ctx).classList.contains('wo-start-foot'));
   assert.ok(!owed(ctx), 'taken: nothing is owed');
-  assert.match($(ctx, 'docTitleInput').value, /Settling/);
+  assert.match($(ctx, 'docTitleInput').value, /Leave the Bread/);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -341,7 +341,7 @@ test('T5, a first launch: × on the sprint\'s offer is a session over: the line 
   var ctx = await arrive('#session=25', { drafts: null });
   $(ctx, 'arrivalCloseBtn').click();
   assert.ok(!shown(ctx, 'arrivalOffer'));
-  assert.equal(tourLine(ctx), TOUR_LINE);
+  assert.equal(startLine(ctx), START_LINE);
   assert.ok(sprintWays(ctx), 'they came to write for a session: the timer is on for the visit all the same');
   assert.ok(own(ctx, 'visitSprintsNote'));
   type(ctx, 'First words', $(ctx, 'docTitleInput'));
@@ -351,15 +351,21 @@ test('T5, a first launch: × on the sprint\'s offer is a session over: the line 
   await appDom.closeApp(ctx.dom);
 });
 
-test('T6: a line still owed on this device is offered at an ordinary opening, as on a first launch; a return that owes none is offered nothing', async function () {
+test('T6: a line still owed on this device is offered at an ordinary opening, as on a first launch, while its sample is a draft here', async function () {
   var ctx = await arrive('', { settings: { writeFirstTold: true, startOwed: { left: 2, sample: 'doc_gone' } } });
-  assert.ok(shown(ctx, 'startOffer'));
-  assert.equal(tourLine(ctx), 'New here? Take the tour Close', 'the sample is offered only while it is a draft here');
+  assert.ok(!shown(ctx, 'startOffer'), 'the sample has gone: nothing to offer');
+  assert.equal(stored(ctx).startOwed.left, 2, 'and no opening spent');
   assert.ok(!sprintWays(ctx) && !own(ctx, 'visitSprintsNote'), 'and an ordinary opening has the writer\'s own switch');
-  type(ctx, 'The boats came in late, again.');
-  assert.ok(!shown(ctx, 'startOffer'));
-  assert.equal(stored(ctx).startOwed.left, 1, 'one opening of those it had; typing past it is no answer');
+  var sample = state(ctx).docs[0].id;
+  var drafts = JSON.parse(JSON.stringify(state(ctx).docs));
   await appDom.closeApp(ctx.dom);
+
+  var kept = await arrive('', { drafts: drafts, settings: { writeFirstTold: true, startOwed: { left: 2, sample: sample } } });
+  assert.equal(startLine(kept), START_LINE);
+  type(kept, 'The boats came in late, again.');
+  assert.ok(!shown(kept, 'startOffer'));
+  assert.equal(stored(kept).startOwed.left, 1, 'one opening of those it had; typing past it is no answer');
+  await appDom.closeApp(kept.dom);
 });
 
 /* What is not believed: the page opens as usual. --------------------------------------------------- */
@@ -402,7 +408,7 @@ test('× declines the sprint: typing then starts nothing; with "Rest the toolbar
   assert.ok(!own(ctx, 'visitSprintsNote'), 'T5: a writer whose own switch is on is told nothing of the visit');
   $(ctx, 'arrivalCloseBtn').click();
   assert.ok(!shown(ctx, 'arrivalOffer'));
-  assert.ok(!shown(ctx, 'startOffer'), 'T5: a return is not offered the tour when it declines');
+  assert.ok(!shown(ctx, 'startOffer'), 'T5: a return is not offered it when it declines');
   type(ctx, 'The boats came in late, again.');
   assert.equal(state(ctx).sprint, null);
   assert.equal(stored(ctx).sprints, true);

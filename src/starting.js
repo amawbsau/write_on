@@ -1,7 +1,7 @@
 /*
  * Write_On: starting (focused writing review FW-01 to FW-04; docs/adr/0067). The rules of the first
  * launch and of coming back: a first launch opens an empty draft with the sample kept in the
- * Library, and offers the tour and the sample in one line, owed until it is answered; "Where you left off" is on until the
+ * Library, and offers the sample in one line, owed until it is answered; "Where you left off" is on until the
  * writer says otherwise; and the place the caret was in, so that a place that closes can put it
  * back. Pure: the page draws and keeps focus (src/starting-ui.js).
  */
@@ -15,7 +15,6 @@
   var OFFER = {
     name: 'New to drafti.ng',
     lead: 'New here?',
-    tour: 'Take the tour',
     sample: 'Open the sample draft',
     sampleShort: 'Sample draft',
     close: 'Close'
@@ -52,8 +51,8 @@
   }
 
   /**
-   * The line is owed from a first launch until it is answered: the tour started, the sample opened
-   * from it, or × pressed (T6, ADR 0067 as amended). That is kept in the settings record, on this
+   * The line is owed from a first launch until it is answered: the sample opened from it, or ×
+   * pressed (T6, ADR 0067 as amended). That is kept in the settings record, on this
    * device only, as `startOwed`: the openings it may still be offered at, and the sample to offer
    * with it. A copy stored before this has none and owes nothing: a writer already at work is never
    * offered it. Typing past it is no answer, so it is offered at no more than OPENINGS openings.

@@ -13,8 +13,7 @@
 }
 
 /* The top bar is its own layer (a flex item with a z-index), under the Lab and Overflow beside the
-   page: while one of its menus is open it rises above them, so File's items aren't behind the Lab
-   (found in slice T2, where the tutorial's publishing lesson follows its Lab lesson). */
+   page: while one of its menus is open it rises above them, so File's items aren't behind the Lab. */
 .wo-topbar:has(.wo-menu:not(.wo-hidden)) {
   z-index: var(--wo-z-menu);
 }

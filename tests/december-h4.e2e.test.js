@@ -1,7 +1,7 @@
 'use strict';
 
 // H4 of stream #259 (the owner's choices of 24 December 2026) in jsdom, against the stand-in server:
-// the first-run tour waits for an invitation to be dealt with (HO-06 A); sign-in and join failures are
+// the first launch's line waits for an invitation to be dealt with (HO-06 A); sign-in and join failures are
 // said at the field they concern, as errors, with what to do next, and Enter submits (HO-07 C); the box
 // that confirms deleting the account shows the name to type and says when it doesn't match yet
 // (HO-10 B); the deletion says the published pages, their index, feed and @name go too, and offers the
@@ -72,7 +72,7 @@ async function openAccountTab(ctx) {
 }
 function calls(server, key) { return server.calls.filter(function (c) { return c.key === key; }); }
 
-// HO-06 (and FW-01, ADR 0067: the tour no longer opens by itself; the first launch's line is what waits)
+// HO-06 (and FW-01, ADR 0067: the first launch's line is what waits)
 
 test('with an invitation in the address the first launch\'s line waits: it is offered when Settings closes, after the codes are kept (HO-06)', async function () {
   var ctx = open(fakeServer(null), INVITE, { firstRun: true });
@@ -80,7 +80,6 @@ test('with an invitation in the address the first launch\'s line waits: it is of
   assert.deepEqual(view(ctx), ['register']);
   assert.equal(shown(ctx, 'startOffer'), false, 'nothing offered under the join form');
   assert.equal(owedLeft(ctx), 3, 'but owed from now, on this device: an invitation left half-way does not lose it (T6)');
-  assert.equal(shown(ctx, 'tourCard'), false, 'and no tour over it');
   type(ctx, 'accountName', 'Hazel Marsh');
   await click(ctx, 'accountRegisterBtn');
   assert.deepEqual(view(ctx), ['codes']);
@@ -88,18 +87,14 @@ test('with an invitation in the address the first launch\'s line waits: it is of
   await click(ctx, 'accountCodesDoneBtn');
   assert.equal(shown(ctx, 'startOffer'), false, 'Settings is still open');
   await click(ctx, 'closeSettingsBtn');
-  assert.equal(shown(ctx, 'startOffer'), true, 'the invitation dealt with and Settings closed: the tour and the sample are offered');
+  assert.equal(shown(ctx, 'startOffer'), true, 'the invitation dealt with and Settings closed: the sample is offered');
   assert.equal(owedLeft(ctx), 2);
-  assert.equal(shown(ctx, 'tourCard'), false, 'offered, not started');
-  await click(ctx, 'startOfferTourBtn');
-  assert.equal(text(ctx, 'tourCount'), '1 of 8');
-  assert.equal(focused(ctx), 'tourTitle');
-  await click(ctx, 'tourSkipBtn');
-  assert.equal(owedLeft(ctx), 0, 'the tour taken: answered');
+  await click(ctx, 'startOfferSampleBtn');
+  assert.equal(ctx.App.getDoc().title, 'Leave the Bread Alone');
+  assert.equal(owedLeft(ctx), 0, 'the sample opened: answered');
   await click(ctx, 'settingsBtn');
   await click(ctx, 'saveSettingsBtn');
   assert.equal(shown(ctx, 'startOffer'), false, 'once only: closing Settings later offers nothing');
-  assert.equal(shown(ctx, 'tourCard'), false);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -126,7 +121,6 @@ test('without an invitation, or where the page is not Write_On\'s server, the fi
   var plain = open(fakeServer(null), 'http://localhost/', { firstRun: true });
   await ready(plain);
   assert.equal(shown(plain, 'startOffer'), true);
-  assert.equal(shown(plain, 'tourCard'), false);
   await appDom.closeApp(plain.dom);
 
   var elsewhere = open({ fetch: function () { return Promise.resolve({ status: 404, text: function () { return Promise.resolve('Not found'); } }); } }, INVITE, { firstRun: true });

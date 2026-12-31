@@ -157,11 +157,11 @@ test('the toolbar shortcuts run from the registry, as the palette does', async f
   await appDom.closeApp(ctx.dom);
 });
 
-test('the palette finds the tour of the controls by "tour" and by its other words', function () {
+test('the palette offers no tour and no tutorial: they are cut', function () {
   var ctx = appDom.open();
   press(ctx, ctx.doc.body, 'k', { ctrl: true });
   ['tour', 'tutorial', 'walkthrough', 'learn'].forEach(function (word) {
     type(ctx, word);
-    assert.ok(options(ctx.doc).map(optionLabel).indexOf('Help: tour of the controls') !== -1, word + ' finds it');
+    assert.doesNotMatch(options(ctx.doc).map(optionLabel).join('\n'), /\btour|tutorial/i, word);
   });
 });

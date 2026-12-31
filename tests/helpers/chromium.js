@@ -94,7 +94,7 @@ function staticPage(options) {
  * running }, filled in before the tests run. options.env adds to the server's environment;
  * options.start passes its own options to start(); options.perTest starts a server of its own
  * for every test (for journeys that would hit the sign-in rate limit on one); options.firstRun
- * leaves every page a real first launch (the journeys of the first launch and the tour).
+ * leaves every page a real first launch (the journeys of the first launch).
  */
 function hostedApp(options) {
   var opts = options || {};

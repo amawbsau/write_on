@@ -659,74 +659,34 @@ test('on an Android phone, where the keyboard resizes the page, the bottom bar s
   }
 });
 
-// Slice T3 of issue #21's tutorial: the tour of the controls and the tutorial draft on an iPad, by
-// touch. This is a real first launch: its browser is not passed through sampleFirst().
-var tourLook = require('./helpers/tour-look.js');
-
-var AIR_ACROSS = { width: 1180, height: 820 };
-
-async function withTourBrowser(run) {
+// Slice T3 of issue #21, since the cut the sample alone: a real first launch on an iPad, by touch, its
+// browser not passed through sampleFirst(). More of the sample: sample-draft.journey.test.js.
+test('on an iPad, the first launch offers the sample, which opens by a tap and shows its takes from More or the bar; the next launch offers nothing', async function () {
   var b = await launch();
   try {
-    return await run(b);
-  } finally {
-    await b.close();
-  }
-}
-
-/** Tap through the open tour to its last step, checking each card stays inside and off its control. */
-async function tapToLastStep(page, where) {
-  for (var i = 0; i < 9; i += 1) {
-    var look = await tourLook.lookAtStep(page);
-    assert.ok(look.card.left >= 0 && look.card.top >= 0 && look.card.right <= look.viewport.width && look.card.bottom <= look.viewport.height, where + ', ' + look.title + ': inside');
-    if (look.ring) assert.ok(!tourLook.overlaps(look.card, look.ring), where + ', ' + look.title + ': off its control');
-    assert.doesNotMatch(look.words, /Ctrl|⌘|Alt/, where + ': by touch, no key names');
-    if (look.last) return look;
-    await page.tap('#tourNextBtn');
-  }
-  throw new Error(where + ': no last step');
-}
-
-function draftText(page) {
-  return page.evaluate(function () {
-    return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[b.activeVariant || 0]; }).join('\n');
-  });
-}
-
-test('on an iPad, the first launch offers the tour, which runs by touch and opens the tutorial draft; the next launch offers neither, and More or Tools takes it again', async function () {
-  await withTourBrowser(async function (b) {
-    var context = await b.newContext({ viewport: AIR_ACROSS, hasTouch: true, userAgent: IPAD_UA });
+    var context = await b.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, userAgent: IPAD_UA });
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
     await page.goto(app.baseUrl);
-    await tourLook.takeTour(page, true);
-    assert.equal((await tourLook.lookAtStep(page)).count.slice(0, 2), '1 ');
-    var last = await tapToLastStep(page, 'the first launch');
-    assert.equal(last.title, 'Bold, takes and ghosts');
-    await page.tap('#tourTutorialBtn');
-    await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn drafti.ng by doing'; });
-    var share = await page.evaluate(function () { return window.WriteOnToolbar.canShare(navigator); });
-    var text = await draftText(page);
-    assert.equal(/Share/.test(text), share, 'lesson 5 names Share only where the page can share');
-    assert.doesNotMatch(text, /Ctrl|⌘|Alt\+/, 'made by touch, it names no key');
+    await page.waitForSelector('#startOffer:not(.wo-hidden)');
+    await page.tap('#startOfferSampleBtn');
+    assert.equal(await page.inputValue('#docTitleInput'), 'Leave the Bread Alone');
+    // "Choose Edits, at the top of the window or under More": wherever this width has it.
+    if (!await page.isVisible('#viewModeSwitch')) await page.tap('#mobileMoreBtn');
+    await page.tap('[data-mode="edits"]:visible');
+    await page.waitForFunction(function () { return window.WriteOnApp.getViewMode() === 'edits'; });
+    assert.equal(await page.locator('#editorContainer .wo-alt').first().isVisible(), true);
     await page.evaluate(function () { return window.WriteOnApp.saveNow(); });
 
     await page.reload();
     await page.waitForSelector('.wo-editable');
     await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
     await page.waitForTimeout(200);
-    assert.equal(await page.isVisible('#tourCard'), false, 'not a first run any more');
-    assert.equal(await page.isVisible('#startOffer'), false, 'and nothing offered');
-    var via = await page.evaluate(function () {
-      var tools = document.getElementById('toolsMenuBtn');
-      return tools.checkVisibility() ? ['#toolsMenuBtn', '#menuTour'] : ['#mobileMoreBtn', '#mobileTourBtn'];
-    });
-    await page.tap(via[0]);
-    await page.tap(via[1]);
-    await page.waitForSelector('#tourCard:not(.wo-hidden)');
-    assert.equal((await tourLook.lookAtStep(page)).count.slice(0, 2), '1 ', 'again, from ' + via[1] + ', at step 1');
+    assert.equal(await page.isVisible('#startOffer'), false, 'answered: nothing offered');
     assert.deepEqual(errors, []);
     await context.close();
-  });
+  } finally {
+    await b.close();
+  }
 });

@@ -73,6 +73,27 @@ test('signed in, the drafts here go to the server with their meta, and an untouc
   await appDom.closeApp(ctx.dom);
 });
 
+test('an untouched sample stays here, the one before the cut too; either one edited is sent, by its words or by its figure (removal 20)', async function () {
+  var core = require('../src/core.js');
+  var before = require('./helpers/sample-first.js').MARKDOWN;
+  var server = fakeServer(WRITER);
+  var old = core.parseWorkingMarkdown(before, { title: 'Settling Into the Right Words' });
+  var sample = require('../src/welcome.js').createWelcomeDocument();
+  var ctx = appDom.open({ firstRun: true, drafts: [old, sample], beforeParse: function (win) { win.fetch = server.fetch; } });
+  await ready(ctx);
+  assert.deepEqual(server.texts(), [], 'neither is sent');
+  var docs = ctx.App.getState().docs;
+  docs[0].blocks[1].variants[0] += ' A word of mine.';
+  await ctx.App.syncNow();
+  assert.equal(server.texts().length, 1);
+  assert.match(server.texts()[0], /A word of mine\./);
+  docs[1].meta.images['two-doughs'].dataUri = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=';
+  await ctx.App.syncNow();
+  assert.equal(server.texts().length, 2, 'the figure drawn again and no word changed: sent');
+  assert.match(server.texts()[1], /Leave the Bread Alone/);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('another device\'s drafts and edits come into the page; edited in both places, both are kept', async function () {
   var server = fakeServer(WRITER);
   server.save({ title: 'From the phone', text: '# From the phone\n\nWritten on the train.', meta: { brief: { goal: 'Sell it' } } });

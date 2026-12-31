@@ -2,7 +2,7 @@
 
 // Slice U14 of issue #21, "rename Drafts to Library" (owner decision of 14 December 2026), in
 // jsdom: the place where drafts live is called the Library everywhere a person reads it (the top
-// bar's button and count, the list's heading, its close button, Settings, the palette, the tour,
+// bar's button and count, the list's heading, its close button, Settings, the palette,
 // Move back), while a single piece of writing stays "a draft" ("New draft", "Back up all drafts",
 // "Drafts are saved as you write…"). Stored keys, ids and classes are unchanged.
 var test = require('node:test');

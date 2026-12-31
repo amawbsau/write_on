@@ -121,8 +121,6 @@ var SOURCE_SCRIPTS = [
   'storage-words.js',
   'drawings.js',
   'latex-bundle.js',
-  'tour.js',
-  'tutorial.js',
   'full-screen.js',
   'typing-pause.js',
   'backups.js',
@@ -208,7 +206,7 @@ var CSS_FILES = [
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
   'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
   'ideas.css', 'laws.css', 'lab-beside-page.css',
-  'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
+  'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
 ];
 var CSS_JOIN = '\n';
 

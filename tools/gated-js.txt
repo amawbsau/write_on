@@ -214,9 +214,7 @@ src/thesaurus.js
 src/timelapse-ui.js
 src/todays-ink.js
 src/toolbar.js
-src/tour.js
 src/transport.js
-src/tutorial.js
 src/typewriter.js
 src/typing-pause.js
 src/undo-ui.js

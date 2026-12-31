@@ -46,9 +46,7 @@ test('Tools lists its tools by plain name, with no brand names (DR4)', async fun
     'Format typography',
     'Full screen',
     'Find…',
-    'Replace…',
-    'Tour of the controls',
-    'Tutorial draft'
+    'Replace…'
   ]);
   assert.match(ctx.doc.getElementById('spineViewBtn').title, /^Outline & reorder/);
   assert.match(ctx.doc.getElementById('earPassBtn').title, /^Read aloud/);

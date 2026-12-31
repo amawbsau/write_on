@@ -2,7 +2,7 @@
 
 // H4 of stream #259 (the owner's choices of 24 December 2026) in real Chromium against a running
 // server, with Chromium's virtual authenticator: a first visit by an invitation link shows the join
-// form with no tour over it, and the tour after the codes are kept and Settings is closed (HO-06 A);
+// form with nothing over it, and the first launch's line after the codes are kept and Settings is closed (HO-06 A);
 // a join or sign-in failure is in sight under what it concerns, looks like an error, and the keyboard
 // is put there (HO-07 C); the last Delete looks disabled until the name shown in its label is typed
 // (HO-10 B), with the export offered beside it (HO-11 B); in a 640 by 450 window (1280 px at 200%)
@@ -76,14 +76,13 @@ function danger(page) {
   });
 }
 
-test('an invitation on a first visit: nothing over the join form; a missing name is said under its box; the tour is offered when Settings closes (HO-06, HO-07, FW-01)', async function () {
+test('an invitation on a first visit: nothing over the join form; a missing name is said under its box; the sample is offered when Settings closes (HO-06, HO-07, FW-01)', async function () {
   var p = await person({ firstRun: true });
   var page = p.page;
   await openAt(p, invitation());
   await page.waitForSelector('[data-account-view="register"]:not(.wo-hidden)');
   await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
   await page.waitForTimeout(300);
-  assert.equal(await page.isHidden('#tourCard'), true, 'the tour does not open over the invitation');
   assert.equal(await page.isHidden('#startOffer'), true, 'and the first launch\'s line waits');
 
   // No name: the message is under the box, looks like an error, and the keyboard is in the box.
@@ -105,21 +104,15 @@ test('an invitation on a first visit: nothing over the join form; a missing name
   await page.keyboard.press('Enter');
   await page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
   assert.equal(await focusedId(page), 'accountCodesHeading');
-  assert.equal(await page.isHidden('#tourCard'), true);
   await page.click('#accountCodesDoneBtn');
   await page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
-  assert.equal(await page.isHidden('#tourCard'), true, 'Settings is still open');
+  assert.equal(await page.isHidden('#startOffer'), true, 'Settings is still open');
   await page.click('#closeSettingsBtn');
   await page.waitForSelector('#startOffer:not(.wo-hidden)');
-  assert.equal(await page.isHidden('#tourCard'), true, 'the tour is offered, not started (FW-01, ADR 0067)');
   assert.equal((await look(page, 'startOffer')).inView, true);
-  await page.click('#startOfferTourBtn');
-  await page.waitForSelector('#tourCard:not(.wo-hidden)');
-  assert.equal(await page.textContent('#tourCount'), '1 of 8');
-  assert.equal(await focusedId(page), 'tourTitle');
-  var card = await look(page, 'tourCard');
-  assert.equal(card.inView, true);
-  await page.click('#tourSkipBtn');
+  await page.click('#startOfferSampleBtn');
+  assert.equal(await page.inputValue('#docTitleInput'), 'Leave the Bread Alone');
+  assert.equal(await page.isHidden('#startOffer'), true);
   assert.deepEqual(p.seen.problems, []);
   assert.deepEqual(p.seen.elsewhere, []);
   await p.context.close();

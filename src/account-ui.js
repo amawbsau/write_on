@@ -786,32 +786,32 @@
     }
 
     /*
-     * The first run's tour and an invitation (HO-06 A, stream #259): an invitation link is nearly always a first
-     * visit, so the tour would open over the join form. With an invitation in the address the tour waits until it
+     * The first launch's line and an invitation (HO-06 A, stream #259): an invitation link is nearly always a first
+     * visit, so the line would show under the join form. With an invitation in the address it waits until that
      * is dealt with: joined and the codes kept, put aside, or found dead; whichever, Settings closing is the
-     * moment, since the tour never shows over Settings. Where the page isn't Write_On's server nothing holds it.
+     * moment. Where the page isn't Write_On's server nothing holds it.
      */
-    var tourHold = { waiting: false, run: null };
+    var offerHold = { waiting: false, run: null };
 
-    /** app.js hands the first launch's line here (once, the tour's start; FW-01): run now, or once the invitation in the address has been dealt with. */
+    /** app.js hands the first launch's line here (once; FW-01): run now, or once the invitation in the address has been dealt with. */
     function afterInvitation(run) {
-      if (tourHold.waiting) tourHold.run = run;
+      if (offerHold.waiting) offerHold.run = run;
       else run();
     }
 
-    function letTourStart() {
-      var run = tourHold.run;
-      tourHold.waiting = false;
-      tourHold.run = null;
+    function letOfferShow() {
+      var run = offerHold.run;
+      offerHold.waiting = false;
+      offerHold.run = null;
       if (run) run();
     }
 
-    /** Settings was opened for the invitation: the tour is let go when it closes. */
-    function holdTourWhileSettingsOpen() {
+    /** Settings was opened for the invitation: the line is let go when it closes. */
+    function holdOfferWhileSettingsOpen() {
       var seen = new MutationObserver(function () {
         if (!el('settingsModal').classList.contains('wo-hidden')) return;
         seen.disconnect();
-        letTourStart();
+        letOfferShow();
       });
       seen.observe(el('settingsModal'), { attributes: true, attributeFilter: ['class'] });
     }
@@ -819,7 +819,7 @@
     /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
     function startAccount() {
       if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
-      tourHold.waiting = Account.invitationLink(location.hash) !== 'none';
+      offerHold.waiting = Account.invitationLink(location.hash) !== 'none';
       bindAccount();
       bindAccountSettings();
       bindSaveTip();
@@ -835,7 +835,7 @@
         if (found.user) startSync();
         if (found.hosted) window.addEventListener('hashchange', arriveByNewLink);
         if (found.hosted) return arriveAtAccount(found);
-        letTourStart();
+        letOfferShow();
         return found;
       });
     }
@@ -852,7 +852,7 @@
         account.invitation = arrived.invitation;
         openAccount();
         setAccountStatus(arrived.message);
-        holdTourWhileSettingsOpen();
+        holdOfferWhileSettingsOpen();
         return found;
       });
     }
@@ -860,7 +860,6 @@
     /** An invitation link pasted into a tab that already shows the app (fq-41): only the address's end changes, so nothing reloads, and it is read here. */
     function arriveByNewLink() {
       if (Account.invitationLink(location.hash) === 'none') return;
-      app.endTour(false); // the tour never shows over Settings
       arriveAtAccount(null);
     }
 
@@ -873,7 +872,7 @@
 
     var SYNC_AFTER_SAVE_MS = 3000;
     var SYNC_EVERY_MS = 60000;
-    var sync = { running: null, again: false, soon: null, every: null, retry: null, limits: Sync.limits(), welcome: null, blank: null };
+    var sync = { running: null, again: false, soon: null, every: null, retry: null, limits: Sync.limits(), blank: null };
 
     function syncBody(doc) {
       return Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }));
@@ -882,11 +881,6 @@
     /** The sum of what a draft would send, to tell whether it changed: the same as an older app's (ADR 0074). */
     function syncSum(doc) {
       return Sync.sum(Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true })));
-    }
-
-    function untouchedWelcome(text) {
-      if (sync.welcome === null) sync.welcome = Core.serializeWorkingMarkdown(Welcome.createWelcomeDocument(), { omitImagePayloads: true });
-      return text === sync.welcome;
     }
 
     /** An empty draft nobody has written in, as a first launch opens (FW-01): nothing to send yet. */
@@ -902,7 +896,7 @@
     function syncItems() {
       return state.docs.map(function (doc) {
         var sent = syncBody(doc);
-        return { id: doc.id, body: sent, sum: syncSum(doc), skip: untouchedWelcome(sent.text) || nothingWritten(sent.text) };
+        return { id: doc.id, body: sent, sum: syncSum(doc), skip: Welcome.untouched(doc) || nothingWritten(sent.text) };
       });
     }
 
@@ -1014,7 +1008,7 @@
         renderPageBlocks();
         saveToStorage();
       }
-      if (applied.touched.length) app.tourAnswered(); // a writer whose account has drafts is not new (ADR 0067, amended)
+      if (applied.touched.length) app.offerAnswered(); // a writer whose account has drafts is not new (ADR 0067, amended)
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
       var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
       noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date(), full: run.full > 0, busy: run.busy });
