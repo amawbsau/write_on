@@ -182,7 +182,7 @@ test('the view switch is one Tab stop; the arrows move and choose (ED-08)', asyn
   var t = await openPage(TEN);
   var page = t.page;
   await page.click('#viewModeSwitch [data-mode="review"]');
-  var stops = await tabStopsTo(page, 'pageFootReviewBtn');
+  await tabStopsTo(page, 'pageFootReviewBtn');
   var names = await page.evaluate(function () {
     return Array.prototype.map.call(document.querySelectorAll('#viewModeSwitch button'), function (b) { return b.className + '|' + b.tabIndex; });
   });

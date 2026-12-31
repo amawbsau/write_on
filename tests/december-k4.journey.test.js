@@ -7,16 +7,12 @@
 // several paragraphs leaves no mark showing. The branches are in jsdom (tests/december-k4-*.e2e.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var path = require('node:path');
-var pathToFileURL = require('node:url').pathToFileURL;
 var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
-var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
 var NOTICE = 'This piece is finished. Move back to Drafts to change it.';
 var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
-var SECTIONS = '# The harbour\n\nBoats came in.\n\n## The wall\n\nGulls sat along it.\n\n### Its far end\n\nNets were drying.\n';
 var QUAY = '# The {quay || >harbour} by the sea\n\nThe {old || >new || grey} boat came in at dusk.\n\nNets were drying on the wall.\n';
 var WALK = '# The slow walk\n\nMost mornings I really just walk to work the long way, basically.\n\nThe short way is very quick and loud, and in order to take it you ask nothing.\n';
 var TABLE = '# Pioneers\n\nTwo of them were first.\n\n| Name | Role |\n|---|---|\n| Ada Lovelace | Engineer |\n\nAnd more are to come.\n';
