@@ -157,7 +157,8 @@ test('black on white in every theme, whatever the view', async function () {
 // How many characters a printed line holds, by look and paper. The check-in look's is kept to what a
 // reader can follow, 45 to 80. gwilym.blog's Alegreya Sans is narrower, so the same 122 mm hold a little
 // more than that: held here at what they are, by name, until the owner has decided on them (item 5 of
-// docs/pitches/polish/pitch.md).
+// docs/pitches/polish/pitch.md). Counted in the letters' own widths, in the embedded face once it is
+// loaded: a machine that hints its letters rounds each to whole pixels, which gives 84 and 88.
 var MEASURE = {
   'tock-dark': { A4: [45, 80], Letter: [45, 80] },
   'gwilym-light': { A4: [82, 82], Letter: [86, 86] }
@@ -171,22 +172,22 @@ test('11 pt on a column a reader can follow, on A4 and on US Letter, with side n
     var page = s.page;
     await setUp(page, { theme: at[0] });
     await page.emulateMedia({ media: 'print' });
-    var facts = await page.evaluate(function () {
+    var facts = await page.evaluate(async function () {
       var first = document.querySelector('#editorContainer .wo-block[data-type="p"] .wo-editable');
       var style = getComputedStyle(first);
       var probe = document.createElement('span');
       probe.textContent = 'The towpath is narrow there and the water is the colour of tea, and for the length of it';
+      var faces = await document.fonts.load(style.fontSize + ' ' + style.fontFamily, probe.textContent);
       first.appendChild(probe);
+      probe.style.whiteSpace = 'nowrap'; // one line only: the probe may wrap
+      probe.style.textRendering = 'geometricPrecision';
       var perChar = probe.getBoundingClientRect().width / probe.textContent.length;
-      // One line only: the probe may wrap, so measure it unwrapped.
-      probe.style.whiteSpace = 'nowrap';
-      perChar = probe.getBoundingClientRect().width / probe.textContent.length;
       probe.remove();
       var column = first.getBoundingClientRect();
       var note = document.querySelector('.wo-note-side .wo-note-body').getBoundingClientRect();
       var table = document.querySelector('.wo-table').getBoundingClientRect();
       return {
-        size: style.fontSize, leading: parseFloat(style.lineHeight) / parseFloat(style.fontSize),
+        face: faces.map(function (f) { return f.family.replace(/"/g, ''); }).join(), size: style.fontSize, leading: parseFloat(style.lineHeight) / parseFloat(style.fontSize),
         measure: Math.round(column.width / perChar),
         noteBesideColumn: note.left >= column.right, noteOnPaper: note.right <= window.innerWidth + 1,
         noteSize: getComputedStyle(document.querySelector('.wo-note-body')).fontSize,
@@ -194,6 +195,7 @@ test('11 pt on a column a reader can follow, on A4 and on US Letter, with side n
         sideways: document.documentElement.scrollWidth > window.innerWidth + 1
       };
     });
+    assert.equal(facts.face, at[0] === 'tock-dark' ? 'Inter' : 'Alegreya Sans', name + ': measured in the look\'s embedded face');
     assert.equal(facts.size, '14.6667px', name + ': 11 pt, whatever size the screen is set to');
     assert.ok(facts.leading >= 1.35 && facts.leading <= 1.6, name + ': leading ' + facts.leading);
     assert.ok(facts.measure >= allowed[0] && facts.measure <= allowed[1], name + ': ' + facts.measure + ' characters a line');

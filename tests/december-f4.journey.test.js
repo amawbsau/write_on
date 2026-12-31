@@ -134,10 +134,13 @@ function view(page) {
   return page.evaluate(function () { return window.WriteOnApp.getViewMode(); });
 }
 
-/** The longest line of the page's second block, in characters: what "about 70" counts. */
+/** The longest line of the page's second block, in characters, by the letters' own widths: a machine that hints rounds each to whole pixels. */
 function measure(page) {
-  return page.evaluate(function () {
-    var node = document.querySelectorAll('#editorContainer .wo-block .wo-editable')[1].firstChild;
+  return page.evaluate(async function () {
+    var box = document.querySelectorAll('#editorContainer .wo-block .wo-editable')[1];
+    box.style.textRendering = 'geometricPrecision';
+    await document.fonts.load(getComputedStyle(box).fontSize + ' ' + getComputedStyle(box).fontFamily, box.textContent);
+    var node = box.firstChild;
     var range = document.createRange();
     var lines = {};
     for (var i = 0; i < node.length; i += 1) {
