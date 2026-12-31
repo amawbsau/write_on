@@ -4,7 +4,7 @@
  * rhythm view among them), each finding's card with its remedy, and the claims and things to verify. A UI
  * part: app.js builds the app context and calls install(app) once; what these places draw and bind lives
  * here, and every rule they follow lives in their gated logic modules (show-words.js, lab-view.js,
- * claims.js, jargon.js, marketing-checks.js, skim.js, rhythm.js, piece-kinds.js).
+ * claims.js, jargon.js, marketing-checks.js, skim.js, rhythm.js).
  */
 (function (root) {
   'use strict';
@@ -19,7 +19,6 @@
   var LabView = root.WriteOnLabView;
   var Marketing = root.WriteOnMarketingChecks;
   var OfflineTakes = root.WriteOnOfflineTakes;
-  var PieceKinds = root.WriteOnPieceKinds;
   var Preflight = root.WriteOnPreflight;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
@@ -27,7 +26,6 @@
   var ShowWords = root.WriteOnShowWords;
   var Skim = root.WriteOnSkim;
   var Spell = root.WriteOnSpellcheck;
-  var Strategy = root.WriteOnStrategy;
   var WatchList = root.WriteOnWatchList;
 
   /**
@@ -331,27 +329,9 @@
       lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
     }
 
-    /** The draft's kind of piece (src/piece-kinds.js, issue #147 TS1), '' for none. */
-    function draftKind(doc) {
-      return PieceKinds.kindOf(doc.meta);
-    }
-
-    /** The brief as the checks read it for the draft's kind (a strategy's has no call to action); null while the checks are off. */
+    /** The brief as the checks read it; null while the checks are off. */
     function draftBrief(doc) {
-      return PieceKinds.briefFor(draftKind(doc), Brief.forChecks(doc.meta));
-    }
-
-    /**
-     * The lenses as the draft's kind wants them (#147 TS1): those it leaves out go (a strategy has no
-     * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt).
-     */
-    function kindLenses(lenses, doc, headings) {
-      var kind = draftKind(doc);
-      var out = PieceKinds.lenses(kind, lenses);
-      if (PieceKinds.addsLens(kind, 'badStrategy')) {
-        out.badStrategy = craftLensReport('badStrategy ' + headings, doc, function () { return Strategy.check(plainBlocks(doc)); });
-      }
-      return out;
+      return Brief.forChecks(doc.meta);
     }
 
     /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
@@ -438,7 +418,6 @@
         lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
         lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
         addSourcesLenses(lenses, doc, headings);
-        lenses = kindLenses(lenses, doc, headings);
       }
       if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
       var ids = doc.blocks.map(function (b) { return b.id; });
@@ -769,7 +748,6 @@
       bindShownWords: bindShownWords,
       bodyParagraphs: bodyParagraphs,
       pointFound: pointFound,
-      draftKind: draftKind,
       draftBrief: draftBrief,
       endingFound: endingFound,
       rhythmReport: rhythmReport,

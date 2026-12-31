@@ -71,8 +71,6 @@ var LOGIC_MODULES = {
   'src/jargon.js': [],
   'src/marketing-laws.js': [],
   'src/prompt-cards.js': [],
-  'src/piece-kinds.js': [],
-  'src/strategy.js': [],
   'src/skim.js': [],
   'src/review-ink.js': [],
   'src/show-words.js': [],

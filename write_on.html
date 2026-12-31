@@ -5407,7 +5407,6 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-buzzwords: #8c2f4f;
   --wo-lens-stick: #4f6a2a;
   --wo-lens-opening: #5a4ab0;
-  --wo-lens-badStrategy: #7a3e1d;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
   --wo-lens-stumbles: #9c4a1c;
@@ -5437,7 +5436,6 @@ html[data-scheme="dark"] {
   --wo-lens-buzzwords: #e57a9a;
   --wo-lens-stick: #a6cf7a;
   --wo-lens-opening: #a69cf0;
-  --wo-lens-badStrategy: #e8a77f;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
   --wo-lens-stumbles: #e8956a;
@@ -5466,7 +5464,6 @@ html[data-scheme="dark"] {
 .wo-lens-buzzwords { --wo-lens: var(--wo-lens-buzzwords); }
 .wo-lens-stick { --wo-lens: var(--wo-lens-stick); }
 .wo-lens-opening { --wo-lens: var(--wo-lens-opening); }
-.wo-lens-badStrategy { --wo-lens: var(--wo-lens-badStrategy); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
@@ -14400,11 +14397,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
         </div>
         <form id="briefForm" class="wo-modal-body wo-brief-form" novalidate>
           <label class="wo-craft-check wo-brief-switch"><input id="briefChecksToggle" type="checkbox" /><span>Clear writing and marketing checks for this draft</span></label>
-          <div class="wo-setting-stack wo-brief-kind">
-            <label for="briefKind">Kind of piece</label>
-            <select id="briefKind" class="wo-setting-textarea" aria-describedby="briefKindNote"></select>
-            <p id="briefKindNote" class="wo-setting-note" aria-live="polite"></p>
-          </div>
           <div class="wo-setting-stack">
             <label for="briefAudience">Who it’s for</label>
             <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
@@ -14415,7 +14407,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <select id="briefAwareness" class="wo-setting-textarea" data-brief="awareness"></select>
           </div>
           <div class="wo-setting-stack wo-brief-readers">
-            <label for="briefReader-signs-who" data-brief-field="readers">Who else reads this</label>
+            <label for="briefReader-signs-who">Who else reads this</label>
             <p class="wo-setting-note">Beside the reader above: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre). Under Marketing in the Lab, your AI provider can read the draft as any of them.</p>
             <div id="briefReadersRows" class="wo-plan-readers"></div>
           </div>
@@ -37388,8 +37380,8 @@ SOFTWARE.</pre>
  * frameworks as scaffolds (Problem, Agitate, Solve; AIDA; Before, After, Bridge) to insert as
  * headed blocks; a headline workshop that rates the heading's takes; and a shrink ladder, the
  * piece again in 100, 50, 25 and 10 words. The cards and prompts are Write_On's own wording.
- * Thinking and strategy (issue #147, TS1) adds a fourth group, Plans (pre-mortem cards after Gary
- * Klein, a red team, and Rumelt's questions), and the strategy kernel as a scaffold. Marketing laws
+ * Thinking and strategy (issue #147, TS1) adds a fourth group, Plans (a red team and Rumelt's
+ * questions). Marketing laws
  * (issue #166, ML1) adds a fifth, Laws: Ries & Trout's 22 laws, each card the law's title, the app's
  * one line and its questions (src/marketing-laws.js), and a card drawn at random when stuck.
  * Pure: src/app.js shows them, only when the author opens them, and does what the author asks.
@@ -37448,9 +37440,6 @@ SOFTWARE.</pre>
     },
     {
       id: 'plans', label: 'Plans', cards: [
-        card('It’s a year from now and this plan has failed. Write three reasons why. Which could you see coming now?', 'Klein, pre-mortem'),
-        card('It failed because of something outside your control. What was it, and what would you do today to soften it?', 'Klein, pre-mortem'),
-        card('It failed quietly: nobody noticed for six months. What would have told you sooner?', 'Klein, pre-mortem'),
         card('Red team: argue the strongest case against this plan, as a rival or a doubtful client would. Then answer it.', 'Red team'),
         card('Which assumption, if it is wrong, sinks the whole plan? How could you find out cheaply, before you commit?', 'Red team'),
         card('What is the obstacle? Name the hardest part of the problem in one sentence.', 'Rumelt'),
@@ -37518,13 +37507,6 @@ SOFTWARE.</pre>
         { heading: 'Before', prompt: 'the reader’s world today, as they would tell it.' },
         { heading: 'After', prompt: 'their world once it is solved.' },
         { heading: 'Bridge', prompt: 'how they get from one to the other.' }
-      ]
-    },
-    {
-      id: 'kernel', label: 'Diagnosis · Policy · Actions', parts: [
-        { heading: 'Diagnosis', prompt: 'what is the challenge? Name the obstacle that matters most.' },
-        { heading: 'Guiding policy', prompt: 'the approach that deals with it, and what it rules out.' },
-        { heading: 'Coherent actions', prompt: 'the steps that carry out the policy and support each other.' }
       ]
     }
   ];
@@ -37684,359 +37666,6 @@ SOFTWARE.</pre>
   root.WriteOnPromptCards = WriteOnPromptCards;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnPromptCards;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On kinds of piece
- * Thinking and strategy (issue #147, slice TS1, option X1; ADR 0019): a draft says what it is,
- * a marketing piece, a proposal or bid, a problem statement, a strategy or a decision memo, or
- * nothing (the default, which keeps every check as it was). The kind is kept in the draft's own
- * record beside its brief (doc.meta.pieceKind). The brief's fields, the scaffolds offered, the
- * prompt cards' first group and the Lab's lenses follow it: a strategy isn't asked for a call to
- * action or a "so what" for the reader, and gets the bad-strategy lens (src/strategy.js) instead.
- * Pure: this module says what each kind shows; src/app.js draws it and stores the choice.
- */
-(function (root) {
-  'use strict';
-
-  var ALL_FIELDS = ['audience', 'audienceOwn', 'awareness', 'readers', 'problem', 'oneThing', 'proof', 'callToAction', 'tone'];
-  var PLAN_FIELDS = ['audience', 'audienceOwn', 'readers', 'problem', 'oneThing', 'proof', 'tone'];
-  var ALL_FRAMEWORKS = ['pas', 'aida', 'bab', 'kernel'];
-
-  /**
-   * The kinds, in the picker's order. Each says which brief fields it shows and what it calls
-   * them, the lenses it leaves out and adds, the scaffolds it offers, the prompt cards' group it
-   * opens at (Laws, first for a marketing piece or a strategy, issue #166 ML1), whether the sceptic reads it as a plan and the line
-   * shown under the picker.
-   */
-  var KINDS = [
-    {
-      id: 'marketing', label: 'Marketing piece', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'aida', 'bab'], deck: 'laws', plan: false,
-      note: 'Checks for this kind: claims and proof, “so what?”, jargon and a call to action.'
-    },
-    {
-      id: 'proposal', label: 'Proposal or bid', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true,
-      note: 'Checks for this kind: claims and proof, jargon and a call to action; the sceptic reads it as a plan.'
-    },
-    {
-      id: 'problem', label: 'Problem statement', fields: PLAN_FIELDS,
-      labels: { problem: 'The problem, in the words of those who have it', proof: 'How you know' },
-      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false,
-      note: 'Checks for this kind: claims, jargon and point first. No call to action, no “so what?”.'
-    },
-    {
-      id: 'strategy', label: 'Strategy', fields: PLAN_FIELDS,
-      labels: { problem: 'The challenge, as you diagnose it', oneThing: 'The guiding policy, in a sentence', proof: 'Evidence' },
-      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'laws', plan: true,
-      note: 'Checks for this kind: a diagnosis, a guiding policy and coherent actions (after Rumelt). No call to action.'
-    },
-    {
-      id: 'decision', label: 'Decision memo', fields: PLAN_FIELDS,
-      labels: { problem: 'The decision to make', oneThing: 'The recommendation', proof: 'Evidence' },
-      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true,
-      note: 'Checks for this kind: claims, jargon and point first. No call to action; the sceptic reads it as a plan.'
-    }
-  ];
-
-  /** No kind chosen: every field, lens and scaffold as before kinds existed. */
-  var NONE = {
-    id: '', label: 'Not set', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, note: ''
-  };
-
-  function isRecord(value) {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function find(id) {
-    for (var i = 0; i < KINDS.length; i += 1) {
-      if (KINDS[i].id === id) return KINDS[i];
-    }
-    return NONE;
-  }
-
-  /** The draft's kind of piece, or '' when it has none (or one this version doesn't know). */
-  function kindOf(meta) {
-    return isRecord(meta) ? find(meta.pieceKind).id : '';
-  }
-
-  /** What the draft stores of it: the kind only when it has one. */
-  function metaFields(meta) {
-    var id = kindOf(meta);
-    return id ? { pieceKind: id } : {};
-  }
-
-  /** The kind as the picker offers it: { id, label, note }. */
-  function describe(id) {
-    var k = find(id);
-    return { id: k.id, label: k.label, note: k.note };
-  }
-
-  /** Whether the brief's field shows for this kind. */
-  function showsField(id, field) {
-    return find(id).fields.indexOf(field) !== -1;
-  }
-
-  /** The field's label for this kind, or '' to keep the brief's own. */
-  function fieldLabel(id, field) {
-    return find(id).labels[field] || '';
-  }
-
-  /**
-   * The brief as the checks read it for this kind: the fields the kind doesn't show are blank, so
-   * a strategy's checks never ask for a call to action, whatever was typed before the kind was
-   * chosen (it is kept, and shows again if the kind changes back). null stays null.
-   */
-  function briefFor(id, brief) {
-    if (!brief) return brief;
-    var out = Object.assign({}, brief);
-    ALL_FIELDS.forEach(function (f) {
-      if (!showsField(id, f)) out[f] = '';
-    });
-    if (!showsField(id, 'awareness')) out.awarenessLabel = '';
-    return out;
-  }
-
-  /** The lenses less those the kind leaves out. */
-  function lenses(id, report) {
-    var out = Object.assign({}, report);
-    find(id).off.forEach(function (lens) { delete out[lens]; });
-    return out;
-  }
-
-  /** Whether the kind adds a lens of its own (the bad-strategy lens, for a strategy). */
-  function addsLens(id, lens) {
-    return find(id).add.indexOf(lens) !== -1;
-  }
-
-  /** Whether the kind offers a scaffold. */
-  function offersFramework(id, framework) {
-    return find(id).frameworks.indexOf(framework) !== -1;
-  }
-
-  /** The prompt cards' group the idea tools open at for this kind. */
-  function deck(id) {
-    return find(id).deck;
-  }
-
-  /** The kind's name for an AI prompt when the sceptic should read it as a plan, else ''. */
-  function planName(id) {
-    var k = find(id);
-    return k.plan ? k.label.toLowerCase() : '';
-  }
-
-  var WriteOnPieceKinds = {
-    KINDS: KINDS.map(function (k) { return { id: k.id, label: k.label }; }),
-    FIELDS: ALL_FIELDS,
-    kindOf: kindOf,
-    metaFields: metaFields,
-    describe: describe,
-    showsField: showsField,
-    fieldLabel: fieldLabel,
-    briefFor: briefFor,
-    lenses: lenses,
-    addsLens: addsLens,
-    offersFramework: offersFramework,
-    deck: deck,
-    planName: planName
-  };
-
-  root.WriteOnPieceKinds = WriteOnPieceKinds;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnPieceKinds;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On's bad-strategy lens
- * Thinking and strategy (issue #147, slice TS1, option S1), after Richard Rumelt, *Good Strategy
- * Bad Strategy* (2011): a good strategy has a kernel, a diagnosis of the challenge, a guiding
- * policy for dealing with it and coherent actions that carry the policy out. Bad strategy shows
- * as a goal written as a strategy ("be the leading…"), fluff, no diagnosis, a list of aims with
- * no choice between them, and actions that don't follow from the policy. Each is asked as a
- * question; nothing is rewritten. The lens runs only on a draft whose kind is a strategy
- * (src/piece-kinds.js) with its checks on. The scaffold is src/prompt-cards.js's "kernel".
- * Pure: blocks in ({ id, type, text }, plain, headings kept), findings out.
- */
-(function (root) {
-  'use strict';
-
-  var Words = root.WriteOnWords || (typeof require === 'function' ? require('./words.js') : null);
-
-  var HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
-  var LISTS = ['ul', 'ol'];
-
-  /** A goal dressed as a strategy: to be, become or remain the leading, the best, number one… */
-  var GOAL = /\b(?:be|become|remain|stay)\s+(?:the|a|an)?\s*(?:leading|best|number one|no\.?\s?1|first choice|go-to|premier|preferred|foremost|top|world[- ]class|market[- ]leading|leader)\b[^.!?;:]*/i;
-
-  /** Fluff: words that sound like strategy and say nothing (the GOV.UK buzzwords are their own lens). */
-  var FLUFF = new RegExp('\\b(?:world[- ]class|best[- ]in[- ]class|synerg(?:y|ies|istic)|customer[- ]centric|holistic|' +
-    'paradigm(?: shift)?|transformational|transformative|excellence|cutting[- ]edge|next[- ]generation|' +
-    'unlock(?:ing)? value|value[- ]added|win[- ]win|thought leader(?:ship)?|empower(?:s|ing|ment)?|' +
-    'game[- ]chang(?:er|ing)|seamless(?:ly)?|best of breed|future[- ]proof(?:ed)?)\\b', 'gi');
-
-  /** Words that say what's wrong: the diagnosis a strategy starts from. */
-  var DIAGNOSIS = /\b(?:because|problems?|challenges?|obstacles?|diagnos\w*|barriers?|bottlenecks?|constraints?|the (?:issue|trouble|difficulty)|holding (?:us|them|it) back|what(?:'|’)s wrong|threats?|gaps?|why)\b/i;
-
-  /** An aim: a line that starts with a verb of wanting more. */
-  var AIM = /^(?:to\s+|we\s+will\s+|we(?:'|’)ll\s+)?(?:increase|grow|improve|expand|become|deliver|achieve|reduce|raise|boost|enhance|maximi[sz]e|strengthen|develop|build|double|win|lead|be)\b/i;
-
-  /** Words that say a choice was made: what comes first, what is given up. */
-  var CHOICE = /\b(?:instead of|rather than|we (?:won(?:'|’)t|will not|shall not)|no longer|stop (?:doing|offering|bidding|chasing|selling)|say no|turn down|at the expense of|focus(?:es|ing)? (?:on|only)|prioriti[sz]e|trade-?offs?|above all|only)\b/i;
-
-  var POLICY = /polic/i;
-  var ACTIONS = /action/i;
-
-  /** The fewest words a piece needs before it is asked for a diagnosis. */
-  var DIAGNOSIS_WORDS = 40;
-
-  /** The fewest aims in a row that make a list of aims. */
-  var AIMS_IN_A_ROW = 3;
-
-  var STOP = ('this that with from they them their there these those will would could should have been ' +
-    'which what when where while your ours into over more most than then also only each other such very ' +
-    'make made does done every some just about across after before being both like same well').split(' ');
-
-  var ASK = {
-    goal: 'That’s a goal, not a strategy. What’s the obstacle in the way, and what will you do about it?',
-    fluff: ': fluff. What does it mean you’ll actually do?',
-    diagnosis: 'No diagnosis: what’s the challenge, the obstacle in the way? A strategy starts by saying what’s wrong.',
-    aims: 'A list of aims with no choice between them. Which comes first, and what will you stop or say no to?',
-    action: 'How does this action follow from your guiding policy? It shares no word with it.'
-  };
-
-  function isHeading(b) {
-    return HEADINGS.indexOf(b.type) !== -1;
-  }
-
-  function hasText(b) {
-    return /\S/.test(b.text);
-  }
-
-  function body(blocks) {
-    return blocks.filter(function (b) { return !isHeading(b) && hasText(b); });
-  }
-
-  function finding(blockId, words, question) {
-    return { kind: 'badStrategy', blockId: blockId, words: words, question: question };
-  }
-
-  function wordCount(list) {
-    return list.reduce(function (n, b) { return n + Words.countWords(Words.plainText(b.text)); }, 0);
-  }
-
-  /** "Our strategy is to be the leading…": the goal's words, one finding a paragraph. */
-  function goals(list) {
-    return list.map(function (b) {
-      var m = String(b.text).match(GOAL);
-      return m ? finding(b.id, m[0].trim(), ASK.goal) : null;
-    }).filter(Boolean);
-  }
-
-  /** Each fluff word, once a paragraph. */
-  function fluff(list) {
-    var out = [];
-    list.forEach(function (b) {
-      var seen = {};
-      (String(b.text).match(FLUFF) || []).forEach(function (w) {
-        if (seen[w.toLowerCase()]) return;
-        seen[w.toLowerCase()] = true;
-        out.push(finding(b.id, w, '“' + w + '”' + ASK.fluff));
-      });
-    });
-    return out;
-  }
-
-  /** One finding, at the first paragraph, for a piece of 40 words or more that never says what's wrong. */
-  function diagnosis(blocks, list) {
-    if (wordCount(list) < DIAGNOSIS_WORDS) return [];
-    if (blocks.some(function (b) { return DIAGNOSIS.test(b.text); })) return [];
-    return [finding(list[0].id, '', ASK.diagnosis)];
-  }
-
-  /** Runs of three or more list items in a row, each an aim, while the piece chooses nowhere. */
-  function aims(blocks) {
-    if (blocks.some(function (b) { return CHOICE.test(b.text); })) return [];
-    var out = [];
-    var run = [];
-    blocks.concat([{ type: 'end', text: '' }]).forEach(function (b) {
-      if (LISTS.indexOf(b.type) !== -1 && AIM.test(String(b.text).trim())) {
-        run.push(b);
-        return;
-      }
-      if (run.length >= AIMS_IN_A_ROW) out.push(finding(run[0].id, run[0].text.trim(), ASK.aims));
-      run = [];
-    });
-    return out;
-  }
-
-  /** A word's stem for matching: its first five letters, lower case; '' for a short or common word. */
-  function stem(word) {
-    var w = word.toLowerCase();
-    if (w.length < 4 || STOP.indexOf(w) !== -1) return '';
-    return w.slice(0, 5);
-  }
-
-  function stems(text) {
-    return (String(text).match(/[A-Za-z]+/g) || []).map(stem).filter(Boolean);
-  }
-
-  /** The body blocks under the first heading that matches, up to the next heading. */
-  function section(blocks, pattern) {
-    var out = [];
-    var inside = false;
-    blocks.forEach(function (b) {
-      if (isHeading(b)) {
-        inside = out.length === 0 && !inside && pattern.test(b.text);
-        return;
-      }
-      if (inside && hasText(b)) out.push(b);
-    });
-    return out;
-  }
-
-  /**
-   * Under a heading of actions, each action that shares no word with the guiding policy's section
-   * (or the diagnosis's): checked only when the draft has both sections, as the kernel scaffold
-   * makes them.
-   */
-  function unfollowed(blocks) {
-    var policy = section(blocks, POLICY);
-    var actions = section(blocks, ACTIONS);
-    var known = {};
-    policy.concat(section(blocks, /diagnos/i)).forEach(function (b) {
-      stems(b.text).forEach(function (s) { known[s] = true; });
-    });
-    if (!Object.keys(known).length) return [];
-    return actions.filter(function (b) {
-      return !stems(b.text).some(function (s) { return known[s]; });
-    }).map(function (b) { return finding(b.id, b.text.trim(), ASK.action); });
-  }
-
-  /**
-   * The lens's findings, { kind: 'badStrategy', blockId, words, question }, in the page's order of
-   * check: goals as strategy, fluff, no diagnosis, aims with no choice, actions that don't follow.
-   */
-  function check(blocks) {
-    var all = (blocks || []).map(function (b) { return { id: b.id, type: b.type, text: String(b.text || '') }; });
-    var list = body(all);
-    if (!list.length) return [];
-    return goals(list).concat(fluff(list), diagnosis(all, list), aims(all), unfollowed(all));
-  }
-
-  var WriteOnStrategy = {
-    check: check,
-    stem: stem
-  };
-
-  root.WriteOnStrategy = WriteOnStrategy;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnStrategy;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -38409,7 +38038,6 @@ SOFTWARE.</pre>
   }
 
   var SOURCES = {
-    badStrategy: 'Rumelt',
     claim: 'Hopkins',
     greenClaim: 'CMA Green Claims Code',
     benefit: 'Ogilvy',
@@ -39777,12 +39405,6 @@ SOFTWARE.</pre>
       remedy: REMEDIES.show,
       describe: function (f) { return f.questions.join(' '); }
     },
-    badStrategy: {
-      rank: 1,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
     opener: {
       rank: 4,
       remedy: REMEDIES.show,
@@ -39881,7 +39503,6 @@ SOFTWARE.</pre>
     { id: 'buzzwords', legend: 'Buzzwords: GOV.UK’s words to avoid, with its plainer words' },
     { id: 'stick', legend: 'Concrete: a piece with no example, no number and no story to make it stick' },
     { id: 'opening', legend: 'A short opener: a first sentence long enough to stop the reader' },
-    { id: 'badStrategy', legend: 'Bad strategy (after Rumelt): a goal as a strategy, fluff, no diagnosis, aims with no choice, actions that don’t follow' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -39986,11 +39607,6 @@ SOFTWARE.</pre>
     return { lens: 'opening', kind: 'firstSentence', blockId: o.blockId, match: o.words, severity: 'info', question: o.question, wordCount: o.wordCount };
   }
 
-  /** A sign of bad strategy (WriteOnStrategy.check, issue #147 TS1, after Rumelt). */
-  function fromBadStrategy(b) {
-    return { lens: 'badStrategy', kind: 'badStrategy', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
-  }
-
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -40044,8 +39660,7 @@ SOFTWARE.</pre>
    * (WriteOnSkim.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
    * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
    * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the
-   * signs of bad strategy (WriteOnStrategy.check, #147 TS1: one card a paragraph; a phrase-list card
-   * on the same words gives way) and the rhythm view's repeated openers
+   * rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -40065,8 +39680,7 @@ SOFTWARE.</pre>
     var claims = each(lenses, 'claims', fromClaim);
     var vague = each(lenses, 'vague', fromVague);
     var buzzwords = each(lenses, 'buzzwords', fromBuzzword);
-    var strategy = each(lenses, 'badStrategy', fromBadStrategy);
-    var said = lab.concat(style, claims, vague, buzzwords, strategy);
+    var said = lab.concat(style, claims, vague, buzzwords);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
@@ -40074,7 +39688,7 @@ SOFTWARE.</pre>
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
       each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), buzzwords, each(lenses, 'stick', fromStick),
-      each(lenses, 'opening', fromOpening), strategy, each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'opening', fromOpening), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
@@ -45387,17 +45001,6 @@ SOFTWARE.</pre>
     };
   }
 
-  /**
-   * What the sceptic pushes back on: the copy, or, for a draft whose kind is a plan (`ctx.plan`,
-   * its kind's name, issue #147 TS1), the plan itself.
-   */
-  function objections(plan) {
-    if (!plan) return 'Then raise your objections where a doubtful reader would push back: a claim without proof, a risk not admitted, a cost not answered.';
-    return 'This draft is a ' + plan + ': read it as a plan, not as copy. Aim your objections at the plan itself, not the wording: ' +
-      'whether it says what the real challenge is, what it chooses and gives up, whether its actions follow from its approach, ' +
-      'which assumptions it rests on, and how it would most likely fail.';
-  }
-
   /** The sceptic's prompt. */
   function scepticPrompts(ctx) {
     var who = persona(ctx.brief);
@@ -45406,7 +45009,7 @@ SOFTWARE.</pre>
         'You are a sceptical reader of a draft in drafti.ng' + (who ? ', reading as: ' + who : '') + '.',
         NO_WORDING,
         'First say, in one or two sentences, what would stop you believing or acting on this piece.',
-        objections(ctx.plan),
+        'Then raise your objections where a doubtful reader would push back: a claim without proof, a risk not admitted, a cost not answered.',
         QUOTES,
         SHAPE
       ].filter(Boolean).join(' '),
@@ -54592,7 +54195,6 @@ SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
   var Marketing = root.WriteOnMarketingChecks;
-  var PieceKinds = root.WriteOnPieceKinds;
   var Quotes = root.WriteOnQuotes;
   var Skim = root.WriteOnSkim;
   var ViewMode = root.WriteOnViewMode;
@@ -54765,7 +54367,7 @@ SOFTWARE.</pre>
       var meta = activeMeta();
       var on = Brief.checksOn(meta);
       el('labClearWritingToggle').checked = on;
-      var rows = on ? briefRows(meta) : [];
+      var rows = on ? Brief.summary(Brief.normalize(meta.brief)) : [];
       var list = el('labBriefSummary');
       list.innerHTML = '';
       rows.forEach(function (row) {
@@ -54781,13 +54383,6 @@ SOFTWARE.</pre>
       renderYouWeMeter(on);
       if (on) renderAiReaders();
       el('labIdeasBtn').classList.toggle('wo-hidden', !on);
-    }
-
-    /** The brief's summary rows, its kind first, without the fields the kind doesn't ask for (#147 TS1). */
-    function briefRows(meta) {
-      var kind = PieceKinds.kindOf(meta);
-      var rows = Brief.summary(PieceKinds.briefFor(kind, Brief.normalize(meta.brief)));
-      return kind ? [{ label: 'Kind', text: PieceKinds.describe(kind).label }].concat(rows) : rows;
     }
 
     /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
@@ -54825,10 +54420,8 @@ SOFTWARE.</pre>
       var brief = Brief.normalize(meta.brief);
       briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
       el('briefChecksToggle').checked = Brief.checksOn(meta);
-      el('briefKind').value = PieceKinds.kindOf(meta);
       renderBriefReaders();
       syncBriefAudienceOwn();
-      syncBriefKind();
     }
 
     function openBrief(trigger) {
@@ -54841,35 +54434,8 @@ SOFTWARE.</pre>
       if (!el('briefModal').classList.contains('wo-hidden')) fillBrief();
     }
 
-    /**
-     * The brief's form for its kind of piece (#147 TS1): its note, the fields it asks for under its
-     * own names, the rest hidden (and kept: they show again if the kind changes back).
-     */
-    function syncBriefKind() {
-      var kind = el('briefKind').value;
-      el('briefKindNote').textContent = PieceKinds.describe(kind).note;
-      Array.prototype.forEach.call(el('briefForm').querySelectorAll('.wo-setting-stack'), function (stack) {
-        var field = stack.querySelector('[data-brief], [data-brief-field]');
-        if (!field) return;
-        var name = field.getAttribute('data-brief') || field.getAttribute('data-brief-field');
-        var label = stack.querySelector('label');
-        if (!label.hasAttribute('data-plain')) label.setAttribute('data-plain', label.textContent);
-        label.textContent = PieceKinds.fieldLabel(kind, name) || label.getAttribute('data-plain');
-        stack.classList.toggle('wo-hidden', !PieceKinds.showsField(kind, name));
-      });
-    }
-
-    /** Keep the draft's kind of piece in its own record, beside the brief, only when it has one. */
-    function setDraftKind(doc, kind) {
-      var meta = doc.meta;
-      delete meta.pieceKind;
-      Object.assign(meta, PieceKinds.metaFields({ pieceKind: kind }));
-    }
-
     function onBriefEdited() {
       syncBriefAudienceOwn();
-      syncBriefKind();
-      setDraftKind(activeDoc(), el('briefKind').value);
       setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
       refreshStatsAndLabIndicators();
       refreshSkimIfShown();
@@ -54894,7 +54460,6 @@ SOFTWARE.</pre>
     function wireBrief() {
       fillBriefChoices(el('briefAudience'), Brief.AUDIENCES);
       fillBriefChoices(el('briefAwareness'), Brief.AWARENESS);
-      fillBriefChoices(el('briefKind'), PieceKinds.KINDS);
       el('labBriefBtn').addEventListener('click', function () { openBrief(el('labBriefBtn')); });
       el('closeBriefBtn').addEventListener('click', function () { closeAccessibleModal('briefModal'); });
       el('briefForm').addEventListener('input', onBriefEdited);
@@ -55113,7 +54678,6 @@ SOFTWARE.</pre>
   var Claims = root.WriteOnClaims;
   var Core = root.WriteOnCore;
   var Marketing = root.WriteOnMarketingChecks;
-  var PieceKinds = root.WriteOnPieceKinds;
   var PromptCards = root.WriteOnPromptCards;
   var MarketingLaws = root.WriteOnMarketingLaws;
   var Quotes = root.WriteOnQuotes;
@@ -55129,7 +54693,6 @@ SOFTWARE.</pre>
     var activeMeta = app.activeMeta;
     var bodyParagraphs = app.bodyParagraphs;
     var currentViewMode = app.currentViewMode;
-    var draftKind = app.draftKind;
     var el = app.el;
     var findBlock = app.findBlock;
     var findBlockIndex = app.findBlockIndex;
@@ -55159,26 +54722,10 @@ SOFTWARE.</pre>
      * goes to Overflow when the author keeps it, and the rungs otherwise last while the app is open.
      * ------------------------------------------------------------------------*/
 
-    var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {}, kind: '' };
-
-    /** When the draft's kind of piece differs from the last one opened, the cards start at its group (#147 TS1). */
-    function ideasFollowKind() {
-      var kind = draftKind(activeDoc());
-      if (kind === ideas.kind) return;
-      Object.assign(ideas, { kind: kind, deck: PieceKinds.deck(kind), index: 0 });
-    }
-
-    /** The scaffolds the draft's kind offers; with no kind, all of them. */
-    function renderScaffolds() {
-      var kind = draftKind(activeDoc());
-      Array.prototype.forEach.call(el('ideasFrameworks').children, function (box) {
-        box.classList.toggle('wo-hidden', !PieceKinds.offersFramework(kind, box.getAttribute('data-framework')));
-      });
-    }
+    var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {} };
 
     function openIdeas(trigger) {
       if (!Brief.checksOn(activeMeta())) return;
-      ideasFollowKind();
       renderIdeas();
       openAccessibleModal('ideasModal', trigger);
     }
@@ -55193,9 +54740,10 @@ SOFTWARE.</pre>
         panel.classList.toggle('wo-hidden', panel.getAttribute('data-ideas-panel') !== ideas.tab);
       });
       var render = {
-        cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder
+        cards: renderIdeaCard, headlines: renderWorkshop, ladder: renderLadder
       };
-      render[ideas.tab]();
+      // The scaffolds are written once, when the tools are wired: nothing to redraw.
+      if (render[ideas.tab]) render[ideas.tab]();
     }
 
     function renderIdeaCard() {
@@ -55738,7 +55286,7 @@ SOFTWARE.</pre>
  * rhythm view among them), each finding's card with its remedy, and the claims and things to verify. A UI
  * part: app.js builds the app context and calls install(app) once; what these places draw and bind lives
  * here, and every rule they follow lives in their gated logic modules (show-words.js, lab-view.js,
- * claims.js, jargon.js, marketing-checks.js, skim.js, rhythm.js, piece-kinds.js).
+ * claims.js, jargon.js, marketing-checks.js, skim.js, rhythm.js).
  */
 (function (root) {
   'use strict';
@@ -55753,7 +55301,6 @@ SOFTWARE.</pre>
   var LabView = root.WriteOnLabView;
   var Marketing = root.WriteOnMarketingChecks;
   var OfflineTakes = root.WriteOnOfflineTakes;
-  var PieceKinds = root.WriteOnPieceKinds;
   var Preflight = root.WriteOnPreflight;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
@@ -55761,7 +55308,6 @@ SOFTWARE.</pre>
   var ShowWords = root.WriteOnShowWords;
   var Skim = root.WriteOnSkim;
   var Spell = root.WriteOnSpellcheck;
-  var Strategy = root.WriteOnStrategy;
   var WatchList = root.WriteOnWatchList;
 
   /**
@@ -56065,27 +55611,9 @@ SOFTWARE.</pre>
       lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
     }
 
-    /** The draft's kind of piece (src/piece-kinds.js, issue #147 TS1), '' for none. */
-    function draftKind(doc) {
-      return PieceKinds.kindOf(doc.meta);
-    }
-
-    /** The brief as the checks read it for the draft's kind (a strategy's has no call to action); null while the checks are off. */
+    /** The brief as the checks read it; null while the checks are off. */
     function draftBrief(doc) {
-      return PieceKinds.briefFor(draftKind(doc), Brief.forChecks(doc.meta));
-    }
-
-    /**
-     * The lenses as the draft's kind wants them (#147 TS1): those it leaves out go (a strategy has no
-     * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt).
-     */
-    function kindLenses(lenses, doc, headings) {
-      var kind = draftKind(doc);
-      var out = PieceKinds.lenses(kind, lenses);
-      if (PieceKinds.addsLens(kind, 'badStrategy')) {
-        out.badStrategy = craftLensReport('badStrategy ' + headings, doc, function () { return Strategy.check(plainBlocks(doc)); });
-      }
-      return out;
+      return Brief.forChecks(doc.meta);
     }
 
     /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
@@ -56172,7 +55700,6 @@ SOFTWARE.</pre>
         lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
         lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
         addSourcesLenses(lenses, doc, headings);
-        lenses = kindLenses(lenses, doc, headings);
       }
       if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
       var ids = doc.blocks.map(function (b) { return b.id; });
@@ -56503,7 +56030,6 @@ SOFTWARE.</pre>
       bindShownWords: bindShownWords,
       bodyParagraphs: bodyParagraphs,
       pointFound: pointFound,
-      draftKind: draftKind,
       draftBrief: draftBrief,
       endingFound: endingFound,
       rhythmReport: rhythmReport,
@@ -56542,7 +56068,6 @@ SOFTWARE.</pre>
   var FeedbackOnly = root.WriteOnFeedbackOnly;
   var Lab = root.WriteOnLab;
   var LabView = root.WriteOnLabView;
-  var PieceKinds = root.WriteOnPieceKinds;
   var ReadersReport = root.WriteOnReadersReport;
   var Readers = root.WriteOnReaders;
 
@@ -56560,7 +56085,6 @@ SOFTWARE.</pre>
     var aiReady = app.aiReady;
     var aiTransport = app.aiTransport;
     var draftBrief = app.draftBrief;
-    var draftKind = app.draftKind;
     var el = app.el;
     var fetchAiReport = app.fetchAiReport;
     var ideaButton = app.ideaButton;
@@ -56698,7 +56222,7 @@ SOFTWARE.</pre>
     }
 
     function aiReaderPrompts(kind, brief, paragraphs) {
-      var ctx = { brief: brief, paragraphs: paragraphs, plan: PieceKinds.planName(draftKind(activeDoc())) };
+      var ctx = { brief: brief, paragraphs: paragraphs };
       return kind === 'sceptic' ? AiOptions.scepticPrompts(ctx) : AiOptions.personaPrompts(ctx);
     }
 
@@ -75955,7 +75479,6 @@ SOFTWARE.</pre>
     popoverIds: function () { return POPOVER_IDS; },
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
     labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
-    draftKind: function (doc) { return labFindingsUi.draftKind(doc); },
     findBlockIndex: findBlockIndex
   };
 

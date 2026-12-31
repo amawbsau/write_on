@@ -12,7 +12,6 @@
   var Claims = root.WriteOnClaims;
   var Core = root.WriteOnCore;
   var Marketing = root.WriteOnMarketingChecks;
-  var PieceKinds = root.WriteOnPieceKinds;
   var PromptCards = root.WriteOnPromptCards;
   var MarketingLaws = root.WriteOnMarketingLaws;
   var Quotes = root.WriteOnQuotes;
@@ -28,7 +27,6 @@
     var activeMeta = app.activeMeta;
     var bodyParagraphs = app.bodyParagraphs;
     var currentViewMode = app.currentViewMode;
-    var draftKind = app.draftKind;
     var el = app.el;
     var findBlock = app.findBlock;
     var findBlockIndex = app.findBlockIndex;
@@ -58,26 +56,10 @@
      * goes to Overflow when the author keeps it, and the rungs otherwise last while the app is open.
      * ------------------------------------------------------------------------*/
 
-    var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {}, kind: '' };
-
-    /** When the draft's kind of piece differs from the last one opened, the cards start at its group (#147 TS1). */
-    function ideasFollowKind() {
-      var kind = draftKind(activeDoc());
-      if (kind === ideas.kind) return;
-      Object.assign(ideas, { kind: kind, deck: PieceKinds.deck(kind), index: 0 });
-    }
-
-    /** The scaffolds the draft's kind offers; with no kind, all of them. */
-    function renderScaffolds() {
-      var kind = draftKind(activeDoc());
-      Array.prototype.forEach.call(el('ideasFrameworks').children, function (box) {
-        box.classList.toggle('wo-hidden', !PieceKinds.offersFramework(kind, box.getAttribute('data-framework')));
-      });
-    }
+    var ideas = { tab: 'cards', deck: 'clarity', index: 0, rungs: {} };
 
     function openIdeas(trigger) {
       if (!Brief.checksOn(activeMeta())) return;
-      ideasFollowKind();
       renderIdeas();
       openAccessibleModal('ideasModal', trigger);
     }
@@ -92,9 +74,10 @@
         panel.classList.toggle('wo-hidden', panel.getAttribute('data-ideas-panel') !== ideas.tab);
       });
       var render = {
-        cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder
+        cards: renderIdeaCard, headlines: renderWorkshop, ladder: renderLadder
       };
-      render[ideas.tab]();
+      // The scaffolds are written once, when the tools are wired: nothing to redraw.
+      if (render[ideas.tab]) render[ideas.tab]();
     }
 
     function renderIdeaCard() {

@@ -12,7 +12,6 @@
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
   var Marketing = root.WriteOnMarketingChecks;
-  var PieceKinds = root.WriteOnPieceKinds;
   var Quotes = root.WriteOnQuotes;
   var Skim = root.WriteOnSkim;
   var ViewMode = root.WriteOnViewMode;
@@ -185,7 +184,7 @@
       var meta = activeMeta();
       var on = Brief.checksOn(meta);
       el('labClearWritingToggle').checked = on;
-      var rows = on ? briefRows(meta) : [];
+      var rows = on ? Brief.summary(Brief.normalize(meta.brief)) : [];
       var list = el('labBriefSummary');
       list.innerHTML = '';
       rows.forEach(function (row) {
@@ -201,13 +200,6 @@
       renderYouWeMeter(on);
       if (on) renderAiReaders();
       el('labIdeasBtn').classList.toggle('wo-hidden', !on);
-    }
-
-    /** The brief's summary rows, its kind first, without the fields the kind doesn't ask for (#147 TS1). */
-    function briefRows(meta) {
-      var kind = PieceKinds.kindOf(meta);
-      var rows = Brief.summary(PieceKinds.briefFor(kind, Brief.normalize(meta.brief)));
-      return kind ? [{ label: 'Kind', text: PieceKinds.describe(kind).label }].concat(rows) : rows;
     }
 
     /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
@@ -245,10 +237,8 @@
       var brief = Brief.normalize(meta.brief);
       briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
       el('briefChecksToggle').checked = Brief.checksOn(meta);
-      el('briefKind').value = PieceKinds.kindOf(meta);
       renderBriefReaders();
       syncBriefAudienceOwn();
-      syncBriefKind();
     }
 
     function openBrief(trigger) {
@@ -261,35 +251,8 @@
       if (!el('briefModal').classList.contains('wo-hidden')) fillBrief();
     }
 
-    /**
-     * The brief's form for its kind of piece (#147 TS1): its note, the fields it asks for under its
-     * own names, the rest hidden (and kept: they show again if the kind changes back).
-     */
-    function syncBriefKind() {
-      var kind = el('briefKind').value;
-      el('briefKindNote').textContent = PieceKinds.describe(kind).note;
-      Array.prototype.forEach.call(el('briefForm').querySelectorAll('.wo-setting-stack'), function (stack) {
-        var field = stack.querySelector('[data-brief], [data-brief-field]');
-        if (!field) return;
-        var name = field.getAttribute('data-brief') || field.getAttribute('data-brief-field');
-        var label = stack.querySelector('label');
-        if (!label.hasAttribute('data-plain')) label.setAttribute('data-plain', label.textContent);
-        label.textContent = PieceKinds.fieldLabel(kind, name) || label.getAttribute('data-plain');
-        stack.classList.toggle('wo-hidden', !PieceKinds.showsField(kind, name));
-      });
-    }
-
-    /** Keep the draft's kind of piece in its own record, beside the brief, only when it has one. */
-    function setDraftKind(doc, kind) {
-      var meta = doc.meta;
-      delete meta.pieceKind;
-      Object.assign(meta, PieceKinds.metaFields({ pieceKind: kind }));
-    }
-
     function onBriefEdited() {
       syncBriefAudienceOwn();
-      syncBriefKind();
-      setDraftKind(activeDoc(), el('briefKind').value);
       setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
       refreshStatsAndLabIndicators();
       refreshSkimIfShown();
@@ -314,7 +277,6 @@
     function wireBrief() {
       fillBriefChoices(el('briefAudience'), Brief.AUDIENCES);
       fillBriefChoices(el('briefAwareness'), Brief.AWARENESS);
-      fillBriefChoices(el('briefKind'), PieceKinds.KINDS);
       el('labBriefBtn').addEventListener('click', function () { openBrief(el('labBriefBtn')); });
       el('closeBriefBtn').addEventListener('click', function () { closeAccessibleModal('briefModal'); });
       el('briefForm').addEventListener('input', onBriefEdited);
