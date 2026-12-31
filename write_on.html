@@ -6964,7 +6964,7 @@ html.wo-mode-write .is-tucked :is(.wo-develop, .wo-develop-gap, .wo-note.is-only
 }
 
 .wo-tucked-count {
-  font: 600 11px/1 var(--wo-font-sans);
+  font: 600 calc(11px + var(--wo-chrome-step))/1 var(--wo-font-sans);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -11200,22 +11200,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
-        <!-- The writer's own marks, [? note] and [= term] (ADR 0097; src/open-notes-ui.js): each list only when it has something in it -->
-        <details id="labDevelop" class="wo-lab-fold wo-hidden" open>
-          <summary>To develop <span id="labDevelopCount" class="wo-badge wo-badge-muted">0</span></summary>
-          <div class="wo-lab-section">
-            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Delete a note once it is done.</p>
-            <ul id="labDevelopList" class="wo-verify-list" aria-label="Notes to develop in this draft"></ul>
-            <p id="labDevelopOverflow" class="wo-verify-summary"></p>
-          </div>
-        </details>
-        <details id="labGlossary" class="wo-lab-fold wo-hidden">
-          <summary>Glossary <span id="labGlossaryCount" class="wo-badge wo-badge-muted">0</span></summary>
-          <div class="wo-lab-section">
-            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked.</p>
-            <ul id="labGlossaryList" class="wo-verify-list" aria-label="Terms in this draft"></ul>
-          </div>
-        </details>
         <div class="wo-lab-section">
           <div class="wo-lab-section-title">Worth a look</div>
           <div id="labFindingsList" class="wo-drawer-list"></div>
@@ -11233,6 +11217,23 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <p class="wo-verify-intro">Numbers, dates, names, quotations and absolutes in this draft. Tick each once you have checked it.</p>
             <p id="labVerifySummary" class="wo-verify-summary" aria-live="polite"></p>
             <ul id="labVerifyList" class="wo-verify-list" aria-label="Things to verify in this draft"></ul>
+          </div>
+        </details>
+
+        <!-- The writer's own marks, [? note] and [= term] (ADR 0097; src/open-notes-ui.js): each list only when it has something in it -->
+        <details id="labDevelop" class="wo-lab-fold wo-hidden" open>
+          <summary>To develop <span id="labDevelopCount" class="wo-badge wo-badge-muted">0</span></summary>
+          <div class="wo-lab-section">
+            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Delete a note once it is done.</p>
+            <ul id="labDevelopList" class="wo-verify-list" aria-label="Notes to develop in this draft"></ul>
+            <p id="labDevelopOverflow" class="wo-verify-summary"></p>
+          </div>
+        </details>
+        <details id="labGlossary" class="wo-lab-fold wo-hidden">
+          <summary>Glossary <span id="labGlossaryCount" class="wo-badge wo-badge-muted">0</span></summary>
+          <div class="wo-lab-section">
+            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked.</p>
+            <ul id="labGlossaryList" class="wo-verify-list" aria-label="Terms in this draft"></ul>
           </div>
         </details>
 
@@ -52812,6 +52813,8 @@ SOFTWARE.</pre>
     }
 
     function overIn(ms) {
+      if (!pressing) return;
+      if (!page().querySelector('.wo-develop')) return void over(); // nothing to show or tuck
       clearTimeout(timer);
       timer = setTimeout(function () {
         over();

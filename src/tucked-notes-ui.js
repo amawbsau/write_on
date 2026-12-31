@@ -214,6 +214,8 @@
     }
 
     function overIn(ms) {
+      if (!pressing) return;
+      if (!page().querySelector('.wo-develop')) return void over(); // nothing to show or tuck
       clearTimeout(timer);
       timer = setTimeout(function () {
         over();
