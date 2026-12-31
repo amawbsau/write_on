@@ -134,39 +134,23 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   assert.match(App.getLastExport().data, /\\documentclass\[11pt\]\{article\}/);
   assert.match(App.getLastExport().data, /Checking beta parsing\./);
 
-  // 9. Theme, Font & Highlight Settings (including gwilym.blog Marginalia) + AI Presets / Load Models + Multi-draft persistence
+  // 9. Theme settings, each with its typeface and marker (including gwilym.blog Marginalia) + AI Presets / Load Models + Multi-draft persistence
   doc.getElementById('settingsBtn').click();
 
-  // Switch to gwilym-light -> auto-pairs alegreya + dotted
+  // Switch to gwilym-light: drawn in alegreya, takes dotted
   doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
   assert.equal(doc.documentElement.getAttribute('data-theme'), 'gwilym-light');
   assert.equal(doc.documentElement.getAttribute('data-font'), 'alegreya');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'dotted');
 
-  // Switch to gwilym-dark, Source Sans 3, Inter + Mono, Squiggle, and Tufte Superscript Only
+  // Switch to gwilym-dark: the same typeface and marker
   doc.querySelector('#settingTheme input[value="gwilym-dark"]').click();
   assert.equal(doc.documentElement.getAttribute('data-theme'), 'gwilym-dark');
   assert.equal(doc.documentElement.getAttribute('data-font'), 'alegreya');
+  assert.equal(doc.documentElement.getAttribute('data-hl'), 'dotted');
 
-  doc.getElementById('settingFont').value = 'source-sans';
-  doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
-  assert.equal(doc.documentElement.getAttribute('data-font'), 'source-sans');
-
-  doc.getElementById('settingFont').value = 'inter-mono';
-  doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
-  assert.equal(doc.documentElement.getAttribute('data-font'), 'inter-mono');
-
-  doc.querySelector('#settingHighlight input[value="squiggle"]').click();
-  assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
-
-  doc.querySelector('#settingHighlight input[value="superscript"]').click();
-  assert.equal(doc.documentElement.getAttribute('data-hl'), 'superscript');
-
-  // Return to gwilym-light + alegreya + dotted to verify reload persistence
+  // Return to gwilym-light to verify reload persistence
   doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
-  doc.getElementById('settingFont').value = 'alegreya';
-  doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
-  doc.querySelector('#settingHighlight input[value="dotted"]').click();
 
   doc.getElementById('settingProvider').value = 'anthropic';
   doc.getElementById('settingProvider').dispatchEvent(new win.Event('change', { bubbles: true }));
@@ -222,13 +206,14 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   assert.equal(domReloaded.window.document.documentElement.getAttribute('data-hl'), 'dotted');
   domReloaded.window.close();
 
-  // Verify legacy highlight ('feathered') auto-migrates to 'dotted' on gwilym-light
+  // A legacy highlight ('feathered') is drawn as gwilym-light's own marker, and stays as stored
   var legacySnapshot = Object.assign({}, snapshot);
   var parsedSettings = JSON.parse(legacySnapshot.writeon_settings_v1);
   parsedSettings.highlight = 'feathered';
   legacySnapshot.writeon_settings_v1 = JSON.stringify(parsedSettings);
   var domMigrated = createDom(legacySnapshot);
   assert.equal(domMigrated.window.document.documentElement.getAttribute('data-hl'), 'dotted');
+  assert.equal(domMigrated.window.WriteOnApp.getState().settings.highlight, 'feathered');
   domMigrated.window.close();
 });
 

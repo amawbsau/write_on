@@ -196,7 +196,6 @@
     function syncLookFields() {
       var s = state.settings;
       var opacity = String(s.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
-      el('settingFont').value = SettingsView.faceDrawn(s.theme, s.font);
       el('settingFontSize').value = String(s.fontSize || 19);
       el('settingFontSizeVal').textContent = String(s.fontSize || 19);
       el('settingAudio').checked = Boolean(s.audio);
@@ -269,17 +268,9 @@
     }
 
     function changeTheme(e) {
-      // The new theme's font, size and marker, when they differ from the last look's (THEMES' pairs).
-      Object.assign(state.settings, SettingsView.pairsOnPick(state.settings, e.target.value), { theme: e.target.value });
+      state.settings.fontSize = SettingsView.sizeOnPick(state.settings, e.target.value);
+      state.settings.theme = e.target.value;
       syncSettingsModalFields();
-      app.saveSettings();
-    }
-
-    /** The face a gone theme brought can't be told from one chosen over it: choosing it settles the look it is drawn in. */
-    function changeFace(e) {
-      var s = state.settings;
-      s.font = e.target.value;
-      if (SettingsView.faceDrawn(s.theme, s.font) !== s.font) s.theme = SettingsView.resolveTheme(s.theme, false);
       app.saveSettings();
     }
 
@@ -314,7 +305,6 @@
       });
     }
 
-    function value(node) { return node.value; }
     function trimmedValue(node) { return node.value.trim(); }
     function ticked(node) { return node.checked; }
 
@@ -323,8 +313,6 @@
       keepsTicked('settingHighContrast', 'highContrast');
       listen('settingGhostOpacity', 'input', changeGhostOpacity);
       listen('forgetCredentialsBtn', 'click', forgetCredentials);
-      el('settingFont').addEventListener('change', changeFace);
-      keeps('settingHighlight', 'change', 'highlight', value);
       el('settingFontSize').addEventListener('input', function (e) {
         state.settings.fontSize = Number(e.target.value) || 19;
         el('settingFontSizeVal').textContent = String(state.settings.fontSize);

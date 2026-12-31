@@ -33,11 +33,6 @@ test('a take\'s count is drawn from an attribute: it is not in the text of the h
   // The stylesheet draws it, with empty words for a screen reader where the browser takes them.
   var css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'styles', 'alternatives.css'), 'utf8');
   assert.match(css, /\.wo-alt-badge::after\s*\{[^}]*content:\s*attr\(data-count\);[^}]*content:\s*attr\(data-count\)\s*\/\s*"";/);
-  // Settings' sample of each marker shows a count the same way.
-  ctx.App.openSettings && ctx.App.openSettings();
-  Array.prototype.forEach.call(ctx.doc.querySelectorAll('.wo-marker-sample .wo-alt-badge'), function (b) {
-    assert.deepEqual([b.textContent, b.getAttribute('data-count')], ['', '1/2']);
-  });
   return appDom.closeApp(ctx.dom);
 });
 

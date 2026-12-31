@@ -1489,31 +1489,10 @@
             </div>
             <p id="visitThemeNote" class="wo-setting-note wo-hidden"></p>
             <div class="wo-setting-row">
-              <label for="settingFont">Typography</label>
-              <select id="settingFont">
-                <option value="serif">Editorial serif (Charter / Georgia)</option>
-                <option value="sans">Clean sans (system UI; Inter in the cream themes)</option>
-                <option value="mono">Typewriter mono</option>
-                <option value="alegreya">Alegreya Sans + small caps (humanist sans)</option>
-                <option value="source-sans">Source Sans 3 (plain sans)</option>
-                <option value="inter-mono">Inter + mono meta (sans, mono details)</option>
-              </select>
-            </div>
-            <div class="wo-setting-row wo-setting-choices">
-              <span id="settingHighlightLabel" class="wo-setting-choices-label">Take marker</span>
-              <div id="settingHighlight" class="wo-choice-group" role="radiogroup" aria-labelledby="settingHighlightLabel"></div>
-            </div>
-            <div class="wo-setting-row">
               <label for="settingFontSize">Text size (<span id="settingFontSizeVal">19</span>px)</label>
               <input id="settingFontSize" type="range" min="15" max="23" step="1" value="19" />
             </div>
             <p id="settingFontSizeSample" class="wo-size-sample">Write first, choose later: the words you keep are the ones that earn it.</p>
-            <!-- FW-08: how long a line of the page is (ADR 0068, src/quiet-page.js) -->
-            <div class="wo-setting-row">
-              <label for="settingLineLength">Line length</label>
-              <select id="settingLineLength" aria-describedby="settingLineLengthNote"></select>
-            </div>
-            <p id="settingLineLengthNote" class="wo-setting-note">How many characters a line of the page holds. It follows the text size. A printed page keeps its own.</p>
             <div class="wo-setting-row">
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
               <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" aria-describedby="settingGhostOpacityNote" />
@@ -1992,7 +1971,6 @@
             <summary>The fonts in the page</summary>
             <ul id="aboutFontList" class="wo-setting-note">
               <li>Alegreya Sans and Alegreya Sans SC: Copyright 2013 The Alegreya Sans Project Authors.</li>
-              <li>IBM Plex Mono: Copyright 2017 IBM Corp.</li>
               <li>Caveat: Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat).</li>
               <li>Inter: Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).</li>
             </ul>

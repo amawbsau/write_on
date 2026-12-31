@@ -99,7 +99,7 @@ function logged(ctx) {
   return Object.keys(log.days).reduce(function (all, day) { return all.concat(log.days[day].sprints || []); }, []);
 }
 
-/* One visit with everything asked for: a return, in a stored Review, in the ivory theme with a serif. ---- */
+/* One visit with everything asked for: a return, in a stored Review, in the ivory theme, a serif still stored. ---- */
 
 var full = null;
 test.before(async function () {
@@ -164,13 +164,11 @@ test('the way back is a link with the host it goes to, for the writer to press, 
 test('check 8: the visit is shown in the theme asked for; the stored theme is unchanged and still the one chosen in Settings', function () {
   assert.equal(html(full).getAttribute('data-theme'), 'tock-light');
   assert.equal(html(full).getAttribute('data-scheme'), 'light');
-  assert.equal(html(full).getAttribute('data-font'), 'sans', 'in the theme\'s own face, or its colours would sit under the writer\'s serif');
+  assert.equal(html(full).getAttribute('data-font'), 'sans', 'in the theme\'s own face');
   assert.equal(html(full).getAttribute('data-hl'), 'squiggle', 'and its marker');
   assert.equal(html(full).style.getPropertyValue('--wo-editor-size'), '23px', 'the text size stays the writer\'s: it is what they can read');
   assert.equal(stored(full).theme, 'gwilym-light');
   assert.deepEqual([stored(full).font, stored(full).highlight, stored(full).fontSize], ['serif', 'dotted', 23]);
-  assert.equal($(full, 'settingFont').value, 'serif', 'Settings shows the writer\'s own face');
-  assert.equal(full.doc.querySelector('#settingHighlight input:checked').value, 'dotted');
   assert.equal(full.doc.querySelector('#settingTheme input:checked').value, 'gwilym-light');
   assert.ok(own(full, 'visitThemeNote'));
   assert.match($(full, 'visitThemeNote').textContent, /^This visit is shown in “Light, cream with highlighter”/);
@@ -257,7 +255,7 @@ test('choosing a view ends the visit\'s Write, and that choice is stored', funct
 test('choosing a theme in Settings ends the visit\'s theme, the one already chosen included', function () {
   full.doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
   assert.equal(html(full).getAttribute('data-theme'), 'gwilym-light');
-  assert.equal(html(full).getAttribute('data-font'), 'serif', 'the writer\'s face and marker are back with it');
+  assert.equal(html(full).getAttribute('data-font'), 'alegreya', 'in its own face and marker');
   assert.equal(html(full).getAttribute('data-hl'), 'dotted');
   assert.ok(!own(full, 'visitThemeNote'));
   full.doc.querySelector('#settingTheme input[value="gwilym-dark"]').click();

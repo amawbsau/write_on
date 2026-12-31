@@ -382,7 +382,7 @@ input[aria-invalid="true"] {
   color: var(--wo-ink);
 }
 
-/* Appearance: themes as swatches, alternative markers as examples. */
+/* Appearance: themes as swatches. */
 .wo-setting-row.wo-setting-choices {
   flex-direction: column;
   align-items: stretch;
@@ -454,22 +454,8 @@ input[aria-invalid="true"] {
   width: 10px;
 }
 
-.wo-marker-sample {
-  flex: 0 0 auto;
-  font-family: var(--wo-editor-font);
-  font-size: 15px;
-  color: var(--wo-ink);
-  white-space: nowrap;
-}
-
 .wo-choice-name {
   color: var(--wo-ink-muted);
-}
-
-#settingHighlight .wo-choice {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
 }
 
 /* On/off settings are switches, each just before its label. */

@@ -46,18 +46,11 @@ test('a stored Midnight blue is drawn as the dark check-in look in its sans face
   await appDom.closeApp(ctx.dom);
 });
 
-test('a typeface the writer chose over Midnight blue\'s is the one drawn', async function () {
-  var ctx = await open({ font: 'serif' });
-  assert.equal(root(ctx, 'font'), 'serif');
-  assert.equal(stored(ctx).font, 'serif');
-  await appDom.closeApp(ctx.dom);
-});
-
 ['tock-light', 'tock-dark'].forEach(function (theme) {
-  test('picking ' + theme + ' replaces the face, size and marker Midnight blue brought', async function () {
+  test('picking ' + theme + ' replaces the size Midnight blue brought, and leaves its face and marker stored', async function () {
     var ctx = await open();
     radio(ctx, theme).click();
-    assert.deepEqual(look(stored(ctx)), { theme: theme, font: 'sans', fontSize: 19, highlight: 'squiggle' });
+    assert.deepEqual(look(stored(ctx)), { theme: theme, font: 'mono', fontSize: 19, highlight: 'squiggle' });
     assert.equal(root(ctx, 'theme'), theme);
     assert.equal(root(ctx, 'font'), 'sans');
     await appDom.closeApp(ctx.dom);

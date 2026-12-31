@@ -89,10 +89,7 @@ function page(ctx) {
     radios: Array.from(doc.querySelectorAll('#viewModeSwitch [data-mode], #mobileViewModeSwitch [data-mode]')).map(function (b) {
       return [b.getAttribute('data-mode'), b.getAttribute('aria-checked'), b.hidden, b.className];
     }),
-    choices: ['settingTheme', 'settingHighlight'].map(function (name) {
-      var on = doc.querySelector('input[name="' + name + '"]:checked');
-      return on ? on.value : null;
-    }),
+    chosen: Array.from(doc.querySelectorAll('input[name="settingTheme"]:checked')).map(function (r) { return r.value; }),
     classes: IDS.concat(['chromeToggleBtn', 'spineViewBtn', 'minOverflowBtn']).map(function (id) { return classes(ctx, id); }),
     checks: ['settingMinimalChrome', 'craftSpineToggle', 'craftTodaysInkToggle'].map(function (id) { return byId(ctx, id).checked; }),
     spell: [byId(ctx, 'pageView').getAttribute('spellcheck'), byId(ctx, 'docTitleInput').getAttribute('spellcheck'),
@@ -143,10 +140,6 @@ test('the other choices of the page\'s look', async function () {
   record('text size 23', ctx);
   set(ctx, 'settingFontSize', '15', 'input');
   record('text size 15', ctx);
-  set(ctx, 'settingFont', 'mono');
-  record('font mono', ctx);
-  choose(ctx, 'settingHighlight', ctx.doc.querySelectorAll('input[name="settingHighlight"]')[1].value);
-  record('marker', ctx);
   set(ctx, 'settingHighContrast', true);
   record('high contrast', ctx);
   set(ctx, 'settingGhostOpacity', '80', 'input');

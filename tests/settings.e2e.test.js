@@ -67,7 +67,7 @@ test('the arrow keys move along the section list and show each section', async f
 test('each section holds its settings, and the shortcuts list keeps its place', async function () {
   var ctx = open();
   var where = {
-    settingTheme: 'Appearance', settingFont: 'Appearance', settingHighlight: 'Appearance', settingFontSize: 'Appearance',
+    settingTheme: 'Appearance', settingFontSize: 'Appearance',
     settingHighContrast: 'Appearance', settingGhostOpacity: 'Appearance', settingMinimalChrome: 'Appearance',
     settingSmartTypography: 'Writing', settingSpellcheck: 'Writing', settingAudio: 'Writing', formatDraftTypographyBtn: 'Writing',
     settingReadAloudVoice: 'Writing', settingSnapshotKeep: 'Writing', settingLeftOff: 'Writing',
@@ -212,59 +212,8 @@ test('Theme is a group of five swatches named by look; choosing one applies and 
   assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'gwilym-light');
   assert.equal(stored(ctx.win).theme, 'gwilym-light');
   assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'gwilym-light');
-  // A theme brings its own face and size.
-  assert.equal(stored(ctx.win).font, 'alegreya');
+  // A theme brings its own size, and is drawn in its own face and marker (tests/cut-typeface.e2e.test.js).
   assert.equal(stored(ctx.win).fontSize, 21);
-  await appDom.closeApp(ctx.dom);
-});
-
-// DR7 (issue #21, the owner's yes of 14 December): three markers, not seven.
-test('Marker is a group of three examples named plainly; choosing one applies and stores it', async function () {
-  var ctx = open();
-  var group = ctx.doc.getElementById('settingHighlight');
-  assert.equal(group.getAttribute('role'), 'radiogroup');
-  var list = radios(ctx.doc, 'settingHighlight');
-  assert.deepEqual(list.map(function (r) { return r.value; }), ['squiggle', 'dotted', 'superscript']);
-  assert.deepEqual(list.map(function (r) { return r.closest('label').textContent.replace(/^the older.* version/, '').trim(); }),
-    ['Squiggle and dots', 'Dotted underline', 'Small number only']);
-  assert.doesNotMatch(group.textContent, SOURCES);
-  list.forEach(function (r) {
-    var sample = r.closest('label').querySelector('.wo-marker-sample');
-    assert.equal(sample.getAttribute('data-hl'), r.value, r.value + ' is marked as the page marks it');
-    assert.match(sample.textContent, /^the older.* version$/);
-    assert.equal(sample.querySelector('.wo-alt-label').textContent, 'older');
-    assert.ok(sample.querySelector('.wo-alt .wo-alt-badge') && sample.querySelector('.wo-alt .wo-alt-dots'));
-  });
-  assert.equal(checkedValue(ctx.doc, 'settingHighlight'), 'squiggle');
-
-  list[2].click();
-  assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), 'superscript');
-  assert.equal(stored(ctx.win).highlight, 'superscript');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('a stored marker no longer offered draws as its nearest and stays stored until another is chosen', async function () {
-  var nearest = { sketch: 'squiggle', pencil: 'squiggle', slip: 'dotted', underline: 'dotted' };
-  for (var old of Object.keys(nearest)) {
-    var ctx = appDom.open({ settings: { theme: 'tock-light', highlight: old } });
-    ctx.doc.getElementById('settingsBtn').click();
-    assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), nearest[old], old + ' draws as ' + nearest[old]);
-    assert.equal(checkedValue(ctx.doc, 'settingHighlight'), nearest[old], 'Settings shows the marker drawn');
-    ctx.doc.getElementById('settingFont').value = 'sans';
-    ctx.doc.getElementById('settingFont').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-    assert.equal(stored(ctx.win).highlight, old, old + ' is kept as stored after another setting is saved');
-    ctx.doc.querySelector('#settingHighlight input[value="superscript"]').click();
-    assert.equal(stored(ctx.win).highlight, 'superscript', 'choosing a marker replaces it');
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('a theme that brings its own marker checks that marker', async function () {
-  var ctx = open();
-  ctx.doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
-  assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), 'dotted');
-  assert.equal(checkedValue(ctx.doc, 'settingHighlight'), 'dotted');
-  assert.equal(stored(ctx.win).highlight, 'dotted');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -288,6 +237,5 @@ test('no visible text in the page names the owner, their blog or anyone else', a
   var ctx = open();
   var text = visibleText(ctx.doc);
   assert.doesNotMatch(text, PEOPLE);
-  assert.doesNotMatch(Array.prototype.map.call(ctx.doc.querySelectorAll('#settingFont option'), function (o) { return o.textContent; }).join(' '), SOURCES);
   await appDom.closeApp(ctx.dom);
 });

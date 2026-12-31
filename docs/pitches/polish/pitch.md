@@ -25,3 +25,6 @@ Add lines here before the bet; anything that is not a one-line change gets its o
 
 ## 5. Contrast and the printed line in the two looks (found by the cut, removal 17)
 Older than the cut, and not shaped yet. **Below AA contrast in the check-in look, and in the same places in gwilym.blog's:** ghosted words (2.66:1 light, 3.41:1 dark), the gutter's "⋮" on light (3.58:1), the edges of the Library's search and of Settings' lists (1.57 to 1.96:1) and the dark search's placeholder (3.60:1); in gwilym.blog's, the take badge as well. **On paper** gwilym.blog's look prints 82 characters a line on A4 and 86 on US Letter, against a limit of 80; the check-in look prints 66 and 70. The figures and how they were measured are in [#445](https://github.com/amawbsau/write_on/pull/445).
+
+## 6. How long a line is in the check-in look (found by the cut, removal 19)
+The check-in look's line holds about 61 characters, not the 70 Settings said while the length was a choice: the column (28.2 em) was counted in a serif, and Inter is wider. It is drawn as it was; about 32 em would give 70. For the owner to judge. (gwilym.blog's look, in the same column, holds about 76.)

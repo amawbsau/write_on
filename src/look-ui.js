@@ -1,6 +1,6 @@
 /*
  * Write_On's look and its window's chrome (ADR 0037; stream #188, app-split step 6 part 20): the
- * theme, font and marker on the page, the system's light and dark, focus mode, the frame, full screen
+ * theme on the page, with its typeface and marker, the system's light and dark, focus mode, the frame, full screen
  * and the Appearance choices in Settings.
  * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
  * later that the look redraws (keepWriting, starterUi, quietUi, arrivalUi) are read from `app` when used.
@@ -18,7 +18,6 @@
   var EASING = 'wo-look-easing'; // on <html> while a change of theme crosses over (look-ease.css)
   var VALID_THEMES = SettingsView.THEME_IDS;
   var DEFAULTS = Settings.DEFAULTS;
-  var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
 
   function install(app) {
     var pending = null; // the look waiting for the browser to have pictured the old one
@@ -96,22 +95,14 @@
       return VALID_THEMES.indexOf(stored) !== -1 || SettingsView.isGone(stored) ? stored : DEFAULTS.theme;
     }
 
-    /** The stored theme, font and marker, as drawn: an unknown or gone one falls back; a visit's comes first, unsaved. */
+    /**
+     * The theme as drawn, a visit's before the stored one (never stored itself, ADR 0072), and with it
+     * the typeface and marker of that look: the stored `font` and `highlight` are read by nothing (docs/CUT.md).
+     */
     function chosenLook() {
       var chosen = chosenTheme();
-      var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosen, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
-      var font = SettingsView.faceDrawn(chosen, VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : DEFAULTS.font);
-      var hl = drawnMarker(theme);
-      var visitLook = app.arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
-      return { chosenTheme: chosen, theme: theme, font: visitLook ? visitLook.font : font, hl: hl, drawnHl: visitLook ? visitLook.highlight : hl };
-    }
-
-    /** DR7: a marker no longer offered draws as its nearest; its stored value is left as it is. */
-    function drawnMarker(theme) {
-      var hl = SettingsView.markerDrawn(state.settings.highlight);
-      if (hl) return hl;
-      state.settings.highlight = SettingsView.pairsFor(theme).highlight;
-      return state.settings.highlight;
+      var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosen, systemPrefersDark());
+      return Object.assign(SettingsView.pairsFor(theme), { chosenTheme: chosen, theme: theme });
     }
 
     /** Reduced motion, or a page that can't ask. */
@@ -130,7 +121,7 @@
       html.setAttribute('data-theme', look.theme);
       html.setAttribute('data-scheme', SettingsView.scheme(look.theme));
       html.setAttribute('data-font', look.font);
-      html.setAttribute('data-hl', look.drawnHl);
+      html.setAttribute('data-hl', look.highlight);
     }
 
     function paintPending(html) {
@@ -171,8 +162,7 @@
       if (fades(html, look.theme)) fadeTo(html, look);
       else if (pending) pending = look; // still to be set, when the old look has been pictured
       else paintLook(html, look);
-      checkChoice('settingTheme', look.chosenTheme);
-      checkChoice('settingHighlight', look.hl);
+      checkTheme(look.chosenTheme);
     }
 
     function setSizesOnRoot(html) {
@@ -226,7 +216,6 @@
 
       setLookOnRoot(html, look);
       html.setAttribute('data-chrome', chrome);
-      app.quietUi.apply();
       app.applyFocusHelp();
       html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
       app.syncPointerMode();
@@ -248,9 +237,9 @@
       syncTrimTag();
     }
 
-    /** Check the radio in a Settings choice group whose value is the setting's. */
-    function checkChoice(groupId, value) {
-      var radios = el(groupId).querySelectorAll('input[type="radio"]');
+    /** Check the theme in Settings that is the one stored. */
+    function checkTheme(value) {
+      var radios = el('settingTheme').querySelectorAll('input[type="radio"]');
       for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
     }
 
@@ -288,20 +277,20 @@
       return state.settings.chrome;
     }
 
-    /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
-    function choiceRadio(group, id, picture, name) {
+    /** One theme in Settings: a radio, the theme's swatch and its name. */
+    function themeChoice(theme) {
       var label = document.createElement('label');
       label.className = 'wo-choice';
       var radio = document.createElement('input');
       radio.type = 'radio';
-      radio.name = group;
-      radio.value = id;
-      radio.id = group + '-' + id;
+      radio.name = 'settingTheme';
+      radio.value = theme.id;
+      radio.id = 'settingTheme-' + theme.id;
       var caption = document.createElement('span');
       caption.className = 'wo-choice-name';
-      caption.textContent = name;
+      caption.textContent = theme.name;
       label.appendChild(radio);
-      label.appendChild(picture);
+      label.appendChild(themeSwatch(theme));
       label.appendChild(caption);
       return label;
     }
@@ -325,30 +314,10 @@
       return swatch;
     }
 
-    /** "the older version", with "older" marked as the page marks an alternative in this style. */
-    function markerSample(marker) {
-      var sample = document.createElement('span');
-      sample.className = 'wo-marker-sample';
-      sample.setAttribute('data-hl', marker.id);
-      sample.setAttribute('aria-hidden', 'true');
-      var alt = document.createElement('span');
-      alt.className = 'wo-alt wo-alt-nowrap';
-      alt.setAttribute('data-seed', '2');
-      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge" data-count="1/2"></sup>' +
-        '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
-      sample.appendChild(document.createTextNode('the '));
-      sample.appendChild(alt);
-      sample.appendChild(document.createTextNode(' version'));
-      return sample;
-    }
-
-    /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
+    /** Fill Appearance's themes from the catalogue (src/settings-view.js). */
     function buildAppearanceChoices() {
       [SettingsView.SYSTEM_THEME].concat(SettingsView.THEMES).forEach(function (theme) {
-        el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
-      });
-      SettingsView.MARKERS.forEach(function (marker) {
-        el('settingHighlight').appendChild(choiceRadio('settingHighlight', marker.id, markerSample(marker), marker.name));
+        el('settingTheme').appendChild(themeChoice(theme));
       });
     }
 

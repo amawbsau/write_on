@@ -40,7 +40,7 @@ test('the base holds no colour, and names no look that is gone', function () {
 test('every look sets the colours the others set', function () {
   var own = /^--wo-(tock-|radius|font-|on-hl$|danger-label$)/; // the check-in's corners and face, and what is read with a fallback
   var all = new Set(LOOKS.flatMap(function (l) { return Object.keys(l.sets); }).filter(function (n) { return !own.test(n); }));
-  assert.ok(all.size >= 32, String(all.size));
+  assert.ok(all.size >= 31, String(all.size));
   LOOKS.forEach(function (l) {
     assert.deepEqual(Array.from(all).filter(function (name) { return !l.sets[name]; }), [], l.id);
   });

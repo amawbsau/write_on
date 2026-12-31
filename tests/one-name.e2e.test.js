@@ -70,11 +70,10 @@ test('no visible text calls a take an alternative, or names a brand or a second 
   await appDom.closeApp(ctx.dom);
 });
 
-test('the selection toolbar offers "+ Take", Settings a "Take marker", Overflow its "Scratch notes"', async function () {
+test('the selection toolbar offers "+ Take", Overflow its "Scratch notes"', async function () {
   var ctx = open();
   var doc = ctx.doc;
   assert.equal(doc.getElementById('selAltBtn').textContent, '+ Take');
-  assert.equal(doc.getElementById('settingHighlightLabel').textContent, 'Take marker');
   assert.equal(doc.querySelector('label[for="overflowScratchpad"]').textContent, 'Scratch notes');
   assert.equal(doc.getElementById('overflowScratchpad').placeholder, 'Notes, word ideas, a rough outline: saved with this draft');
   assert.equal(doc.querySelector('#overflowAddForm button[type="submit"]').textContent, '+ Stash card');

@@ -32,15 +32,17 @@ test('Standalone write_on.html has zero external dependencies, embedded Alegreya
   assert.match(html, /<li>Inter: Copyright 2020 The Inter Project Authors \(https:\/\/github\.com\/rsms\/inter\)\.<\/li>/);
   assert.doesNotMatch(html, /url\((?!["']?data:)[^)]*\.(woff2?|ttf|otf)/, 'no font is fetched');
   assert.match(html, /data:font\/woff2;base64,/);
+  // The cut, removal 19: each look has one typeface, so the faces only the choice named are not embedded.
+  assert.deepEqual(Array.from(new Set(html.match(/@font-face\s*\{\s*font-family:\s*'[^']+'/g).map(function (m) { return /'(.+)'/.exec(m)[1]; }))).sort(), ['Alegreya Sans', 'Alegreya Sans SC', 'Caveat', 'Inter']);
 
   var openScripts = (html.match(/<script\b/gi) || []).length;
   var closeScripts = (html.match(/<\/script>/gi) || []).length;
   assert.equal(openScripts, 1);
   assert.equal(closeScripts, 1);
 
-  // Verify squiggle SVG underlines span seamlessly across all four themes
-  var squiggleDecls = html.match(/--wo-squiggle-svg:\s*url\([^;]+\);/g) || [];
-  assert.equal(squiggleDecls.length, 4, 'Expected 4 --wo-squiggle-svg theme declarations');
+  // Verify squiggle SVG underlines span seamlessly in both themes of the check-in look, the one that draws them
+  var squiggleDecls = html.match(/--wo-tock-squiggle:\s*url\([^;]+\);/g) || [];
+  assert.equal(squiggleDecls.length, 2, 'Expected 2 --wo-tock-squiggle theme declarations');
   squiggleDecls.forEach(function (decl) {
     assert.ok(decl.includes("preserveAspectRatio='none'"), 'Squiggle SVG must disable aspect letterboxing');
     assert.ok(decl.includes("vector-effect='non-scaling-stroke'"), 'Squiggle SVG must keep uniform stroke thickness');
@@ -48,6 +50,6 @@ test('Standalone write_on.html has zero external dependencies, embedded Alegreya
   });
   // DR7 (issue #21, the owner's yes of 14 December): the pen stroke and pencil markers are gone.
   assert.doesNotMatch(html, /--wo-(sketch|pencil)-svg/);
-  assert.doesNotMatch(html, /data-hl="(sketch|pencil|slip|underline)"/);
+  assert.doesNotMatch(html, /data-hl="(sketch|pencil|slip|underline|superscript)"/);
   assert.match(html, /\.wo-alt\s*\{[^}]*box-decoration-break:\s*clone;/);
 });

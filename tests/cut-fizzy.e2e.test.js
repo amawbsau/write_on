@@ -47,11 +47,11 @@ GONE.forEach(function (g) {
     await appDom.closeApp(ctx.dom);
   });
 
-  test('picking ' + g.shown + ' over a stored ' + g.id + ' stores it, keeping the face, size and marker', async function () {
+  test('picking ' + g.shown + ' over a stored ' + g.id + ' stores it, keeping the stored face, size and marker', async function () {
     var ctx = await open({ theme: g.id, font: 'serif', fontSize: 23, highlight: 'dotted' });
-    assert.equal(root(ctx, 'font'), 'serif', 'the writer\'s own typeface is drawn');
     radio(ctx, g.shown).click();
     assert.deepEqual(look(stored(ctx)), { theme: g.shown, font: 'serif', fontSize: 23, highlight: 'dotted' });
+    assert.deepEqual([root(ctx, 'font'), root(ctx, 'hl')], ['sans', 'squiggle'], 'the look\'s own are drawn');
     await appDom.closeApp(ctx.dom);
   });
 });

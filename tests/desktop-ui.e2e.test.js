@@ -43,7 +43,7 @@ test('the foot of Settings offers About, with the fonts\' licence', async functi
   ctx.doc.getElementById('aboutBtn').click();
   assert.ok(appDom.shown(ctx, 'aboutModal'));
   assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('aboutHeading'));
-  assert.match(text(ctx, 'aboutFonts'), /Alegreya Sans[\s\S]*IBM Plex Mono[\s\S]*Caveat[\s\S]*SIL OPEN FONT LICENSE Version 1\.1[\s\S]*OTHER DEALINGS IN THE FONT SOFTWARE\./);
+  assert.match(text(ctx, 'aboutFonts'), /Alegreya Sans[\s\S]*Caveat[\s\S]*SIL OPEN FONT LICENSE Version 1\.1[\s\S]*OTHER DEALINGS IN THE FONT SOFTWARE\./);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -53,6 +53,7 @@ test('About credits every font family the page embeds', function () {
   var credits = /<ul id="aboutFontList"[\s\S]*?<\/ul>/.exec(template)[0];
   var families = css.match(/font-family: '[^']+'/g).map(function (m) { return m.slice(14, -1); });
   assert.ok(families.length > 3);
+  assert.doesNotMatch(credits, /Plex/, 'nor one it no longer embeds');
   families.forEach(function (family) { assert.ok(credits.includes(family), family + ' is credited in About'); });
 });
 

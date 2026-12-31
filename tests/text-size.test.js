@@ -48,7 +48,6 @@ var KEPT = {
   'buttons.css .wo-icon-btn-sm': GLYPH,
   'dialogs.css .wo-settings-tab::after': GLYPH,
   'lab-beside-page.css .wo-min-leave .wo-min-leave-x': GLYPH,
-  'dialogs.css .wo-marker-sample': SAMPLE,
   'dialogs.css .wo-blind-prose': SAMPLE,
   'phone.css :where(html[data-pointer="touch"]) .wo-title-input, :where(html[data-pointer="touch"]) .wo-alt-option-input, :where(html[data-pointer="touch"]) .wo-alt-add-form input, :where(html[data-pointer="touch"]) .wo-overflow-scratchpad, :where(html[data-pointer="touch"]) .wo-card-editor, :where(html[data-pointer="touch"]) .wo-budget-row input, :where(html[data-pointer="touch"]) .wo-modal input[type="text"], :where(html[data-pointer="touch"]) .wo-modal input[type="password"], :where(html[data-pointer="touch"]) .wo-modal select': TOUCH,
   'phone.css html[data-pointer="touch"] #draftsSearchInput': TOUCH,

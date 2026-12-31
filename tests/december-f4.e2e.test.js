@@ -413,7 +413,6 @@ test('"Dim all but" starts on the paragraph: a new install, and a stored off nob
   assert.equal(state(fresh).settings.focusDim, 'paragraph');
   assert.equal(state(fresh).settings.focusDimChosen, false);
   assert.equal(state(fresh).settings.restBar, true);
-  assert.equal(html(fresh).getAttribute('data-measure'), 'medium', 'and a new install\'s line is medium (FW-08)');
   fresh.App.toggleMinimalChrome(true);
   assert.equal(html(fresh).getAttribute('data-focus-dim'), 'paragraph');
   await appDom.closeApp(fresh.dom);
@@ -424,7 +423,7 @@ test('"Dim all but" starts on the paragraph: a new install, and a stored off nob
   assert.equal(old.doc.getElementById('settingFocusDim').value, 'paragraph');
 });
 
-test('a writer who chose keeps the choice, Nothing included; so with the switch and the line (FW-07 B, FW-06, FW-08)', async function () {
+test('a writer who chose keeps the choice, Nothing included; so with the switch (FW-07 B, FW-06)', async function () {
   var ctx = await page('old', LONG, { focusDim: 'off', chrome: 'minimal' });
   choose(ctx, 'settingFocusDim', 'sentence');
   assert.equal(stored(ctx).focusDim, 'sentence');
@@ -433,47 +432,16 @@ test('a writer who chose keeps the choice, Nothing included; so with the switch 
   assert.equal(stored(ctx).focusDim, 'off');
   assert.equal(stored(ctx).focusDimChosen, true);
   choose(ctx, 'settingRestBar', false);
-  choose(ctx, 'settingLineLength', 'wide');
   var kept = stored(ctx);
 
   var again = await page('again', LONG, kept);
   assert.equal(state(again).settings.focusDim, 'off');
   assert.equal(html(again).getAttribute('data-focus-dim'), null, 'Nothing, chosen, is kept');
-  assert.equal(html(again).getAttribute('data-measure'), 'wide');
   again.doc.getElementById('settingsBtn').click();
-  assert.equal(again.doc.getElementById('settingLineLength').value, 'wide');
   assert.equal(again.doc.getElementById('settingRestBar').checked, false);
   again.App.toggleMinimalChrome(false);
   typeFor(again, 3000);
   assert.equal(resting(again), false, 'the switch, off, is kept');
-});
-
-// FW-08 -----------------------------------------------------------------------------------------
-
-test('Settings › Appearance has "Line length": narrow, medium (the default) and wide (FW-08)', async function () {
-  var ctx = await page('a');
-  var select = $(ctx, 'settingLineLength');
-  assert.ok($(ctx, 'settingsPanel-appearance').contains(select));
-  assert.equal(ctx.doc.querySelector('label[for="settingLineLength"]').textContent, 'Line length');
-  assert.deepEqual(Array.prototype.map.call(select.options, function (o) { return [o.value, o.textContent]; }),
-    [['narrow', 'Narrow (about 62 characters)'], ['medium', 'Medium (about 70)'], ['wide', 'Wide (about 80)']]);
-  $(ctx, 'settingsBtn').click();
-  assert.equal(select.value, 'medium');
-  assert.equal(html(ctx).getAttribute('data-measure'), 'medium');
-  key(ctx, ctx.doc.body, 'Escape');
-});
-
-test('the chosen length is on the page at once and stored; one that is none of the three is medium (FW-08)', async function () {
-  var ctx = await page('a');
-  choose(ctx, 'settingLineLength', 'narrow');
-  assert.equal(html(ctx).getAttribute('data-measure'), 'narrow');
-  assert.equal(stored(ctx).lineLength, 'narrow');
-  choose(ctx, 'settingLineLength', 'wide');
-  assert.equal(html(ctx).getAttribute('data-measure'), 'wide');
-  $(ctx, 'settingLineLength').value = '';
-  $(ctx, 'settingLineLength').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-  assert.equal(html(ctx).getAttribute('data-measure'), 'medium');
-  assert.equal(stored(ctx).lineLength, 'medium');
 });
 
 // FW-16 -----------------------------------------------------------------------------------------

@@ -2,9 +2,9 @@
  * Write_On Settings view
  * How the arrow keys move along Settings' section list (docs/reviews/2026-12-11-ui-slices.md,
  * slice 8): the section list is a set of tabs, and the arrows, Home and End move between them.
- * And what Appearance offers (slice 8b): the themes as swatches and the alternative markers as
- * examples, each named by how it looks. And which face Settings shows on a phone (ED-12, stream
- * #259): the list of sections, or one of them.
+ * And what Appearance offers (slice 8b): the themes as swatches, each named by how it looks, with
+ * the typeface, text size and take marker each is drawn with. And which face Settings shows on a
+ * phone (ED-12, stream #259): the list of sections, or one of them.
  */
 (function (root) {
   'use strict';
@@ -47,12 +47,9 @@
     return event === 'open' || event === 'back' ? 'list' : 'section';
   }
 
-  // The font, size and marker a theme brings when it is chosen (see pairsOnPick).
+  // The typeface and marker each look is always drawn with, and the text size it brings when picked (sizeOnPick).
   var CREAM = { font: 'sans', fontSize: 19, highlight: 'squiggle' };
   var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
-  // What the cut themes brought, by which a stored copy tells their face from one the writer chose.
-  var WARM = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
-  var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
 
   /**
    * The themes, in the order shown (after SYSTEM_THEME), the look a new writer starts in first: the stored id, the name, and the swatch's colours. Each name
@@ -75,15 +72,15 @@
 
   /**
    * The themes no longer offered (the cut, ADR 0095). A stored one is left as stored until the writer
-   * picks a theme, and is drawn meanwhile as `shown`, the check-in look of its lightness; `pairs` is
-   * what it brought, which gives way to the shown look's.
+   * picks a theme, and is drawn meanwhile as `shown`, the check-in look of its lightness. `fontSize` is
+   * the text size it brought where that is not the look's own: picking a theme takes it away again.
    */
   var GONE_THEMES = {
-    light: { shown: 'tock-light', pairs: WARM },
-    dark: { shown: 'tock-dark', pairs: WARM },
-    'jason-midnight': { shown: 'tock-dark', pairs: MIDNIGHT },
-    'fizzy-light': { shown: 'tock-light', pairs: CREAM },
-    'fizzy-dark': { shown: 'tock-dark', pairs: CREAM }
+    light: { shown: 'tock-light' },
+    dark: { shown: 'tock-dark' },
+    'jason-midnight': { shown: 'tock-dark', fontSize: 20 },
+    'fizzy-light': { shown: 'tock-light' },
+    'fizzy-dark': { shown: 'tock-dark' }
   };
 
   function isGone(id) {
@@ -107,27 +104,14 @@
     return Object.assign({}, theme ? theme.pairs : CREAM);
   }
 
-  /** The face drawn: the stored one, save a gone theme's own, which gives way to the shown theme's. */
-  function faceDrawn(id, font) {
-    if (!isGone(id) || font !== GONE_THEMES[id].pairs.font) return font;
-    return pairsFor(id).font;
-  }
-
   /**
-   * What picking a theme over the stored settings brings: its font, size and marker when they differ
-   * from those of the look shown. Within one look the writer's own stay; only what a gone theme had
-   * brought itself gives way.
+   * The text size once a theme is picked over the stored settings: the next look's when it differs from
+   * that of the look shown, or when it is still the one a gone theme brought; otherwise the writer's own.
    */
-  function pairsOnPick(settings, nextId) {
-    var was = pairsFor(settings.theme);
-    var next = pairsFor(nextId);
-    var keys = Object.keys(next);
-    if (keys.some(function (k) { return was[k] !== next[k]; })) return next;
-    var gives = {};
-    if (!isGone(settings.theme)) return gives;
-    var brought = GONE_THEMES[settings.theme].pairs;
-    keys.forEach(function (k) { if (settings[k] === brought[k]) gives[k] = next[k]; });
-    return gives;
+  function sizeOnPick(settings, nextId) {
+    var next = pairsFor(nextId).fontSize;
+    var brought = isGone(settings.theme) && settings.fontSize === GONE_THEMES[settings.theme].fontSize;
+    return brought || pairsFor(settings.theme).fontSize !== next ? next : settings.fontSize;
   }
 
   /** The browser's colour (the theme-color meta) for a theme: its paper, the light check-in look's for any other. */
@@ -172,29 +156,6 @@
   }
 
   /**
-   * The take markers, in the order shown: the stored id and the name. DR7 (issue #21, the owner's
-   * yes of 14 December 2026) kept three of seven.
-   */
-  var MARKERS = [
-    { id: 'squiggle', name: 'Squiggle and dots' },
-    { id: 'dotted', name: 'Dotted underline' },
-    { id: 'superscript', name: 'Small number only' }
-  ];
-
-  /**
-   * The markers no longer offered, each drawn as the nearest kept. A stored choice of one is left
-   * as stored until the writer picks another, so nothing is lost if they come back.
-   */
-  var RETIRED_MARKERS = { sketch: 'squiggle', pencil: 'squiggle', slip: 'dotted', underline: 'dotted' };
-
-  /** The marker the page draws for a stored choice: itself, its nearest, or '' for none. */
-  function markerDrawn(id) {
-    var kept = MARKERS.some(function (m) { return m.id === id; });
-    if (kept) return id;
-    return Object.prototype.hasOwnProperty.call(RETIRED_MARKERS, id) ? RETIRED_MARKERS[id] : '';
-  }
-
-  /**
    * How many px the chrome's words grow for a page text of `fontSize` px (ED-13): none up to the
    * usual 19, then a step for every 2 px, so someone who raises one raises both. Never smaller.
    */
@@ -212,16 +173,13 @@
     themeFor: themeFor,
     scheme: scheme,
     pairsFor: pairsFor,
-    pairsOnPick: pairsOnPick,
+    sizeOnPick: sizeOnPick,
     browserColour: browserColour,
     isGone: isGone,
-    faceDrawn: faceDrawn,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     followsDevice: followsDevice,
     eases: eases,
-    MARKERS: MARKERS,
-    markerDrawn: markerDrawn,
     chromeStep: chromeStep
   };
 

@@ -78,17 +78,6 @@ html[data-chrome="minimal"] #minOverflowCount {
 }
 
 @media screen {
-  /* Line length (FW-08): the text column in ems of the page's text, so the measure follows the
-     text size. Medium is about 70 characters a line, narrow about 62; wide is the sheet as it was.
-     The sheet's own padding and border (130 px) are added. */
-  html[data-measure="medium"] .wo-page-sheet {
-    max-width: calc(28.2 * var(--wo-editor-size) + 130px);
-  }
-
-  html[data-measure="narrow"] .wo-page-sheet {
-    max-width: calc(25.2 * var(--wo-editor-size) + 130px);
-  }
-
   /* Room under the line being written (FW-16): two-fifths of the window below the last block.
      Typewriter scrolling keeps its own three-fifths (EN-06). */
   html:not([data-typewriter="on"]) .wo-page-scroll {
