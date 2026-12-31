@@ -12,6 +12,7 @@
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var FlowMarks = sibling('WriteOnFlowMarks', './flow-marks.js');
   var Links = sibling('WriteOnLinks', './links.js');
   var Tables = sibling('WriteOnTables', './tables.js');
   var Citations = sibling('WriteOnCitations', './citations.js');
@@ -42,6 +43,8 @@
    *   { kind: 'text', value: string }
    *   { kind: 'alt', id: string, options: string[], active: number }
    *   { kind: 'ghost', id: string, text: string }
+   * A note to develop and a term (ADR 0097) stay in the text, as typed; a note is passed over whole, so braces and
+   * carets in it are its words.
    */
   function parseInlineTokens(input) {
     var str = String(input == null ? '' : input);
@@ -49,6 +52,7 @@
     var len = str.length;
     var i = 0;
     var textBuf = '';
+    var typedEnd = InlineRuns.typedEnds(str);
 
     function flushText() {
       if (textBuf.length > 0) {
@@ -58,7 +62,7 @@
     }
 
     while (i < len) {
-      var typed = InlineRuns.substitutionEnd(str, i);
+      var typed = typedEnd(i);
       if (typed !== -1) {
         textBuf += str.slice(i, typed);
         i = typed;
@@ -77,6 +81,19 @@
 
     flushText();
     return tokens;
+  }
+
+  /**
+   * The terms of a paragraph that hold a take, a ghost or a side note, as typed: the only ones that are in more than
+   * one of its tokens, their brackets in the text on either side.
+   */
+  function termsAcross(raw) {
+    var notes = InlineRuns.notesIn(raw);
+    return InlineRuns.termsIn(raw).filter(function (at) {
+      return !notes.some(function (note) { return note.start < at.start && at.end < note.end; });
+    }).map(function (at) { return raw.slice(at.start, at.end); }).filter(function (term) {
+      return parseInlineTokens(term).some(function (tok) { return tok.kind !== 'text'; });
+    });
   }
 
   /** An inline ghost {~~ … ~~} starting at i: its token and where it ends, or null. */
@@ -374,6 +391,8 @@
    * - strips ghosted spans cleanly without leaving doubled spaces or stray space before punctuation
    * - leaves side and margin notes out, and keeps a new thought's words (opts.keepNotes keeps both
    *   in their Pandoc syntax, for the exports that show notes)
+   * - leaves notes to develop out and a term's brackets off (withoutMarks), unless opts.keepMarks: for a place in the
+   *   app that shows them
    */
   function resolveNoteToken(tok, keepNotes) {
     if (keepNotes) return Notes.serialize(tok);
@@ -381,8 +400,61 @@
   }
 
   function resolveInlineClean(rawVariantStr, opts) {
-    var keepNotes = Boolean(opts && opts.keepNotes);
-    return moveSpacesOutOfMarks(joinPieces(parseInlineTokens(rawVariantStr).map(function (tok) { return cleanToken(tok, keepNotes); }))).trim();
+    var o = opts || {};
+    var raw = o.keepMarks ? rawVariantStr : withoutMarks(rawVariantStr);
+    return moveSpacesOutOfMarks(joinPieces(parseInlineTokens(raw).map(function (tok) { return cleanToken(tok, Boolean(o.keepNotes)); }))).trim();
+  }
+
+  /** What stands close to the word before it: a side note's number, a closing quote or bracket. closeGap sees to the full stops. */
+  var STANDS_CLOSE = /^(?:\^\[|[\]\u201d\u2019\u00bb\u2026"'])/;
+
+  /** The pieces of a text, with '' where each note to develop was. */
+  function openedAtNotes(text) {
+    var at = 0;
+    var pieces = InlineRuns.notesIn(text).reduce(function (out, note) {
+      var before = text.slice(at, note.start);
+      at = note.end;
+      return out.concat(before || [], '');
+    }, []);
+    return pieces.concat(text.slice(at) || []);
+  }
+
+  /** The pieces with no space left where a note was, before what stands close to a word, or after a [. */
+  function closeUp(pieces) {
+    return pieces.map(function (piece, i) {
+      var next = pieces[i + 1] === '' ? pieces.slice(i + 1).find(Boolean) : '';
+      var words = STANDS_CLOSE.test(next || '') ? piece.replace(/[ \t]+$/, '') : piece;
+      return pieces[i - 1] === '' && /\[$/.test(pieces[i - 2] || '') ? words.replace(/^[ \t]+/, '') : words;
+    });
+  }
+
+  /** A text with its notes to develop taken out, wherever they are in it. */
+  function withoutNotes(text) {
+    var pieces = openedAtNotes(text);
+    return pieces.indexOf('') !== -1 ? joinPieces(closeUp(pieces)) : text;
+  }
+
+  /** A token's Markdown with no note to develop in it, in pieces; a side note or new thought that was only one goes whole. */
+  function piecesWithoutNotes(tok) {
+    if (tok.kind === 'text') return openedAtNotes(tok.value);
+    if (tok.kind === 'alt') return [serializeAltToken(Object.assign({}, tok, { options: tok.options.map(withoutNotes) }))];
+    var words = withoutNotes(tok.text);
+    return [tok.text && !words ? '' : serializeInlineTokens([Object.assign({}, tok, { text: words })])];
+  }
+
+  /**
+   * A paragraph's Markdown as if its notes to develop had never been typed and its terms had been plain words
+   * (ADR 0097): what the counts, the checks, every export and every request to an AI provider start from. The one
+   * place the two marks are taken off. A text with neither comes back as it is.
+   */
+  function withoutMarks(raw) {
+    var text = String(raw == null ? '' : raw);
+    if (!FlowMarks.mayHold(text)) return text;
+    var left = text;
+    if (InlineRuns.notesIn(text).length) {
+      left = joinPieces(closeUp(parseInlineTokens(text).reduce(function (out, tok) { return out.concat(piecesWithoutNotes(tok)); }, [])));
+    }
+    return InlineRuns.withoutTerms(left, joinMarkdownSegments);
   }
 
   /** What an inline token leaves in the settled text: '' for one left out. */
@@ -440,7 +512,7 @@
    * Extract only ghosted words inside an inline string (for ghosted word counts).
    */
   function extractInlineGhostText(rawVariantStr) {
-    var tokens = parseInlineTokens(rawVariantStr);
+    var tokens = parseInlineTokens(withoutMarks(rawVariantStr));
     var parts = [];
     for (var i = 0; i < tokens.length; i += 1) {
       if (tokens[i].kind === 'ghost') {
@@ -1077,9 +1149,9 @@
   }
 
   /** A table's settled text: each cell's takes chosen and ghosts gone, its citations as `cite` writes them. A cell's notes are left out of every export (ADR 0053). */
-  function cleanTable(text, cite) {
+  function cleanTable(text, cite, opts) {
     var write = cite || unchanged;
-    return Tables.map(text, function (cell) { return write(resolveInlineClean(cell)); });
+    return Tables.map(text, function (cell) { return write(resolveInlineClean(cell, { keepMarks: Boolean(opts && opts.keepMarks) })); });
   }
 
   /** What each way of reading a draft makes of a citation (ADR 0055): (citation, index) → its words. */
@@ -1120,7 +1192,7 @@
   /** A shown block's clean text ({ id, type, text }, and fullwidth when it is wide), or null when it has none. */
   function cleanBlockOf(b, opts, cite) {
     var settle = Object.prototype.hasOwnProperty.call(CLEAN_TEXT, b.type) ? CLEAN_TEXT[b.type] : null;
-    var text = settle ? settle(shownVariant(b), cite || unchanged) : (cite || unchanged)(resolveInlineClean(shownVariant(b), opts));
+    var text = settle ? settle(shownVariant(b), cite || unchanged, opts) : (cite || unchanged)(resolveInlineClean(shownVariant(b), opts));
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
     ['fullwidth', 'indent', 'start', 'lang'].forEach(function (key) {
@@ -1130,7 +1202,8 @@
   }
 
   /**
-   * The draft's shown, unghosted blocks as clean text. opts.keepNotes keeps side and margin notes;
+   * The draft's shown, unghosted blocks as clean text. opts.keepNotes keeps side and margin notes; opts.keepMarks,
+   * the notes to develop and the terms as typed, which only a place in the app may ask for;
    * opts.citations says what a citation becomes (ADR 0055): left out of the words by default,
    * 'text' for (Author, year) with the reference list as the last blocks, 'keep' for Pandoc's syntax.
    */
@@ -1213,7 +1286,8 @@
     cleanBlocks.forEach(function (cb) {
       if (cb.type === 'hr') return;
       var plain = cb.type === 'table' ? tableWords(cb.text) : stripMarkdownFormatting(cb.text);
-      totals.words += countWords(plain);
+      // Brackets still there were typed as such (in code, or after a backslash): read as Markdown again, they would go.
+      totals.words += FlowMarks.mayHold(plain) ? Words.countWords(plain) : countWords(plain);
       totals.chars += plain.length;
       if (cb.type !== 'table') totals.sentences += splitSentences(plain).length || (plain.trim() ? 1 : 0);
     });
@@ -1287,6 +1361,8 @@
     parseWorkingMarkdown: parseWorkingMarkdown,
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
+    withoutMarks: withoutMarks,
+    termsAcross: termsAcross,
     citedKeys: citedKeys,
     citationsAsText: citationsAsText,
     serializeCleanMarkdown: serializeCleanMarkdown,

@@ -90,6 +90,7 @@ var LOGIC_MODULES = {
   'src/links.js': [],
   'src/md-formats.js': [],
   'src/emphasis.js': [],
+  'src/flow-marks.js': [],
   'src/md-import.js': [],
   'src/md-sections.js': [],
   'src/view-mode.js': [],

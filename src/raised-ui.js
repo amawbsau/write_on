@@ -1,8 +1,9 @@
 /*
  * Write_On's raised and lowered words as they are typed (ADR 0096, ADR 0037): m^2^ and H~2~O drawn once the
  * caret leaves their paragraph, as a typed citation is; and letters typed at either edge of a raised or
- * lowered word, which a browser would put in it, put beside it. How they read is src/inline-runs.js's; how
- * they are drawn and read back, src/inline-render-ui.js's and src/inline-read-ui.js's.
+ * lowered word, or of a drawn note to develop or term (ADR 0097), which a browser would put in it, put beside
+ * it. How they read is src/inline-runs.js's; how they are drawn and read back, src/inline-render-ui.js's and
+ * src/inline-read-ui.js's.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
 (function (root) {
@@ -22,12 +23,14 @@
     return InlineRuns.parseInlineRuns(copy.textContent).some(function (run) { return run.script; });
   }
 
-  /** The raised or lowered words round the caret, and the letters before it in them and after it; null when it is in none. */
+  var EDGED = ['sup:not([class])', 'sub', '.wo-develop', '.wo-term'].map(function (mark) { return '.wo-editable ' + mark; }).join(', ');
+
+  /** The raised or lowered words, the note or the term round the caret, and the letters before it in them and after it; null when it is in none. */
   function wordsRound(sel) {
     if (!sel.rangeCount || !sel.isCollapsed) return null;
     var range = sel.getRangeAt(0);
     var at = range.startContainer;
-    var script = (at.nodeType === 1 ? at : at.parentElement || document.body).closest('.wo-editable sup:not([class]), .wo-editable sub');
+    var script = (at.nodeType === 1 ? at : at.parentElement || document.body).closest(EDGED);
     return script && Object.assign({ script: script }, Places.shownBeside(script, range));
   }
 

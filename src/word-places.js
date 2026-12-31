@@ -7,6 +7,7 @@
   'use strict';
 
   var InlineRuns = root.WriteOnInlineRuns;
+  var FlowMarks = root.WriteOnFlowMarks;
 
   var Core = root.WriteOnCore;
   var Drops = root.WriteOnDrops;
@@ -82,9 +83,9 @@
     return grown;
   }
 
-  /** Whether the words hold more than words: a take, a note, a link, a picture. */
+  /** Whether the words hold more than words: a take, a note, a link, a picture, a note to develop, a term. */
   function holdsPieces(range) {
-    return Boolean(range.cloneContents().querySelector(PIECES + ', a'));
+    return Boolean(range.cloneContents().querySelector(PIECES + ', a, .wo-develop, .wo-term'));
   }
 
   /** Whether the words hold a take, ghosted words or a note: another app is then given the HTML of what shows (shownHtml). */
@@ -202,8 +203,47 @@
     return copy;
   }
 
+  /* A note to develop never leaves the app with the words round it, nor a term's brackets (ADR 0097). */
+
+  /** The words of a selection as another app is given them, from `words`, what the browser says they are, and `md`, their Markdown. A note chosen by itself is given as it is. */
+  function givenWords(words, md) {
+    if (Core.withoutMarks(md) === md) return words;
+    var given = Core.withoutMarks(words);
+    return given.trim() ? given : words;
+  }
+
+  /** The words in a text node of code are as they are; of any other, its notes are each GONE and its terms words. */
+  function markGone(node) {
+    if (!node.parentElement || node.parentElement.closest('code')) return;
+    var at = 0;
+    var text = node.data;
+    var out = InlineRuns.notesIn(text).reduce(function (before, note) {
+      var part = text.slice(at, note.start) + FlowMarks.GONE;
+      at = note.end;
+      return before + part;
+    }, '') + text.slice(at);
+    node.data = InlineRuns.withoutTerms(out);
+  }
+
+  /** What was copied for another app without its notes and its terms' brackets, or as it is when there was nothing else. */
+  function withoutMarks(line) {
+    var copy = line.cloneNode(true);
+    var nodes = textNodes(copy);
+    nodes.forEach(markGone);
+    var text = nodes.map(function (node) { return node.data; }).join('');
+    var spaces = FlowMarks.spacesWith(text);
+    var from = 0;
+    nodes.forEach(function (node) {
+      var words = node.data;
+      node.data = words.split('').filter(function (ch, i) { return ch !== FlowMarks.GONE && spaces.indexOf(from + i) === -1; }).join('');
+      from += words.length;
+    });
+    return copy.textContent.trim() || copy.querySelector('img, math') ? copy : line;
+  }
+
   function copyOf(node, range, parentStyle) {
     if (node.nodeType === 3) return textIn(node, range);
+    if (node.classList && node.classList.contains('wo-term-mark')) return null;
     var style = node.nodeType === 1 ? styleOf(node, parentStyle) : null;
     if (!style || outOfSight(node, style)) return null;
     var copy = bare(node, style, parentStyle);
@@ -221,7 +261,7 @@
     var line = box.ownerDocument.createElement('span');
     line.setAttribute('style', copy.getAttribute('style') || '');
     line.append.apply(line, Array.from(copy.childNodes));
-    return line.outerHTML;
+    return (FlowMarks.mayHold(line.textContent) ? withoutMarks(line) : line).outerHTML;
   }
 
   /** The words some HTML shows, on one line. Read apart from the page, so nothing in it loads or runs. */
@@ -231,6 +271,7 @@
 
   root.WriteOnWordPlaces = {
     asCharacters: asCharacters,
+    givenWords: givenWords,
     withMarks: withMarks,
     holdsPieces: holdsPieces,
     holdsMoreThanShows: holdsMoreThanShows,
@@ -247,6 +288,7 @@
     shownHtml: shownHtml,
     takenBy: takenBy,
     takesMarkdown: takesMarkdown,
+    textNodes: textNodes,
     typeInField: typeInField,
     wordsInHtml: wordsInHtml
   };

@@ -170,7 +170,7 @@
 
     /** Whether nothing that shows is before the caret. */
     function beginsBlock(parts) {
-      return !(parts.kept ? Core.resolveInlineClean(parts.beforeMd, { keepNotes: true }) : parts.beforeMd).trim();
+      return !(parts.kept ? Core.resolveInlineClean(parts.beforeMd, { keepNotes: true, keepMarks: true }) : parts.beforeMd).trim();
     }
 
     /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */

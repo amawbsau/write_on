@@ -2548,11 +2548,19 @@
     return out;
   }
 
+  /** What a paragraph is made of, a term that holds a take or a ghost taken apart (src/inline-render-ui.js, gatherTerm). */
+  function runParts(editable) {
+    return Array.from(editable.childNodes).reduce(function (out, child) {
+      var apart = child.nodeType === 1 && child.matches('.wo-term') && child.querySelector('.wo-alt, .wo-ghost');
+      return out.concat(apart ? Array.from(child.childNodes) : child);
+    }, []);
+  }
+
   /** The text nodes of a run of words (Find.pagePlace): after the n-th alternative or ghost, or in its shown take. */
   function runTextNodes(editable, place) {
     var n = 0;
     var out = [];
-    Array.prototype.forEach.call(editable.childNodes, function (child) {
+    runParts(editable).forEach(function (child) {
       var isMarkup = child.nodeType === 1 && child.matches('.wo-alt, .wo-ghost');
       if (isMarkup && place.inMarkup && n === place.markup) shownTextNodes(child.querySelector('.wo-alt-label'), out);
       if (!isMarkup && !place.inMarkup && n === place.markup) shownTextNodes(child, out);
@@ -3330,6 +3338,7 @@
     pageKeysUi.bind();
     citationUi.bind();
     raisedUi.bind();
+    flowMarksUi.bind();
     bindPhraseSettings();
     settingsUi.bindRest();
 
@@ -3660,6 +3669,9 @@
 
   // Raised and lowered words as they are typed (src/raised-ui.js, ADR 0096).
   var raisedUi = globalThis.WriteOnRaisedUi.install(appContext);
+  // Notes to develop and terms, drawn on leaving and kept off paper (src/flow-marks-ui.js, ADR 0097).
+  var flowMarksUi = globalThis.WriteOnFlowMarksUi.install(appContext);
+  appContext.flowMarksUi = flowMarksUi;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }

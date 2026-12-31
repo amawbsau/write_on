@@ -195,7 +195,7 @@
     return out;
   }
 
-  var KEPT_WHOLE = PIECE_CLASSES.concat(['wo-esc', 'wo-newthought', 'wo-br']);
+  var KEPT_WHOLE = PIECE_CLASSES.concat(['wo-esc', 'wo-newthought', 'wo-br', 'wo-develop', 'wo-term']);
   var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */

@@ -167,6 +167,8 @@ src/quiet-page-ui.js
 src/quiet-page.js
 src/quotes.js
 src/raised-ui.js
+src/flow-marks.js
+src/flow-marks-ui.js
 src/read-aloud.js
 src/readability.js
 src/readers-report.js

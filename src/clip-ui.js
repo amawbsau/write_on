@@ -194,7 +194,8 @@
 
     /**
      * The selected words as the browser would write them (it gives a picture's description before it), but
-     * raised and lowered digits and signs as characters (ADR 0096). `flat` is left as the browser's own.
+     * raised and lowered digits and signs as characters (ADR 0096) and no notes to develop, nor terms' brackets
+     * (ADR 0097), but in a cell or code, which show what is typed. `flat` is left as the browser's own.
      */
     function selectedWords(at) {
       var said = Array.from(at.box.querySelectorAll('img[alt]')).filter(function (img) { return at.range.intersectsNode(img); }).map(function (img) {
@@ -204,7 +205,7 @@
       flat = read();
       var words = Places.asCharacters(at.box, at.range, read);
       said.forEach(function (node) { node.remove(); });
-      return words;
+      return isPlain(at.box) ? words : Places.givenWords(words, app.serializeDomNodes(at.range.cloneContents()));
     }
 
     function onCopy(ev) {

@@ -26,10 +26,15 @@
     return run.hardBreak ? { kind: 'break', md: '\\\n' } : undefined;
   }
 
-  function leavesOfRun(run, style) {
-    var own = Object.assign({}, style, {
+  /** The leaf's style with the run's looks added. */
+  function lookedAt(run, style) {
+    return Object.assign({}, style, {
       bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike), script: run.script || style.script
     });
+  }
+
+  function leavesOfRun(run, style) {
+    var own = lookedAt(run, style);
     var whole = wholeOf(run);
     if (whole) return [Object.assign(own, whole)];
     if (run.link) return leavesOfRuns(run.text, Object.assign(own, { link: { id: run, href: run.href, bold: own.bold, italic: own.italic } }));
@@ -37,8 +42,17 @@
     return [Object.assign(own, { kind: run.escaped ? 'mark' : '', text: run.text })];
   }
 
+  /** A note to develop, or a term with its brackets, as the letters they are typed in, which the page has too. */
+  function leavesOfMark(run, style) {
+    var own = lookedAt(run, style);
+    if (run.develop) return [Object.assign(own, { text: run.develop })];
+    return [Object.assign({}, own, { text: run.term.open })].concat(leavesOfRuns(run.text, own), Object.assign({}, own, { text: ']' }));
+  }
+
   function leavesOfRuns(md, style) {
-    return InlineRuns.parseInlineRuns(md).reduce(function (out, run) { return out.concat(leavesOfRun(run, style)); }, []);
+    return InlineRuns.whole(InlineRuns.parseInlineRuns(md)).reduce(function (out, run) {
+      return out.concat(run.develop || run.term ? leavesOfMark(run, style) : leavesOfRun(run, style));
+    }, []);
   }
 
   function read(md) {

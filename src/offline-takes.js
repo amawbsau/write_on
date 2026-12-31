@@ -207,10 +207,14 @@
     return run ? ghostInRun(value, idx, proposal, run) : ghostInText(value, idx, proposal);
   }
 
-  /** Where the phrase first stands in a text, of the places proposal.accept(value, index) takes (all, without one); -1 for none. */
+  /** Where the phrase first stands in a text, outside its notes to develop, of the places proposal.accept(value, index) takes (all, without one); -1 for none. */
   function phraseIn(value, proposal) {
+    var notes = InlineRuns.notesIn(value);
+    var refused = function (at) {
+      return notes.some(function (n) { return at >= n.start && at < n.end; }) || (proposal.accept && !proposal.accept(value, at));
+    };
     var idx = value.indexOf(proposal.phrase);
-    while (idx !== -1 && proposal.accept && !proposal.accept(value, idx)) idx = value.indexOf(proposal.phrase, idx + 1);
+    while (idx !== -1 && refused(idx)) idx = value.indexOf(proposal.phrase, idx + 1);
     return idx;
   }
 
