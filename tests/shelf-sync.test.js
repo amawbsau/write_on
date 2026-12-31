@@ -194,9 +194,8 @@ test('offline, signed out, or a server that keeps refusing: the pass says so and
 });
 
 // The lists' keys are held apart from their screens (ADR 0094, src/synced-lists.js), and agree with
-// each screen's own while it lasts (tests/synced-lists.test.js).
+// no screen's module (tests/synced-lists.test.js).
 var SyncedLists = require('../src/synced-lists.js');
-var Shelves = require('../src/shelves.js');
 
 test('the merge keys each list by the synced lists\' own key', function () {
   assert.equal(ShelfSync.KEYS, SyncedLists.KEYS);
@@ -204,9 +203,9 @@ test('the merge keys each list by the synced lists\' own key', function () {
 });
 
 test('each list\'s key is its entry\'s identity: text in any case; kind and text; kind and law', function () {
-  assert.equal(Shelves.keyOf('Warm Room'), 'warm room');
-  assert.equal(Shelves.keyOf({ kind: 'result', text: 'Warm Room' }), 'warm room');
-  assert.equal(Shelves.keyOf({}), '');
+  assert.equal(ShelfSync.KEYS.customerWords('Warm Room'), 'warm room');
+  assert.equal(ShelfSync.KEYS.proofShelf({ kind: 'result', text: 'Warm Room' }), 'warm room');
+  assert.equal(ShelfSync.KEYS.swipeFile({}), '');
   assert.equal(ShelfSync.KEYS.problemLog({ text: 'Overheating' }), 'overheating');
   assert.equal(ShelfSync.KEYS.positioning({ kind: 'avoid', text: 'Eco' }), 'avoid\neco');
   assert.equal(ShelfSync.KEYS.positioning(null), '\n');

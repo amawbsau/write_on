@@ -2,9 +2,8 @@
  * Write_On's AI-key options (issue #42, CM11)
  * With an AI key set, the draft's clear writing and marketing checks on, and only when the author
  * asks each time: more headline takes, a sceptic's objections, and a persona reader's report from
- * the brief's audience. The draft and its brief are sent; the proof shelf and customer words only
- * while the author has turned on a separate setting, off by default (`aiSendShelves`, the owner's
- * "sending is always opt-in"). It follows "AI gives feedback only" (writing help item 13): while
+ * the brief's audience. Only the draft and its brief are sent: none of
+ * the synced lists goes to a provider (the cut, removal 11; docs/CUT.md). It follows "AI gives feedback only" (writing help item 13): while
  * that is on, no headline takes are proposed, and the sceptic and the persona never bring wording
  * whatever the setting (their answers are read as a reader's report is, src/readers-report.js).
  * Pure: prompts out, answers in; src/app.js sends them (Core.requestAiText) and shows the results.
@@ -14,7 +13,6 @@
 
   var MAX_TAKES = 5;
   var MAX_TAKE_CHARS = 200;
-  var MAX_SHELF_ITEMS = 20;
 
   var NO_WORDING = 'You give feedback only: questions and observations. Never write replacement wording, rewrites, new sentences or titles for the author.';
   var SHAPE = 'Return ONLY a JSON object: {"saying":"...","comments":[{"quote":"exact phrase from the draft","comment":"..."}]}.';
@@ -22,18 +20,6 @@
 
   function text(value) {
     return typeof value === 'string' ? value.trim() : '';
-  }
-
-  /** Whether the author has turned on sending the proof shelf and customer words (off by default). */
-  function sendsShelves(settings) {
-    return Boolean(settings) && settings.aiSendShelves === true;
-  }
-
-  /** The shelves as the prompts take them, or null while the setting is off. */
-  function shelvesFor(settings) {
-    if (!sendsShelves(settings)) return null;
-    var list = function (v) { return Array.isArray(v) ? v.slice(0, MAX_SHELF_ITEMS) : []; };
-    return { proof: list(settings.proofShelf), words: list(settings.customerWords) };
   }
 
   var BRIEF_LINES = [
@@ -66,11 +52,6 @@
     return parts.join('\n\n');
   }
 
-  function proofLine(e) {
-    var src = text(e && e.source);
-    return '- ' + text(e && e.text) + (src ? ' (' + src + ')' : '');
-  }
-
   /** The headline prompt: the heading's takes so far, the brief and the draft. */
   function headlinePrompts(ctx) {
     var takes = (ctx.takes || []).map(function (t) { return '- ' + t; }).join('\n');
@@ -96,9 +77,8 @@
       'which assumptions it rests on, and how it would most likely fail.';
   }
 
-  /** The sceptic's prompt; the proof shelf goes with it only when `ctx.shelves` is given. */
+  /** The sceptic's prompt. */
   function scepticPrompts(ctx) {
-    var proof = ctx.shelves && ctx.shelves.proof && ctx.shelves.proof.length ? ctx.shelves.proof : null;
     var who = persona(ctx.brief);
     return {
       system: [
@@ -106,17 +86,15 @@
         NO_WORDING,
         'First say, in one or two sentences, what would stop you believing or acting on this piece.',
         objections(ctx.plan),
-        proof ? 'The author’s proof shelf is given; where an item on it answers an objection, say which.' : '',
         QUOTES,
         SHAPE
       ].filter(Boolean).join(' '),
-      user: userPrompt(ctx, proof ? 'The author’s proof shelf:\n' + proof.map(proofLine).join('\n') : '')
+      user: userPrompt(ctx)
     };
   }
 
-  /** The persona reader's prompt; customer words go with it only when `ctx.shelves` is given. */
+  /** The persona reader's prompt. */
   function personaPrompts(ctx) {
-    var words = ctx.shelves && ctx.shelves.words && ctx.shelves.words.length ? ctx.shelves.words : null;
     var b = ctx.brief || {};
     var aware = text(b.awarenessLabel);
     return {
@@ -125,11 +103,10 @@
         NO_WORDING,
         'First say, in one or two sentences and in that reader’s voice, what you take from the piece and whether it is for you.',
         'Then comment where that reader would stop: lost, unconvinced, interested or ready to act.',
-        words ? 'Phrases in this reader’s own words are given; say where the draft speaks or misses their language.' : '',
         QUOTES,
         SHAPE
       ].filter(Boolean).join(' '),
-      user: userPrompt(ctx, words ? 'The reader’s own words:\n' + words.map(function (w) { return '- ' + w; }).join('\n') : '')
+      user: userPrompt(ctx)
     };
   }
 
@@ -202,8 +179,6 @@
 
   var WriteOnAiOptions = {
     MAX_TAKES: MAX_TAKES,
-    sendsShelves: sendsShelves,
-    shelvesFor: shelvesFor,
     briefText: briefText,
     persona: persona,
     headlinePrompts: headlinePrompts,

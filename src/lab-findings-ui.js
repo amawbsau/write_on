@@ -64,7 +64,6 @@
     var renderSingleBlock = app.renderSingleBlock;
     var saveToStorage = app.saveToStorage;
     var scheduleSave = app.scheduleSave;
-    var shelfOffers = app.shelfOffers;
     var shorterTake = app.shorterTake;
     var shortcutLabel = app.shortcutLabel;
     var showLabFinding = app.showLabFinding;
@@ -602,10 +601,20 @@
       if (f.quote) card.appendChild(cardQuote(f.quote));
       if (f.note) card.appendChild(cardNote(f.note));
       if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
+      if (f.lens === 'claims') appendSocialProof(card, f);
       card.appendChild(acts);
-      if (shelfOffers()[f.lens]) card.appendChild(shelfOffers()[f.lens](f));
       card.addEventListener('click', function () { chooseFinding(f); });
       return card;
+    }
+
+    /** On a claim's card whose paragraph names nobody who vouches for it: who else says so? */
+    function appendSocialProof(card, f) {
+      var para = plainParagraphs(activeDoc()).filter(function (p) { return p.id === f.blockId; })[0];
+      var asks = Claims.socialProofNote(para ? para.text : '');
+      if (!asks) return;
+      var note = cardNote(asks);
+      note.classList.add('wo-social-proof');
+      card.appendChild(note);
     }
 
     /** A long sentence's first words, so the card says which sentence it means (FW-10). */

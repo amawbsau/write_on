@@ -29,10 +29,8 @@
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
-  var Claims = globalThis.WriteOnClaims;
   var Jargon = globalThis.WriteOnJargon;
   var PromptCards = globalThis.WriteOnPromptCards;
-  var Shelves = globalThis.WriteOnShelves;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
@@ -51,7 +49,6 @@
   var Snapshots = globalThis.WriteOnSnapshots;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
-  var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var Starting = globalThis.WriteOnStarting;
   var Whose = globalThis.WriteOnWhose;
@@ -237,20 +234,14 @@
    * shared state and the few things every place needs. A member that serves one part names what
    * app.js still owns for it, and leaves when that owner moves into a part.
    */
-  // The synced lists whose screens are in the app, each with how its screen tidies it. A list with
-  // no screen here is carried as it is (src/synced-lists.js, docs/adr/0094): removing a screen
-  // removes its line, never the list.
+  // The synced lists have no screen: each is carried as it is (src/synced-lists.js, docs/adr/0094).
   var SyncedLists = globalThis.WriteOnSyncedLists;
-  var LIST_SCREENS = {
-    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile
-  };
 
   var appContext = {
     state: state,
     el: el,
     showToast: showToast,
     saveSettings: saveSettings,
-    listScreens: LIST_SCREENS,
     scheduleSave: scheduleSave,
     activeDoc: activeDoc,
     modal: { open: openAccessibleModal, close: closeAccessibleModal, closePopovers: closeAllPopoversExcept.bind(null, null) },
@@ -274,7 +265,6 @@
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     settleTyping: settleTyping,
-    syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows
     // and the layout test.
     draftById: draftById,
@@ -334,7 +324,7 @@
     acceptTrimProposal: acceptTrimProposal,
     renderBriefReaders: function () { briefReadersUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
-    // What the Lab's tools (src/lab-tools-ui.js: the idea tools, the shelves and Review ink) still use of app.js.
+    // What the Lab's tools (src/lab-tools-ui.js: the idea tools and Review ink) still use of app.js.
     popoverIds: function () { return POPOVER_IDS; },
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
     labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
@@ -911,13 +901,12 @@
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
-    Object.assign(state.settings, SyncedLists.stored(state.settings, LIST_SCREENS));
+    Object.assign(state.settings, SyncedLists.stored(state.settings));
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
     state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
-    state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
     state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
     state.settings.backup = Backups.stored(state.settings.backup);
@@ -1113,7 +1102,7 @@
   var makeAllWalkthroughCuts = labPlacesUi.makeAllWalkthroughCuts;
   var stopTrimWalkthrough = labPlacesUi.stopTrimWalkthrough;
 
-  // The Lab's tools (src/lab-tools-ui.js): the idea tools, the shelves and Review ink.
+  // The Lab's tools (src/lab-tools-ui.js): the idea tools and Review ink.
   var labToolsUi = globalThis.WriteOnLabToolsUi.install(appContext);
   appContext.renderHandInk = labToolsUi.renderHandInk;
   var ideas = labToolsUi.ideas;
@@ -1127,14 +1116,7 @@
   var workshopBlock = labToolsUi.workshopBlock;
   var renderWorkshop = labToolsUi.renderWorkshop;
   var addTake = labToolsUi.addTake;
-  var proofLine = labToolsUi.proofLine;
-  var SHELVES = labToolsUi.SHELVES;
-  var shelfForm = labToolsUi.shelfForm;
-  var saveShelfForm = labToolsUi.saveShelfForm;
-  var briefProblem = labToolsUi.briefProblem;
-  var renderRecurring = labToolsUi.renderRecurring;
   var SVG_NS = labToolsUi.SVG_NS;
-  var handText = labToolsUi.handText;
   var renderHandInk = labToolsUi.renderHandInk;
   var setReviewNotes = labToolsUi.setReviewNotes;
   var escapeHandInk = labToolsUi.escapeHandInk;
@@ -1194,7 +1176,6 @@
     openInlineAltPopover: openInlineAltPopover,
     refreshStyleReport: refreshStyleReport,
     relRect: relRect,
-    shelfOffers: function () { return SHELF_OFFERS; },
     shortcutLabel: shortcutLabel,
     showLabFinding: showLabFinding,
     SVG_NS: SVG_NS,
@@ -1263,7 +1244,6 @@
   var rhythmReport = labFindingsUi.rhythmReport;
   var renderRhythmSummary = labFindingsUi.renderRhythmSummary;
   var showLongestSentence = labFindingsUi.showLongestSentence;
-  var plainParagraphs = labFindingsUi.plainParagraphs;
   var labWorthALook = labFindingsUi.labWorthALook;
   var labButtonTitle = labFindingsUi.labButtonTitle;
   var cardButton = labFindingsUi.cardButton;
@@ -1964,90 +1944,6 @@
   }
 
 
-  function wireShelves() {
-    Shelves.PROOF_KINDS.forEach(function (k) {
-      var opt = document.createElement('option');
-      opt.value = k.id;
-      opt.textContent = k.label;
-      el('proofKind').appendChild(opt);
-    });
-    Object.keys(SHELVES).forEach(function (name) {
-      el(name + 'Form').addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        saveShelfForm(name);
-      });
-      el(name + 'CancelBtn').addEventListener('click', function () { shelfForm(name, -1); });
-    });
-    el('wordsNotes').addEventListener('input', renderRecurring);
-  }
-
-  /** The offer on a Lab card: a title, the entries offered, and the button that opens the shelf. */
-  function shelfOffer(title, entries, tab, label) {
-    var box = document.createElement('div');
-    box.className = 'wo-shelf-offer';
-    box.appendChild(handText('p', 'wo-shelf-offer-title', title));
-    entries.forEach(function (node) { box.appendChild(node); });
-    box.appendChild(cardButton(label, function () { openIdeas(null, tab); }));
-    return box;
-  }
-
-  function offeredEntry(text, line) {
-    var item = document.createElement('div');
-    item.className = 'wo-shelf-offered';
-    item.appendChild(handText('p', 'wo-shelf-text', text));
-    if (line) item.appendChild(handText('p', 'wo-shelf-line', line));
-    return item;
-  }
-
-  /** The finding's paragraph as plain text, to match the shelves' entries against. */
-  function findingParagraph(f) {
-    var para = plainParagraphs(activeDoc()).filter(function (p) { return p.id === f.blockId; })[0];
-    return para ? para.text : '';
-  }
-
-  /** A claim that names no customer, result or certification asks who else says so (CM13, Cialdini). */
-  var SOCIAL_PROOF = 'Who else says so? Name a client, a measured result or a certificate: readers believe ' +
-    'people like them more than they believe you (Cialdini, social proof).';
-
-  /** On a claim's card: the proof that shares its paragraph's words, each to add after that paragraph. */
-  function proofOffer(f) {
-    var offered = Shelves.proofFor(state.settings.proofShelf, findingParagraph(f));
-    var nodes = offered.map(function (e) {
-      var item = offeredEntry(e.text, proofLine(e));
-      var add = cardButton('Add after ¶' + f.paragraph, function () { addProofAfter(f.blockId, e.text); });
-      add.setAttribute('aria-label', 'Add “' + e.text + '” after the claim');
-      item.appendChild(add);
-      return item;
-    });
-    var title = offered.length ? 'From your proof shelf:' : 'Your proof shelf is empty: what can you show for this?';
-    if (!Claims.namesProof(findingParagraph(f))) nodes.unshift(handText('p', 'wo-shelf-line wo-social-proof', SOCIAL_PROOF));
-    return shelfOffer(title, nodes, 'proof', 'Proof shelf…');
-  }
-
-  /** On a feature's card: the reader's own words, the brief's problem first. */
-  function wordsOffer(f) {
-    var offered = Shelves.wordsFor(state.settings.customerWords, findingParagraph(f), briefProblem());
-    var nodes = offered.map(function (w) { return offeredEntry(w, ''); });
-    var title = offered.length ? 'In the reader’s words, what does it do for them?' : 'What would the reader say? Keep their words.';
-    return shelfOffer(title, nodes, 'words', 'Customer words…');
-  }
-
-  var SHELF_OFFERS = { claims: proofOffer, benefits: wordsOffer };
-
-  /** The proof as a paragraph of its own after the claim's, as one undo step. */
-  function addProofAfter(blockId, text) {
-    var doc = activeDoc();
-    var at = findBlockIndex(doc, blockId);
-    var made = Core.createBlock('p', [text]);
-    pushUndoSnapshot();
-    doc.blocks.splice(at === -1 ? doc.blocks.length : at + 1, 0, made);
-    recordHistorySnapshot('Added proof from the shelf');
-    renderPageBlocks();
-    saveToStorage();
-    refreshStatsAndLabIndicators();
-    showToast('Proof added after the claim');
-  }
-
   function wireIdeas() {
     PromptCards.DECKS.forEach(function (d) {
       var btn = ideaButton(d.label, 'wo-btn-outline wo-btn-xs wo-ideas-deck', function () {
@@ -2082,7 +1978,6 @@
       if (addTake(el('ideasTakeInput').value)) el('ideasTakeInput').value = '';
     });
     wireAiOptions();
-    wireShelves();
   }
 
   function renderTrimProposals() {

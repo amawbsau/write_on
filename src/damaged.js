@@ -18,7 +18,6 @@
   var Jargon = part('WriteOnJargon', './jargon.js');
   var LeftOff = part('WriteOnLeftOff', './left-off.js');
   var Policy = part('WriteOnStoragePolicy', './storage-policy.js');
-  var Shelves = part('WriteOnShelves', './shelves.js');
   var Starter = part('WriteOnStarter', './starter.js');
   var Sync = part('WriteOnSync', './sync.js');
   var SyncedLists = part('WriteOnSyncedLists', './synced-lists.js');
@@ -80,7 +79,6 @@
   // The settings that hold the writer's own words, each with its reader; an entry its reader drops is
   // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
   var LISTS = Object.assign(carried(), {
-    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
     jargonGlossary: Jargon.stored,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }

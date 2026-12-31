@@ -79,11 +79,6 @@ function put(ctx, id, text, type) {
 
 function openSettings(ctx) { click(ctx, byId(ctx, 'settingsBtn')); }
 
-function openIdeas(ctx, tab) {
-  if (byId(ctx, 'ideasModal').classList.contains('wo-hidden')) click(ctx, byId(ctx, 'labIdeasBtn'));
-  click(ctx, ctx.doc.querySelector('[data-ideas-tab="' + tab + '"]'));
-}
-
 function button(ctx, id, label) {
   return Array.from(byId(ctx, id).querySelectorAll('button')).filter(function (b) { return (b.getAttribute('aria-label') || b.textContent) === label; })[0];
 }
@@ -220,73 +215,6 @@ test('the phrase lists’ ticks and the rest days: a tick changes its own entry,
   });
 });
 
-/* The shelves ---------------------------------------------------------------------------------- */
-
-var PROOF = [{ kind: 'result', text: 'Half the heat', source: 'Mold' }, { kind: 'result', text: 'No draughts', source: '' }];
-
-test('an entry being edited on a shelf is the one saved, wherever the other window’s entries have moved it', async function () {
-  await two({ proofShelf: PROOF, swipeFile: [{ text: 'A line', note: '' }], customerWords: ['cold feet'] }, async function (a, b, at) {
-    openIdeas(a, 'proof');
-    click(a, button(a, 'proofList', 'Edit “No draughts”'));
-    openIdeas(b, 'proof');
-    byId(b, 'proofText').value = 'A warm hall';
-    submit(b, 'proofForm');
-    await pause();
-    assert.equal(byId(a, 'proofList').children.length, 3, 'the list shows it');
-    assert.equal(value(a, 'proofText'), 'No draughts');
-    byId(a, 'proofText').value = 'No draughts at all';
-    submit(a, 'proofForm');
-    await pause();
-    assert.deepEqual(stored(at, 'proofShelf').map(function (e) { return e.text; }), ['A warm hall', 'Half the heat', 'No draughts at all']);
-    // Words, which are entries by themselves.
-    openIdeas(a, 'words');
-    openIdeas(b, 'words');
-    click(a, button(a, 'wordsList', 'Edit “cold feet”'));
-    byId(b, 'wordsText').value = 'damp';
-    submit(b, 'wordsForm');
-    await pause();
-    byId(a, 'wordsText').value = 'cold feet in bed';
-    submit(a, 'wordsForm');
-    assert.deepEqual(stored(at, 'customerWords'), ['damp', 'cold feet in bed']);
-  });
-});
-
-test('one entry changed in both windows keeps the source from one and the text from the other', async function () {
-  await two({ proofShelf: PROOF }, async function (a, b, at) {
-    openIdeas(a, 'proof');
-    openIdeas(b, 'proof');
-    click(a, button(a, 'proofList', 'Edit “Half the heat”'));
-    click(b, button(b, 'proofList', 'Edit “Half the heat”'));
-    byId(b, 'proofSource').value = 'Mold, 2026';
-    submit(b, 'proofForm');
-    await pause();
-    assert.equal(value(a, 'proofSource'), 'Mold, 2026', 'the open form shows it');
-    byId(a, 'proofText').value = 'Half the heat of before';
-    submit(a, 'proofForm');
-    await pause();
-    assert.deepEqual(stored(at, 'proofShelf')[0], { kind: 'result', text: 'Half the heat of before', source: 'Mold, 2026' });
-  });
-});
-
-test('an entry deleted in the other window stays out if it wasn’t edited here, and is kept if it was', async function () {
-  await two({ proofShelf: PROOF }, async function (a, b, at) {
-    openIdeas(a, 'proof');
-    openIdeas(b, 'proof');
-    click(a, button(a, 'proofList', 'Edit “Half the heat”'));
-    click(b, button(b, 'proofList', 'Delete “Half the heat”'));
-    await pause();
-    submit(a, 'proofForm');
-    assert.deepEqual(stored(at, 'proofShelf'), [PROOF[1]]);
-    await pause();
-    click(a, button(a, 'proofList', 'Edit “No draughts”'));
-    click(b, button(b, 'proofList', 'Delete “No draughts”'));
-    await pause();
-    byId(a, 'proofSource').value = 'The tenants';
-    submit(a, 'proofForm');
-    assert.deepEqual(stored(at, 'proofShelf'), [{ kind: 'result', text: 'No draughts', source: 'The tenants' }]);
-  });
-});
-
 /* Contacts, folders and tags -------------------------------------------------------- */
 
 test('Undo of a deleted folder keeps a folder made meanwhile in the other window', async function () {
@@ -356,20 +284,6 @@ async function signedIn(settings, run) {
     await appDom.closeApp(a.dom);
   }
 }
-
-test('shelves that a sync brings: the entry being edited is the one saved, and the open forms show what came', async function () {
-  await signedIn({ proofShelf: PROOF }, async function (a, server) {
-    openIdeas(a, 'proof');
-    click(a, button(a, 'proofList', 'Edit “No draughts”'));
-    var there = server.shelves.shelves;
-    there.proofShelf = [{ kind: 'result', text: 'A warm hall', source: '' }].concat(there.proofShelf);
-    server.shelves.head = 'other';
-    await a.App.syncNow();
-    byId(a, 'proofText').value = 'No draughts at all';
-    submit(a, 'proofForm');
-    assert.deepEqual(setting(a, 'proofShelf').map(function (e) { return e.text; }), ['A warm hall', 'Half the heat', 'No draughts at all']);
-  });
-});
 
 test('a draft that a sync brings shows in the open brief and Overflow’s note, and waits while the writer is in one', async function () {
   await signedIn({}, async function (a, server) {

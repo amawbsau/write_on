@@ -86,7 +86,8 @@
     phraseListsOff: [],
     // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
     jargonGlossary: [],
-    // The shelves (issue #42, CM10; src/shelves.js): proof, the reader's own words, lines admired.
+    // The proof shelf, customer words and swipe file (issue #42, CM10): their screens are cut, so
+    // they are only carried and synced (src/synced-lists.js, docs/CUT.md).
     proofShelf: [],
     customerWords: [],
     swipeFile: [],
@@ -105,7 +106,7 @@
     draftFoldersClosed: [],
     // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
     aiFeedbackOnly: false,
-    // AI options (issue #42, CM11): the proof shelf and customer words are sent only once turned on.
+    // The cut switch that sent the lists to an AI provider (docs/CUT.md): kept as stored, read by nothing.
     aiSendShelves: false,
     // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
     skimView: false,

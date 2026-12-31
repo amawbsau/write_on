@@ -57,12 +57,13 @@ test('drafts: no list of them, one that can’t be opened, or a part of one that
 });
 
 test('settings: a list of the writer’s that is another kind, or an entry its reader would drop; a choice isn’t looked at', function () {
-  each('settings', [{ theme: 'dark', proofShelf: { 0: { text: 'Ten' } } }, { customerWords: 'cold feet' }, { swipeFile: [{ note: 'only a note' }] },
+  each('settings', [{ theme: 'dark', proofShelf: { 0: { text: 'Ten' } } }, { customerWords: 'cold feet' },
     { problemLog: 'Damp' }, { positioning: { kind: 'who' } }, { lawWeek: 'week' }, { draftFolders: [{ name: 'Work' }] }, { customDictionary: [{ a: 1 }] },
     { ghost: 'https://blog' }, { linkedin: ['x'] }, { linkedinContacts: ['Ann'] }], true);
   each('settings', [{ theme: 7 }, { proofShelf: null }, { customerWords: ['cold feet', null, ''] }, { ghost: null }, { newInALaterVersion: { a: [1] } },
     { problemLog: [{ text: 'Damp' }, 'Mould'] }, { positioning: ['x'] },
-    { lawWeek: [{ kind: 'note', law: 'gone', text: 'x' }, 'loose'] }], false); // the last three: no screen reads them, so nothing in them would be dropped
+    { lawWeek: [{ kind: 'note', law: 'gone', text: 'x' }, 'loose'] },
+    { swipeFile: [{ note: 'only a note' }] }], false); // no screen reads the synced lists, so nothing in them would be dropped
 });
 
 test('the writing log, the starters and the places: what their readers would leave out', function () {

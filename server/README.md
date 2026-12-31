@@ -164,6 +164,9 @@ named `security: ...` in `test/drafts.test.js` and `test/drafts-routes.test.js`:
 
 ## The shelves
 
+The page no longer has screens for these lists (the cut, `docs/CUT.md`); it still carries and syncs them,
+and the record is kept as described here.
+
 The author's proof shelf, customer words and swipe file (issue #42, CM12;
 [ADR 0014](../docs/adr/0014-the-shelves-sync-with-an-account.md)), and their problem log and
 positioning card (issue #147, TS3; [ADR 0021](../docs/adr/0021-the-problem-log-and-positioning-card-sync-with-the-shelves.md)),

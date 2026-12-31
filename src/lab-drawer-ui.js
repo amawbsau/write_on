@@ -58,8 +58,8 @@
     /* --------------------------------------------------------------------------
      * AI-key options (issue #42, CM11; src/ai-options.js): more headline takes, a sceptic's
      * objections and the brief's reader. Each is sent only when the author asks, only while the
-     * draft has the checks on and an AI provider is set up; the draft's shown words and its brief
-     * go, and the proof shelf and customer words only while Settings, AI says to send them. Answers
+     * draft has the checks on and an AI provider is set up; only the draft's shown words and its brief
+     * go. Answers
      * are kept for this session only, never stored; nothing joins the draft until the author adds it.
      * ------------------------------------------------------------------------*/
 
@@ -170,8 +170,7 @@
     }
 
     function aiReaderPrompts(kind, brief, paragraphs) {
-      var shelves = AiOptions.shelvesFor(state.settings);
-      var ctx = { brief: brief, paragraphs: paragraphs, shelves: shelves, plan: PieceKinds.planName(draftKind(activeDoc())) };
+      var ctx = { brief: brief, paragraphs: paragraphs, plan: PieceKinds.planName(draftKind(activeDoc())) };
       return kind === 'sceptic' ? AiOptions.scepticPrompts(ctx) : AiOptions.personaPrompts(ctx);
     }
 

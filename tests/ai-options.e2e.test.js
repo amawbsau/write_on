@@ -3,8 +3,7 @@
 // The AI-key options (issue #42, slice CM11), in jsdom. With the draft's checks on, a provider
 // set up and the author asking each time: more headline takes on the Headlines tab, a sceptic's
 // objections and the brief's reader under the Lab's Marketing meter. Nothing is sent without a
-// provider, by itself, or with the checks off; the proof shelf and customer words go only while
-// their own setting (off by default) is on; with "AI gives feedback only" on, no take is offered.
+// provider, by itself, or with the checks off; only the draft and its brief go; with "AI gives feedback only" on, no take is offered.
 // No journey reaches a real provider (the provider is a stand-in fetch) and no real key is used.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -87,21 +86,6 @@ test('with the checks off, the AI options are nowhere to be seen', async functio
   }
 });
 
-test('the shelves setting is off by default and says what it sends and where', async function () {
-  var ctx = open(ON);
-  try {
-    assert.equal(ctx.App.getState().settings.aiSendShelves, false);
-    assert.equal(byId(ctx, 'settingAiSendShelves').checked, false);
-    var note = byId(ctx, 'settingAiSendShelvesNote').textContent;
-    assert.match(note, /proof shelf/);
-    assert.match(note, /customer words/);
-    assert.match(note, /AI provider/);
-    assert.match(note, /drafti.ng’s server/);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
 test('more takes: nothing is sent without a provider; it says where to choose one', async function () {
   var ctx = open(ON);
   try {
@@ -158,13 +142,10 @@ test('with "AI gives feedback only" on, no takes are asked for: it says why', as
   }
 });
 
-test('a sceptic’s objections: the draft and brief go, not the shelves; comments are pinned and carry no wording', async function () {
+test('a sceptic’s objections: the draft and brief go; comments are pinned and carry no wording', async function () {
   var ctx = open(ON);
   try {
     var asked = provider(ctx, REPORT);
-    var s = ctx.App.getState().settings;
-    s.proofShelf = [{ kind: 'measured', text: 'PROOF-ON-THE-SHELF', source: '' }];
-    s.customerWords = ['WORDS-OF-THE-READER'];
     ctx.App.toggleLabDrawer(true);
     assert.equal(shown(ctx, 'labAiReaders'), true);
     assert.equal(asked.length, 0, 'nothing is sent by itself');
@@ -174,7 +155,6 @@ test('a sceptic’s objections: the draft and brief go, not the shelves; comment
     assert.match(asked[0], /sceptical reader/);
     assert.match(asked[0], /For: Homeowner/);
     assert.match(asked[0], /the best house on the street/);
-    assert.doesNotMatch(asked[0], /PROOF-ON-THE-SHELF|WORDS-OF-THE-READER/, 'the shelves stay until their setting is on');
     assert.equal(shown(ctx, 'aiReadersBody'), true);
     assert.equal(byId(ctx, 'aiReadersTitle').textContent, 'A sceptic’s objections');
     assert.equal(byId(ctx, 'aiReadersSaying').textContent, 'I doubt it is really the best.');
@@ -186,28 +166,15 @@ test('a sceptic’s objections: the draft and brief go, not the shelves; comment
   }
 });
 
-test('with the shelves setting on, the sceptic gets the proof shelf and the brief’s reader the customer words', async function () {
+test('the brief’s reader reads as the brief’s audience', async function () {
   var ctx = open(ON);
   try {
     var asked = provider(ctx, REPORT);
-    var s = ctx.App.getState().settings;
-    s.proofShelf = [{ kind: 'measured', text: 'PROOF-ON-THE-SHELF', source: 'PHPP' }];
-    s.customerWords = ['WORDS-OF-THE-READER'];
-    var box = byId(ctx, 'settingAiSendShelves');
-    box.checked = true;
-    box.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-    assert.equal(s.aiSendShelves, true);
     ctx.App.toggleLabDrawer(true);
-    byId(ctx, 'aiScepticBtn').click();
-    await settle();
-    assert.match(asked[0], /PROOF-ON-THE-SHELF \(PHPP\)/);
-    assert.doesNotMatch(asked[0], /WORDS-OF-THE-READER/);
     assert.equal(byId(ctx, 'aiPersonaBtn').textContent, 'Read as: Homeowner');
     byId(ctx, 'aiPersonaBtn').click();
     await settle();
-    assert.match(asked[1], /as this reader: Homeowner \(Knows the problem\)/);
-    assert.match(asked[1], /WORDS-OF-THE-READER/);
-    assert.doesNotMatch(asked[1], /PROOF-ON-THE-SHELF/);
+    assert.match(asked[0], /as this reader: Homeowner \(Knows the problem\)/);
     assert.equal(byId(ctx, 'aiReadersTitle').textContent, 'The brief’s reader: Homeowner');
   } finally {
     await appDom.closeApp(ctx.dom);

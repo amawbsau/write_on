@@ -1,7 +1,7 @@
 'use strict';
 
 // The Lab's tools (src/lab-tools-ui.js, ADR 0037), in jsdom: the guards of the idea tools and Review ink
-// that the journeys for what each place does when all is well (prompt-cards.e2e, shelves.e2e, review-ink.e2e)
+// that the journeys for what each place does when all is well (prompt-cards.e2e, review-ink.e2e)
 // do not reach. A scaffold with the caret nowhere goes in at the end; Review ink skips a note whose
 // paragraph has left the page and draws the rest.
 var test = require('node:test');

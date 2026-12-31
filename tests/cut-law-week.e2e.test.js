@@ -46,12 +46,9 @@ function open(settings, server) {
   return ctx;
 }
 
-/** Keep a line in the swipe file: a change to the settings and to what syncs, made from a screen that stays. */
-function keepLine(ctx, text) {
-  byId(ctx, 'labIdeasBtn').click();
-  ctx.doc.querySelector('[data-ideas-tab="swipe"]').click();
-  byId(ctx, 'swipeText').value = text;
-  byId(ctx, 'swipeForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+/** A change to the settings, made from a screen that stays. */
+function changeASetting(ctx) {
+  byId(ctx, 'settingAiFeedbackOnly').click();
 }
 
 function storedSettings(ctx) {
@@ -76,10 +73,10 @@ test('nothing of the course is in the app, though one was under way', async func
 test('the course’s list is carried on the device: a change to the settings leaves every entry and field as it was', async function () {
   var ctx = open({ lawWeek: week() });
   try {
-    keepLine(ctx, 'Think small.');
+    changeASetting(ctx);
     await appDom.settle(ctx);
     var stored = storedSettings(ctx);
-    assert.equal(stored.swipeFile.length, 1, 'the settings were written');
+    assert.equal(stored.aiFeedbackOnly, true, 'the settings were written');
     assert.deepEqual(stored.lawWeek, WEEK);
   } finally {
     await appDom.closeApp(ctx.dom);
@@ -90,14 +87,14 @@ test('a save from this page never empties or changes the course’s list on the 
   var theirs = { kind: 'note', law: 'ladder', text: 'Third, behind two larger practices.' };
   var server = fakeServer(WRITER);
   server.shelves = { shelves: { proofShelf: [], customerWords: [], swipeFile: [], problemLog: [], positioning: [], lawWeek: WEEK.slice(0, 3).concat([theirs]) }, head: 'p1', updatedAt: 1 };
-  var ctx = open({}, server);
+  var ctx = open({ customerWords: ['new here'] }, server);
   try {
     await ctx.App.getState().accountReady;
     await ctx.App.syncNow();
-    keepLine(ctx, 'Think small.');
+    changeASetting(ctx);
     await ctx.App.syncNow();
     await appDom.settle(ctx);
-    assert.equal(server.shelves.shelves.swipeFile.length, 1, 'the record was saved from this page');
+    assert.deepEqual(server.shelves.shelves.customerWords, ['new here'], 'the record was saved from this page');
     assert.deepEqual(server.shelves.shelves.lawWeek, WEEK.slice(0, 3).concat([theirs]));
     assert.deepEqual(storedSettings(ctx).lawWeek, WEEK.slice(0, 3).concat([theirs]));
   } finally {

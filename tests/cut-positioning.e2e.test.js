@@ -49,12 +49,9 @@ function open(settings, server) {
   return ctx;
 }
 
-/** Keep a line in the swipe file: a change to the settings and to what syncs, made from a screen that stays. */
-function keepLine(ctx, text) {
-  byId(ctx, 'labIdeasBtn').click();
-  ctx.doc.querySelector('[data-ideas-tab="swipe"]').click();
-  byId(ctx, 'swipeText').value = text;
-  byId(ctx, 'swipeForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+/** A change to the settings, made from a screen that stays. */
+function changeASetting(ctx) {
+  byId(ctx, 'settingAiFeedbackOnly').click();
 }
 
 function storedSettings(ctx) {
@@ -66,7 +63,7 @@ test('nothing of the positioning card, the problem log or the ladders is in the 
   try {
     byId(ctx, 'labIdeasBtn').click();
     var tabs = Array.from(ctx.doc.querySelectorAll('[data-ideas-tab]'), function (b) { return b.textContent; });
-    assert.deepEqual(tabs, ['Prompt cards', 'Scaffolds', 'Headlines', 'Shrink ladder', 'Proof shelf', 'Customer words', 'Swipe file']);
+    assert.deepEqual(tabs, ['Prompt cards', 'Scaffolds', 'Headlines', 'Shrink ladder']);
     assert.equal(ctx.doc.querySelector('[id^="positioning"], [id^="problems"], #ladderList, #briefFromCardBtn'), null);
     ['WriteOnPositioning', 'WriteOnPositioningLaws', 'WriteOnProblemLog', 'WriteOnLadder'].forEach(function (name) {
       assert.equal(ctx.win[name], undefined, name);
@@ -83,10 +80,10 @@ test('nothing of the positioning card, the problem log or the ladders is in the 
 test('the two lists are carried on the device: a change to the settings leaves every entry and field as it was', async function () {
   var ctx = open(lists());
   try {
-    keepLine(ctx, 'Think small.');
+    changeASetting(ctx);
     await appDom.settle(ctx);
     var stored = storedSettings(ctx);
-    assert.equal(stored.swipeFile.length, 1, 'the settings were written');
+    assert.equal(stored.aiFeedbackOnly, true, 'the settings were written');
     assert.deepEqual(stored.problemLog, PROBLEMS);
     assert.deepEqual(stored.positioning, CARD);
   } finally {
@@ -102,10 +99,10 @@ test('the two lists are carried through sync: what the account and the device ho
   try {
     await ctx.App.getState().accountReady;
     await ctx.App.syncNow();
-    keepLine(ctx, 'Think small.');
+    changeASetting(ctx);
     await ctx.App.syncNow();
     await appDom.settle(ctx);
-    assert.equal(server.shelves.shelves.swipeFile.length, 1, 'the record was saved from this page');
+    assert.ok(server.calls.some(function (c) { return c.key === 'PUT /api/shelves'; }), 'the record was saved from this page');
     assert.deepEqual(server.shelves.shelves.problemLog, [theirs, PROBLEMS[0]]);
     assert.deepEqual(server.shelves.shelves.positioning, CARD);
     assert.deepEqual(storedSettings(ctx).problemLog, [theirs, PROBLEMS[0]]);
