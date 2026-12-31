@@ -82,9 +82,7 @@ async function open() {
 
 /** The page closed once nothing it set going is still to be stored. */
 async function close(ctx) {
-  do await appDom.settle(ctx); while (ctx.state.dirtySaveTimer);
-  await appDom.settle(ctx);
-  ctx.win.close();
+  await appDom.closeApp(ctx.dom);
 }
 
 /** A copy of `value` made of the page's own arrays and objects. */

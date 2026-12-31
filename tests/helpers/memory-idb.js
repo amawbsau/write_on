@@ -12,16 +12,21 @@
 //   idb.failOpen    true: the database can't be opened
 //   idb.failWrites  true: a transaction that writes ends in an error
 //   idb.hold        true: a transaction that writes waits for release()
+//   idb.slow        how long each step takes, in ms (0)
+//   idb.factory.pending()  how many opens and transactions are still to end; none while one is held
+// Its steps run on Node's timers, which closing a window doesn't stop: appDom.closeApp waits on pending().
 function memoryIdb() {
-  var idb = { data: new Map(), log: [], failReads: false, failOpen: false, failWrites: false, hold: false };
+  var idb = { data: new Map(), log: [], failReads: false, failOpen: false, failWrites: false, hold: false, slow: 0 };
   var held = [];
   var last = Promise.resolve();
+  var pending = 0;
 
-  function later(fn) { setTimeout(fn, 0); }
+  function later(fn) { setTimeout(fn, idb.slow); }
   function failsRead(key) { return typeof idb.failReads === 'function' ? idb.failReads(key) : idb.failReads; }
 
   function transaction() {
     var tx = { error: null };
+    pending += 1;
     var requests = [];
     var changes = [];
     var over = false;
@@ -32,6 +37,7 @@ function memoryIdb() {
     function end(name, err) {
       if (over) return;
       over = true;
+      pending -= 1;
       tx.error = err || null;
       if (name === 'oncomplete') changes.forEach(function (c) { c(); });
       if (name === 'onabort' && err && tx.onerror) tx.onerror();
@@ -79,7 +85,9 @@ function memoryIdb() {
   idb.factory = {
     open: function () {
       var req = { error: null };
+      pending += 1;
       later(function () {
+        pending -= 1;
         if (idb.failOpen) {
           req.error = new Error('open failed');
           req.onerror();
@@ -91,6 +99,7 @@ function memoryIdb() {
       return req;
     }
   };
+  idb.factory.pending = function () { return held.length ? 0 : pending; };
   idb.install = function (win) { win.indexedDB = idb.factory; };
   idb.release = function () {
     idb.hold = false;
