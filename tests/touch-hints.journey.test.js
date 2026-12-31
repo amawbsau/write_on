@@ -91,18 +91,12 @@ test('a mouse after a finger brings the hints back, and a finger after a mouse h
   }
 });
 
-// Slice DR10 (issue #21, design review 2, finding 8): the takes' key list, and Midnight blue's
-// "esc closes", by touch; with a mouse they stay.
-async function takesKeys(viewport, touch, theme) {
+// Slice DR10 (issue #21, design review 2, finding 8): no key list by touch; with a mouse it stays.
+async function takesKeys(viewport, touch) {
   var context = await app.browser.newContext({ viewport: viewport, hasTouch: touch, isMobile: touch });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  if (theme) {
-    await page.addInitScript(function (t) {
-      localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
-    }, theme);
-  }
   await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable .wo-alt');
   if (touch) await page.tap('.wo-editable .wo-alt');
@@ -113,11 +107,9 @@ async function takesKeys(viewport, touch, theme) {
       var r = node.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && getComputedStyle(node).visibility !== 'hidden';
     }
-    var hint = document.querySelector('#altPopover .wo-mid-hint');
     return {
       pointer: document.documentElement.getAttribute('data-pointer'),
-      keys: seen(document.getElementById('altKeys')),
-      hint: seen(hint) ? hint.innerText.trim() : ''
+      keys: seen(document.getElementById('altKeys'))
     };
   });
   await context.close();
@@ -131,11 +123,4 @@ test('by touch the takes popover lists no keys; with a mouse it does', async fun
   assert.equal(touch.keys, false, 'no key list by touch');
   var mouse = await takesKeys({ width: 1366, height: 900 }, false);
   assert.equal(mouse.keys, true, 'the key list shows with a mouse');
-});
-
-test('in Midnight blue, by touch the takes\' hint keeps "return adds" and drops "esc closes"', async function () {
-  var touch = await takesKeys({ width: 820, height: 1180 }, true, 'jason-midnight');
-  assert.equal(touch.hint, 'return adds');
-  var mouse = await takesKeys({ width: 820, height: 1180 }, false, 'jason-midnight');
-  assert.equal(mouse.hint, 'return adds · esc closes');
 });

@@ -444,7 +444,7 @@ test('Esc on a menu that opened over the page puts the caret back; with the focu
 // FW-04 -----------------------------------------------------------------------------------------
 
 test('Write is where every theme starts, on a first launch and for a writer who never chose a view (FW-04)', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
   for (var i = 0; i < themes.length; i += 1) {
     var ctx = await returning({ theme: themes[i] });
     assert.equal(ctx.App.getViewMode(), 'write', themes[i]);
@@ -455,7 +455,7 @@ test('Write is where every theme starts, on a first launch and for a writer who 
 });
 
 test('a writer who chose a view keeps it, in any theme (FW-04)', async function () {
-  var review = await returning({ theme: 'jason-midnight', viewMode: 'review' });
+  var review = await returning({ theme: 'gwilym-dark', viewMode: 'review' });
   assert.equal(review.App.getViewMode(), 'review');
   await appDom.closeApp(review.dom);
 

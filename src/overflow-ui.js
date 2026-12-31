@@ -51,26 +51,15 @@
       state.overflowOpen = open;
       if (state.overflowOpen) onlyPanelWhenNarrow('overflow');
       el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
-      if (!state.overflowOpen) setOverflowExtras(false);
       syncOpenDrawersLayout();
       if (state.overflowOpen) renderOverflowDrawer();
       renderHandInk();
     }
 
-    /*
-     * Overflow's stash box and scratch notes (slice 15f). Midnight blue's Overflow shows only the
-     * cards, as the reference's does; "notes" on its hint line and the palette bring the two up,
-     * until Overflow closes. Other themes always show them; the command takes you there.
-     */
-    function setOverflowExtras(open) {
-      el('overflowDrawer').classList.toggle('is-extras-open', open);
-      el('overflowExtrasBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-
-    function openOverflowExtras(open) {
+    /** Overflow with the caret in its note box: the palette's "new card and scratch notes". */
+    function openOverflowExtras() {
       if (!state.overflowOpen) toggleOverflowDrawer(true);
-      setOverflowExtras(open);
-      if (open) el('overflowInput').focus();
+      el('overflowInput').focus();
     }
 
     /**
@@ -452,9 +441,6 @@
 
     function bind() {
       // Overflow form & scratchpad
-      el('overflowExtrasBtn').addEventListener('click', function () {
-        openOverflowExtras(!el('overflowDrawer').classList.contains('is-extras-open'));
-      });
       el('overflowAddForm').addEventListener('submit', function (ev) {
         ev.preventDefault();
         addOverflowNoteFromInput();

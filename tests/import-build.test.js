@@ -32,12 +32,12 @@ test('edits to the built copy are found in the file they belong to', function ()
 });
 
 test('an edit to a rule is found in the stylesheet file of its place', function () {
-  var rule = 'html[data-theme="jason-midnight"] .wo-topbar {';
-  assert.ok(read('styles/themes/midnight.css').indexOf(rule) > 200, 'past the opening the split looks for');
+  var rule = 'html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h1"] .wo-editable {';
+  assert.ok(read('styles/themes/tock.css').indexOf(rule) > 200, 'past the opening the split looks for');
   var html = build.buildHtmlString().replace(rule, rule + ' /* edited by hand */');
   var parts = Import.split(html);
-  assert.deepEqual(Import.changedParts(parts), ['styles/themes/midnight.css']);
-  assert.ok(parts['styles/themes/midnight.css'].indexOf('/* edited by hand */') !== -1);
+  assert.deepEqual(Import.changedParts(parts), ['styles/themes/tock.css']);
+  assert.ok(parts['styles/themes/tock.css'].indexOf('/* edited by hand */') !== -1);
 });
 
 test('the label Office or Edge adds on save is not imported', function () {

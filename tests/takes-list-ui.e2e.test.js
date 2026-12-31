@@ -1,13 +1,12 @@
 'use strict';
 
 // The takes list's choosing and editing (src/takes-list-ui.js, ADR 0037), in jsdom: what its rows,
-// "Write another take", the new take line, the held width and the typed preview do when there is
+// "Write another take", the new take line, and the held width do when there is
 // nothing to act on, and the paths the popover's journeys don't reach (tests/alternatives.e2e.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 var byId = appDom.byId;
-var shown = appDom.shown;
 
 var WORD = 'The {old || >new} boat sails.';
 
@@ -165,47 +164,6 @@ test('a take too wide for the line is not held', async function () {
     openWord(ctx);
     assert.ok(!ctx.doc.querySelector('.wo-alt').classList.contains('is-held'));
   });
-});
-
-/** Type on the new take line, in the theme whose page shows it as it is typed. */
-function type(ctx, text) {
-  var line = byId(ctx, 'altNewInput');
-  line.value = text;
-  fire(ctx, line, 'input');
-}
-
-var PREVIEWING = { theme: 'jason-midnight' };
-
-test('a take being typed shows on the page, afresh after a redraw, and leaves when the line is left', async function () {
-  await using([block('b0', [WORD])], async function (ctx) {
-    openWord(ctx);
-    assert.ok(shown(ctx, 'altPopover'));
-    type(ctx, 'grey');
-    var label = ctx.doc.querySelector('.wo-alt.is-previewing .wo-alt-label');
-    assert.equal(label.textContent, 'grey');
-    var span = label.closest('.wo-alt');
-    span.replaceWith(span.cloneNode(true));
-    type(ctx, 'green');
-    assert.equal(ctx.doc.querySelector('.wo-alt .wo-alt-label').textContent, 'green');
-    fire(ctx, byId(ctx, 'altNewInput'), 'blur');
-  }, PREVIEWING);
-});
-
-test('there is no preview where the page has nowhere to show it', async function () {
-  await using([block('b0', [WORD]), block('b1', ['One.', 'Two.'])], async function (ctx) {
-    var state = ctx.App.getState();
-    var before = byId(ctx, 'editorContainer').textContent;
-    openWord(ctx);
-    state.altTarget = { mode: 'inline', blockId: 'gone', altId: 'x' };
-    type(ctx, 'grey');
-    state.altTarget = { mode: 'inline', blockId: 'b0', altId: 'x' };
-    type(ctx, 'grey');
-    ctx.doc.querySelector('[data-block-id="b1"] .wo-editable').classList.remove('wo-editable');
-    state.altTarget = { mode: 'block', blockId: 'b1' };
-    type(ctx, 'grey');
-    assert.equal(ctx.doc.querySelector('.wo-take-preview'), null);
-    assert.equal(byId(ctx, 'editorContainer').textContent, before);
-  }, PREVIEWING);
 });
 
 /*

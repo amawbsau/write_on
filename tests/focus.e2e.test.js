@@ -160,149 +160,7 @@ test('Settings says what ghost visibility does', function () {
   assert.match(note.textContent, /export/);
 });
 
-// Midnight blue's count line (slice 15b): it reads the draft, or the selection while there is one
-// in the page; a selection outside the page is not counted.
-test('the count line holds the draft\'s words and characters, or the selection\'s', function () {
-  var ctx = open();
-  enterFocus(ctx);
-  var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
-  assert.equal(text(ctx, 'minCountText'), stats.activeWords + ' words ' + stats.activeChars + ' chars');
-
-  var para = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
-  var range = ctx.doc.createRange();
-  range.setStart(para.firstChild, 4);
-  range.setEnd(para.firstChild, 15);
-  var sel = ctx.win.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
-  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
-  assert.equal(text(ctx, 'minCountText'), '2 words 11 chars selected');
-
-  var outside = ctx.doc.createRange();
-  outside.selectNodeContents(ctx.doc.getElementById('minWordsText'));
-  sel.removeAllRanges();
-  sel.addRange(outside);
-  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
-  assert.equal(text(ctx, 'minCountText'), stats.activeWords + ' words ' + stats.activeChars + ' chars');
-});
-
-// Slice 15c: Midnight blue's icons in focus mode run commands from the registry: the three
-// dots step through the view modes (slice 16), M↓ shows the Markdown, and the foot row saves, opens
-// and posts to LinkedIn.
-test('the focus icons run their commands from the registry', function () {
-  var ctx = open();
-  enterFocus(ctx);
-  var html = ctx.doc.documentElement;
-  var dots = ctx.doc.getElementById('minMarksBtn');
-  assert.equal(dots.getAttribute('data-command'), 'view.mode');
-  assert.equal(dots.getAttribute('data-mode'), 'review', 'everything shows');
-  dots.click();
-  assert.ok(html.classList.contains('wo-mode-write'));
-  assert.equal(dots.getAttribute('data-mode'), 'write');
-  dots.click();
-  assert.ok(html.classList.contains('wo-mode-edits'));
-  assert.equal(dots.getAttribute('data-mode'), 'edits');
-
-  ctx.doc.getElementById('minSourceBtn').click();
-  assert.ok(ctx.doc.getElementById('sourceToggleBtn').classList.contains('is-active'), 'M↓ shows the Markdown');
-  ctx.doc.getElementById('minSourceBtn').click();
-  assert.ok(!ctx.doc.getElementById('sourceToggleBtn').classList.contains('is-active'));
-
-  // The file controls are only counted here, not run: they open pickers and dialogs.
-  var clicked = [];
-  ctx.doc.addEventListener('click', function (ev) {
-    if (['menuSaveMd', 'menuOpenMd'].indexOf(ev.target.id) !== -1) {
-      clicked.push(ev.target.id);
-      ev.stopPropagation();
-    }
-  }, true);
-  var foot = Array.prototype.map.call(ctx.doc.querySelectorAll('#minMidFoot button'), function (b) {
-    return [b.id, b.getAttribute('data-command'), b.getAttribute('aria-label')];
-  });
-  assert.deepEqual(foot, [
-    ['minSaveBtn', 'file.save', 'Save'],
-    ['minOpenBtn', 'file.open', 'Open .md…']
-  ]);
-  ctx.doc.getElementById('minSaveBtn').click();
-  ctx.doc.getElementById('minOpenBtn').click();
-  assert.deepEqual(clicked, ['menuSaveMd', 'menuOpenMd']);
-  assert.match(ctx.doc.getElementById('minSaveBtn').title, /^Save \((Ctrl\+S|⌘S)\)$/, 'the tooltip names the key');
-});
-
-// Slice 15d, his narration: clicking the word count turns Write_On's marks on, as the three dots
-// do; since slice 16 both step through the view modes.
-test('clicking the count line steps through the view modes', function () {
-  var ctx = open();
-  enterFocus(ctx);
-  var count = ctx.doc.getElementById('minCountText');
-  var html = ctx.doc.documentElement;
-  assert.equal(count.tagName, 'BUTTON', 'the count line can be reached from the keyboard');
-  assert.match(count.title, /View: Review/);
-  count.click();
-  assert.ok(html.classList.contains('wo-mode-write'));
-  assert.equal(ctx.doc.getElementById('minMarksBtn').getAttribute('data-mode'), 'write', 'the three dots follow');
-  count.click();
-  assert.ok(html.classList.contains('wo-mode-edits'));
-  var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
-  assert.equal(count.textContent.trim(), stats.activeWords + ' words ' + stats.activeChars + ' chars', 'it still reads as the count');
-});
-
-// Slice 15e: in Midnight blue's focus mode, LAB opens the Lab as a menu above it, as his does:
-// the lenses, then the trims as a row of takes, the one on the page marked. The Lab sidebar is a
-// row away, at the menu's head.
-function midnight(ctx) {
-  ctx.doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
-  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
-}
-
-function pressedTrims(ctx) {
-  return Array.prototype.filter.call(ctx.doc.querySelectorAll('.js-guide-trim'), function (b) {
-    return b.getAttribute('aria-pressed') === 'true';
-  }).map(function (b) { return b.getAttribute('data-pct'); });
-}
-
-test('Midnight blue: LAB opens the Lab as a menu, its trims a row of takes', async function () {
-  var ctx = open();
-  addParagraph(ctx, 'It is very basically quite important that we actually do this in order to land.');
-  midnight(ctx);
-  enterFocus(ctx);
-  var lab = ctx.doc.getElementById('minLabBtn');
-  var menu = ctx.doc.getElementById('labGuideOverlay');
-  lab.click();
-  assert.ok(!menu.classList.contains('wo-hidden'), 'the menu opens');
-  assert.ok(ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'), 'not the sidebar');
-  assert.equal(lab.getAttribute('aria-expanded'), 'true');
-
-  var trims = Array.prototype.map.call(ctx.doc.querySelectorAll('.js-guide-trim'), function (b) {
-    return [b.getAttribute('data-pct'), b.querySelector('.wo-guide-trim-name').textContent, (b.querySelector('.wo-guide-trim-pct') || { textContent: '' }).textContent];
-  });
-  assert.deepEqual(trims, [['0', 'Original', ''], ['10', 'Slight trim', '−10%'], ['20', 'Tighten more', '−20%'], ['30', 'Even sharper', '−30%'], ['50', 'Cut in half', '−50%']]);
-  assert.deepEqual(pressedTrims(ctx), ['0'], 'the original is the take on the page');
-
-  ctx.doc.querySelector('.js-guide-trim[data-pct="20"]').click();
-  await new Promise(function (r) { setTimeout(r, 50); });
-  assert.ok(ctx.App.getState().walkthroughActive, 'a trim opens the walk-through');
-  assert.ok(ctx.doc.querySelectorAll('#editorContainer .wo-trim-dim').length > 0, 'and dims its cuts');
-  assert.deepEqual(pressedTrims(ctx), ['20'], 'the trim is marked as the take showing');
-  ctx.doc.getElementById('trimWalkDoneBtn').click();
-  assert.deepEqual(pressedTrims(ctx), ['0'], 'done, the original is showing again');
-
-  assert.ok(menu.classList.contains('wo-hidden'), 'the walk-through took the menu\'s place');
-  lab.click();
-  assert.ok(!menu.classList.contains('wo-hidden'));
-  lab.click();
-  assert.ok(menu.classList.contains('wo-hidden'), 'LAB closes its menu');
-  assert.equal(lab.getAttribute('aria-expanded'), 'false');
-
-  lab.click();
-  var full = ctx.doc.getElementById('labGuideFullBtn');
-  assert.equal(full.textContent.replace(/\s+/g, ' ').trim(), 'The Lab guide… every finding');
-  full.click();
-  assert.ok(menu.classList.contains('wo-hidden'), 'the menu closes');
-  assert.ok(!ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'), 'and the Lab sidebar opens');
-});
-
-test('other themes: LAB in focus mode still opens the Lab sidebar', function () {
+test('LAB in focus mode opens the Lab sidebar', function () {
   var ctx = open();
   ctx.doc.querySelector('#settingTheme input[value="dark"]').click();
   enterFocus(ctx);
@@ -311,10 +169,7 @@ test('other themes: LAB in focus mode still opens the Lab sidebar', function () 
   assert.ok(ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'));
 });
 
-// Slice 15f: Midnight blue's margin notes wait behind "notes" on the sidebar's hint line and a
-// palette command; in other themes they stay where they were, and the command takes you to them.
-// Since U2 its "Write a note…" box shows at the top as in the other themes (the Chromium journeys
-// check what's painted).
+// The palette takes you to Overflow's note box.
 function paletteRun(ctx, id) {
   var cmd = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === id; })[0];
   assert.ok(cmd, id + ' is registered');
@@ -322,46 +177,11 @@ function paletteRun(ctx, id) {
   ctx.App.runCommand(cmd);
 }
 
-test('Midnight blue: "notes" brings up the margin notes (and, since U2, "Write a note…" is always shown)', function () {
-  var ctx = open();
-  midnight(ctx);
-  var drawer = ctx.doc.getElementById('overflowDrawer');
-  var notes = ctx.doc.getElementById('overflowExtrasBtn');
-  ctx.doc.getElementById('overflowToggleBtn').click();
-  assert.ok(!drawer.classList.contains('wo-hidden'));
-  assert.ok(!drawer.classList.contains('is-extras-open'), 'only the cards at first');
-  assert.equal(notes.getAttribute('aria-expanded'), 'false');
-  assert.equal(notes.getAttribute('aria-controls'), 'overflowAddForm overflowScratchpad');
-
-  notes.click();
-  assert.ok(drawer.classList.contains('is-extras-open'));
-  assert.equal(notes.getAttribute('aria-expanded'), 'true');
-  assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('overflowInput'), 'ready to type a card');
-  ctx.doc.getElementById('overflowInput').value = 'A card typed in Midnight.';
-  ctx.doc.getElementById('overflowAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
-  assert.equal(ctx.App.getDoc().overflow[0].text, 'A card typed in Midnight.', 'the stash box still stashes');
-
-  notes.click();
-  assert.ok(!drawer.classList.contains('is-extras-open'), '"notes" again puts them away');
-  notes.click();
-  ctx.doc.getElementById('closeOverflowBtn').click();
-  ctx.doc.getElementById('overflowToggleBtn').click();
-  assert.ok(!drawer.classList.contains('is-extras-open'), 'Overflow opens with the cards only again');
-});
-
-test('the palette\'s "Overflow: new card and margin notes" opens them, in Midnight blue and in the other themes', function () {
+test('the palette\'s "Overflow: new card and margin notes" opens Overflow with the caret in its box', function () {
   var ctx = open();
   var drawer = ctx.doc.getElementById('overflowDrawer');
   paletteRun(ctx, 'overflow.extras');
   assert.ok(!drawer.classList.contains('wo-hidden'), 'Overflow opens');
-  assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('overflowInput'));
-
-  ctx.doc.getElementById('closeOverflowBtn').click();
-  midnight(ctx);
-  paletteRun(ctx, 'overflow.extras');
-  assert.ok(!drawer.classList.contains('wo-hidden'));
-  assert.ok(drawer.classList.contains('is-extras-open'));
-  assert.equal(ctx.doc.getElementById('overflowExtrasBtn').getAttribute('aria-expanded'), 'true');
   assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('overflowInput'));
   var scratch = ctx.doc.getElementById('overflowScratchpad');
   scratch.value = 'An outline, roughly.';
@@ -557,10 +377,7 @@ test('Overflow\'s writing box takes its note\'s height as it is typed, and drops
   assert.equal(ctx.App.getDoc().overflow[0].text, 'A note\nover\nseveral lines');
 });
 
-// Slice U19 (the owner's decision of 15 December 2026): on a phone (640 px or narrower) in
-// Midnight blue's focus mode, a tap on the short count shows the full count as a toast instead of
-// stepping the views (the dots do that), and the hint on entering names "Leave ×". jsdom has no
-// media queries, so a phone is a matchMedia stub. Wider screens and the other themes unchanged.
+// A phone is a matchMedia stub: jsdom has no media queries.
 function openAt(phone) {
   var ctx = appDom.open({
     beforeParse: function (win) {
@@ -585,43 +402,10 @@ function toasts(ctx) {
 // hints of U11a and U19 are gone; the button they named is in its corner until the first key.
 test('FW-07: entering focus mode by touch says nothing over the text; "Leave ×" is on screen', function () {
   var ctx = openAt(true);
-  midnight(ctx);
   enterFocus(ctx);
   assert.deepEqual(toasts(ctx), []);
   assert.ok(!ctx.doc.getElementById('minExpandChromeBtn').closest('.wo-hidden'));
-  var phone = openAt(true);
-  enterFocus(phone);
-  assert.deepEqual(toasts(phone), [], 'a phone in another theme');
   var wide = openAt(false);
-  midnight(wide);
   enterFocus(wide);
-  assert.deepEqual(toasts(wide), [], 'Midnight wider than a phone');
-});
-
-test('U19: on a phone in Midnight blue, a tap on the count shows the full count and keeps the view', function () {
-  var ctx = openAt(true);
-  midnight(ctx);
-  enterFocus(ctx);
-  var html = ctx.doc.documentElement;
-  var count = ctx.doc.getElementById('minCountText');
-  var before = html.className;
-  var label = count.getAttribute('aria-label');
-  count.click();
-  var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
-  assert.equal(toasts(ctx).pop(), stats.activeWords + ' words, ' + stats.activeChars + ' characters');
-  assert.equal(html.className, before, 'the view is unchanged');
-  assert.equal(count.getAttribute('aria-label'), label, 'the full count is still its accessible name');
-});
-
-test('U19: wider than a phone, or in another theme, a tap on the count still steps the views', function () {
-  var wide = openAt(false);
-  midnight(wide);
-  enterFocus(wide);
-  var before = wide.doc.documentElement.className;
-  wide.doc.getElementById('minCountText').click();
-  assert.notEqual(wide.doc.documentElement.className, before, 'Midnight, wider than a phone');
-  var phone = openAt(true);
-  enterFocus(phone);
-  phone.doc.getElementById('minCountText').click();
-  assert.ok(phone.doc.documentElement.classList.contains('wo-mode-write'), 'a phone in another theme');
+  assert.deepEqual(toasts(wide), [], 'wider than a phone');
 });

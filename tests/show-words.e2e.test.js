@@ -5,7 +5,7 @@
 // room, A (fill alone) where it has not; a used-often finding marks every paragraph it is in and
 // still goes to the next each time; the Echo Radar's Show me marks both uses; findings that name
 // no words still pulse the paragraph; typing, a click and the next Show me clear the marks; the
-// text is untouched. Where the marks land, in all five themes, is held by the Chromium journey.
+// text is untouched. Where the marks land, in all four themes, is held by the Chromium journey.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');

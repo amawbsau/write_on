@@ -2,7 +2,7 @@
 
 // Today's Ink, slice U3 of the UI slices (issue #21), in real Chromium: the mark is a thin bar in
 // the left margin, with no ticks at its ends, joined across neighbouring paragraphs, on screen at
-// phone width, still (no animation), and at least 3:1 against the page in all five themes. Which
+// phone width, still (no animation), and at least 3:1 against the page in all four themes. Which
 // paragraphs are marked is checked in jsdom (tests/todays-ink.e2e.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -12,7 +12,7 @@ var app = staticPage();
 
 var DESKTOP = { width: 1280, height: 860 };
 var PHONE = { width: 390, height: 844 };
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 
 
 
@@ -79,7 +79,7 @@ function lookAtBars(page) {
   });
 }
 
-test('in all five themes, Today’s Ink is a thin bar in the margin, joined across paragraphs, at least 3:1 against the page', async function () {
+test('in all four themes, Today’s Ink is a thin bar in the margin, joined across paragraphs, at least 3:1 against the page', async function () {
   for (var t = 0; t < THEMES.length; t += 1) {
     var s = await openInked(THEMES[t], DESKTOP);
     try {

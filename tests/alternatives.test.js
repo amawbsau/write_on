@@ -187,17 +187,17 @@ test('the set-aside note names the take kept and the takes moved to Overflow', f
   );
 });
 
-// Slice 15f: a take typed in the takes list's last row previews on the page as it's typed.
-test('the preview of a take being typed: the words, spaces folded; nothing for "??" or a blank row', function () {
-  assert.equal(Alt.typedPreview('thrifty'), 'thrifty');
-  assert.equal(Alt.typedPreview('  most   patient '), 'most patient');
-  assert.equal(Alt.typedPreview(''), '');
-  assert.equal(Alt.typedPreview('   '), '');
-  assert.equal(Alt.typedPreview(null), '');
-  assert.equal(Alt.typedPreview('??'), '', 'asking for suggestions previews nothing');
-  assert.equal(Alt.typedPreview('?? warmer'), '');
-  assert.equal(Alt.typedPreview(' ?? warmer'), '');
-  assert.equal(Alt.typedPreview('what?'), 'what?');
+// Slice 15f: a take typed in the takes list's last row.
+test('a take being typed: the words, spaces folded; nothing for "??" or a blank row', function () {
+  assert.equal(Alt.typedTake('thrifty'), 'thrifty');
+  assert.equal(Alt.typedTake('  most   patient '), 'most patient');
+  assert.equal(Alt.typedTake(''), '');
+  assert.equal(Alt.typedTake('   '), '');
+  assert.equal(Alt.typedTake(null), '');
+  assert.equal(Alt.typedTake('??'), '', 'asking for suggestions is no take');
+  assert.equal(Alt.typedTake('?? warmer'), '');
+  assert.equal(Alt.typedTake(' ?? warmer'), '');
+  assert.equal(Alt.typedTake('what?'), 'what?');
 });
 
 // Writing help, item 6 (owner's decision, 13 December 2026): ?? is offered only when it has

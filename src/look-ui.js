@@ -84,21 +84,18 @@
       }
     }
 
-    /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
-    function shownThemeHas(flag) {
-      return SettingsView.themeHas(shownTheme(), flag);
-    }
-
     /** The theme the page shows, or is about to: a fading change sets it a frame late. */
     function shownTheme() {
       return pending ? pending.theme : document.documentElement.getAttribute('data-theme');
     }
 
-    /** The stored theme, font and marker, as drawn: an unknown one falls back; a visit's comes first, unsaved. */
+    /** The stored theme, font and marker, as drawn: an unknown or gone one falls back; a visit's comes first, unsaved. */
     function chosenLook() {
-      var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
+      var stored = state.settings.theme;
+      // A gone theme keeps its id here, so no swatch is ticked and any theme can be picked.
+      var chosenTheme = VALID_THEMES.indexOf(stored) !== -1 || SettingsView.isGone(stored) ? stored : 'light';
       var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
-      var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
+      var font = SettingsView.faceDrawn(chosenTheme, VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif');
       var hl = drawnMarker(theme);
       var visitLook = app.arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
       return { chosenTheme: chosenTheme, theme: theme, font: visitLook ? visitLook.font : font, hl: hl, drawnHl: visitLook ? visitLook.highlight : hl };
@@ -386,7 +383,6 @@
       buildAppearanceChoices: buildAppearanceChoices,
       followDevice: followDevice,
       shownTheme: shownTheme,
-      shownThemeHas: shownThemeHas,
       syncFaviconForColorScheme: syncFaviconForColorScheme,
       syncOpenDrawersLayout: syncOpenDrawersLayout,
       toggleFullScreen: toggleFullScreen,

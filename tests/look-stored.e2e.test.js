@@ -81,7 +81,6 @@ function classes(ctx, id) { return byId(ctx, id) ? byId(ctx, id).className : nul
 /** What the look, the chrome and the views show on the page. */
 function page(ctx) {
   var doc = ctx.doc;
-  var dots = byId(ctx, 'minMarksBtn');
   var out = {
     html: attributes(doc.documentElement),
     favicon: byId(ctx, 'woFavicon').getAttribute('data-active-scheme'),
@@ -90,11 +89,6 @@ function page(ctx) {
     radios: Array.from(doc.querySelectorAll('#viewModeSwitch [data-mode], #mobileViewModeSwitch [data-mode]')).map(function (b) {
       return [b.getAttribute('data-mode'), b.getAttribute('aria-checked'), b.hidden, b.className];
     }),
-    dots: [dots.getAttribute('data-mode'), dots.getAttribute('data-dots'), dots.getAttribute('aria-label'), dots.title,
-      dots.querySelector('svg').getAttribute('viewBox'),
-      Array.from(dots.querySelectorAll('.wo-mid-dot')).map(function (d) { return d.getAttribute('data-dot') + ':' + d.getAttribute('cx'); }).join(' '),
-      dots.querySelector('.wo-mid-on').getAttribute('width')],
-    countTitle: byId(ctx, 'minCountText').getAttribute('data-view-title'),
     choices: ['settingTheme', 'settingHighlight'].map(function (name) {
       var on = doc.querySelector('input[name="' + name + '"]:checked');
       return on ? on.value : null;
@@ -131,7 +125,7 @@ function set(ctx, id, value, type) {
 
 function click(ctx, selector) { ctx.doc.querySelector(selector).click(); }
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 test('a first boot, and the themes chosen one after another', async function () {
   var ctx = await open();
@@ -176,7 +170,7 @@ test('the system\'s light and dark', async function () {
   ctx.media.dark = false;
   ctx.media.listeners.forEach(function (fn) { fn({ matches: false }); });
   record('system, turned light', ctx);
-  choose(ctx, 'settingTheme', 'jason-midnight');
+  choose(ctx, 'settingTheme', 'gwilym-dark');
   ctx.media.dark = true;
   ctx.media.listeners.forEach(function (fn) { fn({ matches: true }); });
   record('a chosen theme, system turned dark', ctx);
@@ -193,7 +187,7 @@ test('a visit\'s theme is shown and never stored, until a theme is chosen', asyn
   await close(ctx);
 });
 
-test('the view modes: the switch, its dots and the count line, and the Lab on Review and back', async function () {
+test('the view modes: the switch, and the Lab on Review and back', async function () {
   var ctx = await open({ settings: { theme: 'light' } });
   record('boot: stored light', ctx);
   click(ctx, '#viewModeSwitch [data-mode="review"]');
@@ -249,7 +243,7 @@ test('focus mode, on and off, and a launch into it', async function () {
 
 [[1280, 'desktop'], [900, 'tablet'], [384, 'phone']].forEach(function (size) {
   test('a launch into Review, then a choice of Review, on a ' + size[1], async function () {
-    var ctx = await open({ width: size[0], settings: { viewMode: 'review', theme: 'jason-midnight' } });
+    var ctx = await open({ width: size[0], settings: { viewMode: 'review', theme: 'gwilym-dark' } });
     record(size[1] + ': boot into review', ctx);
     click(ctx, '#mobileViewModeSwitch [data-mode="write"]');
     click(ctx, '#mobileViewModeSwitch [data-mode="review"]');

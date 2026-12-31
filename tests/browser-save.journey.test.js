@@ -14,7 +14,7 @@ var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
 
 var app = staticPage();
 var MARKED = '# Report\n\nThe plan is {quick || >fast} and {~~very~~} cheap^[Says who?].\n';
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 async function open(viewport, touch) {
   var context = await app.browser.newContext({ viewport: viewport, hasTouch: Boolean(touch), isMobile: Boolean(touch), deviceScaleFactor: process.env.T8_SHOT ? 2 : 1 });

@@ -10,7 +10,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 var UPRIGHT = [{ width: 820, height: 1180 }, { width: 900, height: 1200 }];
 var PHONE = { width: 390, height: 844 };
 var PANELS = [

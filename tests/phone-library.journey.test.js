@@ -17,7 +17,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 var app = staticPage();
 
 var OWNER = { width: 384, height: 685 }; // the owner's phone, in CSS px of page
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 var WIDTHS = [360, 384, 412];
 var DAY = 24 * 3600 * 1000;
 // Room the search keeps beyond its placeholder, in every theme and size: another machine's or a
@@ -188,7 +188,7 @@ function overlap(a, b) {
   return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 }
 
-['jason-midnight', 'light'].forEach(function (theme) {
+['light'].forEach(function (theme) {
   test('the count, ' + theme + ' at 384 × 685 with fourteen drafts: ' + ROWS_FLOOR + ' rows or more are wholly in view', async function () {
     var s = await open(OWNER, { theme: theme });
     try {
@@ -206,7 +206,7 @@ function overlap(a, b) {
 });
 
 test('A: Back up, Restore and the last backup are behind "•••"; Esc and a tap outside close it', async function () {
-  var s = await open(OWNER, { theme: 'jason-midnight' });
+  var s = await open(OWNER, { theme: 'dark' });
   try {
     await openLibrary(s);
     var shut = await library(s.page);
@@ -312,7 +312,6 @@ THEMES.forEach(function (theme) {
             for (var b2 = a + 1; b2 < row.length; b2 += 1) assert.ok(!overlap(row[a].target, row[b2].target), where + ': the targets of ' + names[a] + ' and ' + names[b2] + ' don\'t overlap');
           }
           assert.ok(lib.searchSize >= 16, where + ': the search is ' + lib.searchSize + ' px, so iOS does not zoom when it takes the focus');
-          if (theme === 'jason-midnight') assert.ok(lib.search.left - lib.ink.right >= 8, where + ': room between "Library" and the search (' + (lib.search.left - lib.ink.right).toFixed(1) + ' px)');
           assert.equal(lib.placeholder, 'Search…', where);
           assert.ok(lib.placeholderRoom >= SEARCH_SPARE && lib.search.width >= 64, where + ': the search (' + lib.search.width + ' px) has room for its word, ' + lib.placeholderRoom.toFixed(1) + ' px to spare');
           assert.equal(lib.newName, '+ New', where + ': + New keeps its name');

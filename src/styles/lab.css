@@ -80,7 +80,7 @@
   grid-column: span 2;
 }
 
-/* A count on one line (slice U7): "1 of 1" broke over two in Midnight blue's 280 px sidebar. Where
+/* A count on one line (slice U7): "1 of 1" broke over two in a 280 px panel. Where
  * the three tiles can't hold "12 of 140", the long sentences take the row and the other two share
  * the row under it. */
 @container (max-width: 380px) {
@@ -266,13 +266,6 @@
     position: relative;
     box-shadow: var(--wo-shadow-lg);
   }
-  /* Midnight blue draws a card with no ground of its own: over the page the fold needs one. */
-  html[data-theme="jason-midnight"] .wo-lab-folded .wo-finding-card {
-    padding: 12px 14px;
-    background: var(--wo-chrome);
-    border: 1px solid var(--wo-border);
-    border-radius: 10px;
-  }
   .wo-lab-folded-count {
     position: absolute;
     top: 12px;
@@ -290,4 +283,15 @@
     padding-left: 12px;
     padding-right: 12px;
   }
+}
+
+/* A trim's cuts are dimmed as a ghost would be, not rewritten; the one being walked is underlined. */
+.wo-trim-dim {
+  color: var(--wo-ink-soft);
+  opacity: var(--wo-ghost-opacity);
+}
+
+.wo-trim-dim.wo-walk-spotlight {
+  text-decoration: underline dotted var(--wo-accent);
+  text-underline-offset: 4px;
 }

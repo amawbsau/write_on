@@ -1,5 +1,5 @@
 /* The Library on a phone (stream #259, slice L1; the owner's request of 26 December 2026: a phone
- * in Midnight blue showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
+ * showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
  *   - the head is one line: Library, the search, + New, the folder button as an icon, "•••", ×;
  *   - the three lists are drawn about 36 px tall and, by touch, keep their 44 px target (phone.css);
  *   - the backup block is not at the foot: it is the menu "•••" opens (src/library-menu-ui.js);
@@ -158,12 +158,6 @@
     min-width: var(--wo-touch);
     min-height: var(--wo-touch);
     transform: translateY(-50%);
-  }
-
-  /* Midnight blue's script "Library" is smaller here, so there is room before the search (K1). */
-  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header h2 {
-    margin-right: 8px;
-    font-size: max(19px, calc(18px + var(--wo-chrome-step)));
   }
 
   /* A small phone (under 375 px): the head keeps its one line by drawing "+ New" as "+" (its

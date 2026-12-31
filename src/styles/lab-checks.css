@@ -276,7 +276,7 @@
   color: var(--wo-ink);
 }
 
-/* The count of what is open in full ink: the muted status ink is under 4.5:1 in Midnight. */
+/* The count of what is open in full ink: the muted status ink can be under 4.5:1. */
 .wo-preflight-modal .wo-setting-status {
   color: var(--wo-ink);
 }

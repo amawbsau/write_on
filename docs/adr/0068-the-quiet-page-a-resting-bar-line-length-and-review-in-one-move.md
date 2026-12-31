@@ -38,7 +38,7 @@ Three things were already there to build on: `src/typing-pause.js` (ADR 0049) ho
 
 14. **"Line length" in Settings › Appearance: narrow, medium, wide; `lineLength` in the settings record, medium unless chosen.** The text column is set in ems of the page's text, so the measure follows the text size: medium 28.2 em (536 px at 19 px, about 70 characters of Charter), narrow 25.2 em (about 62). (The review's "about 33 em" is the same 535 px counted in 16 px ems.) Wide is the sheet as it was, 740 px, about 80 at the usual size. One attribute on the root, `data-measure`.
 15. **Every writer starts on medium**, those updating included: the owner chose the proposal of FW-08 A as the default, and a line length was never stored before, so there is nothing to tell apart. Wide is one choice away.
-16. **In Midnight blue the column is counted in characters, and 65 stays its medium.** Its own measure is already inside "about 70" and is the theme's design; narrow is 62 characters there and wide is 80. So the default changes nothing in Midnight blue.
+16. **In Midnight blue the column is counted in characters, and 65 stays its medium.** Its own measure is already inside "about 70" and is the theme's design; narrow is 62 characters there and wide is 80. So the default changes nothing in Midnight blue. *(Midnight blue was removed by the cut, removal 16: [CUT.md](../CUT.md).)*
 17. **Print keeps its own measure** (F5, `src/styles/print.css`): the rules are for the screen only.
 
 ### Room under the line (FW-16)

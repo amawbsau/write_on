@@ -45,7 +45,6 @@
     var scheduleSave = app.scheduleSave;
     var setViewMode = app.setViewMode;
     var showToast = app.showToast;
-    var shownThemeHas = app.shownThemeHas;
     var state = app.state;
     var updateBudgetAndSessionUi = app.updateBudgetAndSessionUi;
     var viewModeForLab = app.viewModeForLab;
@@ -319,13 +318,7 @@
         updateBudgetAndSessionUi(activeDoc(), Core.computeDocumentStats(activeDoc()));
       }
       overlay.classList.toggle('wo-hidden', !willOpen);
-      el('minLabBtn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
       return willOpen;
-    }
-
-    /** In Midnight blue, LAB opens the Lab as a menu above it, as the reference does (slice 15e). */
-    function labOpensAsMenu() {
-      return shownThemeHas('labAsMenu');
     }
 
     /** Mark the trim whose cuts are on the page as the take showing; 0 is the original. */
@@ -461,7 +454,6 @@
       wireBrief: wireBrief,
       updateLabGuideLensBadges: updateLabGuideLensBadges,
       openLabGuideOverlay: openLabGuideOverlay,
-      labOpensAsMenu: labOpensAsMenu,
       markGuideTrim: markGuideTrim,
       toggleLabLens: toggleLabLens,
       startTrimWalkthrough: startTrimWalkthrough,

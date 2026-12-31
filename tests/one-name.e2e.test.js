@@ -77,7 +77,6 @@ test('the selection toolbar offers "+ Take", Settings a "Take marker", Overflow 
   assert.equal(doc.getElementById('settingHighlightLabel').textContent, 'Take marker');
   assert.equal(doc.querySelector('label[for="overflowScratchpad"]').textContent, 'Scratch notes');
   assert.equal(doc.getElementById('overflowScratchpad').placeholder, 'Notes, word ideas, a rough outline: saved with this draft');
-  assert.match(doc.getElementById('overflowExtrasBtn').title, /scratch notes/);
   assert.equal(doc.querySelector('#overflowAddForm button[type="submit"]').textContent, '+ Stash card');
   assert.equal(doc.querySelector('#outlinePanelBtn > span').textContent.trim(), 'Paragraph notes');
   assert.equal(doc.getElementById('outlineTitle').textContent, 'Paragraph notes', 'the panel is called what Tools calls it');

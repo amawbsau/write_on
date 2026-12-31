@@ -1,12 +1,8 @@
 'use strict';
 
-// Slice U10 (issue #21, the owner's decisions of 13 December 2026): Midnight blue on the iPad at
-// 1180 × 820 by touch: (1) the count line at 4.5:1 or more, still quieter than the text; (2) the
-// line for a new take drawn as the takes above it, never as a box; (3) Return in a take opens a
-// new take line, whether Safari's keyboard sends a keydown Enter or only a beforeinput. Midnight's
-// headings and lists in the Bringhurst style, on the 36.3 px grid. And the save status, every
-// theme, in one line of plain time. WRITE_ON_CHROMIUM names a Chromium binary when Playwright's
-// own build isn't installed.
+// What every theme keeps, moved here from Midnight blue's own journeys when it was cut (removal 16):
+// Return in a take, the save status's one line, the themes' headings and lists, ghost visibility and
+// the takes' and Lab guide's buttons. In real Chromium.
 var test = require('node:test');
 var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
@@ -15,9 +11,6 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 var app = staticPage();
 
 var IPAD = { width: 1180, height: 820 };
-var LINE = 36.3; // Midnight's text line: 20 px at 1.815
-
-
 
 /** The app at the iPad's size, by touch, in a theme chosen from Settings, with `blocks` as its draft. */
 async function open(theme, blocks, opts) {
@@ -40,7 +33,7 @@ async function open(theme, blocks, opts) {
   }, { blocks: blocks, theme: theme });
   await lookSettled(page); // measured once the change of theme has crossed over
   await page.evaluate(function () {
-    return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; });
+    return document.fonts.ready.then(function () { return true; });
   });
   await settled(page);
   return { context: context, page: page, errors: errors };
@@ -80,84 +73,8 @@ function focused(page) {
   return page.evaluate(function () { return document.activeElement && (document.activeElement.id || document.activeElement.className); });
 }
 
-/** WCAG's contrast of two computed colours (rgb or rgba over `under`). */
-function contrastOf(page, fg, bg) {
-  return page.evaluate(function (c) {
-    function parse(s) { return s.match(/[\d.]+/g).map(Number); }
-    function lum(rgb) {
-      var v = rgb.slice(0, 3).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
-      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
-    }
-    var a = lum(parse(c.fg));
-    var b = lum(parse(c.bg));
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  }, { fg: fg, bg: bg });
-}
-
-test('Midnight blue on the iPad: the count line is 4.5:1 or more on the page, and still quieter than the text', async function () {
-  var s = await open('jason-midnight', GARDEN);
-  try {
-    await focusMode(s.page);
-    await settled(s.page);
-    var inks = await s.page.evaluate(function () {
-      return {
-        count: getComputedStyle(document.getElementById('minCountText')).color,
-        text: getComputedStyle(document.querySelector('.wo-block[data-type="p"] .wo-editable')).color,
-        page: getComputedStyle(document.body).backgroundColor,
-        shown: document.getElementById('minCountText').getClientRects().length > 0
-      };
-    });
-    assert.equal(inks.shown, true, 'the count line shows');
-    var count = await contrastOf(s.page, inks.count, inks.page);
-    var text = await contrastOf(s.page, inks.text, inks.page);
-    assert.ok(count >= 4.5, 'count line ' + count.toFixed(2) + ':1 on the page');
-    assert.ok(count < text, 'quieter than the text (' + count.toFixed(2) + ' < ' + text.toFixed(2) + ')');
-    assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
-test('Midnight blue on the iPad: the line for a new take is drawn as the takes above it, not as a box', async function () {
-  var s = await open('jason-midnight', GARDEN);
-  try {
-    await focusMode(s.page);
-    await openTakes(s.page);
-    await s.page.tap('#altNewInput');
-    assert.equal(await focused(s.page), 'altNewInput');
-    var line = await s.page.evaluate(function () {
-      var cs = getComputedStyle(document.getElementById('altNewInput'));
-      var take = getComputedStyle(document.querySelector('#altOptionsList .wo-alt-option-input'));
-      return {
-        outline: cs.outlineStyle === 'none' || parseFloat(cs.outlineWidth) === 0,
-        border: cs.borderTopStyle, bg: cs.backgroundColor, shadow: cs.boxShadow, appearance: cs.appearance,
-        takeBorder: take.borderTopStyle,
-        mark: getComputedStyle(document.getElementById('altAddForm'), '::before').backgroundColor,
-        accent: getComputedStyle(document.documentElement).getPropertyValue('--wo-accent').trim()
-      };
-    });
-    assert.equal(line.outline, true, 'no focus ring round the line');
-    assert.equal(line.border, 'none', 'no border');
-    assert.equal(line.bg, 'rgba(0, 0, 0, 0)', 'no fill');
-    assert.equal(line.shadow, 'none', 'no inset shadow');
-    assert.equal(line.appearance, 'none', 'no field drawn by the browser (Safari draws one)');
-    assert.equal(line.takeBorder, 'none', 'as the takes above it');
-    await s.page.tap('#altOptionsList .wo-alt-option-input');
-    var editing = await s.page.evaluate(function () {
-      var cs = getComputedStyle(document.activeElement);
-      return { cls: document.activeElement.className, ring: cs.outlineStyle === 'none' || parseFloat(cs.outlineWidth) === 0 };
-    });
-    assert.match(editing.cls, /wo-alt-option-input/);
-    assert.equal(editing.ring, true, 'a take being edited is a line too');
-    assert.equal(line.mark, 'rgb(127, 121, 207)', 'its bullet lit while typing shows where the caret is');
-    assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
-test('Midnight blue on the iPad: Return in a take opens a new take line under the takes; Return there adds it', async function () {
-  var s = await open('jason-midnight', GARDEN);
+test('On the iPad, Return in a take opens a new take line under the takes; Return there adds it', async function () {
+  var s = await open('gwilym-light', GARDEN);
   try {
     await focusMode(s.page);
     await openTakes(s.page);
@@ -185,8 +102,8 @@ test('Midnight blue on the iPad: Return in a take opens a new take line under th
   }
 });
 
-test('Midnight blue on the iPad: Return from Safari\'s keyboard, a beforeinput with no keydown, or after a composition, adds the take', async function () {
-  var s = await open('jason-midnight', GARDEN);
+test('On the iPad, Return from Safari\'s keyboard, a beforeinput with no keydown, or after a composition, adds the take', async function () {
+  var s = await open('gwilym-light', GARDEN);
   try {
     await focusMode(s.page);
     await openTakes(s.page);
@@ -248,48 +165,11 @@ function blockBoxes(page) {
   });
 }
 
-test('Midnight blue: headings in the Bringhurst style and tight lists keep every line on the 36.3 px grid', async function () {
-  var s = await open('jason-midnight', SAMPLE, { touch: false });
-  try {
-    var b = await blockBoxes(s.page);
-    var first = b[1].top;
-    b.forEach(function (x, i) {
-      if (x.type === 'h1') return;
-      var off = (x.top - first) / LINE;
-      assert.ok(Math.abs(off - Math.round(off)) < 0.02, 'block ' + i + ' (' + x.type + ') on the grid: ' + off.toFixed(3) + ' lines');
-    });
-    var h1 = b[0];
-    var h2 = b[2];
-    var h3 = b[4];
-    assert.ok(Math.abs(h1.size - 20 * 4 / 3) < 0.05, 'H1 a fourth up: ' + h1.size);
-    assert.equal(h1.weight, '700');
-    assert.ok(Math.abs(h1.lh - LINE) < 0.05, 'H1 on one text line: ' + h1.lh);
-    assert.ok(Math.abs(b[1].top - h1.top - 2 * LINE) < 0.5, 'a blank line under H1');
-    assert.equal(h2.size, 20, 'H2 at text size');
-    assert.equal(h2.weight, '700', 'bold');
-    assert.ok(Math.abs(h2.top - b[1].top - 3 * LINE) < 0.5, 'two blank lines above H2');
-    assert.ok(Math.abs(b[3].top - h2.top - 2 * LINE) < 0.5, 'one under it');
-    assert.equal(h3.size, 20, 'H3 at text size');
-    assert.equal(h3.style, 'italic');
-    assert.equal(h3.weight, '400', 'regular weight');
-    assert.ok(Math.abs(b[7].top - b[6].top - LINE) < 0.5, 'a list\'s items on consecutive lines');
-    assert.ok(Math.abs(b[8].top - b[7].top - LINE) < 0.5);
-    assert.ok(Math.abs(b[6].top - b[5].top - 2 * LINE) < 0.5, 'a blank line before the list');
-    assert.ok(Math.abs(b[9].top - b[8].top - 2 * LINE) < 0.5, 'and after it');
-    assert.ok(Math.abs(b[11].top - b[10].top - LINE) < 0.5, 'numbered too');
-    assert.equal(h1.color, h2.color, 'the heading ink kept');
-    assert.equal(h1.family, b[1].family, 'and the face');
-    assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
-test('The other themes keep their own headings and lists', async function () {
+test('A theme\'s own headings and lists', async function () {
   var s = await open('gwilym-light', SAMPLE, { touch: false });
   try {
     var b = await blockBoxes(s.page);
-    // U21 (the owner, 15 December 2026): outside Midnight blue, H3 is italic and regular too,
+    // U21 (the owner, 15 December 2026): H3 is italic and regular too,
     // under an upright bold H2; only the sizes and spacing stay the other themes' own.
     assert.equal(b[4].weight, '400', 'H3 regular');
     assert.equal(b[4].style, 'italic');
@@ -319,7 +199,7 @@ async function typeAndSave(page) {
   await page.waitForFunction(function () { return document.getElementById('saveStatus').textContent.indexOf('Saving') === -1; });
 }
 
-for (var theme of ['jason-midnight', 'gwilym-light']) {
+for (var theme of ['dark', 'gwilym-light']) {
   (function (theme) {
     test('The save status in ' + theme + ' says one line in plain time, and moves on by itself', async function () {
       var s = await open(theme, GARDEN, { clock: true, touch: false });
@@ -337,3 +217,56 @@ for (var theme of ['jason-midnight', 'gwilym-light']) {
     });
   })(theme);
 }
+
+test('Dark, warm paper keeps its own look, its palette key in focus mode', async function () {
+  var s = await open('dark', GARDEN, { touch: false });
+  try {
+    assert.equal(await s.page.evaluate(function () { return getComputedStyle(document.body).backgroundColor; }), 'rgb(22, 21, 19)');
+    await focusMode(s.page);
+    assert.equal(await s.page.evaluate(function () { return document.getElementById('minPaletteKey').getClientRects().length > 0; }), true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('Ghosted text keeps the ghost visibility setting', async function () {
+  var s = await open('dark', [['p', 'A garden log. {~~It costs a notebook.~~}']], { touch: false });
+  try {
+    var o = await s.page.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.wo-ghost')).opacity); });
+    assert.ok(Math.abs(o - 0.58) <= 0.01, 'ghost opacity ' + o);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+function shown(page, selector) {
+  return page.evaluate(function (sel) {
+    return Array.prototype.map.call(document.querySelectorAll(sel), function (n) { return n.getClientRects().length > 0; });
+  }, selector);
+}
+
+test('A take\'s buttons are all shown, and focus mode\'s Lab button opens the Lab, the guide with its close', async function () {
+  var s = await open('dark', GARDEN);
+  try {
+    // "?? Suggest" is offered only when it has a take (writing help item 6, the owner's decision of
+    // 13 December 2026): offline there is no synonym for "cheapest", so an AI provider is set up.
+    await s.page.evaluate(function () {
+      var settings = window.WriteOnApp.getState().settings;
+      settings.provider = 'openai';
+      settings.apiKey = 'sk-takes-buttons-test';
+    });
+    await openTakes(s.page);
+    var kept = await shown(s.page, '#altAddForm button, #altSettleBtn, #altBlindSettleBtn, #altMoreBtn');
+    assert.deepEqual(kept, [true, true, true, true, true]);
+    await s.page.keyboard.press('Escape');
+    await focusMode(s.page);
+    await s.page.click('#minLabBtn');
+    await s.page.waitForSelector('#labDrawer:not(.wo-hidden)');
+    await s.page.evaluate(function () { window.WriteOnApp.openLabGuideOverlay(true); });
+    assert.deepEqual(await shown(s.page, '#closeLabGuideBtn'), [true]);
+  } finally {
+    await s.context.close();
+  }
+});

@@ -100,8 +100,7 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   user-select: none;
   flex-shrink: 0;
   /* The exclamation mark's red: 3:1 or more against the nib it stands in and the bar its dot lies
-   * on, light or dark (tests/nib-status.journey.test.js measures each theme). Midnight blue, whose
-   * ink is warmer, sets a deeper one. */
+   * on, light or dark (tests/nib-status.journey.test.js measures each theme). */
   --wo-nib-alert: #d93a2b;
 }
 

@@ -15,8 +15,7 @@ var app = staticPage();
 
 var PHONE = { width: 390, height: 844 };
 var TABLET = { width: 820, height: 1180 };
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-var MIDNIGHT_TITLE_INK = 'rgb(149, 140, 150)'; // #958c96, Settings' soft ink in Midnight blue
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 
 
 
@@ -95,7 +94,7 @@ function lookAtSheet(page) {
 }
 
 function checkSheet(look, where, theme) {
-  var titleInk = theme === 'jason-midnight' ? MIDNIGHT_TITLE_INK : look.inkSoft;
+  var titleInk = look.inkSoft;
   assert.equal(look.columns, 2, where + ': the sheet keeps its two columns');
   assert.ok(look.entries.length >= 6, where + ': the entries show');
   look.entries.forEach(function (e) {
@@ -135,7 +134,7 @@ THEMES.forEach(function (theme) {
 });
 
 test('the More sheet between 641 and 1099 px looks the same', async function () {
-  for (var theme of ['light', 'jason-midnight']) {
+  for (var theme of ['light']) {
     var app = await openMore(theme, TABLET);
     try {
       checkSheet(await lookAtSheet(app.page), theme + ' at 820 px', theme);

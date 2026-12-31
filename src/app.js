@@ -484,7 +484,6 @@
   var lookUi = globalThis.WriteOnLookUi.install(appContext);
   var viewModesUi = globalThis.WriteOnViewModesUi.install(appContext);
   var applySettingsToDom = lookUi.applySettingsToDom;
-  var shownThemeHas = lookUi.shownThemeHas;
   var syncOpenDrawersLayout = lookUi.syncOpenDrawersLayout;
   var syncFaviconForColorScheme = lookUi.syncFaviconForColorScheme;
   var toggleFullScreen = lookUi.toggleFullScreen;
@@ -499,7 +498,6 @@
   var toggleTodaysInk = viewModesUi.toggleTodaysInk;
   Object.assign(appContext, {
     applySettingsToDom: applySettingsToDom,
-    shownThemeHas: shownThemeHas,
     shownTheme: lookUi.shownTheme,
     currentViewMode: currentViewMode,
     renderViewMode: renderViewMode,
@@ -511,7 +509,6 @@
     keepFocusTimeTicking: keepFocusTimeTicking,
     restoreFloatingMenusToTopbar: restoreFloatingMenusToTopbar,
     holdWritingLine: holdWritingLine,
-    syncFocusCountTitle: syncFocusCountTitle,
     shortcutLabel: shortcutLabel,
     phoneWidth: phoneWidth,
     toggleLabDrawer: toggleLabDrawer,
@@ -1079,7 +1076,6 @@
   var wireBrief = labPlacesUi.wireBrief;
   var updateLabGuideLensBadges = labPlacesUi.updateLabGuideLensBadges;
   var openLabGuideOverlay = labPlacesUi.openLabGuideOverlay;
-  var labOpensAsMenu = labPlacesUi.labOpensAsMenu;
   var markGuideTrim = labPlacesUi.markGuideTrim;
   var toggleLabLens = labPlacesUi.toggleLabLens;
   var startTrimWalkthrough = labPlacesUi.startTrimWalkthrough;
@@ -1210,7 +1206,7 @@
   var suggestOffered = takesUi.suggestOffered;
   var switchAltGranularityTab = takesUi.switchAltGranularityTab;
   var triggerSuggestForCurrentAlt = takesUi.triggerSuggestForCurrentAlt;
-  // The takes list (src/takes-list-ui.js): choosing and editing a take, Return, the keys, the preview.
+  // The takes list (src/takes-list-ui.js): choosing and editing a take, Return, the keys.
   Object.assign(appContext, {
     activeMeta: activeMeta,
     altAnchorEl: altAnchorEl,
@@ -1426,7 +1422,7 @@
     el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
-    renderFocusLine(doc, stats.activeWords, cap, stats.activeChars);
+    renderFocusLine(doc, stats.activeWords, cap);
     if (el('targetWordsInput') && document.activeElement !== el('targetWordsInput')) {
       el('targetWordsInput').value = cap > 0 ? String(cap) : '';
     }
@@ -1465,10 +1461,8 @@
    * Focus mode's quiet line (words, session time, words added, saved) and its hairline towards
    * the target. A draft's words are counted from when it is first shown in this session.
    */
-  function renderFocusLine(doc, words, target, chars) {
+  function renderFocusLine(doc, words, target) {
     var session = state.focusSession;
-    state.focusCount = { words: words, chars: chars };
-    syncFocusCount();
     if (!(doc.id in session.startWords)) session.startWords[doc.id] = words;
     state.focusWords = words;
     var line = FocusView.focusLine({ words: words, startWords: session.startWords[doc.id], elapsedMs: Date.now() - session.startedAt });
@@ -1482,42 +1476,6 @@
     el('minTargetLine').setAttribute('aria-valuenow', String(hair.percent));
     el('minTargetLine').setAttribute('aria-valuetext', hair.label);
     el('minTargetFill').style.width = hair.percent + '%';
-  }
-
-  /** Midnight blue's count line: the draft's words and characters, or the selection's. */
-  function syncFocusCount() {
-    var sel = window.getSelection ? window.getSelection() : null;
-    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
-    var picked = text ? { words: Core.countWords(text), chars: text.length } : null;
-    var count = el('minCountText');
-    var line = FocusView.countLine(state.focusCount || {}, picked);
-    count.textContent = line;
-    count.setAttribute('aria-label', line);
-    count.setAttribute('data-short', FocusView.shortCount(state.focusCount || {}, picked));
-    syncFocusCountTitle();
-  }
-
-  /** A phone in Midnight blue, where the count reads "162 w" and the leave button "Leave ×" (U18, U19). */
-  function midnightPhone() {
-    return shownThemeHas('compactOnPhone') && typeof window.matchMedia === 'function' && phoneWidth();
-  }
-
-  /**
-   * A tap on the count: on a phone in Midnight blue it shows the full count (U19, the dots step the
-   * views there); elsewhere it steps the views, as since slice 16.
-   */
-  function onFocusCountTap() {
-    if (!midnightPhone()) return commandActions.viewModeNext();
-    var sel = window.getSelection ? window.getSelection() : null;
-    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
-    showToast(FocusView.fullCount(state.focusCount || {}, text ? { words: Core.countWords(text), chars: text.length } : null));
-  }
-
-  /** The count's title: on a phone the full count, which it no longer shows; else the view, as before. */
-  function syncFocusCountTitle() {
-    var count = el('minCountText');
-    var phone = typeof window.matchMedia === 'function' && phoneWidth();
-    count.title = phone ? count.textContent : (count.getAttribute('data-view-title') || '');
   }
 
   /** The quiet line's "Saved", as the save status reads. */
@@ -2164,7 +2122,7 @@
 
   var reparentedMenus = {};
   // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
-  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn', labGuideOverlay: 'minLabBtn' };
+  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
   // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
   var TOPBAR_MENUS = { fileMenu: true, toolsMenu: true };
 
@@ -2403,7 +2361,7 @@
     viewModeEdits: function () { chooseViewMode('edits'); },
     viewModeReview: function () { chooseViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
-    overflowExtras: function () { openOverflowExtras(true); },
+    overflowExtras: function () { openOverflowExtras(); },
     sources: function () { sourceCardsUi.toggle('sources'); },
     sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
@@ -2455,27 +2413,10 @@
     });
   }
 
-  /**
-   * Buttons that name a command (`data-command`, Midnight blue's focus icons, slice 15c) run it
-   * from the registry, and take their label and tooltip from it.
-   */
-  function bindCommandButtons() {
-    // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
-    // step through the view modes. It keeps its own text. On a phone in Midnight blue a tap shows
-    // the full count instead (U19).
-    el('minCountText').addEventListener('click', onFocusCountTap);
-    if (typeof window.matchMedia === 'function') {
-      var countMq = window.matchMedia(PHONE_QUERY);
-      if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
-    }
+  /** The view switches' radios, and the view drawn once they are bound. */
+  function bindViewModeRadios() {
     Array.prototype.forEach.call(document.querySelectorAll(viewModesUi.VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { chooseViewMode(btn.getAttribute('data-mode')); });
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
-      var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
-      if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', cmd.label);
-      btn.title = cmd.keys ? cmd.label + ' (' + shortcutLabel(cmd.keys) + ')' : cmd.label;
-      btn.addEventListener('click', function () { runCommand(cmd); });
     });
     renderViewMode(currentViewMode());
   }
@@ -3281,14 +3222,13 @@
 
     // Focus mode: the dock (Drafts, Lab, Overflow, palette) and the way out
     el('minLabBtn').addEventListener('click', function () {
-      if (labOpensAsMenu()) openLabGuideOverlay();
-      else el('labToggleBtn').click();
+      el('labToggleBtn').click();
     });
     el('minOverflowBtn').addEventListener('click', function () {
       toggleOverflowDrawer();
     });
     el('minPaletteBtn').addEventListener('click', togglePalette);
-    bindCommandButtons();
+    bindViewModeRadios();
     el('minPaletteKey').textContent = shortcutLabel('Mod+K');
     if (el('minExpandChromeBtn')) {
       el('minExpandChromeBtn').addEventListener('click', function () {
@@ -3450,11 +3390,6 @@
         openLabGuideOverlay(false);
       });
     }
-    el('labGuideFullBtn').addEventListener('click', function () {
-      openLabGuideOverlay(false);
-      toggleLabDrawer(true);
-    });
-
     var guideLensChecks = document.querySelectorAll('.js-lab-lens');
     for (var lc = 0; lc < guideLensChecks.length; lc += 1) {
       guideLensChecks[lc].addEventListener('change', function () {
@@ -3548,7 +3483,6 @@
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
-    document.addEventListener('selectionchange', syncFocusCount);
     bindTypingPause();
     focusHelpUi.bindFocusHelp();
     caretUi.bind();

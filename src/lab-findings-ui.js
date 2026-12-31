@@ -101,7 +101,7 @@
     }
 
     /**
-     * Outside Midnight blue the note is the first thing in Caveat, so the font may still be loading
+     * The note may be the first thing in Caveat, so the font may still be loading
      * when the marks are first drawn: draw them again once it is in, sized for it (U8 follow-up).
      */
     function redrawWhenHandLoads() {

@@ -195,14 +195,14 @@ function stored(win) {
   return JSON.parse(win.localStorage.getItem(appDom.KEYS.settings));
 }
 
-test('Theme is a group of nine swatches named by look; choosing one applies and stores it', async function () {
+test('Theme is a group of eight swatches named by look; choosing one applies and stores it', async function () {
   var ctx = open();
   var group = ctx.doc.getElementById('settingTheme');
   assert.equal(group.getAttribute('role'), 'radiogroup');
   var list = radios(ctx.doc, 'settingTheme');
-  assert.equal(list.length, 9);
+  assert.equal(list.length, 8);
   assert.deepEqual(list.map(function (r) { return r.closest('label').textContent.trim(); }),
-    ['Light, warm paper', 'Dark, warm paper', 'Dark, midnight blue', 'Light, ivory with red', 'Dark, charcoal with rose',
+    ['Light, warm paper', 'Dark, warm paper', 'Light, ivory with red', 'Dark, charcoal with rose',
       'Light, cream with highlighter', 'Dark, umber with highlighter',
       'Light, Fizzy white with blue', 'Dark, Fizzy navy with blue']);
   assert.doesNotMatch(group.textContent, SOURCES);
@@ -210,12 +210,12 @@ test('Theme is a group of nine swatches named by look; choosing one applies and 
   assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'light');
 
   list[2].click();
-  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
-  assert.equal(stored(ctx.win).theme, 'jason-midnight');
-  assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'jason-midnight');
-  // Slice 15: Midnight blue writes in its own face at the measured 20 px.
-  assert.equal(stored(ctx.win).font, 'mono');
-  assert.equal(stored(ctx.win).fontSize, 20);
+  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'gwilym-light');
+  assert.equal(stored(ctx.win).theme, 'gwilym-light');
+  assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'gwilym-light');
+  // A theme brings its own face and size.
+  assert.equal(stored(ctx.win).font, 'alegreya');
+  assert.equal(stored(ctx.win).fontSize, 21);
   await appDom.closeApp(ctx.dom);
 });
 

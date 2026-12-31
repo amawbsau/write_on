@@ -166,7 +166,7 @@
   unicode-range: U+0174-0177, U+1E80-1E85, U+1E9E, U+1EF2-1EF3;
 }
 
-/* IBM Plex Mono (Midnight blue's writing face) — Copyright 2017 IBM Corp.
+/* IBM Plex Mono (the mono typefaces) — Copyright 2017 IBM Corp.
  * Licensed under the SIL Open Font License, Version 1.1 (OFL-1.1). Latin subset, from
  * @fontsource/ibm-plex-mono 5.2.7, bundled inline for offline standalone use.
  */
@@ -198,7 +198,7 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Caveat (Midnight blue's sidebar headings) — Copyright 2014 The Caveat Project Authors
+/* Caveat (the hand on the page: By hand and Show me) — Copyright 2014 The Caveat Project Authors
  * (https://github.com/googlefonts/caveat). Licensed under the SIL Open Font License, Version 1.1
  * (OFL-1.1). Latin subset, from @fontsource/caveat 5.3.1, bundled inline for offline standalone use.
  */
@@ -288,7 +288,7 @@
   --wo-z-hud: 45;           /* focus mode's corners */
   --wo-z-drawer: 46;        /* Library, Overflow, Lab and Outline beside the page */
   --wo-z-phone-bar: 50;
-  --wo-z-drawer-over: 55;   /* a drawer floating over the page (960 px and narrower; Midnight's side panels) */
+  --wo-z-drawer-over: 55;   /* a drawer floating over the page (960 px and narrower) */
   --wo-z-hud-over-drawer: 56;
   --wo-z-menu: 60;          /* the top bar's menus, and the top bar while one is open */
   --wo-z-guide: 65;         /* the Lab guide's bar */
@@ -432,50 +432,6 @@ html[data-theme="gwilym-dark"] {
   --wo-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
   --wo-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
   --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23d17f7d' stroke-opacity='0.72' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-}
-
-/* Midnight blue (slice 15): measured from a reference writing tool's demo at 1548 x 976 CSS px.
- * The colours here; the layout, the type and the chrome in "Midnight blue" at the end. */
-html[data-theme="jason-midnight"] {
-  color-scheme: dark;
-  --wo-bg: #070a1e;
-  --wo-sheet: #070a1e;
-  --wo-popover-bg: #121424;
-  --wo-chrome: #0b0e20;
-  --wo-chrome-hover: #262430;
-  --wo-border: #1c1f31;
-  --wo-border-strong: #2a2c42;
-  --wo-ink: #ecc8b7;
-  --wo-heading-ink: #f3ccbd;
-  /* Slice DR8: L1's lighter muted ink (#958c96, first used inside Settings) for the whole theme, so its
-   * small counts and labels read at 4.5:1 on the chrome, the popovers and a hovered row. */
-  --wo-ink-muted: #958c96;
-  --wo-ink-soft: #958c96;
-  --wo-ink-faint: #26293b;
-  --wo-ink-dimmed: #534c57;
-  --wo-ghost-ink: rgba(236, 200, 183, 0.32);
-  --wo-accent: #7f79cf;
-  --wo-accent-ink: var(--wo-accent);
-  --wo-accent-hover: #9a95e0;
-  --wo-accent-fill: var(--wo-accent);
-  --wo-accent-fill-hover: var(--wo-accent-hover);
-  --wo-on-accent: #070a1e;
-  --wo-accent-label: #9a95e0;
-  --wo-accent-dotted: #4b4a8a;
-  --wo-accent-wash: rgba(127, 121, 207, 0.14);
-  --wo-accent-wash-strong: rgba(127, 121, 207, 0.24);
-  --wo-selection: #262b54;
-  --wo-hl: rgba(127, 121, 207, 0.22);
-  --wo-warn-wash: rgba(243, 204, 189, 0.12);
-  --wo-danger: #e47b78;
-  --wo-danger-wash: rgba(228, 123, 120, 0.18);
-  --wo-spell-line: rgba(228, 123, 120, 0.60);
-  --wo-spell-bg: rgba(228, 123, 120, 0.075);
-  --wo-grammar-line: rgba(127, 121, 207, 0.55);
-  --wo-success: #7ce0b0;
-  --wo-shadow-sm: none;
-  --wo-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
-  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 3.5 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%234b4a8a' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 
 html[data-theme="gwilym-light"] .wo-page-sheet,
@@ -704,8 +660,7 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   user-select: none;
   flex-shrink: 0;
   /* The exclamation mark's red: 3:1 or more against the nib it stands in and the bar its dot lies
-   * on, light or dark (tests/nib-status.journey.test.js measures each theme). Midnight blue, whose
-   * ink is warmer, sets a deeper one. */
+   * on, light or dark (tests/nib-status.journey.test.js measures each theme). */
   --wo-nib-alert: #d93a2b;
 }
 
@@ -902,7 +857,7 @@ button:disabled {
 }
 
 /* These fade by themselves, or are dressed by a theme, with rules stronger than that one. */
-button:is([id^="min"], .wo-gutter-btn, .wo-lab-guide-full):disabled {
+button:is([id^="min"], .wo-gutter-btn):disabled {
   opacity: 0.45 !important;
   cursor: not-allowed !important;
 }
@@ -958,8 +913,8 @@ button:is([id^="min"], .wo-gutter-btn, .wo-lab-guide-full):disabled {
   box-shadow: inset 0 -2px 0 var(--wo-accent);
 }
 
-/* A Lab card's quiet buttons (Ignore, Never check) in full ink: the muted ink is under 4.5:1 in
-   Midnight (writing help item 6). */
+/* A Lab card's quiet buttons (Ignore, Never check) in full ink: the muted ink can be under 4.5:1
+   (writing help item 6). */
 .wo-finding-card .wo-btn-plain {
   color: var(--wo-ink);
 }
@@ -1756,7 +1711,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 }
 
 .wo-readability-grid span {
-  /* The page's own ink: the muted inks fall below 4.5:1 on Midnight's tiles. */
+  /* The page's own ink: the muted inks can fall below 4.5:1 on the tiles. */
   color: var(--wo-ink);
 }
 
@@ -2255,10 +2210,8 @@ html[data-pointer="touch"] #minPaletteKey {
   display: none;
 }
 
-/* Nor the takes' key list, or Midnight blue's "esc closes" ("return adds" stays: an iPad's
- * keyboard has Return), by touch (DR10, finding 8). */
-html[data-pointer="touch"] #altKeys,
-html[data-pointer="touch"] .wo-mid-hint-keys {
+/* Nor the takes' key list, by touch (DR10, finding 8). */
+html[data-pointer="touch"] #altKeys {
   display: none;
 }
 
@@ -2846,7 +2799,7 @@ input[type="checkbox"] {
  * line runs under it. The review ink measures up to the panel (ReviewInk.room) and goes to the
  * page's foot when the margin is too narrow. Drafts, which opens from the left and closes once a
  * draft is chosen, and a phone's full-screen panels stay as they are. Only one of these panels is
- * open at a time under 961 px (app.js). Midnight's own selector is with its rules in phone.css. */
+ * open at a time under 961 px (app.js). */
 @media (min-width: 641px) and (max-width: 960px) {
   .wo-drawer:not(.wo-drafts-sidebar),
   html[data-chrome="minimal"] .wo-drawer:not(.wo-drafts-sidebar) {
@@ -2957,7 +2910,7 @@ input[type="checkbox"] {
   grid-column: span 2;
 }
 
-/* A count on one line (slice U7): "1 of 1" broke over two in Midnight blue's 280 px sidebar. Where
+/* A count on one line (slice U7): "1 of 1" broke over two in a 280 px panel. Where
  * the three tiles can't hold "12 of 140", the long sentences take the row and the other two share
  * the row under it. */
 @container (max-width: 380px) {
@@ -3143,13 +3096,6 @@ input[type="checkbox"] {
     position: relative;
     box-shadow: var(--wo-shadow-lg);
   }
-  /* Midnight blue draws a card with no ground of its own: over the page the fold needs one. */
-  html[data-theme="jason-midnight"] .wo-lab-folded .wo-finding-card {
-    padding: 12px 14px;
-    background: var(--wo-chrome);
-    border: 1px solid var(--wo-border);
-    border-radius: 10px;
-  }
   .wo-lab-folded-count {
     position: absolute;
     top: 12px;
@@ -3167,6 +3113,17 @@ input[type="checkbox"] {
     padding-left: 12px;
     padding-right: 12px;
   }
+}
+
+/* A trim's cuts are dimmed as a ghost would be, not rewritten; the one being walked is underlined. */
+.wo-trim-dim {
+  color: var(--wo-ink-soft);
+  opacity: var(--wo-ghost-opacity);
+}
+
+.wo-trim-dim.wo-walk-spotlight {
+  text-decoration: underline dotted var(--wo-accent);
+  text-underline-offset: 4px;
 }
 
 /* Floating Selection Toolbar */
@@ -3808,27 +3765,6 @@ del.wo-alt-cut {
   display: none;
 }
 
-/* Midnight blue shows a word's takes with no labels and no buttons, in a sidebar of fixed height.
- * A sentence's shorter take keeps its word counts, Keep and Cancel there, and its rows keep their
- * height. A paragraph's copy (a sentence with formatting in it) is laid out to the line in that
- * sidebar, two whole paragraphs above the keys' hint with no line to spare, so there it is as it
- * was: the copy open for editing, Ctrl+Enter keeps, Esc on an unchanged copy takes it away. */
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:not(:has(.wo-alt-option-row > .wo-alt-option-textarea)) .wo-alt-shorter-note {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea ~ .wo-alt-prov {
-  display: block;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:has(.wo-alt-option-row > .wo-alt-option-textarea) .wo-alt-foot {
-  display: flex;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
-  display: none;
-}
-
 .wo-alt-popover.is-shorter .wo-alt-option-row:has(> .wo-alt-option-textarea) {
   flex-shrink: 0;
 }
@@ -4117,7 +4053,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   line-height: 1.45;
 }
 
-/* The glossary's note and Skim view's: --wo-ink, as muted ink falls short of 4.5:1 in jason-midnight. */
+/* The glossary's note and Skim view's: --wo-ink, as muted ink can fall short of 4.5:1. */
 .wo-setting-note.wo-glossary-note,
 .wo-setting-note.wo-skim-note {
   color: var(--wo-ink);
@@ -5035,11 +4971,6 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   margin-right: auto;
-}
-
-/* The head's way to the Lab sidebar: Midnight blue's menu only (slice 15e). */
-.wo-lab-guide-full {
-  display: none;
 }
 
 .wo-lab-guide-checks {
@@ -6714,1455 +6645,6 @@ html[data-high-contrast="on"] select:focus-visible {
 }
 
 /* ==========================================================================
- * Midnight blue (slice 15): the layout, type and chrome measured from a reference writing
- * tool's demo (a 2x capture at 1548 x 976 CSS px). One face for the writing and the chrome
- * (IBM Plex Mono, SIL OFL 1.1, in fonts.css); a 65-character column with its left edge at
- * 384 px; one blank line between paragraphs; sidebars of 280 px over the page.
- * ========================================================================*/
-html[data-theme="jason-midnight"] {
-  --wo-mid-face: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --wo-font-mono: var(--wo-mid-face);
-  --wo-mid-sidebar: 280px;
-  --wo-mid-top: calc(52px + env(safe-area-inset-top, 0px));
-}
-
-html[data-theme="jason-midnight"][data-font="mono"] {
-  --wo-editor-font: var(--wo-mid-face);
-  --wo-meta-font: var(--wo-mid-face);
-  --wo-editor-lh: 1.815;
-}
-
-html[data-theme="jason-midnight"][data-chrome="minimal"] {
-  --wo-mid-top: 0px;
-}
-
-html[data-theme="jason-midnight"] ::selection {
-  background-color: var(--wo-selection);
-}
-
-/* The page: no sheet, the column 780 px (65 characters at 20 px), centred, the title's line
- * 212.5 px from the top of the window. */
-html[data-theme="jason-midnight"] .wo-page-scroll {
-  scrollbar-gutter: stable both-edges;
-}
-
-html[data-theme="jason-midnight"][data-chrome="minimal"] .wo-page-scroll {
-  padding-top: 92px;
-}
-
-html[data-theme="jason-midnight"] .wo-page-sheet {
-  max-width: calc(65ch + 2px);
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  padding: 119.5px 0 48px;
-  font-family: var(--wo-editor-font);
-  font-size: var(--wo-editor-size);
-}
-
-html[data-theme="jason-midnight"] .wo-block,
-html[data-theme="jason-midnight"] .wo-block[data-type="h1"] {
-  margin: 0 0 calc(var(--wo-editor-lh) * 1em);
-}
-
-html[data-theme="jason-midnight"] .wo-block[data-type="h1"] .wo-editable,
-html[data-theme="jason-midnight"] .wo-block[data-type="h2"] .wo-editable,
-html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable,
-html[data-theme="jason-midnight"] .wo-block[data-type="h4"] .wo-editable,
-html[data-theme="jason-midnight"] .wo-block[data-type="h5"] .wo-editable,
-html[data-theme="jason-midnight"] .wo-block[data-type="h6"] .wo-editable {
-  color: var(--wo-heading-ink);
-  font-size: 1em;
-  font-weight: 700;
-  line-height: inherit;
-  letter-spacing: 0;
-}
-
-/* Headings and lists in the Bringhurst style (slice U10, the owner, 13 December 2026), every line
- * on the text's grid: H1 a fourth up (1.333 times the text) on one text line; H2 at text size with
- * two blank lines above it (two lines of margin, which the blank line before it collapses into)
- * and one below; H3 at text size, italic, regular weight; a list's items on consecutive lines,
- * with the usual blank line before and after the list (a nested item, M2, is in its parent's). */
-html[data-theme="jason-midnight"] .wo-block[data-type="h1"] .wo-editable {
-  font-size: 1.3333em;
-  line-height: calc(var(--wo-editor-lh) * 1em * 0.75);
-}
-
-html[data-theme="jason-midnight"] .wo-block[data-type="h2"] {
-  margin-top: calc(var(--wo-editor-lh) * 2em);
-}
-
-html[data-theme="jason-midnight"] .wo-block[data-type="h3"] .wo-editable,
-html[data-theme="jason-midnight"] .wo-block[data-type="h5"] .wo-editable {
-  font-style: italic;
-  font-weight: 400;
-}
-
-html[data-theme="jason-midnight"] .wo-block[data-type="h6"] .wo-editable {
-  font-weight: 400;
-}
-
-html[data-theme="jason-midnight"] .wo-block[data-type="ul"]:has(+ .wo-block[data-type="ul"]),
-html[data-theme="jason-midnight"] .wo-block[data-type="ol"]:has(+ .wo-block[data-type="ol"]),
-html[data-theme="jason-midnight"] .wo-block:is([data-type="ul"], [data-type="ol"]):has(+ .wo-block:is([data-type="ul"], [data-type="ol"])[data-indent]),
-html[data-theme="jason-midnight"] .wo-block:is([data-type="ul"], [data-type="ol"])[data-indent]:has(+ .wo-block:is([data-type="ul"], [data-type="ol"])) {
-  margin-bottom: 0;
-}
-
-/* While a word's takes are open, the rest of the page steps back. */
-html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-block:not(.is-alt-target) .wo-editable {
-  color: var(--wo-ink-dimmed);
-}
-
-/* A word with takes: a hairline under it and a dot for each take beneath, the showing one filled. */
-html[data-theme="jason-midnight"][data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) {
-  position: relative;
-  padding: 0 0 6px;
-  background-size: 22px 6px;
-  background-position: 0 100%;
-}
-
-html[data-theme="jason-midnight"][data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)) .wo-alt-dots {
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  transform: translateX(-50%);
-  margin: 0;
-  line-height: 0;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-dot::before,
-html[data-theme="jason-midnight"] .wo-alt-dot.is-active::before {
-  width: 3px;
-  height: 3px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--wo-accent-dotted);
-  opacity: 1;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-dot + .wo-alt-dot {
-  margin-left: 2px;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-dot.is-active::before {
-  background: var(--wo-accent);
-  box-shadow: none;
-}
-
-/* The chrome: the bar quiet on the page's own colour, in the writing face. */
-html[data-theme="jason-midnight"] .wo-topbar {
-  background: var(--wo-bg);
-  border-bottom-color: transparent;
-}
-
-html[data-theme="jason-midnight"] .wo-topbar .wo-btn,
-html[data-theme="jason-midnight"] .wo-topbar .wo-stats-pill,
-html[data-theme="jason-midnight"] .wo-mode-btn,
-html[data-theme="jason-midnight"] .wo-title-input,
-html[data-theme="jason-midnight"] .wo-menu-item,
-html[data-theme="jason-midnight"] .wo-menu-item kbd,
-html[data-theme="jason-midnight"] .wo-drawer,
-html[data-theme="jason-midnight"] .wo-popover {
-  font-family: var(--wo-mid-face);
-}
-
-html[data-theme="jason-midnight"] .wo-topbar .wo-btn,
-html[data-theme="jason-midnight"] .wo-topbar .wo-stats-pill,
-html[data-theme="jason-midnight"] .wo-title-input {
-  color: var(--wo-ink-muted);
-  font-weight: 400;
-  background: transparent;
-  border-color: transparent;
-}
-
-/* The logo stays as quiet as the bar's icons (the owner, 13 December): the theme's first muted ink,
- * kept here when DR8 raised the theme's muted ink for its words. */
-html[data-theme="jason-midnight"] .wo-brand {
-  color: #79707a;
-  /* A deeper red than the other themes': 3:1 against this theme's peach ink as well as its bar. */
-  --wo-nib-alert: #cf3524;
-}
-
-html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
-  color: var(--wo-accent);
-  border: 1px dashed var(--wo-border-strong);
-}
-
-/* Midnight blue is drawn at 20 px of page text, where the step is already 1 px (Q2, OQ-06 A). Its own
- * sizes are that drawing's: never smaller than drawn, and a px larger at the largest text, written
- * max(<drawn>, calc(<drawn less 1> + var(--wo-chrome-step))). */
-/* Menus: a dark slab, 13 px items on 31 px rows, the shortcut in muted ink. */
-html[data-theme="jason-midnight"] .wo-menu {
-  background: var(--wo-popover-bg);
-  border-color: #212235;
-  border-radius: var(--wo-radius);
-}
-
-html[data-theme="jason-midnight"] .wo-menu-item {
-  min-height: 31px;
-  padding: 0 10px;
-  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
-  color: var(--wo-ink);
-  border-radius: var(--wo-radius-sm);
-}
-
-html[data-theme="jason-midnight"] .wo-menu-item kbd {
-  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
-  color: var(--wo-ink-muted);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-menu-item:hover {
-    background: var(--wo-chrome-hover);
-  }
-}
-
-html[data-theme="jason-midnight"] .wo-float-toolbar,
-html[data-theme="jason-midnight"] .wo-toast {
-  background: var(--wo-popover-bg);
-  color: var(--wo-ink);
-  border: 1px solid #212235;
-}
-
-/* Sidebars: Overflow and the Lab on the right, a word's takes on the left, each 280 px and over
- * the page, so the column never moves. Below the bar, or from the top in focus mode. */
-@media (min-width: 961px) {
-  html[data-theme="jason-midnight"] .wo-drawer,
-  html[data-theme="jason-midnight"] .wo-alt-popover {
-    position: fixed;
-    top: var(--wo-mid-top) !important;
-    bottom: 0;
-    width: var(--wo-mid-sidebar);
-    max-width: none;
-    max-height: none;
-    background: var(--wo-chrome);
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    padding: 24px 22px;
-    z-index: var(--wo-z-drawer-over);
-  }
-
-  html[data-theme="jason-midnight"] .wo-drawer {
-    right: 0;
-    border-left: 1px solid var(--wo-border);
-  }
-
-  html[data-theme="jason-midnight"] .wo-drafts-sidebar,
-  html[data-theme="jason-midnight"] .wo-alt-popover {
-    left: 0 !important;
-    right: auto;
-    border-left: none;
-    border-right: 1px solid var(--wo-border);
-  }
-
-  html[data-theme="jason-midnight"] .wo-alt-popover {
-    overflow-y: auto;
-  }
-
-  html[data-theme="jason-midnight"] .wo-alt-pointer {
-    display: none;
-  }
-
-  html[data-theme="jason-midnight"] .wo-alt-options {
-    max-height: none;
-  }
-}
-
-html[data-theme="jason-midnight"] .wo-drawer-header h2,
-html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
-  color: var(--wo-accent);
-  font-style: italic;
-  font-weight: 400;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
-  border-bottom: none;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-tab {
-  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
-  font-style: italic;
-  font-weight: 400;
-  background: transparent;
-  color: var(--wo-ink-muted);
-}
-
-html[data-theme="jason-midnight"] .wo-card {
-  background: transparent;
-  border: none;
-  padding: 0;
-}
-
-html[data-theme="jason-midnight"] .wo-card-text,
-html[data-theme="jason-midnight"] .wo-alt-sentence {
-  font-family: var(--wo-mid-face);
-  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
-  line-height: 1.5;
-}
-
-/* The takes in the left sidebar: a plain list, a dot before each, the showing one lit. */
-html[data-theme="jason-midnight"] .wo-popover-head {
-  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
-  font-weight: 400;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row,
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
-  border: none;
-  background: transparent;
-  padding: 4px 0;
-  gap: 10px;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-radio,
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
-  width: 6px;
-  height: 6px;
-  border: none;
-  background: var(--wo-ink-muted);
-  box-shadow: none;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
-  background: var(--wo-accent);
-}
-
-html[data-theme="jason-midnight"] .wo-alt-sentence {
-  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
-  color: var(--wo-ink-muted);
-}
-
-html[data-theme="jason-midnight"] .wo-alt-sentence .wo-alt-option-input {
-  font-weight: 400;
-  background: transparent;
-}
-
-html[data-theme="jason-midnight"] .wo-drawer .wo-btn,
-html[data-theme="jason-midnight"] .wo-popover .wo-btn,
-html[data-theme="jason-midnight"] .wo-popover input {
-  font-family: var(--wo-mid-face);
-  font-weight: 400;
-}
-
-/* The drawers' and popovers' buttons in the body ink, an outline button on the accent wash with no
- * outline, a ghost on nothing (the owner's choice D, slice U7, 13 December). The accent buttons
- * keep their own; the keyboard's focus ring is the page's. */
-html[data-theme="jason-midnight"] .wo-drawer .wo-btn:not(.wo-btn-accent),
-html[data-theme="jason-midnight"] .wo-popover .wo-btn:not(.wo-btn-accent) {
-  color: var(--wo-ink);
-}
-
-html[data-theme="jason-midnight"] .wo-drawer .wo-btn-outline,
-html[data-theme="jason-midnight"] .wo-popover .wo-btn-outline {
-  background: var(--wo-accent-wash);
-  border-color: transparent;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-drawer .wo-btn-outline:hover,
-  html[data-theme="jason-midnight"] .wo-popover .wo-btn-outline:hover {
-    background: var(--wo-accent-wash-strong);
-  }
-}
-
-/* --------------------------------------------------------------------------
- * Midnight blue, slice 15b: focus mode as the reference shows its page. The quiet line is
- * its count line (words and characters, or the selection's); the dock sits on the page with
- * a dashed LAB at the centre of the foot; a word's takes are a plain list of words; Overflow
- * cards are plain text. The sidebars' headings sit level with the title.
- * ------------------------------------------------------------------------*/
-.wo-min-count {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-min-line > :not(.wo-min-count) {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-min-line > .wo-min-count {
-  display: inline;
-}
-
-/* The count line in L1's soft ink for Midnight's surfaces (#958c96, 6:1 on the page; the text is
- * 12.6:1): the owner found the measured #26293b too faint on the iPad (slice U10). */
-html[data-theme="jason-midnight"] .wo-min-line {
-  margin: 14px 0 0 8px;
-  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
-  line-height: 15px;
-  color: var(--wo-ink-soft);
-}
-
-html[data-theme="jason-midnight"] .wo-min-dock {
-  position: relative;
-  align-self: stretch;
-  justify-content: flex-start;
-  min-height: 31px;
-  background: transparent;
-  border: none;
-}
-
-html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn {
-  position: absolute;
-  left: 50%;
-  bottom: 3.5px;
-  transform: translateX(-50%);
-  justify-content: center;
-  box-sizing: border-box;
-  width: 45px;
-  height: 25px;
-  padding: 0;
-  border: 1px dashed var(--wo-ink-muted);
-  border-radius: var(--wo-radius-sm);
-  opacity: 1;
-  font-size: 0;
-  text-transform: uppercase;
-}
-
-/* "LAB" without its count: the word is drawn, the count stays for screen readers. */
-html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn::before {
-  content: 'Lab';
-  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
-  letter-spacing: 0.12em;
-}
-
-html[data-theme="jason-midnight"] .wo-min-dock #minLabCount {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-@media (min-width: 961px) {
-  html[data-theme="jason-midnight"] .wo-alt-popover,
-  html[data-theme="jason-midnight"] #overflowDrawer {
-    padding-top: calc(var(--wo-mid-heading) - var(--wo-mid-top));
-  }
-}
-
-html[data-theme="jason-midnight"] {
-  /* The headings' line top: the title's line top (212.5 px) less 10 px. */
-  --wo-mid-heading: 202.5px;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-context,
-html[data-theme="jason-midnight"] .wo-alt-prov {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
-  margin: 6.5px 0 8.5px;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-options {
-  gap: 0;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row,
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
-  box-sizing: border-box;
-  height: 31.75px;
-  min-height: 0;
-  padding: 0;
-  align-items: center;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-sentence,
-html[data-theme="jason-midnight"] .wo-alt-option-input,
-html[data-theme="jason-midnight"] .wo-alt-sentence .wo-alt-option-input {
-  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
-  color: var(--wo-ink);
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row .wo-icon-btn {
-  margin-left: auto;
-  opacity: 0;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row:focus-within .wo-icon-btn {
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-alt-option-row:hover .wo-icon-btn {
-    opacity: 1;
-  }
-}
-
-/* Overflow: the cards first, as plain text three blank lines apart; a card's actions show in
- * the gap under it while the pointer or the keyboard is on it. */
-html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-sub,
-html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-squiggle {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header {
-  position: static;
-  margin-top: 8px;
-}
-
-html[data-theme="jason-midnight"] #closeOverflowBtn {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-}
-
-/* The × sits over the panel's top right, so the empty state leaves it room (slice U1). */
-html[data-theme="jason-midnight"] #overflowList .wo-empty-state {
-  padding-inline: 44px;
-}
-
-html[data-theme="jason-midnight"] #overflowList {
-  order: 1;
-  margin-top: 0;
-  gap: 67.5px;
-}
-
-html[data-theme="jason-midnight"] #overflowDrawer .wo-overflow-scratch-wrap {
-  order: 2;
-}
-
-/* "Write a note…" at the top, above the cards, as in the other themes (U2: the owner types into
- * Overflow on the phone in this theme). */
-html[data-theme="jason-midnight"] #overflowAddForm {
-  order: 0;
-}
-
-/* The margin notes wait until "notes" or the palette brings them up (slice 15f). */
-html[data-theme="jason-midnight"] #overflowDrawer:not(.is-extras-open) .wo-overflow-scratch-wrap {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] #overflowList .wo-card {
-  position: relative;
-  margin: 0;
-}
-
-html[data-theme="jason-midnight"] #overflowList .wo-card-text {
-  margin: 0;
-  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
-  line-height: 22.5px;
-  color: var(--wo-ink);
-}
-
-html[data-theme="jason-midnight"] #overflowList .wo-card-more {
-  margin: 2px 0 0;
-}
-
-html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  opacity: 0;
-}
-
-html[data-theme="jason-midnight"] #overflowList .wo-card:focus-within .wo-card-actions {
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] #overflowList .wo-card:hover .wo-card-actions {
-    opacity: 1;
-  }
-}
-
-html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowList .wo-card-actions {
-  opacity: 1;
-}
-
-/* --------------------------------------------------------------------------
- * Midnight blue, slice 15c: the sidebar headings in a handwritten script (Caveat, SIL OFL 1.1,
- * in fonts.css), short hints at the sidebars' feet, and in focus mode the reference's icons:
- * the marks and M↓ at the top centre, the keyboard (the palette) at the top right, save, open
- * at the foot's left. The count line and the icons sit over open sidebars.
- * ------------------------------------------------------------------------*/
-.wo-mid-views,
-.wo-mid-foot,
-.wo-mid-hint,
-.wo-mid-key-icon,
-.wo-mid-xyz-icon {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] {
-  --wo-mid-script: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
-  --wo-mid-icon: #5c565d;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-tab,
-html[data-theme="jason-midnight"] .wo-alt-tab.is-active,
-html[data-theme="jason-midnight"] .wo-drawer-header h2 {
-  font-family: var(--wo-mid-script);
-  font-size: max(20px, calc(19px + var(--wo-chrome-step)));
-  font-style: normal;
-  font-weight: 400;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-tab {
-  padding: 0;
-  margin-right: 13.5px;
-}
-
-/* Caveat's line is taller than the mono's: keep the Overflow cards where they were measured. */
-html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header h2 {
-  line-height: 17.5px;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
-  gap: 0;
-  padding-left: 2.5px;
-}
-
-html[data-theme="jason-midnight"] .wo-mid-hint {
-  display: block;
-  position: absolute;
-  bottom: 71px;
-  left: 20px;
-  margin: 0;
-  font-family: var(--wo-mid-face);
-  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
-  line-height: 15px;
-  color: var(--wo-ink-muted);
-  pointer-events: none;
-}
-
-html[data-theme="jason-midnight"] #overflowDrawer .wo-mid-hint {
-  left: 22px;
-}
-
-/* "· notes" after the hint: the hint's own face and ink, the accent while the two are up. */
-.wo-mid-hint-btn {
-  pointer-events: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.wo-mid-hint-btn[aria-expanded="true"] {
-  color: var(--wo-accent);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-mid-hint-btn:not([aria-expanded="true"]):hover {
-    color: var(--wo-ink);
-  }
-}
-
-/* By touch, a 44 px target round the small word, without moving the hint. */
-:where(html[data-pointer="touch"]) .wo-mid-hint-btn {
-  position: relative;
-}
-
-:where(html[data-pointer="touch"]) .wo-mid-hint-btn::after {
-  content: '';
-  position: absolute;
-  inset: -15px -6px;
-}
-
-html[data-theme="jason-midnight"] #altKeys {
-  display: none;
-}
-
-/* Focus mode: the count line and the icons over the sidebars; the sidebars' × below the icons. */
-html[data-theme="jason-midnight"] .wo-min-hud {
-  z-index: var(--wo-z-hud-over-drawer);
-}
-
-html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close,
-html[data-theme="jason-midnight"] #closeOverflowBtn,
-html[data-theme="jason-midnight"] #closeLabBtn {
-  top: 56px;
-}
-
-html[data-theme="jason-midnight"] #closeLabBtn {
-  position: absolute;
-  right: 12px;
-}
-
-/* Under 961 px the takes are a popover, not a sidebar under the icons: its × sits level with the
- * tabs, not on the first take's line, and the keys' hint follows the takes instead of being
- * pinned over a long one (slice U7). */
-@media (max-width: 960px) {
-  html[data-theme="jason-midnight"] .wo-alt-popover .wo-alt-close {
-    top: 8px;
-  }
-
-  html[data-theme="jason-midnight"] .wo-alt-popover .wo-mid-hint {
-    position: static;
-    margin-top: 8px;
-  }
-
-  /* The Lab's × beside its heading, clear of the Brief… button under it. */
-  html[data-theme="jason-midnight"] #closeLabBtn {
-    top: 12px;
-  }
-}
-
-html[data-theme="jason-midnight"] .wo-min-top-right {
-  margin-right: 46px;
-}
-
-html[data-theme="jason-midnight"] .wo-mid-views,
-html[data-theme="jason-midnight"] .wo-mid-foot {
-  display: flex;
-  position: fixed;
-  pointer-events: auto;
-}
-
-html[data-theme="jason-midnight"] .wo-mid-views {
-  top: 24px;
-  left: 740px;
-  gap: 16.5px;
-}
-
-html[data-theme="jason-midnight"] .wo-mid-foot {
-  bottom: 23px;
-  left: 22.5px;
-  gap: 17.25px;
-}
-
-html[data-theme="jason-midnight"] .wo-mid-icon,
-html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn,
-html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn {
-  display: block;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--wo-mid-icon);
-  cursor: pointer;
-  line-height: 0;
-  opacity: 1;
-}
-
-html[data-theme="jason-midnight"] .wo-mid-icon svg,
-html[data-theme="jason-midnight"] .wo-mid-key-icon,
-html[data-theme="jason-midnight"] .wo-mid-xyz-icon {
-  display: block;
-  overflow: visible;
-}
-
-html[data-theme="jason-midnight"] #minMarksBtn svg { width: 26px; height: 17px; }
-html[data-theme="jason-midnight"] #minMarksBtn[data-dots="4"] svg { width: 34.5px; }
-html[data-theme="jason-midnight"] #minSourceBtn svg { width: 25.5px; height: 18px; margin-top: -0.5px; }
-html[data-theme="jason-midnight"] .wo-mid-foot svg { width: 17.5px; height: 17.5px; }
-html[data-theme="jason-midnight"] .wo-mid-key-icon,
-html[data-theme="jason-midnight"] .wo-mid-xyz-icon { width: 25px; height: 17.5px; }
-
-html[data-theme="jason-midnight"] #minSaveBtn,
-html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn.is-active,
-html[data-theme="jason-midnight"] #minMarksBtn {
-  color: var(--wo-accent);
-}
-
-/* The dots are the view modes (slice 16): Write, Edits, Review, and Skim while Settings turns it
- * on (U15); the dot of the mode filled. */
-#minMarksBtn .wo-mid-dot { fill: none; }
-#minMarksBtn[data-mode="write"] [data-dot="write"],
-#minMarksBtn[data-mode="edits"] [data-dot="edits"],
-#minMarksBtn[data-mode="review"] [data-dot="review"],
-#minMarksBtn[data-mode="skim"] [data-dot="skim"] {
-  fill: currentColor;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-mid-icon:hover,
-  html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn:hover,
-  html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn:hover {
-    color: var(--wo-ink-soft);
-  }
-}
-
-/* The palette's key becomes the keyboard icon at the top right and Overflow the XYZ box at the
- * bottom right; Drafts moves to the foot's right, so the foot's left is the icons'. */
-html[data-theme="jason-midnight"] .wo-min-dock {
-  justify-content: flex-end;
-  padding-right: 46px;
-}
-
-html[data-theme="jason-midnight"] .wo-min-dock #minOverflowBtn {
-  position: fixed;
-  right: 22.5px;
-  bottom: 22.5px;
-  font-size: 0;
-}
-
-html[data-theme="jason-midnight"] #minOverflowCount {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
-  position: fixed;
-  top: 23.5px;
-  right: 22.5px;
-}
-
-html[data-theme="jason-midnight"] #minPaletteKey {
-  display: none;
-}
-
-/* --------------------------------------------------------------------------
- * Slice 15d — who wrote each take, and his narrated behaviours (issue #21)
- * ------------------------------------------------------------------------*/
-
-/* The count line is a button (clicking it turns the marks on or off) that still reads as text. */
-.wo-min-line > .wo-min-count {
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-/* A trim's cuts are dimmed as a ghost would be, not rewritten; the one being walked is underlined. */
-.wo-trim-dim {
-  color: var(--wo-ink-soft);
-  opacity: var(--wo-ghost-opacity);
-}
-
-.wo-trim-dim.wo-walk-spotlight {
-  text-decoration: underline dotted var(--wo-accent);
-  text-underline-offset: 4px;
-}
-
-/* Midnight blue: ghosted text goes back to about a tenth (his "about 10 %": measured rgb(38, 41, 59)
- * on the page, which is `--wo-ink-faint`), at the default ghost visibility; a lower setting dims
- * it further. Hovering it brings it up to the dimmed ink, so it can still be read. */
-html[data-theme="jason-midnight"] .wo-block.is-ghosted .wo-editable,
-html[data-theme="jason-midnight"] .wo-ghost,
-html[data-theme="jason-midnight"] .wo-trim-dim {
-  color: var(--wo-ink-faint);
-  opacity: min(1, calc(var(--wo-ghost-opacity) / 0.58));
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-block.is-ghosted:hover .wo-editable,
-  html[data-theme="jason-midnight"] .wo-ghost:hover {
-    color: var(--wo-ink-dimmed);
-  }
-}
-
-/* Midnight blue: each take's mark says who wrote it. The author's is a 3 px square; a suggestion's
- * is his small robot ("bot point"), 9 × 9.5 px. Both in the icon ink, the showing take's in the
- * accent; the word starts 41 px in. */
-html[data-theme="jason-midnight"] .wo-alt-option-row,
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
-  gap: 0;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-radio,
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
-  flex: 0 0 auto;
-  width: 3px;
-  height: 3px;
-  margin: 0 10.75px 0 2.25px;
-  border-radius: 0;
-  background: var(--wo-mid-icon);
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row:not([data-source="you"]) .wo-alt-radio {
-  width: 9px;
-  height: 9.5px;
-  margin: 0 7.75px 0 -0.75px;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 19'%3E%3Cpath d='M9 1v4' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='1.5' y='6' width='15' height='11.5' rx='3.5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Crect x='5.5' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3Crect x='10' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 19'%3E%3Cpath d='M9 1v4' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='1.5' y='6' width='15' height='11.5' rx='3.5' fill='none' stroke='%23000' stroke-width='2'/%3E%3Crect x='5.5' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3Crect x='10' y='10.5' width='2.5' height='2.5' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
-  background: var(--wo-accent);
-}
-
-/* The takes not on the page in the muted ink, the showing one in the body ink (his rgb(119, 112, 122)
- * and rgb(212–232, 193–215, 195–218)). */
-html[data-theme="jason-midnight"] .wo-alt-option-row:not(.is-active) .wo-alt-option-input {
-  color: var(--wo-ink-muted);
-}
-
-/* A paragraph's takes run to several lines (slice U7, the owner's iPad, 13 December). The 31.75 px
- * row is a one-line take's: a paragraph's row grows to its lines, the mark on the first line,
- * so a take is never drawn over the one under it or the tabs above. Its remove button is under it,
- * at the right (above, for every theme): by touch the button is 44 px, and beside the take it
- * left three or four words a line. */
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline {
-  height: auto;
-  min-height: 31.75px;
-  align-items: start;
-  padding: 5px 0;
-}
-
-/* The mark's middle on the first line's: the textarea's 1 px padding and half its 21.75 px line. */
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-alt-radio {
-  margin-top: 10.4px;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:not([data-source="you"]) .wo-alt-radio {
-  margin-top: 7.1px;
-}
-
-/* Its remove button shows, on its line, only while the take is focused or pointed at, as a
- * one-line take's does; until then no blank line is kept for it between the takes. */
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-icon-btn {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .wo-icon-btn {
-  display: inline-flex;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:hover .wo-icon-btn {
-    display: inline-flex;
-  }
-}
-
-/* --------------------------------------------------------------------------
- * Slice 15e — the Lab as a menu above LAB, and his takes typed in the list (issue #21)
- * ------------------------------------------------------------------------*/
-
-/* The Lab menu: his panel is 620 × 327 px, centred, 13 px off the foot, on the menus' slab.
- * Rows are 32.5 px bands 7 px in, the words 9 px into the band; rules between the parts. */
-html[data-theme="jason-midnight"] .wo-lab-guide {
-  bottom: 13px;
-  box-sizing: border-box;
-  width: 620px;
-  padding: 10px 7px 14.5px;
-  gap: 0;
-  background: var(--wo-popover-bg);
-  border: 1px solid #212235;
-  border-radius: var(--wo-radius);
-  box-shadow: none;
-  font-family: var(--wo-mid-face);
-  color: var(--wo-ink);
-}
-
-html[data-theme="jason-midnight"] .wo-lab-guide-head > :not(.wo-lab-guide-full) {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-lab-guide-full,
-html[data-theme="jason-midnight"] .wo-guide-check {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  width: 100%;
-  height: 32.5px;
-  padding: 0 10px 0 9px;
-  border: none;
-  border-radius: var(--wo-radius-sm);
-  background: transparent;
-  font: inherit;
-  font-size: max(14px, calc(13px + var(--wo-chrome-step)));
-  color: var(--wo-ink);
-  text-align: left;
-  cursor: pointer;
-}
-
-html[data-theme="jason-midnight"] .wo-lab-guide-full small,
-html[data-theme="jason-midnight"] .wo-lens-count {
-  margin-left: auto;
-  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
-  color: var(--wo-ink-muted);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-lab-guide-full:hover,
-  html[data-theme="jason-midnight"] .wo-guide-check:hover {
-    background: var(--wo-chrome-hover);
-  }
-}
-
-html[data-theme="jason-midnight"] .wo-lab-guide-full:focus-visible,
-html[data-theme="jason-midnight"] .wo-guide-check:focus-within {
-  background: var(--wo-chrome-hover);
-}
-
-/* A lens is a plain row; one that's on is in the accent. The box stays for the keyboard. */
-html[data-theme="jason-midnight"] .wo-guide-check input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-html[data-theme="jason-midnight"] .wo-guide-check:has(input:checked) {
-  color: var(--wo-accent);
-}
-
-html[data-theme="jason-midnight"] .wo-lab-guide-checks {
-  grid-template-columns: 1fr;
-  gap: 0;
-  margin-top: 6px;
-  padding: 6px 0;
-  border-top: 1px solid #212235;
-  border-bottom: 1px solid #212235;
-}
-
-/* The trims are a row of takes: five boxes, the take on the page outlined in the accent. */
-html[data-theme="jason-midnight"] .wo-lab-guide-trims {
-  flex-wrap: nowrap;
-  gap: 6px;
-  padding: 8px 9px 0 7px;
-  border-top: none;
-}
-
-html[data-theme="jason-midnight"] .wo-guide-trim-btn {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  height: 45px;
-  padding: 0;
-  border: 1px solid #212235;
-  border-radius: var(--wo-radius-sm);
-  background: transparent;
-  font: inherit;
-  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
-  color: var(--wo-ink);
-}
-
-html[data-theme="jason-midnight"] .wo-guide-trim-pct {
-  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
-  color: var(--wo-ink-muted);
-}
-
-html[data-theme="jason-midnight"] .wo-guide-trim-btn[aria-pressed="true"] {
-  border-color: var(--wo-accent);
-  color: var(--wo-accent);
-  background: transparent;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-guide-trim-btn:hover {
-    border-color: var(--wo-accent);
-    background: transparent;
-  }
-}
-
-/* His take is typed in the list: the add box is the list's last row, with the author's bullet
- * (in the accent while typing, as the take on the page is). Add, ?? Suggest, Keep, Blind A/B and
- * More leave the sidebar: Return adds, Ctrl+Enter keeps, "??" asks, and the rest are on the
- * right-click and paragraph menus. */
-html[data-theme="jason-midnight"] .wo-alt-add-form {
-  align-items: center;
-  height: 31.75px;
-  margin: 0;
-  gap: 0;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-add-form::before {
-  content: '';
-  flex: 0 0 auto;
-  width: 3px;
-  height: 3px;
-  margin: 0 10.75px 0 2.25px;
-  background: var(--wo-mid-icon);
-}
-
-html[data-theme="jason-midnight"] .wo-alt-add-form:focus-within::before {
-  background: var(--wo-accent);
-}
-
-html[data-theme="jason-midnight"] .wo-alt-add-form input {
-  padding: 0 0 0 3px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  font-family: var(--wo-mid-face);
-  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
-  color: var(--wo-ink);
-}
-
-/* The line for a new take is a line, as the takes above it, never a box (slice U10, the owner's
- * iPad): no focus ring, and no field drawn by Safari. Its bullet, lit while typing, shows the caret.
- * A take being edited is a line too: its bullet is lit, as the showing take's. */
-html[data-theme="jason-midnight"] .wo-alt-add-form input,
-html[data-theme="jason-midnight"] .wo-alt-add-form input:focus-visible,
-html[data-theme="jason-midnight"] .wo-alt-option-input:focus-visible {
-  -webkit-appearance: none;
-  appearance: none;
-  outline: none;
-  box-shadow: none;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-add-form input::placeholder {
-  color: transparent;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-add-form button,
-html[data-theme="jason-midnight"] .wo-alt-foot {
-  display: none;
-}
-
-/* One scroller: the sidebar scrolls, not the list in it, so the typing row stays under the last
- * take (a list scrolled a pixel or two left them apart). */
-html[data-theme="jason-midnight"] .wo-alt-options {
-  overflow: visible;
-}
-
-/* By touch each take's row is 44 px tall, so its radio's 44 px target (DR9) meets the next one's without overlapping. */
-html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row,
-html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row.is-active { height: var(--wo-touch); }
-html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-alt-option-row.is-multiline { height: auto; min-height: var(--wo-touch); }
-
-/* A paragraph's take typed in the takes list previews in a copy laid over the paragraph, which
- * waits underneath, unchanged (slice 15f). */
-.wo-editable.is-previewed {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-brand-line {
-  fill: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
-}
-
-html[data-theme="jason-midnight"] .wo-gutter-btn.has-alts {
-  color: var(--wo-accent-hover);
-}
-
-/* Stronger quote marks, so they read clearly on the navy and stay quieter than the text. */
-html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::before,
-html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::after {
-  opacity: 0.6;
-}
-
-html[data-theme="jason-midnight"] #overflowInput {
-  font-family: var(--wo-mid-face);
-  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
-  line-height: 22.5px;
-}
-
-/* The Lab lies over the window's right (280 px, fixed) rather than beside the page, as the other
- * themes' does: while it is open the page centres in the room left of it, so no line runs under
- * the panel. The review ink measures up to the panel too (ReviewInk.room) and goes to the page's
- * foot when the margin beside it is too narrow. */
-@media (min-width: 961px) {
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-page-scroll {
-    padding-right: calc(var(--wo-mid-sidebar) + 28px);
-  }
-}
-
-/* Focus mode's way out sits level with the keyboard icon (its middle 32.25 px down), left of it. */
-html[data-theme="jason-midnight"] .wo-min-top-right .wo-min-leave {
-  position: fixed;
-  top: 32.25px;
-  right: 60px;
-  transform: translateY(-50%);
-}
-
-html[data-theme="jason-midnight"] .wo-alt-tabs-row {
-  border-bottom: none;
-  padding-bottom: 0;
-  margin-bottom: 0;
-}
-
-/* Midnight blue at 1180: the takes sidebar lies over the window's left; while it is open the
- * page centres in the room right of it, as the Lab's does (U9), so no line starts under it. From
- * 1366 px the 780 px column already starts clear of the 280 px sidebar, and stays put. */
-@media (min-width: 961px) and (max-width: 1365px) {
-  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-page-scroll {
-    padding-left: calc(var(--wo-mid-sidebar) + 28px);
-  }
-}
-
-/* Midnight blue's handwritten headings are larger (the owner's decision of 13 December): the
- * sidebars' headings 28 px, the takes' tabs 24 px with 10 px between them (at 28 px "Paragraph"
- * is clipped at the 280 px sidebar's edge). Overflow's heading keeps its line height, so its
- * cards stay where they are. */
-html[data-theme="jason-midnight"] .wo-drawer-header h2 {
-  font-size: max(28px, calc(27px + var(--wo-chrome-step)));
-}
-
-html[data-theme="jason-midnight"] .wo-alt-tab,
-html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
-  font-size: max(24px, calc(23px + var(--wo-chrome-step)));
-}
-
-/* U14: "Library" at 28 px is wider than "Drafts" was; the Library's header keeps + New, + Folder
- * and × inside the 280 px sidebar with tighter gaps and side padding (touch keeps DR9's targets). */
-html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
-  gap: 4px;
-}
-
-html[data-theme="jason-midnight"] .wo-drafts-head-actions {
-  gap: 2px;
-}
-
-html[data-theme="jason-midnight"] .wo-drafts-head-actions .wo-btn {
-  padding-left: 6px;
-  padding-right: 6px;
-}
-
-/* U15 (the owner's decision of 15 December): "+ New" sat hard against the handwritten "Library".
- * Where the sidebar is 280 px (from 961 px) the heading, 12 px, + New, + Folder and × don't fit one
- * row, by touch least of all, so × stays at the heading's row's end and + New and + Folder go on a
- * row of their own under the heading. Under 961 px the sidebar is 300 px and they fit one row with
- * 12 px or more to spare. */
-html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
-  column-gap: 12px;
-}
-
-@media (min-width: 961px) {
-  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
-    display: grid;
-    grid-template-columns: auto auto 1fr auto;
-    align-items: start;
-    column-gap: 2px;
-    row-gap: 12px;
-  }
-
-  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header h2 {
-    grid-column: 1 / 4;
-    grid-row: 1;
-  }
-
-  html[data-theme="jason-midnight"] .wo-drafts-head-actions {
-    display: contents;
-  }
-
-  html[data-theme="jason-midnight"] #closeDraftsBtn {
-    grid-column: 4;
-    grid-row: 1;
-  }
-
-  html[data-theme="jason-midnight"] #newDraftBtn,
-  html[data-theme="jason-midnight"] #newFolderBtn {
-    grid-row: 2;
-    justify-self: start;
-  }
-}
-
-/* U15: in focus mode the count line starts after a sidebar open on the left, 24 px in from its
- * edge as it is from the window's, never over its heading: the Library at every width from 641 px,
- * and a word's takes where they are a sidebar (961 px and up). Overflow and the Lab open on the
- * right. (The HUD's left padding is 16 px and the line's margin 8 px.) */
-@media (min-width: 961px) {
-  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-line,
-  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-min-line {
-    margin-left: calc(var(--wo-mid-sidebar) + 8px);
-  }
-}
-
-@media (min-width: 641px) and (max-width: 960px) {
-  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-line {
-    margin-left: 308px;
-  }
-}
-
-/* U16: the same rule for the foot and the dock. With a sidebar open on the left, the foot's icons
- * (save, open) start 22.5 px in from its edge, as they do from the window's. With
- * Overflow or the Lab open on the right, the XYZ box and the keyboard stand 22.5 px in from its
- * edge. Below 961 px, where the page doesn't narrow beside a sidebar, the dock's Library moves left
- * with them, and LAB centres in the room either sidebar leaves. */
-@media (min-width: 961px) {
-  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-mid-foot,
-  html[data-theme="jason-midnight"]:has(#altPopover:not(.wo-hidden)) .wo-mid-foot {
-    left: calc(var(--wo-mid-sidebar) + 22.5px);
-  }
-}
-
-@media (min-width: 641px) and (max-width: 960px) {
-  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-mid-foot {
-    left: 322.5px;
-  }
-
-  html[data-theme="jason-midnight"]:has(#draftsSidebar:not(.wo-hidden)) .wo-min-dock #minLabBtn {
-    left: calc(50% + 150px);
-  }
-
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock {
-    padding-right: calc(var(--wo-mid-sidebar) + 46px);
-  }
-
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minLabBtn,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minLabBtn {
-    left: calc(50% - var(--wo-mid-sidebar) / 2);
-  }
-}
-
-@media (min-width: 641px) {
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minOverflowBtn,
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-dock #minPaletteBtn,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minOverflowBtn,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-dock #minPaletteBtn {
-    right: calc(var(--wo-mid-sidebar) + 22.5px);
-  }
-}
-
-/* U17: the same rule for the top row. The view dots and M↓ (68 px wide) keep 24 px clear of
- * "Leave focus ×" (whose left edge is 164.5 px in from the right), so on an iPad upright they move
- * left of it rather than under it. With Overflow or the Lab open, "Leave focus ×" moves in by the
- * sidebar's width, staying left of the keyboard as it does without one, and the dots and M↓ with
- * it. */
-@media (min-width: 641px) {
-  html[data-theme="jason-midnight"] .wo-mid-views {
-    left: min(740px, calc(100vw - 256.5px));
-  }
-
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-mid-views,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-mid-views {
-    left: min(740px, calc(100vw - var(--wo-mid-sidebar) - 256.5px));
-  }
-
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right .wo-min-leave,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right .wo-min-leave {
-    right: calc(var(--wo-mid-sidebar) + 60px);
-  }
-}
-
-@media (min-width: 641px) and (max-width: 960px) {
-  html[data-theme="jason-midnight"]:has(#overflowDrawer:not(.wo-hidden)) .wo-min-top-right,
-  html[data-theme="jason-midnight"]:has(#labDrawer:not(.wo-hidden)) .wo-min-top-right {
-    margin-right: calc(var(--wo-mid-sidebar) + 46px);
-  }
-}
-
-html[data-theme="jason-midnight"] .wo-alt-tab {
-  margin-right: 10px;
-}
-
-/* The larger tabs stay level with the title: their row starts 3.5 px higher. */
-html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
-  margin-top: 3px;
-  margin-bottom: 12px;
-}
-
-/* Overflow's heading sits on a line of its own: kept at the 19 px it had at 20 px, so the cards
- * under it don't move. */
-html[data-theme="jason-midnight"] #overflowDrawer .wo-drawer-header > div {
-  height: 19px;
-}
-
-/* Focus mode on a phone in Midnight blue (the owner's decision of 13 December): the keyboard icon
- * beside "Leave focus ×", their middles level and their 44 px targets apart; the foot's icons on a
- * band of the page's own colour, so the text passes under them rather than through them. */
-html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
-  top: 32.25px;
-  transform: translateY(-50%);
-}
-
-@media (max-width: 640px) {
-  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) .wo-min-top-right .wo-min-leave {
-    right: 72px;
-  }
-}
-
-/* U18 (the owner's decision of 15 December, option B): on a phone the view dots and M↓ join the
- * top row between the count and the leave button, their middles level with it, each a 44 px
- * target; centred in the room between the count's 60 px and "Leave ×" (about 136 px in from the
- * right), at 360 px wide too. To fit, the count reads "162 w" (its title and accessible name the
- * full count) and "Leave focus ×" reads "Leave ×" (its accessible name unchanged). */
-@media (max-width: 640px) {
-  html[data-theme="jason-midnight"] .wo-mid-views {
-    top: 32.25px;
-    left: calc(50vw - 82px);
-    gap: 0;
-    transform: translateY(-50%);
-  }
-
-  html[data-theme="jason-midnight"] .wo-mid-views .wo-mid-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: var(--wo-touch);
-    min-height: var(--wo-touch);
-  }
-
-  html[data-theme="jason-midnight"] #minCountText {
-    font-size: 0;
-  }
-
-  html[data-theme="jason-midnight"] #minCountText::after {
-    content: attr(data-short);
-    font-size: max(12px, calc(11px + var(--wo-chrome-step)));
-  }
-
-  html[data-theme="jason-midnight"] .wo-min-leave-word {
-    display: none;
-  }
-}
-
-@media (max-width: 640px) {
-  html[data-theme="jason-midnight"] .wo-min-hud::after {
-    content: '';
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 72px;
-    background: var(--wo-bg);
-    z-index: -1;
-    pointer-events: none;
-  }
-}
-
-/* Midnight blue's quiet top-bar buttons (File, Tools and the rest) in the lighter muted ink that
- * Settings uses, at 6:1 rather than 3.8:1 (slice U11a). */
-html[data-theme="jason-midnight"] .wo-topbar .wo-btn:not(.wo-btn-publish) {
-  color: var(--wo-ink-muted);
-}
-
-/* Midnight blue: Edit shows, as × does, only while the take is focused or pointed at; tapping the
- * take's text opens it too (slice U11a). */
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline .wo-alt-edit-btn {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .wo-alt-edit-btn {
-  display: inline;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:hover .wo-alt-edit-btn {
-    display: inline;
-  }
-}
-
-/* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px (drawers.css). */
-@media (min-width: 641px) and (max-width: 960px) {
-  html[data-theme="jason-midnight"] .wo-drawer:not(.wo-drafts-sidebar) {
-    position: relative;
-    top: auto;
-    right: auto;
-    bottom: auto;
-    width: 280px;
-    max-width: none;
-    box-shadow: none;
-    z-index: var(--wo-z-drawer);
-  }
-}
-
-@media (max-width: 640px) {
-  html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowInput {
-    font-size: 16px;
-  }
-}
-
-html[data-theme="jason-midnight"] .wo-tour-title {
-  font-family: var(--wo-mid-script);
-  font-size: max(24px, calc(23px + var(--wo-chrome-step)));
-  font-weight: 400;
-  color: var(--wo-accent);
-}
-
-/* ==========================================================================
  * The cream theme (stream #309, ADR 0073): the look of the owner's check-in and of Tock, light
  * ("tock-light") and dark ("tock-dark"). Its colours are Tock's own (paper, card, ink, muted,
  * line, the highlighter with its own ink, and its series colours); what Tock has no colour for
@@ -8924,7 +7406,7 @@ html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-pointer="tou
   color: var(--wo-ink);
 }
 
-/* The count of what is open in full ink: the muted status ink is under 4.5:1 in Midnight. */
+/* The count of what is open in full ink: the muted status ink can be under 4.5:1. */
 .wo-preflight-modal .wo-setting-status {
   color: var(--wo-ink);
 }
@@ -9533,7 +8015,7 @@ html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-pointer="tou
 
 /* Skim view (issue #42, CM5): what a skimmer sees takes the page's place in the Skim mode; the
  * page is only hidden, never changed. Each line goes back to its paragraph. Small text keeps
- * --wo-ink: muted ink falls short of 4.5:1 in jason-midnight. */
+ * --wo-ink: muted ink can fall short of 4.5:1. */
 html:not(.wo-mode-skim) .wo-skim,
 html.wo-mode-skim #editorContainer,
 html.wo-mode-skim #starterDeal,
@@ -9840,7 +8322,7 @@ html[data-scheme="dark"] {
 }
 
 /* Idea tools (issue #42, CM9): prompt cards, scaffolds, the headline workshop and the shrink
-   ladder, in one dialog. Text in full ink: the muted ink is under 4.5:1 in Midnight. */
+   ladder, in one dialog. Text in full ink: the muted ink can be under 4.5:1. */
 .wo-ideas-modal {
   width: 640px;
   color: var(--wo-ink);
@@ -10346,8 +8828,7 @@ html[data-pointer="touch"] #draftsSearchInput {
   .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
 }
 
-/* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px, Midnight's
- * too (drawers.css), and the page's sheet gives up some margin. */
+/* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px (drawers.css), and the page's sheet gives up some margin. */
 @media (max-width: 960px) {
   .wo-page-sheet {
     padding: 38px 36px 40px 52px;
@@ -10588,7 +9069,7 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 :where(html[data-pointer="touch"]) .wo-lab-sources > summary { padding-block: 13px; }
 
 /* The Library on a phone (stream #259, slice L1; the owner's request of 26 December 2026: a phone
- * in Midnight blue showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
+ * showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
  *   - the head is one line: Library, the search, + New, the folder button as an icon, "•••", ×;
  *   - the three lists are drawn about 36 px tall and, by touch, keep their 44 px target (phone.css);
  *   - the backup block is not at the foot: it is the menu "•••" opens (src/library-menu-ui.js);
@@ -10747,12 +9228,6 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
     min-width: var(--wo-touch);
     min-height: var(--wo-touch);
     transform: translateY(-50%);
-  }
-
-  /* Midnight blue's script "Library" is smaller here, so there is room before the search (K1). */
-  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header h2 {
-    margin-right: 8px;
-    font-size: max(19px, calc(18px + var(--wo-chrome-step)));
   }
 
   /* A small phone (under 375 px): the head keeps its one line by drawing "+ New" as "+" (its
@@ -11515,8 +9990,7 @@ html[data-boot="failed"] .wo-boot-late { display: none; }
 .wo-finished-page #mobileLabBtn,
 .wo-finished-page #mobileOverflowBtn,
 .wo-finished-page #minLabBtn,
-.wo-finished-page #minOverflowBtn,
-.wo-finished-page #minMarksBtn {
+.wo-finished-page #minOverflowBtn {
   display: none;
 }
 
@@ -11708,10 +10182,8 @@ html.wo-bar-resting .wo-topbar,
 html.wo-bar-resting .wo-topbar-left > *,
 html.wo-bar-resting .wo-topbar-right > *,
 html.wo-bar-resting #minimalHud .wo-min-line,
-html.wo-bar-resting #minimalHud .wo-mid-views,
 html.wo-bar-resting #minimalHud .wo-min-leave,
 html.wo-bar-resting #minimalHud .wo-min-dock,
-html.wo-bar-resting #minimalHud .wo-mid-foot,
 html.wo-bar-resting #minimalHud .wo-min-target,
 html.wo-bar-resting #pageFoot {
   transition: opacity 320ms ease, background-color 320ms ease, border-color 320ms ease;
@@ -11741,10 +10213,8 @@ html.wo-bar-resting .wo-topbar-left > .wo-brand:not(:has(.wo-nib:not([data-look=
 /* Focus mode (FW-07): while typing only the page shows; the corners and the dock return as the bar
    does. */
 html.wo-bar-resting #minimalHud .wo-min-line,
-html.wo-bar-resting #minimalHud .wo-mid-views,
 html.wo-bar-resting #minimalHud .wo-min-leave,
 html.wo-bar-resting #minimalHud .wo-min-dock,
-html.wo-bar-resting #minimalHud .wo-mid-foot,
 html.wo-bar-resting #minimalHud .wo-min-target {
   opacity: 0;
 }
@@ -11755,7 +10225,6 @@ html[data-pointer="touch"].wo-bar-resting .wo-topbar > *,
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-top > :not(.wo-min-top-right),
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-leave,
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-dock,
-html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-mid-foot,
 html[data-pointer="touch"].wo-bar-resting #pageFoot {
   pointer-events: none;
 }
@@ -11766,10 +10235,8 @@ html[data-pointer="touch"].wo-bar-resting #pageFoot {
   html.wo-bar-resting .wo-topbar-left > *,
   html.wo-bar-resting .wo-topbar-right > *,
   html.wo-bar-resting #minimalHud .wo-min-line,
-  html.wo-bar-resting #minimalHud .wo-mid-views,
   html.wo-bar-resting #minimalHud .wo-min-leave,
   html.wo-bar-resting #minimalHud .wo-min-dock,
-  html.wo-bar-resting #minimalHud .wo-mid-foot,
   html.wo-bar-resting #minimalHud .wo-min-target,
   html.wo-bar-resting #pageFoot {
     transition: none;
@@ -11786,21 +10253,12 @@ html[data-chrome="minimal"] #minOverflowCount {
   /* Line length (FW-08): the text column in ems of the page's text, so the measure follows the
      text size. Medium is about 70 characters a line, narrow about 62; wide is the sheet as it was.
      The sheet's own padding and border (130 px) are added. */
-  html[data-measure="medium"]:not([data-theme="jason-midnight"]) .wo-page-sheet {
+  html[data-measure="medium"] .wo-page-sheet {
     max-width: calc(28.2 * var(--wo-editor-size) + 130px);
   }
 
-  html[data-measure="narrow"]:not([data-theme="jason-midnight"]) .wo-page-sheet {
+  html[data-measure="narrow"] .wo-page-sheet {
     max-width: calc(25.2 * var(--wo-editor-size) + 130px);
-  }
-
-  /* Midnight blue counts its column in characters: 65 is its own measure and stays its medium. */
-  html[data-theme="jason-midnight"][data-measure="narrow"] .wo-page-sheet {
-    max-width: calc(62ch + 2px);
-  }
-
-  html[data-theme="jason-midnight"][data-measure="wide"] .wo-page-sheet {
-    max-width: calc(80ch + 2px);
   }
 
   /* Room under the line being written (FW-16): two-fifths of the window below the last block.
@@ -11911,11 +10369,6 @@ html[data-pointer="touch"] .wo-page-foot-link {
   white-space: nowrap;
 }
 
-/* Midnight blue pins the Lab's × to the corner: the way back stops short of it. */
-html[data-theme="jason-midnight"] .wo-lab-back {
-  margin-right: 48px;
-}
-
 @media print {
   .wo-page-footer-actions {
     display: none;
@@ -11975,15 +10428,7 @@ html.wo-mode-write .wo-panel-tab-count {
   }
 }
 
-/* Midnight blue's face is the widest: with a sixth place its title was within 5 px of its least
- * room at 741, 1100 and 1280 px, where the bar changes. With the panel open at 1340 px it had 137. There the button waits until 1400 px. */
-@media (max-width: 1399px) {
-  html[data-theme="jason-midnight"] #sourcesToggleBtn {
-    display: none;
-  }
-}
-
-/* Overflow's own parts stay the panel's children for the layout (Midnight blue orders them). */
+/* Overflow's own parts stay the panel's children for the layout. */
 .wo-panel-contents {
   display: contents;
 }
@@ -12210,63 +10655,6 @@ html[data-pointer="touch"] .wo-panel-tab {
 html[data-pointer="touch"] .wo-source-field :is(input, select, textarea) {
   min-height: var(--wo-touch);
   font-size: 16px;
-}
-
-/* Midnight blue: the tabs in its script, the open one in the accent; a card's actions show while
- * the pointer or the keyboard is on it, as Overflow's do. */
-html[data-theme="jason-midnight"] .wo-panel-tab[aria-selected="false"] {
-  color: var(--wo-ink-muted);
-}
-
-/* The theme hides the title's squiggle, so the open tab has a thin line under it (owner, #293). */
-html[data-theme="jason-midnight"] .wo-panel-tab[aria-selected="true"] {
-  box-shadow: 0 5px 0 -4px var(--wo-accent-dotted);
-}
-
-/* Its cards are plain text in the panel's own face, as its Overflow cards are: no box. */
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card {
-  padding: 0 0 14px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
-
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-group-head,
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
-  font-family: inherit;
-}
-
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
-  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
-  line-height: 22.5px;
-}
-
-/* Its × sits over the panel's top right when the panel is over or under the bar: the form leaves it room. */
-@media (max-width: 960px) {
-  html[data-theme="jason-midnight"] .wo-source-form {
-    margin-top: 30px;
-  }
-}
-
-/* A card's actions wait for the pointer or the keyboard; "In the essay" is always there, on a line of its own under the source. */
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-actions > :not(.wo-source-card-used) {
-  opacity: 0;
-}
-
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-used {
-  flex-basis: 100%;
-  padding: 0;
-}
-
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:focus-within .wo-source-card-actions > *,
-html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList .wo-source-card-actions > * {
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:hover .wo-source-card-actions > * {
-    opacity: 1;
-  }
 }
 
 /* Settings > Connections: Readwise on the hosted app (src/readwise-ui.js, ADR 0070). */
@@ -13101,28 +11489,18 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
       </div>
       <div class="wo-min-top">
         <p id="minFocusLine" class="wo-min-line">
-          <button id="minCountText" class="wo-min-count" type="button" title="drafti.ng marks on or off" aria-pressed="true">0 words 0 chars</button><span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
+<span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
         </p>
-        <!-- Midnight blue's view icons (slice 15c): Write_On's marks on or off, and the Markdown -->
-        <nav id="minMidViews" class="wo-mid-views" aria-label="View">
-          <button id="minMarksBtn" class="wo-mid-icon" type="button" data-command="view.mode" data-mode="review" aria-label="View"><svg viewBox="0 0 26 17" aria-hidden="true"><circle class="wo-mid-dot" data-dot="write" cx="4.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="edits" cx="13" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="review" cx="21.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><rect class="wo-mid-on" x="0" y="15.5" width="26" height="1.5" rx="0.75" fill="currentColor"/></svg></button>
-          <button id="minSourceBtn" class="wo-mid-icon" type="button" data-command="view.source"><svg viewBox="0 0 25.5 18" aria-hidden="true"><rect x="0.8" y="0.8" width="23.9" height="16.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 13V5l3.2 4 3.2-4v8M17.8 5v7.6M15 10l2.8 2.8 2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        </nav>
         <div class="wo-min-top-right">
-          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span class="wo-min-leave-word"> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
+          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
         </div>
       </div>
 
       <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
         <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Library">Library</button>
         <button id="minLabBtn" class="wo-min-chip" type="button" title="Lab: findings worth a look">Lab <span id="minLabCount">0</span></button>
-        <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Overflow: passages set aside">Overflow <span id="minOverflowCount">0</span><svg class="wo-mid-xyz-icon" viewBox="0 0 25 17.5" aria-hidden="true"><rect x="0.8" y="0.8" width="23.4" height="15.9" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.6 4.8l3.6 7.9M8.2 4.8l-3.6 7.9M10.4 4.8l2.1 4 2.1-4M12.5 8.8v3.9M16.4 4.8h4l-4 7.9h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button id="minPaletteBtn" class="wo-min-chip" type="button" aria-label="Command palette" title="Command palette"><kbd id="minPaletteKey">Ctrl+K</kbd><svg class="wo-mid-key-icon" viewBox="0 0 25 17.5" aria-hidden="true"><rect x="0.8" y="0.8" width="23.4" height="15.9" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 5.5h.01M9.7 5.5h.01M13.3 5.5h.01M17 5.5h.01M5 8.7h.01M8.7 8.7h.01M12.5 8.7h.01M16.3 8.7h.01M20 8.7h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 12.6h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-      </nav>
-      <!-- Midnight blue's foot row (slice 15c): save, open and post, each a command from the registry -->
-      <nav id="minMidFoot" class="wo-mid-foot" aria-label="File">
-        <button id="minSaveBtn" class="wo-mid-icon" type="button" data-command="file.save"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><path d="M1.5 3.2c0-.9.8-1.7 1.7-1.7h9.6l3.2 3.2v9.6c0 .9-.8 1.7-1.7 1.7H3.2c-.9 0-1.7-.8-1.7-1.7z M5 1.5v4h6.5v-4 M4.5 16v-5.5h8.5V16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-        <button id="minOpenBtn" class="wo-mid-icon" type="button" data-command="file.open"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><path d="M1.5 3.2c0-.9.8-1.7 1.7-1.7h3.6l2 2.4h5.5c.9 0 1.7.8 1.7 1.7v8.6c0 .9-.8 1.7-1.7 1.7H3.2c-.9 0-1.7-.8-1.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+        <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Overflow: passages set aside">Overflow <span id="minOverflowCount">0</span></button>
+        <button id="minPaletteBtn" class="wo-min-chip" type="button" aria-label="Command palette" title="Command palette"><kbd id="minPaletteKey">Ctrl+K</kbd></button>
       </nav>
     </div>
 
@@ -13281,7 +11659,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
         <!-- In-Manuscript Floating Lab Guide (matching Jason's video) -->
         <div id="labGuideOverlay" class="wo-lab-guide wo-hidden" role="dialog" aria-label="The Lab guide">
           <div class="wo-lab-guide-head">
-            <button id="labGuideFullBtn" class="wo-lab-guide-full" type="button">The Lab guide… <small>every finding</small></button>
             <strong>The Lab guide.</strong>
             <span class="wo-lab-guide-sub">Highlight issues or preview cuts without changing your draft</span>
             <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab guide" aria-label="Close Lab guide">×</button>
@@ -13421,7 +11798,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <label for="overflowScratchpad" class="wo-lab-section-title">Scratch notes</label>
           <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Notes, word ideas, a rough outline: saved with this draft"></textarea>
         </div>
-        <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the scratch notes">· notes</button></p>
         </div>
 
         <!-- Source cards (stream #293, ADR 0069; src/source-cards-ui.js): passages collected for this essay -->
@@ -13694,7 +12070,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
         </span>
       </div>
       <div id="altKeys" class="wo-alt-keys"></div>
-      <p class="wo-mid-hint">return adds<span class="wo-mid-hint-keys"> · esc closes</span></p>
     </div>
 
     <!-- Inline Image Inspector Popover -->
@@ -31269,11 +29644,10 @@ SOFTWARE.</pre>
   }
 
   /**
-   * What the page previews while a take is typed in the takes list's last row (slice 15f): the
-   * words with their spaces folded, or nothing for a blank row or "??", which asks for suggestions
-   * as the row's Return does.
+   * The words of a take typed in the takes list's last row, their spaces folded; nothing for a blank
+   * row or "??", which asks for suggestions as the row's Return does.
    */
-  function typedPreview(typed) {
+  function typedTake(typed) {
     var text = String(typed == null ? '' : typed).replace(/\s+/g, ' ').trim();
     if (text === '??' || text.indexOf('?? ') === 0) return '';
     return text;
@@ -31392,7 +29766,7 @@ SOFTWARE.</pre>
     chordNote: chordNote,
     linkedPlace: linkedPlace,
     asideNote: asideNote,
-    typedPreview: typedPreview,
+    typedTake: typedTake,
     canSuggest: canSuggest,
     isReturn: isReturn,
     heldEnter: heldEnter
@@ -31464,16 +29838,13 @@ SOFTWARE.</pre>
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
    * What each theme brings is said here once (stream #189): whether it is dark (the page's
-   * data-scheme, which the stylesheet's dark rules key on), its font pairing, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
-   * typed (slice 15f) and the short count and leave button on a phone (U18, U19).
+   * data-scheme, which the stylesheet's dark rules key on) and its font pairing.
    */
   var THEMES = [
     { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f',
       dark: false, pairs: PLAIN },
     { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c',
       dark: true, pairs: PLAIN },
-    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf',
-      dark: true, pairs: MIDNIGHT, labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
     { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
       dark: false, pairs: GWILYM },
     { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
@@ -31491,7 +29862,19 @@ SOFTWARE.</pre>
       dark: true, pairs: CREAM }
   ];
 
-  /** The theme with this id, or null (System and anything unknown). */
+  /**
+   * The themes no longer offered (the cut). A stored one is left as stored until the writer picks a
+   * theme, and is drawn as `shown` meanwhile; `pairs` is what it brought, so that pick replaces them.
+   */
+  var GONE_THEMES = {
+    'jason-midnight': { shown: 'dark', pairs: MIDNIGHT }
+  };
+
+  function isGone(id) {
+    return Object.prototype.hasOwnProperty.call(GONE_THEMES, id);
+  }
+
+  /** The theme with this id, or null (System, a gone theme and anything unknown). */
   function themeFor(id) {
     return THEMES.filter(function (t) { return t.id === id; })[0] || null;
   }
@@ -31504,8 +29887,15 @@ SOFTWARE.</pre>
 
   /** The font, size and marker a theme brings; System's (Warm or Dark paper) are the plain ones. */
   function pairsFor(id) {
+    if (isGone(id)) return Object.assign({}, GONE_THEMES[id].pairs);
     var theme = themeFor(resolveTheme(id, false));
     return Object.assign({}, theme ? theme.pairs : PLAIN);
+  }
+
+  /** The face drawn: the stored one, save a gone theme's own, which gives way to the shown theme's. */
+  function faceDrawn(id, font) {
+    if (!isGone(id) || font !== GONE_THEMES[id].pairs.font) return font;
+    return pairsFor(GONE_THEMES[id].shown).font;
   }
 
   /** What changing theme brings: the new theme's pairing when it differs from the old's, else null. */
@@ -31519,12 +29909,6 @@ SOFTWARE.</pre>
   /** The browser's colour (the theme-color meta) for a theme: its paper, Warm paper's for any other. */
   function browserColour(id) {
     return (themeFor(id) || THEMES[0]).paper;
-  }
-
-  /** Whether a theme has one of its own behaviours (labAsMenu, previewWhileTyping, compactOnPhone). */
-  function themeHas(id, flag) {
-    var theme = themeFor(id);
-    return Boolean(theme) && theme[flag] === true;
   }
 
   /**
@@ -31548,8 +29932,9 @@ SOFTWARE.</pre>
     return Object.prototype.hasOwnProperty.call(FOLLOWS, id);
   }
 
-  /** The theme the page shows for the one chosen: one that follows the device by its scheme, others as they are. */
+  /** The theme the page shows for the one chosen: a gone one's stand-in, one that follows the device by its scheme, others as they are. */
   function resolveTheme(id, prefersDark) {
+    if (isGone(id)) return resolveTheme(GONE_THEMES[id].shown, prefersDark);
     if (!followsDevice(id)) return id;
     return FOLLOWS[id][prefersDark ? 1 : 0];
   }
@@ -31605,7 +29990,8 @@ SOFTWARE.</pre>
     pairsFor: pairsFor,
     pairsOnChange: pairsOnChange,
     browserColour: browserColour,
-    themeHas: themeHas,
+    isGone: isGone,
+    faceDrawn: faceDrawn,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     followsDevice: followsDevice,
@@ -36373,7 +34759,7 @@ SOFTWARE.</pre>
  * Write_On Focus View
  * Pure decisions behind focus mode (docs/reviews/2026-12-11-ui-slices.md, slice 10, mockup 8):
  * the quiet line (words, the session's time, words added, saved) and the hairline filling
- * towards the word target; and Midnight blue's count line (slice 15b).
+ * towards the word target.
  */
 (function (root) {
   'use strict';
@@ -36420,30 +34806,6 @@ SOFTWARE.</pre>
     };
   }
 
-  function plural(count, one) {
-    return count + ' ' + one + (count === 1 ? '' : 's');
-  }
-
-  /**
-   * Midnight blue's count line: "535 words 3115 chars", or the selection's count with
-   * "selected" after it while there is one.
-   */
-  function countLine(draft, selection) {
-    var picked = selection && wholeCount(selection.chars) > 0;
-    var c = picked ? selection : draft;
-    var line = plural(wholeCount(c.words), 'word') + ' ' + plural(wholeCount(c.chars), 'char');
-    return picked ? line + ' selected' : line;
-  }
-
-  /**
-   * The count on a phone in Midnight blue (U18): the words alone, "162 w", the selection's while
-   * there is one; the full line stays the count's title and accessible name.
-   */
-  function shortCount(draft, selection) {
-    var c = selection && wholeCount(selection.chars) > 0 ? selection : draft;
-    return wholeCount(c.words) + ' w';
-  }
-
   /** The hairline: shown only with a target, filled in whole percents, full once past it. */
   function targetLine(words, target) {
     var count = wholeCount(words);
@@ -36457,26 +34819,11 @@ SOFTWARE.</pre>
     };
   }
 
-
-  /**
-   * The full count a tap on the phone's short count shows (U19): "162 words, 942 characters",
-   * the selection's, with "selected", while there is one.
-   */
-  function fullCount(draft, selection) {
-    var picked = selection && wholeCount(selection.chars) > 0;
-    var c = picked ? selection : draft;
-    var line = plural(wholeCount(c.words), 'word') + ', ' + plural(wholeCount(c.chars), 'character');
-    return picked ? line + ' selected' : line;
-  }
-
   var WriteOnFocusView = {
     duration: duration,
     added: added,
     savedWord: savedWord,
     focusLine: focusLine,
-    countLine: countLine,
-    shortCount: shortCount,
-    fullCount: fullCount,
     targetLine: targetLine
   };
 
@@ -36864,7 +35211,6 @@ SOFTWARE.</pre>
   var SKIM = 'skim';
   var WITH_SKIM = MODES.concat(SKIM);
   var LABELS = { write: 'Write', edits: 'Edits', review: 'Review', skim: 'Skim' };
-  var MEANS = { write: 'text only', edits: 'your changes', review: 'everything', skim: 'what a skimmer sees' };
 
   // What each mode shows. Edits is the author's own changes; Review adds what the app found.
   // Spelling is the browser's own check of what is being typed, so every view the text is typed
@@ -36934,24 +35280,6 @@ SOFTWARE.</pre>
     return mode === 'review' && !w.focus && !(w.launch && w.phone);
   }
 
-  /** The switch's title: the mode on, what it shows, and the next press. */
-  function switchTitle(mode, skimOn) {
-    return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
-  }
-
-  // Focus mode's dots (slice 16, U15): one per mode offered, DOT_STEP apart, DOT_EDGE in from each end.
-  var DOT_STEP = 8.5;
-  var DOT_EDGE = 4.5;
-
-  /** Where focus mode's dots go: each mode's centre, and the width of the box that holds them. */
-  function dots(skimOn) {
-    var list = modes(skimOn);
-    return {
-      width: 2 * DOT_EDGE + DOT_STEP * (list.length - 1),
-      dots: list.map(function (mode, i) { return { mode: mode, cx: DOT_EDGE + DOT_STEP * i }; })
-    };
-  }
-
   var WriteOnViewMode = {
     MODES: MODES,
     FIRST: FIRST,
@@ -36967,8 +35295,6 @@ SOFTWARE.</pre>
     recomputes: recomputes,
     forLab: forLab,
     opensLab: opensLab,
-    switchTitle: switchTitle,
-    dots: dots
   };
 
   root.WriteOnViewMode = WriteOnViewMode;
@@ -49802,7 +48128,6 @@ SOFTWARE.</pre>
     var scheduleSave = app.scheduleSave;
     var setViewMode = app.setViewMode;
     var showToast = app.showToast;
-    var shownThemeHas = app.shownThemeHas;
     var state = app.state;
     var updateBudgetAndSessionUi = app.updateBudgetAndSessionUi;
     var viewModeForLab = app.viewModeForLab;
@@ -50076,13 +48401,7 @@ SOFTWARE.</pre>
         updateBudgetAndSessionUi(activeDoc(), Core.computeDocumentStats(activeDoc()));
       }
       overlay.classList.toggle('wo-hidden', !willOpen);
-      el('minLabBtn').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
       return willOpen;
-    }
-
-    /** In Midnight blue, LAB opens the Lab as a menu above it, as the reference does (slice 15e). */
-    function labOpensAsMenu() {
-      return shownThemeHas('labAsMenu');
     }
 
     /** Mark the trim whose cuts are on the page as the take showing; 0 is the original. */
@@ -50218,7 +48537,6 @@ SOFTWARE.</pre>
       wireBrief: wireBrief,
       updateLabGuideLensBadges: updateLabGuideLensBadges,
       openLabGuideOverlay: openLabGuideOverlay,
-      labOpensAsMenu: labOpensAsMenu,
       markGuideTrim: markGuideTrim,
       toggleLabLens: toggleLabLens,
       startTrimWalkthrough: startTrimWalkthrough,
@@ -50957,7 +49275,7 @@ SOFTWARE.</pre>
     }
 
     /**
-     * Outside Midnight blue the note is the first thing in Caveat, so the font may still be loading
+     * The note may be the first thing in Caveat, so the font may still be loading
      * when the marks are first drawn: draw them again once it is in, sized for it (U8 follow-up).
      */
     function redrawWhenHandLoads() {
@@ -53063,8 +51381,8 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's takes list (ADR 0037; stream #188, app-split step 6 parts 9 and 10): drawing it,
- * choosing a take and editing one, "Write another take", the width the word holds, Return, the keys at the foot, the
- * page's preview of a take being typed. A UI part: app.js builds the app context and calls
+ * choosing a take and editing one, "Write another take", the width the word holds, Return, the keys at the foot.
+ * A UI part: app.js builds the app context and calls
  * install(app) once. Opening the popover, placing it and cycling its takes are takes-popover-ui.js;
  * what is done with the open take is takes-ui.js.
  */
@@ -53100,7 +51418,6 @@ SOFTWARE.</pre>
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var scheduleSave = app.scheduleSave;
     var shownSentence = app.shownSentence;
-    var shownThemeHas = app.shownThemeHas;
     var shortcutLabel = app.shortcutLabel;
     var shorterTakeUi = app.shorterTakeUi;
     var showToast = app.showToast;
@@ -53243,7 +51560,7 @@ SOFTWARE.</pre>
     function newTakeHolds(words) {
       var target = state.altTarget;
       var ctx = target && target.mode === 'inline' ? getAltTokenContext(target.blockId, target.altId) : null;
-      if (!ctx || !Alternatives.typedPreview(words)) return true;
+      if (!ctx || !Alternatives.typedTake(words)) return true;
       ctx.token.options.push(words);
       return Core.takeHolds(ctx.tokens, ctx.tokenIndex, ctx.token.options.length - 1, words);
     }
@@ -53413,8 +51730,8 @@ SOFTWARE.</pre>
 
     /**
      * Return on the new take line adds it (slice U10). Done here, not left to the form: Safari's
-     * on-screen keyboard may send only a beforeinput, and in Midnight blue the form's buttons are
-     * hidden, so the browser's own submit on Return can't be counted on.
+     * on-screen keyboard may send only a beforeinput, so the browser's own submit on Return can't
+     * be counted on.
      */
     function returnAddsTake(ev) {
       if (!takeReturn(ev)) return;
@@ -53551,76 +51868,6 @@ SOFTWARE.</pre>
       kbd.insertAdjacentHTML('beforeend', '<svg class="wo-key-return" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 2.5v4H2.5M5 4L2.5 6.5 5 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
       kbd.appendChild(document.createTextNode(key.slice(at + RETURN_KEY.length)));
       return kbd;
-    }
-
-    /*
-     * A take typed in the takes list's last row (slice 15f). In Midnight blue the page shows it as
-     * it's typed, as the reference does; only the page's look changes, and the take is added on
-     * Return as before. A word's take fills the word's label; a paragraph's take shows in a copy
-     * of the paragraph laid over it, so nothing the editor reads from the page is touched.
-     */
-    var takePreview = null; // { span, label, html } or { editable, node }
-
-    function previewShowsWhileTyping() {
-      return shownThemeHas('previewWhileTyping');
-    }
-
-    function clearTakePreview() {
-      var p = takePreview;
-      takePreview = null;
-      if (!p) return;
-      if (p.span) {
-        p.span.classList.remove('is-previewing');
-        p.label.innerHTML = p.html;
-        return;
-      }
-      p.editable.classList.remove('is-previewed');
-      if (p.node.parentNode) p.node.parentNode.removeChild(p.node);
-    }
-
-    function startWordPreview(blockEl, altId) {
-      var span = blockEl.querySelector('.wo-alt[data-alt-id="' + altId + '"]');
-      var label = span ? span.querySelector('.wo-alt-label') : null;
-      if (!label) return null;
-      span.classList.add('is-previewing');
-      return { span: span, label: label, html: label.innerHTML };
-    }
-
-    function startParagraphPreview(blockEl) {
-      var editable = blockEl.querySelector('.wo-editable');
-      if (!editable) return null;
-      var node = editable.cloneNode(false);
-      ['contenteditable', 'id', 'data-block-id', 'spellcheck', 'role', 'tabindex', 'aria-label', 'aria-multiline'].forEach(function (name) {
-        node.removeAttribute(name);
-      });
-      node.classList.add('wo-take-preview');
-      node.setAttribute('aria-hidden', 'true');
-      editable.classList.add('is-previewed');
-      editable.parentNode.insertBefore(node, editable.nextSibling);
-      return { editable: editable, node: node };
-    }
-
-    function startTakePreview(target) {
-      var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
-      if (!blockEl) return null;
-      return target.mode === 'inline' ? startWordPreview(blockEl, target.altId) : startParagraphPreview(blockEl);
-    }
-
-    /** The preview on the page, started afresh if a render has replaced the one there was. */
-    function livePreview() {
-      if (takePreview && !(takePreview.span || takePreview.editable).isConnected) clearTakePreview();
-      if (!takePreview) takePreview = startTakePreview(state.altTarget);
-      return takePreview;
-    }
-
-    function showTakePreview(typed) {
-      var text = previewShowsWhileTyping() && state.altTarget ? Alternatives.typedPreview(typed) : '';
-      if (!text) {
-        clearTakePreview();
-        return;
-      }
-      var preview = livePreview();
-      if (preview) (preview.label || preview.node).textContent = text;
     }
 
     /** The open takes and the one showing; null, with the popover closed, when what held them has gone. */
@@ -53820,7 +52067,6 @@ SOFTWARE.</pre>
       altContext: altContext,
       bindTakeReturn: bindTakeReturn,
       blockTakeBody: blockTakeBody,
-      clearTakePreview: clearTakePreview,
       describeMoreItems: describeMoreItems,
       editTakeButton: editTakeButton,
       holdAltWidth: holdAltWidth,
@@ -53833,7 +52079,6 @@ SOFTWARE.</pre>
       returnAddsTake: returnAddsTake,
       setAsideHeld: setAsideHeld,
       showOneTake: showOneTake,
-      showTakePreview: showTakePreview,
       updateAltOptionText: updateAltOptionText,
       writeAnotherVersion: writeAnotherVersion
     };
@@ -54388,7 +52633,6 @@ SOFTWARE.</pre>
 
     /** Return in the new take line, or its button: "??" asks for suggestions instead. */
     function submitNewTake(takes, list) {
-      list.clearTakePreview();
       var val = el('altNewInput').value.trim();
       if (!val || list.holdNewTake()) return;
       el('altNewInput').value = '';
@@ -54397,11 +52641,6 @@ SOFTWARE.</pre>
     }
 
     function bindNewTake(takes, list) {
-      el('altNewInput').addEventListener('input', function (ev) { list.showTakePreview(ev.target.value); });
-      el('altNewInput').addEventListener('blur', list.clearTakePreview);
-      el('altNewInput').addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' || ev.key === 'Enter') list.clearTakePreview();
-      });
       el('altNewInput').addEventListener('keydown', list.returnAddsTake);
       el('altNewInput').addEventListener('beforeinput', list.returnAddsTake);
       el('altAddForm').addEventListener('submit', function (ev) {
@@ -59629,26 +57868,15 @@ SOFTWARE.</pre>
       state.overflowOpen = open;
       if (state.overflowOpen) onlyPanelWhenNarrow('overflow');
       el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
-      if (!state.overflowOpen) setOverflowExtras(false);
       syncOpenDrawersLayout();
       if (state.overflowOpen) renderOverflowDrawer();
       renderHandInk();
     }
 
-    /*
-     * Overflow's stash box and scratch notes (slice 15f). Midnight blue's Overflow shows only the
-     * cards, as the reference's does; "notes" on its hint line and the palette bring the two up,
-     * until Overflow closes. Other themes always show them; the command takes you there.
-     */
-    function setOverflowExtras(open) {
-      el('overflowDrawer').classList.toggle('is-extras-open', open);
-      el('overflowExtrasBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-
-    function openOverflowExtras(open) {
+    /** Overflow with the caret in its note box: the palette's "new card and scratch notes". */
+    function openOverflowExtras() {
       if (!state.overflowOpen) toggleOverflowDrawer(true);
-      setOverflowExtras(open);
-      if (open) el('overflowInput').focus();
+      el('overflowInput').focus();
     }
 
     /**
@@ -60030,9 +58258,6 @@ SOFTWARE.</pre>
 
     function bind() {
       // Overflow form & scratchpad
-      el('overflowExtrasBtn').addEventListener('click', function () {
-        openOverflowExtras(!el('overflowDrawer').classList.contains('is-extras-open'));
-      });
       el('overflowAddForm').addEventListener('submit', function (ev) {
         ev.preventDefault();
         addOverflowNoteFromInput();
@@ -63558,7 +61783,7 @@ SOFTWARE.</pre>
       }
     }
 
-    // A take's rarer actions (slice 15e: Midnight blue's takes list keeps only the takes).
+    // A take's rarer actions, on its right-click menu too (slice 15e).
     function onTake(id, action) {
       el(id).addEventListener('click', function () {
         var t = state.contextTarget;
@@ -64311,21 +62536,18 @@ SOFTWARE.</pre>
       }
     }
 
-    /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
-    function shownThemeHas(flag) {
-      return SettingsView.themeHas(shownTheme(), flag);
-    }
-
     /** The theme the page shows, or is about to: a fading change sets it a frame late. */
     function shownTheme() {
       return pending ? pending.theme : document.documentElement.getAttribute('data-theme');
     }
 
-    /** The stored theme, font and marker, as drawn: an unknown one falls back; a visit's comes first, unsaved. */
+    /** The stored theme, font and marker, as drawn: an unknown or gone one falls back; a visit's comes first, unsaved. */
     function chosenLook() {
-      var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
+      var stored = state.settings.theme;
+      // A gone theme keeps its id here, so no swatch is ticked and any theme can be picked.
+      var chosenTheme = VALID_THEMES.indexOf(stored) !== -1 || SettingsView.isGone(stored) ? stored : 'light';
       var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
-      var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
+      var font = SettingsView.faceDrawn(chosenTheme, VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif');
       var hl = drawnMarker(theme);
       var visitLook = app.arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
       return { chosenTheme: chosenTheme, theme: theme, font: visitLook ? visitLook.font : font, hl: hl, drawnHl: visitLook ? visitLook.highlight : hl };
@@ -64613,7 +62835,6 @@ SOFTWARE.</pre>
       buildAppearanceChoices: buildAppearanceChoices,
       followDevice: followDevice,
       shownTheme: shownTheme,
-      shownThemeHas: shownThemeHas,
       syncFaviconForColorScheme: syncFaviconForColorScheme,
       syncOpenDrawersLayout: syncOpenDrawersLayout,
       toggleFullScreen: toggleFullScreen,
@@ -64627,7 +62848,7 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's view modes (ADR 0037; stream #188, app-split step 6 part 20): the mode on the page, its
- * switches and dots, the Lab that opens on Review, and the two views beside them, Outline & reorder
+ * switches, the Lab that opens on Review, and the two views beside them, Outline & reorder
  * and Today's Ink. The rules are src/view-mode.js.
  * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
  * later that a view redraws (arrivalUi, pageKeysUi, finishUi, the Lab's) are read from `app` when used.
@@ -64651,7 +62872,7 @@ SOFTWARE.</pre>
       return ViewMode.resolve(app.arrivalUi.view() || state.settings.viewMode, state.settings.skimView, app.firstView());
     }
 
-    /** One mode class on the page's root; both switches, the three dots and the count line follow. */
+    /** One mode class on the page's root; both switches follow. */
     function renderViewMode(mode) {
       app.placeSkimButtons(state.settings.skimView, mode);
       var html = document.documentElement;
@@ -64663,34 +62884,6 @@ SOFTWARE.</pre>
       app.pageKeysUi.syncRadios();
       if (mode === ViewMode.SKIM) app.renderSkimView();
       app.renderHandInk();
-      var title = ViewMode.switchTitle(mode, state.settings.skimView);
-      var dots = el('minMarksBtn');
-      renderModeDots(dots, state.settings.skimView);
-      dots.setAttribute('data-mode', mode);
-      dots.setAttribute('aria-label', title);
-      dots.title = title + ' (' + app.shortcutLabel('Mod+.') + ')';
-      el('minCountText').setAttribute('data-view-title', title);
-      app.syncFocusCountTitle();
-    }
-
-    /**
-     * Focus mode's dots, one per mode offered (U15): Skim's fourth joins at the same spacing while
-     * Settings turns Skim view on, and the box and the line under the dots widen with it.
-     */
-    function renderModeDots(btn, skimOn) {
-      var layout = ViewMode.dots(skimOn);
-      var svg = btn.querySelector('svg');
-      var first = svg.querySelector('.wo-mid-dot');
-      var line = svg.querySelector('.wo-mid-on');
-      Array.prototype.forEach.call(svg.querySelectorAll('.wo-mid-dot'), function (c) { if (c !== first) svg.removeChild(c); });
-      layout.dots.forEach(function (d, i) {
-        var dot = i === 0 ? first : svg.insertBefore(first.cloneNode(false), line);
-        dot.setAttribute('data-dot', d.mode);
-        dot.setAttribute('cx', String(d.cx));
-      });
-      svg.setAttribute('viewBox', '0 0 ' + layout.width + ' 17');
-      line.setAttribute('width', String(layout.width));
-      btn.setAttribute('data-dots', String(layout.dots.length));
     }
 
     /**
@@ -70695,7 +68888,6 @@ SOFTWARE.</pre>
   var lookUi = globalThis.WriteOnLookUi.install(appContext);
   var viewModesUi = globalThis.WriteOnViewModesUi.install(appContext);
   var applySettingsToDom = lookUi.applySettingsToDom;
-  var shownThemeHas = lookUi.shownThemeHas;
   var syncOpenDrawersLayout = lookUi.syncOpenDrawersLayout;
   var syncFaviconForColorScheme = lookUi.syncFaviconForColorScheme;
   var toggleFullScreen = lookUi.toggleFullScreen;
@@ -70710,7 +68902,6 @@ SOFTWARE.</pre>
   var toggleTodaysInk = viewModesUi.toggleTodaysInk;
   Object.assign(appContext, {
     applySettingsToDom: applySettingsToDom,
-    shownThemeHas: shownThemeHas,
     shownTheme: lookUi.shownTheme,
     currentViewMode: currentViewMode,
     renderViewMode: renderViewMode,
@@ -70722,7 +68913,6 @@ SOFTWARE.</pre>
     keepFocusTimeTicking: keepFocusTimeTicking,
     restoreFloatingMenusToTopbar: restoreFloatingMenusToTopbar,
     holdWritingLine: holdWritingLine,
-    syncFocusCountTitle: syncFocusCountTitle,
     shortcutLabel: shortcutLabel,
     phoneWidth: phoneWidth,
     toggleLabDrawer: toggleLabDrawer,
@@ -71290,7 +69480,6 @@ SOFTWARE.</pre>
   var wireBrief = labPlacesUi.wireBrief;
   var updateLabGuideLensBadges = labPlacesUi.updateLabGuideLensBadges;
   var openLabGuideOverlay = labPlacesUi.openLabGuideOverlay;
-  var labOpensAsMenu = labPlacesUi.labOpensAsMenu;
   var markGuideTrim = labPlacesUi.markGuideTrim;
   var toggleLabLens = labPlacesUi.toggleLabLens;
   var startTrimWalkthrough = labPlacesUi.startTrimWalkthrough;
@@ -71421,7 +69610,7 @@ SOFTWARE.</pre>
   var suggestOffered = takesUi.suggestOffered;
   var switchAltGranularityTab = takesUi.switchAltGranularityTab;
   var triggerSuggestForCurrentAlt = takesUi.triggerSuggestForCurrentAlt;
-  // The takes list (src/takes-list-ui.js): choosing and editing a take, Return, the keys, the preview.
+  // The takes list (src/takes-list-ui.js): choosing and editing a take, Return, the keys.
   Object.assign(appContext, {
     activeMeta: activeMeta,
     altAnchorEl: altAnchorEl,
@@ -71637,7 +69826,7 @@ SOFTWARE.</pre>
     el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
-    renderFocusLine(doc, stats.activeWords, cap, stats.activeChars);
+    renderFocusLine(doc, stats.activeWords, cap);
     if (el('targetWordsInput') && document.activeElement !== el('targetWordsInput')) {
       el('targetWordsInput').value = cap > 0 ? String(cap) : '';
     }
@@ -71676,10 +69865,8 @@ SOFTWARE.</pre>
    * Focus mode's quiet line (words, session time, words added, saved) and its hairline towards
    * the target. A draft's words are counted from when it is first shown in this session.
    */
-  function renderFocusLine(doc, words, target, chars) {
+  function renderFocusLine(doc, words, target) {
     var session = state.focusSession;
-    state.focusCount = { words: words, chars: chars };
-    syncFocusCount();
     if (!(doc.id in session.startWords)) session.startWords[doc.id] = words;
     state.focusWords = words;
     var line = FocusView.focusLine({ words: words, startWords: session.startWords[doc.id], elapsedMs: Date.now() - session.startedAt });
@@ -71693,42 +69880,6 @@ SOFTWARE.</pre>
     el('minTargetLine').setAttribute('aria-valuenow', String(hair.percent));
     el('minTargetLine').setAttribute('aria-valuetext', hair.label);
     el('minTargetFill').style.width = hair.percent + '%';
-  }
-
-  /** Midnight blue's count line: the draft's words and characters, or the selection's. */
-  function syncFocusCount() {
-    var sel = window.getSelection ? window.getSelection() : null;
-    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
-    var picked = text ? { words: Core.countWords(text), chars: text.length } : null;
-    var count = el('minCountText');
-    var line = FocusView.countLine(state.focusCount || {}, picked);
-    count.textContent = line;
-    count.setAttribute('aria-label', line);
-    count.setAttribute('data-short', FocusView.shortCount(state.focusCount || {}, picked));
-    syncFocusCountTitle();
-  }
-
-  /** A phone in Midnight blue, where the count reads "162 w" and the leave button "Leave ×" (U18, U19). */
-  function midnightPhone() {
-    return shownThemeHas('compactOnPhone') && typeof window.matchMedia === 'function' && phoneWidth();
-  }
-
-  /**
-   * A tap on the count: on a phone in Midnight blue it shows the full count (U19, the dots step the
-   * views there); elsewhere it steps the views, as since slice 16.
-   */
-  function onFocusCountTap() {
-    if (!midnightPhone()) return commandActions.viewModeNext();
-    var sel = window.getSelection ? window.getSelection() : null;
-    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
-    showToast(FocusView.fullCount(state.focusCount || {}, text ? { words: Core.countWords(text), chars: text.length } : null));
-  }
-
-  /** The count's title: on a phone the full count, which it no longer shows; else the view, as before. */
-  function syncFocusCountTitle() {
-    var count = el('minCountText');
-    var phone = typeof window.matchMedia === 'function' && phoneWidth();
-    count.title = phone ? count.textContent : (count.getAttribute('data-view-title') || '');
   }
 
   /** The quiet line's "Saved", as the save status reads. */
@@ -72375,7 +70526,7 @@ SOFTWARE.</pre>
 
   var reparentedMenus = {};
   // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
-  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn', labGuideOverlay: 'minLabBtn' };
+  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
   // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
   var TOPBAR_MENUS = { fileMenu: true, toolsMenu: true };
 
@@ -72614,7 +70765,7 @@ SOFTWARE.</pre>
     viewModeEdits: function () { chooseViewMode('edits'); },
     viewModeReview: function () { chooseViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
-    overflowExtras: function () { openOverflowExtras(true); },
+    overflowExtras: function () { openOverflowExtras(); },
     sources: function () { sourceCardsUi.toggle('sources'); },
     sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
@@ -72666,27 +70817,10 @@ SOFTWARE.</pre>
     });
   }
 
-  /**
-   * Buttons that name a command (`data-command`, Midnight blue's focus icons, slice 15c) run it
-   * from the registry, and take their label and tooltip from it.
-   */
-  function bindCommandButtons() {
-    // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
-    // step through the view modes. It keeps its own text. On a phone in Midnight blue a tap shows
-    // the full count instead (U19).
-    el('minCountText').addEventListener('click', onFocusCountTap);
-    if (typeof window.matchMedia === 'function') {
-      var countMq = window.matchMedia(PHONE_QUERY);
-      if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
-    }
+  /** The view switches' radios, and the view drawn once they are bound. */
+  function bindViewModeRadios() {
     Array.prototype.forEach.call(document.querySelectorAll(viewModesUi.VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { chooseViewMode(btn.getAttribute('data-mode')); });
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
-      var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
-      if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', cmd.label);
-      btn.title = cmd.keys ? cmd.label + ' (' + shortcutLabel(cmd.keys) + ')' : cmd.label;
-      btn.addEventListener('click', function () { runCommand(cmd); });
     });
     renderViewMode(currentViewMode());
   }
@@ -73492,14 +71626,13 @@ SOFTWARE.</pre>
 
     // Focus mode: the dock (Drafts, Lab, Overflow, palette) and the way out
     el('minLabBtn').addEventListener('click', function () {
-      if (labOpensAsMenu()) openLabGuideOverlay();
-      else el('labToggleBtn').click();
+      el('labToggleBtn').click();
     });
     el('minOverflowBtn').addEventListener('click', function () {
       toggleOverflowDrawer();
     });
     el('minPaletteBtn').addEventListener('click', togglePalette);
-    bindCommandButtons();
+    bindViewModeRadios();
     el('minPaletteKey').textContent = shortcutLabel('Mod+K');
     if (el('minExpandChromeBtn')) {
       el('minExpandChromeBtn').addEventListener('click', function () {
@@ -73661,11 +71794,6 @@ SOFTWARE.</pre>
         openLabGuideOverlay(false);
       });
     }
-    el('labGuideFullBtn').addEventListener('click', function () {
-      openLabGuideOverlay(false);
-      toggleLabDrawer(true);
-    });
-
     var guideLensChecks = document.querySelectorAll('.js-lab-lens');
     for (var lc = 0; lc < guideLensChecks.length; lc += 1) {
       guideLensChecks[lc].addEventListener('change', function () {
@@ -73759,7 +71887,6 @@ SOFTWARE.</pre>
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
-    document.addEventListener('selectionchange', syncFocusCount);
     bindTypingPause();
     focusHelpUi.bindFocusHelp();
     caretUi.bind();

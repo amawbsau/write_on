@@ -239,7 +239,7 @@ test('a resize or a theme change re-draws the open step; by touch its words name
   ctx.win.dispatchEvent(new ctx.win.Event('resize'));
   assert.equal(text(ctx, 'tourTitle'), 'The Lab', 'the same step');
   assert.ok(ctx.doc.getElementById('tourCard').classList.contains('is-touch'));
-  ctx.doc.documentElement.setAttribute('data-theme', 'jason-midnight');
+  ctx.doc.documentElement.setAttribute('data-theme', 'gwilym-dark');
   await tick();
   assert.equal(text(ctx, 'tourTitle'), 'The Lab');
   for (var i = 0; i < 4; i += 1) click(ctx, 'tourNextBtn');

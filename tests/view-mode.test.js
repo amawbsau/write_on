@@ -82,12 +82,6 @@ test('the Lab opens only in Review: asking for it elsewhere moves to Review', fu
   assert.equal(Mode.forLab('review'), 'review');
 });
 
-test('the switch says which mode is on and what the next press does', function () {
-  assert.equal(Mode.switchTitle('write'), 'View: Write (text only). Next: Edits');
-  assert.equal(Mode.switchTitle('edits'), 'View: Edits (your changes). Next: Review');
-  assert.equal(Mode.switchTitle('review'), 'View: Review (everything). Next: Write');
-});
-
 // Skim view (issue #42, slice CM5): a fourth mode, offered only while Settings turns it on.
 test('Skim is a mode only while it is turned on in Settings', function () {
   assert.deepEqual(Mode.modes(false), ['write', 'edits', 'review']);
@@ -123,17 +117,6 @@ test('the switch names Skim as the next press after Review only while it is on',
   assert.equal(Mode.switchTitle('review', true), 'View: Review (everything). Next: Skim');
   assert.equal(Mode.switchTitle('skim', true), 'View: Skim (what a skimmer sees). Next: Write');
   assert.equal(Mode.switchTitle('review', false), 'View: Review (everything). Next: Write');
-});
-
-test('focus mode’s dots: one per mode offered, 8.5 apart, and the box as wide as they are (U15)', function () {
-  assert.deepEqual(Mode.dots(false), {
-    width: 26,
-    dots: [{ mode: 'write', cx: 4.5 }, { mode: 'edits', cx: 13 }, { mode: 'review', cx: 21.5 }]
-  });
-  assert.deepEqual(Mode.dots(true), {
-    width: 34.5,
-    dots: [{ mode: 'write', cx: 4.5 }, { mode: 'edits', cx: 13 }, { mode: 'review', cx: 21.5 }, { mode: 'skim', cx: 30 }]
-  });
 });
 
 test('Review opens the Lab wherever it is entered, but not in focus mode and not at a launch on a phone (OQ-03 B, OQ-08 A)', function () {

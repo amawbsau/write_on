@@ -11,7 +11,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 var IPAD = { width: 1180, height: 820 };
 var PHONE = { width: 390, height: 844 };
 var DRAFT = [
@@ -137,7 +137,7 @@ test('by touch, in every theme, the Overflow card\'s Use, Edit, Copy and Delete 
 });
 
 test('by touch, on an iPad and a phone, every Lab card\'s buttons are quiet with a 44 px hit area, a one-row card no taller than two lines', async function () {
-  var setups = [['light', IPAD], ['jason-midnight', IPAD], ['light', PHONE], ['jason-midnight', PHONE]];
+  var setups = [['light', IPAD], ['light', PHONE]];
   for (var s = 0; s < setups.length; s += 1) {
     var app = await openIn(setups[s][0], setups[s][1], true);
     try {
@@ -166,8 +166,8 @@ test('by touch, on an iPad and a phone, every Lab card\'s buttons are quiet with
   }
 });
 
-test('the Lab\'s header is in rows: the switch, then Brief… and Ideas… side by side, left-aligned, above the sections, in light and Midnight at 1180 and on a phone', async function () {
-  var setups = [['light', IPAD, false], ['jason-midnight', IPAD, false], ['light', PHONE, true], ['jason-midnight', PHONE, true]];
+test('the Lab\'s header is in rows: the switch, then Brief… and Ideas… side by side, left-aligned, above the sections, in light at 1180 and on a phone', async function () {
+  var setups = [['light', IPAD, false], ['light', PHONE, true]];
   for (var s = 0; s < setups.length; s += 1) {
     var app = await openIn(setups[s][0], setups[s][1], setups[s][2]);
     try {
@@ -234,8 +234,8 @@ test('in every theme, no checkbox is drawn in the browser\'s own blue: each take
 // The owner, 14 December 2026 ("the Overflow's writing box matches its cards", slice U11c): the box
 // where a note is written before "+ Stash card" has the cards' face, size and line height, and grows
 // with its text so the whole note shows; once the card is stashed it is back to its starting height.
-test('in light and Midnight, Overflow\'s writing box is in the cards\' face, grows with the note and shrinks back once stashed', async function () {
-  var setups = [['light', IPAD, false], ['jason-midnight', IPAD, false], ['light', IPAD, true]];
+test('in light, Overflow\'s writing box is in the cards\' face, grows with the note and shrinks back once stashed', async function () {
+  var setups = [['light', IPAD, false], ['light', IPAD, true]];
   for (var s = 0; s < setups.length; s += 1) {
     var app = await openIn(setups[s][0], setups[s][1], setups[s][2]);
     var where = setups[s][0] + (setups[s][2] ? ' by touch' : '');

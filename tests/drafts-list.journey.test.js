@@ -1,7 +1,7 @@
 'use strict';
 
 // The Drafts list (design review DR2, issue #21; findings 3, 8 and 9), in real Chromium at 1366,
-// 1180 (touch), 820 (touch) and 390 (touch), in light and Midnight blue: every title under 40
+// 1180 (touch), 820 (touch) and 390 (touch), in the light theme: every title under 40
 // characters shows whole, on a line of its own, with every row action still beside it and each a
 // 44 px target by touch; the tag chips keep to one row that scrolls sideways; Drafts, Finished and
 // Recently deleted are one switch under the search; a chip tap filters and never deletes; a row's
@@ -15,7 +15,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'jason-midnight'];
+var THEMES = ['light'];
 var SIZES = [
   { width: 1366, height: 900, touch: false },
   { width: 1180, height: 820, touch: true },
@@ -133,7 +133,7 @@ function checkRows(m, where, touch) {
   });
 }
 
-test('titles show whole on a line of their own, at four sizes in light and Midnight blue, every action kept', async function () {
+test('titles show whole on a line of their own, at four sizes in the light theme, every action kept', async function () {
   for (var s = 0; s < SIZES.length; s += 1) {
     for (var t = 0; t < THEMES.length; t += 1) {
       var where = THEMES[t] + ' at ' + SIZES[s].width;
@@ -265,7 +265,7 @@ test('with a fine pointer a row\'s actions show on hover and focus, and always o
 });
 
 test('by touch, `…` opens the row\'s menu; Folder ▸ moves the draft; Esc gives focus back', async function () {
-  var opened = await openIn('jason-midnight', SIZES[2]);
+  var opened = await openIn('gwilym-dark', SIZES[2]);
   var page = opened.page;
   var title = TITLES[0];
   await openRowMenu(page, title);

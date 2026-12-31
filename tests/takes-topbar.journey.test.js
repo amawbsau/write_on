@@ -1,10 +1,10 @@
 'use strict';
 
 // Slice U11a (issue #21; the owner's iPad feedback of 13 December 2026 and the decisions of that
-// day), in Chromium: File as a quiet button that still read in all five themes; the
+// day), in Chromium: File as a quiet button that still read in all four themes; the
 // text keeping still while ↑/↓ try a word's takes; More's plain items not covering Add; the
 // popover inside the window at 820 px tall; one focus ring on the add box; ⌘↩ drawn as text;
-// Left and Right across paragraphs; Midnight blue's larger headings and its takes sidebar beside
+// Left and Right across paragraphs; 
 // the page, not over it; focus mode on a phone. WRITE_ON_CHROMIUM names a Chromium binary when
 // Playwright's own build isn't installed.
 var test = require('node:test');
@@ -16,7 +16,7 @@ var signedInHelper = require('./helpers/signed-in.js');
 var signedIn = signedInHelper.signedIn;
 var accountReady = signedInHelper.accountReady;
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
 var IPAD = { width: 1180, height: 820 };
 var PHONE = { width: 390, height: 844 };
 
@@ -299,105 +299,18 @@ test('Left at a paragraph\'s start goes to the end of the one before, Right at i
 });
 
 [1180, 1366].forEach(function (width) {
-  test('in Midnight blue at ' + width + ' px the larger handwritten headings and the three tabs fit inside their sidebars', async function () {
-    var s = await open('jason-midnight', { width: width, height: 820 });
-    try {
-      var drawers = { draftsMenuBtn: '#draftsSidebar', minOverflowBtn: '#overflowDrawer', labToggleBtn: '#labDrawer' };
-      var sizes = await s.page.evaluate(function () {
-        var h2 = getComputedStyle(document.querySelector('.wo-drawer-header h2')).fontSize;
-        var tab = getComputedStyle(document.getElementById('altTabWord')).fontSize;
-        return [h2, tab];
-      });
-      assert.deepEqual(sizes, ['28px', '24px']);
-      for (var id of Object.keys(drawers)) {
-        var sel = drawers[id];
-        await s.page.evaluate(function (d) {
-          ['#draftsSidebar', '#overflowDrawer', '#labDrawer', '#outlineDrawer'].forEach(function (o) { var n = document.querySelector(o); if (n) n.classList.add('wo-hidden'); });
-          document.querySelector(d).classList.remove('wo-hidden');
-        }, sel);
-        var fit = await s.page.evaluate(function (d) {
-          var side = document.querySelector(d).getBoundingClientRect();
-          var row = document.querySelector(d + ' .wo-drawer-header');
-          var out = [];
-          row.querySelectorAll('h2, button').forEach(function (n) {
-            var b = n.getBoundingClientRect();
-            if (!b.width) return;
-            if (b.left < side.left || b.right > side.right) out.push(n.id || n.tagName + ' ' + n.textContent.trim());
-          });
-          var h2 = row.querySelector('h2');
-          var range = document.createRange();
-          range.selectNodeContents(h2);
-          var text = range.getBoundingClientRect();
-          // Overflow's heading is its two tabs (ADR 0069): buttons inside the heading are the heading.
-          var buttons = Array.prototype.filter.call(row.querySelectorAll('button'), function (b) { return b.getBoundingClientRect().width && !h2.contains(b); });
-          buttons.forEach(function (b) {
-            var r = b.getBoundingClientRect();
-            if (r.left < text.right && text.left < r.right && r.top < text.bottom && text.top < r.bottom) out.push('heading under ' + (b.id || b.textContent.trim()));
-          });
-          return out;
-        }, sel);
-        assert.deepEqual(fit, [], sel + ' at ' + width);
-      }
-      await s.page.click('.wo-editable .wo-alt');
-      await s.page.waitForSelector('#altPopover:not(.wo-hidden)');
-      var tabs = await s.page.evaluate(function () {
-        var side = document.getElementById('altPopover').getBoundingClientRect();
-        return ['altTabWord', 'altTabSentence', 'altTabParagraph'].map(function (id) {
-          var range = document.createRange();
-          range.selectNodeContents(document.getElementById(id));
-          var b = range.getBoundingClientRect();
-          return b.left >= side.left && b.right <= side.right - 12;
-        });
-      });
-      assert.deepEqual(tabs, [true, true, true], 'the tabs inside the takes sidebar');
-      assert.deepEqual(s.errors, []);
-    } finally {
-      await s.context.close();
-    }
-  });
+
 });
 
-test('in Midnight blue at 1180 the takes sidebar lies beside the page: no line starts under it', async function () {
-  var s = await open('jason-midnight', IPAD);
-  try {
-    await s.page.click('.wo-editable .wo-alt');
-    await s.page.waitForSelector('#altPopover:not(.wo-hidden)');
-    await s.page.waitForFunction(function () {
-      return document.getAnimations().every(function (a) { return a.playState !== 'running'; });
-    });
-    var r = await s.page.evaluate(function () {
-      var side = document.getElementById('altPopover').getBoundingClientRect();
-      var starts = Array.prototype.map.call(document.querySelectorAll('.wo-editable'), function (ed) {
-        var range = document.createRange();
-        range.selectNodeContents(ed);
-        return range.getClientRects()[0] ? range.getClientRects()[0].left : Infinity;
-      });
-      return { right: side.right, first: Math.min.apply(null, starts) };
-    });
-    assert.ok(r.first >= r.right, 'the page\'s lines start at ' + r.first + ', the sidebar ends at ' + r.right);
-    assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
-test('focus mode on a phone in Midnight blue: the keyboard icon beside Leave focus, the foot clear of the text, no notice over the text', async function () {
-  var s = await open('jason-midnight', PHONE, { touch: true, mobile: true });
+test('focus mode on a phone: the foot clear of the text, no notice over the text', async function () {
+  var s = await open('dark', PHONE, { touch: true, mobile: true });
   try {
     await s.page.evaluate(function () { document.getElementById('chromeToggleBtn').click(); });
     await s.page.waitForSelector('#minimalHud:not(.wo-hidden)');
-    var top = await s.page.evaluate(function () {
-      var b = function (id) { return document.getElementById(id).getBoundingClientRect(); };
-      var leave = b('minExpandChromeBtn');
-      var key = b('minPaletteBtn');
-      return { leaveMid: (leave.top + leave.bottom) / 2, keyMid: (key.top + key.bottom) / 2, gap: key.left - leave.right };
-    });
-    assert.ok(Math.abs(top.leaveMid - top.keyMid) <= 1, 'level: ' + JSON.stringify(top));
-    assert.ok(top.gap >= 0, 'their targets apart: ' + top.gap);
-    // The foot's icons on the page's own colour: the text under them doesn't show through.
+    // The dock's buttons on the page's own colour: the text under them doesn't show through.
     var foot = await s.page.evaluate(function () {
       var hit = [];
-      ['minSaveBtn', 'minOpenBtn', 'minLabBtn', 'minDraftsBtn', 'minOverflowBtn'].forEach(function (id) {
+      ['minLabBtn', 'minDraftsBtn', 'minOverflowBtn'].forEach(function (id) {
         var b = document.getElementById(id).getBoundingClientRect();
         var under = document.elementsFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         var hud = document.getElementById('minimalHud');
@@ -421,7 +334,7 @@ test('focus mode on a phone in Midnight blue: the keyboard icon beside Leave foc
 // The owner's decision of 14 December 2026 ("the sentence-length bars line up", slice U11a): in
 // Review an indented list item's text steps in, but its sentence-length rail stays in the column
 // of the paragraphs' rails, at every indent level and in every theme.
-['light', 'jason-midnight'].forEach(function (theme) {
+['light'].forEach(function (theme) {
   test('in Review in ' + theme + ', every block\'s sentence-length rail has the same left edge, list items at indent 0, 1 and 2 included', async function () {
     var s = await open(theme, { width: 1280, height: 900 });
     try {
