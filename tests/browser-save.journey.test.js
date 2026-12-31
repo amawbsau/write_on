@@ -4,8 +4,7 @@
 // file handles, from its private file system (navigator.storage.getDirectory), stand behind the
 // picker, which no test can press; everything after the picker is the browser's. The notice of a
 // changed file is looked at on a desktop and on a phone by touch, in every theme and text size.
-// EN-05 (ADR 0079, slice K7): a reviewed file, its changes taken one by one and all at once, and its
-// notice looked at in the same way. The rules: browser-files.test.js and browser-save.e2e.test.js.
+// The rules: browser-files.test.js and browser-save.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -14,7 +13,7 @@ var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
 
 var app = staticPage();
-var REVIEWED = '# Report\n\nThe plan is {~~quick~>fast~~} and {--very--} cheap{>>Says who?<<}.\n\n{++A new end.++}\n';
+var MARKED = '# Report\n\nThe plan is {quick || >fast} and {~~very~~} cheap^[Says who?].\n';
 var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 async function open(viewport, touch) {
@@ -44,10 +43,6 @@ function onDisk(page, text) { return page.evaluate(function (t) { return window.
 function says(page, words) {
   return page.waitForFunction(function (w) { return document.getElementById('saveStatus').textContent.indexOf(w) !== -1; }, words);
 }
-function texts(page) {
-  return page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[0]; }); });
-}
-
 test('Ctrl+O, a change and Ctrl+S write the browser\'s real file; one changed meanwhile is asked about, not written over', async function () {
   var s = await open({ width: 1280, height: 800 });
   var page = s.page;
@@ -87,31 +82,6 @@ test('Ctrl+O, a change and Ctrl+S write the browser\'s real file; one changed me
   }
 });
 
-test('a reviewed file: one change chosen by hand, the rest at once, and the reviewer\'s file as it was', async function () {
-  var s = await open({ width: 1280, height: 800 });
-  var page = s.page;
-  try {
-    await onDisk(page, REVIEWED);
-    await page.keyboard.press('Control+o');
-    await page.waitForSelector('#fileAlert:not(.wo-hidden)');
-    assert.equal(await page.locator('#pageView .wo-alt').count(), 2);
-    assert.equal(await page.locator('#pageView .wo-note').count(), 1);
-    await page.locator('#pageView .wo-alt', { hasText: 'fast' }).click();
-    await page.waitForSelector('#altPopover:not(.wo-hidden)');
-    await page.locator('#altOptionsList .wo-alt-radio').first().click();
-    await page.click('#altSettleBtn');
-    assert.match((await texts(page))[1], /^The plan is quick and \{~~very~~\}/, 'refused by hand');
-    await page.locator('#fileAlert button', { hasText: 'Take all' }).click();
-    assert.deepEqual(await texts(page), ['Report', 'The plan is quick and  cheap[Says who?]{.marginnote}.', 'A new end.']);
-    await page.keyboard.press('Control+z');
-    assert.match((await texts(page))[1], /\{~~very~~\}/);
-    assert.equal(await onDisk(page), REVIEWED);
-    assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
 /** What is wrong with the notice as drawn: outside the screen, a button too small or cut, one over another. */
 function faults(page, least) {
   return page.evaluate(function (min) {
@@ -144,30 +114,6 @@ async function fitsInAll(page, screen) {
   }
 }
 
-test('a reviewed file\'s notice, at its longest, fits them too', async function () {
-  for (var i = 0; i < SCREENS.length; i += 1) {
-    var s = await open(SCREENS[i][0], SCREENS[i][1]);
-    try {
-      await onDisk(s.page, REVIEWED + '\nIt {++is } || so++} here{>>Another take: c<<}.\n\n{>>Which?<<}\n| a |\n|---|\n');
-      await s.page.evaluate(function () { document.getElementById('menuOpenMd').click(); });
-      await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
-      assert.match(await s.page.textContent('#fileAlert'), /3 changes and 2 comments\..*holds more wordings.*2 marks couldn’t be read, so they are in the text as typed\. 1 of them was moved.*Take allRefuse allClose/);
-      if (process.env.K7_SHOT) await s.page.screenshot({ path: process.env.K7_SHOT + '-' + SCREENS[i][0].width + '.png' });
-      await fitsInAll(s.page, SCREENS[i]);
-      await s.page.locator('#fileAlert button', { hasText: 'Close' }).click();
-      var toast = s.page.locator('.wo-toast', { hasText: '3 changes left to choose' });
-      var at = await toast.boundingBox();
-      assert.ok(at.x >= 0 && at.x + at.width <= SCREENS[i][0].width, 'how to have it back fits: ' + JSON.stringify(at));
-      if (process.env.K7_SHOT) await s.page.screenshot({ path: process.env.K7_SHOT + '-closed-' + SCREENS[i][0].width + '.png' });
-      await toast.locator('button').click();
-      assert.match(await s.page.textContent('#fileAlert'), /^Marks in this file: 3 changes and 2 comments\..*Take allRefuse allClose$/);
-      assert.deepEqual(s.errors, []);
-    } finally {
-      await s.context.close();
-    }
-  }
-});
-
 test('the notice fits a phone by touch and a desktop, in every theme and text size', async function () {
   for (var i = 0; i < SCREENS.length; i += 1) {
     var s = await open(SCREENS[i][0], SCREENS[i][1]);
@@ -192,13 +138,16 @@ test('the notice fits a phone by touch and a desktop, in every theme and text si
   }
 });
 
-// Stream #309, T8: the notice and the reviewer's marks on the page read at AA in the Fizzy look.
-test('in the Fizzy look, a reviewed file\'s notice and marks read at 4.5:1, at 360 px and on a desktop', async function () {
+// Stream #309, T8: the notice and the marks on the page read at AA in the Fizzy look.
+test('in the Fizzy look, a changed file\'s notice and the page\'s marks read at 4.5:1, at 360 px and on a desktop', async function () {
   for (var screen of [SCREENS[0], SCREENS[2]]) {
     var s = await open(screen[0], screen[1]);
     try {
-      await onDisk(s.page, REVIEWED);
+      await onDisk(s.page, MARKED);
       await s.page.evaluate(function () { document.getElementById('menuOpenMd').click(); });
+      await says(s.page, 'Saved to report.md');
+      await onDisk(s.page, '# Report\n\nTheirs.\n');
+      await s.page.evaluate(function () { document.getElementById('menuSaveMd').click(); });
       await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
       for (var theme of ['fizzy-light', 'fizzy-dark']) {
         await s.page.evaluate(function (id) { document.querySelector('#settingTheme input[value="' + id + '"]').click(); }, theme);
@@ -206,7 +155,7 @@ test('in the Fizzy look, a reviewed file\'s notice and marks read at 4.5:1, at 3
         var low = (await s.page.evaluate(LOW_TEXTS, { root: '#fileAlert', onlyIn: null }))
           .concat(await s.page.evaluate(LOW_TEXTS, { root: '#editorContainer', onlyIn: null }));
         assert.deepEqual(low, [], theme + ' ' + screen[0].width);
-        if (process.env.T8_SHOT) await s.page.screenshot({ path: process.env.T8_SHOT + '/built-review-' + theme.slice(6) + '-' + screen[0].width + '.png' });
+        if (process.env.T8_SHOT) await s.page.screenshot({ path: process.env.T8_SHOT + '/built-changed-' + theme.slice(6) + '-' + screen[0].width + '.png' });
       }
       assert.deepEqual(s.errors, []);
     } finally {

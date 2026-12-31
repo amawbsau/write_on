@@ -596,20 +596,10 @@
       return true;
     }
 
-    /** Asked before a word's take is only `words`: what to call after, or null when it can't be (src/review-ui.js, ADR 0079). */
-    function becoming(ctx, words) {
-      return app.reviewUi.choosing(ctx.block.id, Core.serializeInlineTokens(ctx.tokens.map(function (tok) {
-        return tok === ctx.token ? { kind: 'text', value: words } : tok;
-      })));
-    }
-
     /** A word's take given up for `words`, as one undo step; its list closes. Whether it was. */
     function giveUp(ctx, words) {
-      var after = becoming(ctx, words);
-      if (!after) return false;
       app.pushUndoSnapshot();
       app.commitWords(ctx, words);
-      after();
       closeTakes();
       return true;
     }
@@ -699,13 +689,9 @@
     function settleActiveAlt(stashUnused) {
       var target = state.altTarget;
       if (!target) return false;
-      var ctx = target.mode === 'inline' ? wordContext(target) : null;
-      var after = ctx ? becoming(ctx, ctx.token.options[ctx.token.active] || '') : function () {};
-      if (!after) return false;
       app.pushUndoSnapshot();
       var kept = target.mode === 'inline' ? keepWordTake(target, stashUnused) : keepParagraphTake(target, stashUnused);
       if (!kept) return false;
-      after();
       app.markSessionActivity(target.blockId, 'settled');
       app.recordHistorySnapshot('Kept a take');
       app.refreshStatsAndLabIndicators();

@@ -1,10 +1,10 @@
 /*
- * A draft as CriticMarkup with no tags in it (writing help WH14c, issue #22): the code of 1.0.1, kept as
- * it was. Each open alternative is a substitution from the take not chosen to the take showing
- * ({~~old~>new~~}, with any further takes in a comment), ghosted words a deletion ({--words--}), and side,
- * margin and paragraph notes comments ({>>note<<}). src/critic-markup.js is the export: it writes a draft
- * with none of the writer's own pieces so, and one whose tagged file wouldn't read back as the draft
- * (docs/adr/0092). Pure: the draft, Core and the paragraph notes in, the text out.
+ * Write_On's CriticMarkup export (writing help WH14c, issue #22): the draft with what is still open in
+ * it, for review in a tool that reads CriticMarkup. Each open alternative is a substitution from the
+ * take not chosen to the take showing ({~~old~>new~~}, with any further takes in a comment), ghosted
+ * words a deletion ({--words--}), and side, margin and paragraph notes comments ({>>note<<}). Accepting
+ * every change gives the settled text the Markdown export gives. Nothing reads it back (ADR 0079).
+ * Pure: the draft, Core and the paragraph notes in, the text out.
  */
 (function (root) {
   'use strict';
@@ -105,7 +105,7 @@
     return Core.cleanMarkdownOf(blocks);
   }
 
-  var WriteOnCriticPlain = { block: markedBlock, markdown: markdown, notesById: notesById, safe: safe };
+  var WriteOnCriticPlain = { markdown: markdown };
 
   root.WriteOnCriticPlain = WriteOnCriticPlain;
   if (typeof module !== 'undefined' && module.exports) {

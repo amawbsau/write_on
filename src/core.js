@@ -58,6 +58,12 @@
     }
 
     while (i < len) {
+      var typed = InlineRuns.substitutionEnd(str, i);
+      if (typed !== -1) {
+        textBuf += str.slice(i, typed);
+        i = typed;
+        continue;
+      }
       var hit = readGhostAt(str, i) || readNoteAt(str, i) || readAltAt(str, i);
       if (hit) {
         flushText();

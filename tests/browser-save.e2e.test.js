@@ -239,23 +239,17 @@ test('after Load beside, the first draft\'s Save asks before it writes over the 
   await appDom.closeApp(ctx.dom);
 });
 
-test('a held file that came back reviewed is not written over from the draft it was, after Load either', async function () {
+test('a held file that came back with CriticMarkup loads into its draft like any change, and Save keeps the marks', async function () {
   var pick = {};
   var ctx = await opened(pick);
   var id = ctx.App.getDoc().id;
-  var reviewed = '# Quarterly report\n\nAs it is {++now ++}on disk.\n';
-  pick.file.outside(reviewed);
+  pick.file.outside('# Quarterly report\n\nAs it is {++now ++}on disk.\n');
   await comeBack(ctx);
   await choose(ctx, 'Load');
-  assert.notEqual(ctx.App.getDoc().id, id);
-  ctx.App.switchDraft(id);
+  assert.equal(ctx.App.getDoc().id, id);
   await type(ctx, ' Mine.');
   await press(ctx, 'menuSaveMd');
-  assert.equal(pick.file.text, reviewed);
-  assert.match(alertBox(ctx).textContent, /report\.md changed outside drafti.ng/);
-  await choose(ctx, 'Keep mine');
-  await press(ctx, 'menuSaveMd');
-  assert.match(pick.file.text, /Mine\./, 'the writer has now chosen');
+  assert.match(pick.file.text, /As it is \{\+\+now \+\+\}on disk\. Mine\./);
   await appDom.closeApp(ctx.dom);
 });
 

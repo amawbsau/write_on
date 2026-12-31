@@ -1,5 +1,7 @@
 # The CriticMarkup export tags the writer's own pieces
 
+**The cut, 31 December 2026** ([CUT.md](../CUT.md)): the tags existed so the file could be read back, and nothing reads it back. The export always writes the plain form, with no tags (`src/critic-plain.js`, point 4's fall-back). A file exported with tags opens with its tags as text. None of the decisions below is built.
+
 **Status: decided by the owner, 28 December 2026 (stream #259, slice K8: "Honest wording now, export marking as a follow-up slice"). The form of the tag was decided by Claude; that every kind of piece is tagged, in every draft that has one, was decided by the orchestrating session on the owner's behalf. Both are easy to undo.**
 
 ## Context

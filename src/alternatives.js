@@ -306,6 +306,7 @@
 
   /** Said of words that can't be ghosted (Core.newGhostHolds). */
   function notGhostedNote(words) {
+    if (String(words).indexOf('~>') !== -1) return '“' + clipTake(words) + '” can’t be ghosted: words with ~> in them would be read as typed text.';
     return '“' + clipTake(words) + '” can’t be ghosted. Usually it is a {, {~~ or ~~} in this paragraph, which would be read with the ghost’s own marks.';
   }
 

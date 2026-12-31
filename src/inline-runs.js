@@ -16,9 +16,23 @@
     return root[name] || require(file);
   }
 
-  function createInlineRunRegex() {
-    return /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/g;
+  // CriticMarkup's substitution, {~~old~>new~~}: the app's ghost marks with ~> between them. It is plain
+  // typed text (ADR 0008): read as a ghost, or its tildes as struck words, the words would be lost to
+  // every export unseen. It ends at the first ~~}, as a ghost does.
+  var SUBSTITUTION = '\\{~~(?:(?!~~\\}|~>)[\\s\\S])*~>(?:(?!~~\\})[\\s\\S])*~~\\}';
+  var SUBSTITUTION_HERE = new RegExp(SUBSTITUTION, 'y');
+
+  /** Where the substitution that starts at i ends, or -1 when none does. */
+  function substitutionEnd(str, i) {
+    SUBSTITUTION_HERE.lastIndex = i;
+    return SUBSTITUTION_HERE.test(str) ? SUBSTITUTION_HERE.lastIndex : -1;
   }
+
+  function createInlineRunRegex() {
+    return new RegExp('(' + SUBSTITUTION + '|' + RUNS.source + ')', 'g');
+  }
+
+  var RUNS = /(?:`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/;
 
   // The marks a run of marked words opens and closes with, and the delimiter each gives; the first
   // whose opening and closing marks the token has wins. Links, images and equations have none.
@@ -34,7 +48,7 @@
     return found ? found[2] : '';
   }
 
-  var STRUCK = /(?<!\{)~~([^~\n]+)~~(?!\})/g;
+  var STRUCK = new RegExp(SUBSTITUTION + '|(?<!\\{)~~([^~\\n]+)~~(?!\\})', 'g'); // group 1: the struck words
 
   /** Push a run, cut at its struck words (slice M2) and its links, each piece keeping the run's bold or italic. */
   function pushLinkedRuns(runs, run) {
@@ -42,6 +56,7 @@
     var str = run.text;
     STRUCK.lastIndex = 0;
     for (var m = STRUCK.exec(str); m; m = STRUCK.exec(str)) {
+      if (m[1] === undefined) continue; // a substitution stays with the words round it
       if (m.index > at) pushLinkParts(runs, Object.assign({}, run, { text: str.slice(at, m.index) }));
       pushLinkParts(runs, Object.assign({}, run, { text: m[1], strike: true }));
       at = STRUCK.lastIndex;
@@ -64,10 +79,12 @@
   // What is read whole inside a line: a backslash escape, code (any number of backticks), equations,
   // images, links (and <address> links) and struck words. Bold and italic around them are paired by
   // src/emphasis.js. Group 1 is a code span's backticks.
-  var INLINE_ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
+  var ATOMS = /\\\n|\\[!-/:-@[-`{-~]|(?<!`)(`+)(?!`)(?:[^`\n]|[^`\n][^\n]*?[^`\n])\1(?!`)|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<!\{)~~[^~\n]+~~(?!\})/;
+  var INLINE_ATOMS = new RegExp(SUBSTITUTION + '|' + ATOMS.source);
 
-  /** A code, equation or image token as its run, or null for any other token. */
+  /** A substitution, code, equation or image token as its run, or null for any other token. */
   function atomRun(token) {
+    if (token.startsWith('{~~')) return { text: token };
     if (token[0] === '`') return codeRun(token);
     if (token.startsWith('$$')) return { text: token.slice(2, -2), math: true, display: true };
     if (token[0] === '$') return { text: token.slice(1, -1), math: true, display: false };
@@ -105,7 +122,7 @@
   function pushAtomRuns(runs, token, style) {
     var own = atomRun(token);
     if (own) {
-      runs.push(own);
+      runs.push(token[0] === '{' ? withEmphasis(own, style) : own);
     } else if (token === '\\\n') {
       runs.push(withEmphasis({ text: '\n', hardBreak: true }, style));
     } else if (token[0] === '\\') {
@@ -214,6 +231,7 @@
 
   var WriteOnInlineRuns = {
     INLINE_ATOMS: INLINE_ATOMS,
+    substitutionEnd: substitutionEnd,
     createInlineRunRegex: createInlineRunRegex,
     getInlineRunDelimiter: getInlineRunDelimiter,
     parseInlineRuns: parseInlineRuns,

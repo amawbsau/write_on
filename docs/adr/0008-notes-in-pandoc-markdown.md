@@ -18,3 +18,11 @@ Item 14 of the writing help adds Tufte side notes: numbered side notes, unnumber
 - A working file with notes opens in Pandoc and in any Markdown tool that knows Pandoc's extensions; in plain Markdown tools the syntax shows as written.
 - A file written before this change that happened to hold `^[…]`, `[…]{.marginnote}`, `[…]{.newthought}` or a `::: {.fullwidth}` line now shows those as notes. The forms are Pandoc's own, so such text was already meant that way.
 - Ghost and LinkedIn posts leave notes out until a later slice gives them a form there.
+
+## Amendment, 31 December 2026: a pair with `~>` is text
+
+A ghost is written `{~~words~~}`. A `{~~…~~}` pair that holds `~>` between its marks is **not a ghost**: it is CriticMarkup's substitution, and reads as plain typed text on the page, in Find and the word count, in the working `.md` and in every export. Read as a ghost, both its words would drop out of every export unseen, now that nothing reads CriticMarkup as takes ([CUT.md](../CUT.md)). The pair ends at the first `~~}`, as a ghost's does. The rule is in one place, `src/inline-runs.js`.
+
+- Every other ghost reads and writes as before, one that begins with `>` among them (`{~~>5%~~}`).
+- Words that hold `~>` can't be ghosted: the app says so, and a suggestion to ghost them is passed over.
+- A ghost made of such words before this amendment is the same bytes as a substitution, so it now shows as typed, marks and all. No word is lost or changed.

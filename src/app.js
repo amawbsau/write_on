@@ -762,15 +762,6 @@
     }
   }
 
-  /** Which takes and ghosts are a reviewer's, as the draft changes (ADR 0079): once it is stored, and never in the way of that. */
-  function followReviews() {
-    try {
-      appContext.reviewUi.follow();
-    } catch (err) {
-      console.error('The review notice could not follow the draft', err);
-    }
-  }
-
   async function saveToStorage() {
     finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
     windowsUi.noteEdits();
@@ -789,7 +780,6 @@
     warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
     var localOk = windowsUi.storeLocal(payload);
-    followReviews();
     var idbOk = await storeRecoveryCopy(payload);
 
     if (localOk || idbOk) {
@@ -1039,8 +1029,6 @@
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
   appContext.fileUi = fileUi;
-  // A reviewer's CriticMarkup, opened or pasted (src/review-ui.js, ADR 0079).
-  appContext.reviewUi = globalThis.WriteOnReviewUi.install(appContext);
   // About and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 
@@ -2417,7 +2405,6 @@
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
     sources: function () { sourceCardsUi.toggle('sources'); },
-    reviewMarks: function () { appContext.reviewUi.showLeft(); },
     sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },

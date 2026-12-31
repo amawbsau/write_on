@@ -11,7 +11,7 @@ var Docx = require('../src/docx.js');
 var Latex = require('../src/latex.js');
 var Notes = require('../src/notes.js');
 var Publish = require('../src/publishing.js');
-var Critic = require('../src/critic-markup.js');
+var Critic = require('../src/critic-plain.js');
 
 var TABLE = '| Name | Role | Start |\n|---|:--:|--:|\n| Ada | **Engineer** | 1843 |\n| Grace | Admiral | 1952 |';
 var PIECE = '# Pioneers\n\nTwo of them.\n\n' + TABLE + '\n\nAnd more to come.\n';
@@ -110,11 +110,11 @@ test('clean Markdown: a pipe table, its cells\' takes settled and ghosts gone', 
   assert.equal(Core.serializeCleanMarkdown(doc), '| Who | Role |\n|---|--:|\n| Ada | Engineer |\n');
 });
 
-test('CriticMarkup: the table with each cell\'s takes marked; a ghosted table shows nothing but its tag', function () {
+test('CriticMarkup: the table with each cell\'s takes marked; a ghosted table is left out', function () {
   var doc = parse('| {Name || >Who} | Role |\n|---|---|\n| Ada | Engineer |\n');
-  assert.equal(Critic.markdown(doc, Core), '| {~~Name~>Who~~}{>>wo:take 2/2 1608k1<<} | Role |\n|---|---|\n| Ada | Engineer |\n\n{>>wo:all 40u2m6 c6qfik<<}\n');
+  assert.equal(Critic.markdown(doc, Core), '| {~~Name~>Who~~} | Role |\n|---|---|\n| Ada | Engineer |\n');
   doc.blocks[0].ghosted = true;
-  assert.match(Critic.markdown(doc, Core), /^\{>>wo:hidden [0-9a-z]{6} 0:[^<{}|]*<<\}\n\n\{>>wo:all \w{6} \w{6}<<\}\n$/);
+  assert.equal(Critic.markdown(doc, Core), '');
 });
 
 test('Word: a real table, its heading row marked, alignment kept, a paragraph after it', function () {
