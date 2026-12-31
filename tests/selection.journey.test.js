@@ -76,7 +76,9 @@ function spot(want) {
   }
   if (!places.length) {
     var box = root.getBoundingClientRect();
-    return { x: box.left + 3, y: box.top + box.height / 2 };
+    // Clear of the paragraph's counter of takes: by touch it is pressed across 44 px, so it reaches a few px
+    // over the start of the words, how many by the width of its figures.
+    return { x: box.left + 12, y: box.top + box.height / 2 };
   }
   var at = places[Math.floor(want.f * places.length)];
   var range = document.createRange();
@@ -140,6 +142,13 @@ test('words and paragraphs chosen by mouse, keys and touch, and what is done wit
     window.WriteOnApp.getState().docs.push(draft);
     window.WriteOnApp.switchDraft(draft.id);
     await window.WriteOnApp.saveNow();
+    // Which letter a press lands on, and how far a counter reaches, is the font's to say: here everything is in
+    // one the page carries, its widths not rounded to the machine's taste, so that every machine says the same.
+    var face = new CSSStyleSheet();
+    face.replaceSync("* { font-family: 'Inter' !important; text-rendering: geometricPrecision !important; }");
+    document.adoptedStyleSheets = [face];
+    await Promise.all(Array.from(document.fonts).filter(function (f) { return /Inter/.test(f.family); }).map(function (f) { return f.load(); }));
+    await document.fonts.ready;
   });
 
   /** The browser has said the selection moved, and what the app does a moment after a click or a touch is done. */
