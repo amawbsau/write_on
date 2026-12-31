@@ -11,6 +11,7 @@
   'use strict';
 
   var Formats = root.WriteOnFormats || require('./md-formats.js');
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var SPAN = /^\{\.(marginnote|newthought)\}/;
   var FENCE_OPEN = /^:::\s*\{\.fullwidth\}\s*$/;
   var NESTED_OPEN = /^:::\s*\S/;
@@ -32,7 +33,7 @@
 
   function readSideNote(str, i) {
     var close = closingBracket(str, i + 1);
-    if (close === -1) return null;
+    if (close === -1 || InlineRuns.endsRaised(str, i)) return null;
     return { token: { kind: 'note', style: 'side', text: str.slice(i + 2, close) }, end: close + 1 };
   }
 

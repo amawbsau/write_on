@@ -7,11 +7,12 @@
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
 
   /** A line of Markdown as plain words: no heading, quote or list marks, emphasis, code or link targets. */
   function plainLine(line) {
-    return line
+    return InlineRuns.withoutScripts(line)
       .replace(/^\s*(#{1,6}|>|[-*+]|\d+[.)])\s+/, '')
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/[*_`~]/g, '')

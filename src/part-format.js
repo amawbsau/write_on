@@ -1,13 +1,14 @@
 /*
  * Write_On's formats on part of a line (stream #188, part-of-a-link)
- * A paragraph as its leaves: runs of words, each with what is round it (bold, italic, struck, the link and
+ * A paragraph as its leaves: runs of words, each with what is round it (bold, italic, struck, raised or lowered, the link and
  * the new thought it is in) and whether it is chosen. A format or an address put on the chosen leaves, and
  * the leaves written as Markdown: a new thought outside struck words, struck words outside links, bold and
  * italic round a whole link or inside it. So part of a link made bold stays in the one link; struck, which
  * the app doesn't read inside a link's words, the link is in two, each part with the address. Pure.
  *
  * A leaf: { text } or { md } (kept whole: a take, an equation), `kind` ('' for words, 'mark' for an escaped
- * one, 'code', 'atom', 'token' for a take, ghost or note, 'break'), bold, italic, struck, chosen, and
+ * one, 'code', 'atom', 'token' for a take, ghost or note, 'break'), bold, italic, struck, chosen, `script` ('sup',
+ * 'sub' or ''), and
  * link { id, href, bold, italic: what is round it }, thought { id }, code { id } or null.
  */
 (function (root) {
@@ -34,11 +35,11 @@
     return leaves.some(function (leaf) { return leaf.chosen && shows(leaf) && Boolean(leaf.link || leaf.struck || leaf.thought); });
   }
 
-  /** What a format or an address can go round: no take, ghost or note; no ~ between ~~, nor [ or ] in a link's words. */
+  /** What a format or an address can go round: no take, ghost or note; no ~ between ~~, a lowered word's among them, nor [ or ] in a link's words. */
   function takes(leaf, format) {
     if (leaf.kind === 'token' || leaf.kind === 'break') return false;
     var md = written(leaf) + (leaf.link ? leaf.link.href : '');
-    if (format === 'struck') return md.indexOf('~') === -1;
+    if (format === 'struck') return leaf.script !== 'sub' && md.indexOf('~') === -1;
     return format !== 'link' || leaf.kind === '' || !/[[\]]/.test(md);
   }
 
@@ -79,7 +80,10 @@
   }
 
   /** What two leaves side by side share when they are in the same one of `name`. */
-  function key(leaf, name) { return leaf[name] && leaf[name].id !== undefined ? leaf[name].id : Boolean(leaf[name]); }
+  function key(leaf, name) {
+    if (name === 'script') return leaf.script || '';
+    return leaf[name] && leaf[name].id !== undefined ? leaf[name].id : Boolean(leaf[name]);
+  }
 
   function groups(leaves, name) {
     return leaves.reduce(function (out, leaf) {
@@ -113,7 +117,7 @@
     var inside = leaves.map(function (leaf) {
       return Object.assign({}, leaf, { bold: leaf.bold && !round.bold, italic: leaf.italic && !round.italic });
     });
-    round.md = '[' + line(inside, 'code').replace(/([[\]])/g, '\\$1') + '](' + leaves[0].link.href + ')';
+    round.md = '[' + line(inside, 'script').replace(/([[\]])/g, '\\$1') + '](' + leaves[0].link.href + ')';
     return [round];
   }
 
@@ -129,6 +133,16 @@
     return [{ text: m[1] }, { md: m[2] && '~~' + m[2] + '~~' }, { text: m[3] }];
   }
 
+  /** Raised or lowered words: bold and italic go round them when all have it, or inside. */
+  function scriptPieces(leaves) {
+    var round = { bold: every(leaves, 'bold'), italic: every(leaves, 'italic') };
+    var inside = leaves.map(function (leaf) {
+      return Object.assign({}, leaf, { bold: leaf.bold && !round.bold, italic: leaf.italic && !round.italic });
+    });
+    round.md = InlineRuns.writeScript(leaves[0].script, line(inside, 'code'));
+    return [round];
+  }
+
   function codePieces(leaves) {
     var text = leaves.map(function (leaf) { return leaf.text; }).join('');
     return [{ md: Formats.codeSpan(text), bold: every(leaves, 'bold'), italic: every(leaves, 'italic') }];
@@ -137,7 +151,8 @@
   /** What holds words, the outermost first: how it is written, and what may be inside it. */
   var HOLDS = {
     struck: { write: struckPieces, inside: 'link' },
-    link: { write: linkPieces, inside: 'code' },
+    link: { write: linkPieces, inside: 'script' },
+    script: { write: scriptPieces, inside: 'code' },
     code: { write: codePieces }
   };
 

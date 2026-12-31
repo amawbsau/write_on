@@ -14,6 +14,7 @@
   var Core = root.WriteOnCore;
   var Emphasis = root.WriteOnEmphasis;
   var Formats = root.WriteOnFormats;
+  var InlineRuns = root.WriteOnInlineRuns;
   var Notes = root.WriteOnNotes;
   var FormatMarks = root.WriteOnFormatMarks;
   var PartFormat = root.WriteOnPartFormat;
@@ -119,6 +120,7 @@
   }
 
   var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
+  var SCRIPT_TAGS = { SUP: 'sup', SUB: 'sub' };
   var STRUCK_TAGS = { S: true, DEL: true, STRIKE: true };
   var PLAIN = { bold: false, italic: false };
 
@@ -153,8 +155,26 @@
     return nodes.slice(0, words);
   }
 
-  /** The Markdown written from the parent's child at i: its own, or that of the struck run it begins (`count` elements). */
+  /** 'sup' or 'sub' for raised or lowered words, '' for any other node: a sup with a class is a note's number or a take's count. */
+  function scriptOf(node) { return (!node.className && SCRIPT_TAGS[node.tagName]) || ''; }
+
+  /** The raised (or lowered) elements side by side from the parent's child at i, as one; null when it isn't one. */
+  function scriptAt(parent, i) {
+    var first = parent.childNodes[i];
+    if (!scriptOf(first)) return null;
+    var inner = '';
+    var count = 0;
+    for (var node = first; node && scriptOf(node) === scriptOf(first); node = node.nextSibling) {
+      inner += insideOf(node);
+      count += 1;
+    }
+    return { md: inner.trim() ? InlineRuns.writeScript(scriptOf(first), inner) : inner, count: count };
+  }
+
+  /** The Markdown written from the parent's child at i: its own, or that of the raised, lowered or struck run it begins (`count` elements). */
   function writtenAt(parent, i) {
+    var script = scriptAt(parent, i);
+    if (script) return script;
     var nodes = struckFrom(parent, i);
     var run = struckRun(nodes);
     return run ? { md: run, count: nodes.length } : { md: markdownOf(parent.childNodes[i]), count: 1 };
@@ -179,7 +199,7 @@
   var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
-  function keptWhole(node) { return KEPT_WHOLE_TAGS[node.tagName] || hasAny(node, KEPT_WHOLE); }
+  function keptWhole(node) { return KEPT_WHOLE_TAGS[node.tagName] || scriptOf(node) || hasAny(node, KEPT_WHOLE); }
 
   /**
    * The paragraph as pieces for Emphasis.write (slice M3): its words with their bold and italic,
@@ -327,7 +347,7 @@
   var AROUND_WORDS = Object.assign({}, KEPT_WHOLE_TAGS, { STRONG: true, B: true, EM: true, I: true });
 
   /** Whether words cut out of the element are still in it: formats, a link, a new thought. */
-  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || has(element, 'wo-newthought'); }
+  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || scriptOf(element) || has(element, 'wo-newthought'); }
 
   /** A copy of what the range holds, in the formats, the link and the new thought it is cut out of. */
   function copyInStyle(range, editable) {
@@ -353,6 +373,7 @@
     var tag = runTag(node) || STRUCK_TAGS[node.tagName];
     var own = { id: node }; // each link, new thought and code is itself: two side by side are two
     if (tag) return Object.assign({}, style, tag === 'b' ? { bold: true } : tag === 'i' ? { italic: true } : { struck: true });
+    if (scriptOf(node)) return Object.assign({}, style, { script: scriptOf(node) });
     if (node.tagName === 'CODE') return Object.assign({}, style, { kind: 'code', code: own });
     if (node.tagName === 'A') return Object.assign({}, style, { link: linkOf(node, style) });
     if (has(node, 'wo-esc')) return Object.assign({}, style, { kind: 'mark' });
@@ -368,12 +389,12 @@
   function lettersRead(md) {
     return Core.parseInlineTokens(md).map(function (tok) {
       if (tok.kind !== 'text' && tok.kind !== 'newthought') return Core.serializeInlineTokens([tok]);
-      return Core.stripMarkdownFormatting(tok.kind === 'text' ? tok.value : tok.text).replace(/[^\p{L}\p{N}*~_`]/gu, '');
+      return Core.stripMarkdownFormatting(tok.kind === 'text' ? tok.value : tok.text).replace(/[^\p{L}\p{N}*~^_`]/gu, '');
     }).join('');
   }
 
   var TOKENS = ['wo-alt', 'wo-ghost', 'wo-note'];
-  var BARE = { kind: '', bold: false, italic: false, struck: false, link: null, thought: null, code: null };
+  var BARE = { kind: '', bold: false, italic: false, struck: false, script: '', link: null, thought: null, code: null };
 
   /** The paragraph's leaves, those in the range (never inside a piece) chosen, and none part in and part out. */
   function leavesOf(editable, range) {

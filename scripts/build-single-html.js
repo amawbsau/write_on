@@ -153,6 +153,7 @@ var SOURCE_SCRIPTS = [
   'drawing-ui.js',
   'table-ui.js',
   'citation-ui.js',
+  'raised-ui.js',
   'page-keys-ui.js',
   'account-holds-ui.js',
   'finish-ui.js',

@@ -347,7 +347,9 @@
         }
         if (r.hardBreak) return '<br />';
         var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
-        return r.strike ? '<s>' + htmlStyled(r, content) + '</s>' : htmlStyled(r, content);
+        var words = htmlStyled(r, content);
+        if (r.script) words = '<' + r.script + '>' + words + '</' + r.script + '>';
+        return r.strike ? '<s>' + words + '</s>' : words;
       })
       .join('');
 

@@ -70,6 +70,22 @@
   text-decoration-thickness: 0.08em;
 }
 
+/* Raised and lowered words, m^2^ and H~2~O (ADR 0096), wherever they are drawn. A box of no height,
+   so the line they are in is as tall as any other; a sup with a class is a count or a note's number. */
+sup:not([class]),
+sub {
+  font-size: 0.7em;
+  line-height: 0;
+}
+
+sup:not([class]) {
+  vertical-align: 0.5em;
+}
+
+sub {
+  vertical-align: -0.25em;
+}
+
 .wo-block.is-ghosted .wo-editable {
   color: var(--wo-ghost-ink);
   text-decoration: none;

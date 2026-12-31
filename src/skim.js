@@ -9,6 +9,7 @@
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var Marketing = root.WriteOnMarketingChecks || (typeof require === 'function' ? require('./marketing-checks.js') : null);
 
   var HEADINGS = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
@@ -34,7 +35,7 @@
   }
 
   function defaultPlain(md) {
-    return String(md).replace(/\*\*|__/g, '').replace(/[*_`]/g, '');
+    return InlineRuns.withoutScripts(md).replace(/\*\*|__/g, '').replace(/[*_`]/g, '');
   }
 
   /** The bold spans of a paragraph's markdown from a position on, each { index, text }. */

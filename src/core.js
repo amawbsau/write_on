@@ -165,8 +165,12 @@
     [/(?<!\w)_[^_\n]+_$/, /^_[^_\n]+_(?!\w)/, 1]
   ];
 
-  /** Struck words that touch: ends the left, starts the right. What is inside joins too. */
-  var STRUCK_RUNS = [/(?<!\{)~~[^~\n]+~~$/, /^~~[^~\n]+~~(?!\})/];
+  /** Struck, lowered or raised words that touch: ends the left, starts the right, delimiter length. What is inside joins too. */
+  var HELD_RUNS = [
+    [/(?<!\{)~~[^~\n]+~~$/, /^~~[^~\n]+~~(?!\})/, 2],
+    [/(?<![\\~])~[^\s~]+~$/, /^~[^\s~]+~(?!~)/, 1],
+    [/(?<!\\)\^[^\s^]+\^$/, /^\^(?!\[)[^\s^]+\^/, 1]
+  ];
 
   /** The two halves of a link cut in two, touching again in the same marks, as the one link they were; null for anything else. */
   function joinLinks(a, b) {
@@ -181,9 +185,10 @@
     return joinMarkdownSegments(before.slice(0, -(left.href.length + 3)), after.slice(1));
   }
 
-  /** The two halves of a run of struck words, touching again; null for anything else. */
-  function joinStruck(a, b) {
-    return STRUCK_RUNS[0].test(a) && STRUCK_RUNS[1].test(b) ? joinMarkdownSegments(a.slice(0, -2), b.slice(2)) : null;
+  /** The two halves of a run of struck, lowered or raised words, touching again; null for anything else. */
+  function joinHeld(a, b) {
+    var run = HELD_RUNS.find(function (r) { return r[0].test(a) && r[1].test(b); });
+    return run ? joinMarkdownSegments(a.slice(0, -run[2]), b.slice(run[2])) : null;
   }
 
   /** Whether two halves joined read as they did apart, or with fewer of their marks showing: where marks inside them run into each other they would not. */
@@ -200,7 +205,7 @@
   function looksOf(md) {
     return parseInlineRuns(md).reduce(function (out, r) {
       return (r.link ? InlineRuns.linkRuns(r) : [r]).reduce(function (all, w) {
-        var look = ['bold', 'italic', 'strike', 'code'].map(function (f) { return r[f] || w[f] ? 1 : 0; }).join('') + (r.href || '');
+        var look = ['bold', 'italic', 'strike', 'code'].map(function (f) { return r[f] || w[f] ? 1 : 0; }).join('') + (r.script || w.script || '') + (r.href || '');
         return all.concat(String(w.text).replace(/\s/g, '').split('').map(function (c) { return c + look; }));
       }, out);
     }, []);
@@ -227,7 +232,7 @@
 
     // Only merge touching closed runs of the exact same delimiter level
     var one = joinLinks(a, b);
-    if (one === null) one = joinStruck(a, b);
+    if (one === null) one = joinHeld(a, b);
     if (readsAs(a, b, one)) return one;
     var thought = joinThoughts(a, b);
     if (thought !== a + b) return thought;
