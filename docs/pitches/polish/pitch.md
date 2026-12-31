@@ -28,3 +28,6 @@ Older than the cut, and not shaped yet. **Below AA contrast in the check-in look
 
 ## 6. How long a line is in the check-in look (found by the cut, removal 19)
 The check-in look's line holds about 61 characters, not the 70 Settings said while the length was a choice: the column (28.2 em) was counted in a serif, and Inter is wider. It is drawn as it was; about 32 em would give 70. For the owner to judge. (gwilym.blog's look, in the same column, holds about 76.)
+
+## 7. A full-width figure crosses the sheet's edge in the check-in look (found by the cut, removal 20)
+Older than the cut, and not shaped yet. In the check-in look on a wide screen, a full-width figure runs across the edge of the sheet onto the desk behind it. Found while making the sample draft ([#449](https://github.com/amawbsau/write_on/pull/449)).
