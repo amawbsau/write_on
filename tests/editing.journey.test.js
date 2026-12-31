@@ -165,9 +165,9 @@ test('typing, the keys, clicks, pastes and drops in a paragraph do what they did
       window.open = function () {};
       // Up and Down go by where letters are: a font the page carries, its widths not rounded (tests/caret.journey.test.js).
       var face = new CSSStyleSheet();
-      face.replaceSync("* { font-family: 'IBM Plex Mono' !important; text-rendering: geometricPrecision !important; }");
+      face.replaceSync("* { font-family: 'Inter' !important; text-rendering: geometricPrecision !important; }");
       document.adoptedStyleSheets = [face];
-      await Promise.all(Array.from(document.fonts).filter(function (f) { return /IBM Plex Mono/.test(f.family); }).map(function (f) { return f.load(); }));
+      await Promise.all(Array.from(document.fonts).filter(function (f) { return /Inter/.test(f.family); }).map(function (f) { return f.load(); }));
       await document.fonts.ready;
     });
     return { kind: kind, context: context, page: page, cdp: await context.newCDPSession(page) };

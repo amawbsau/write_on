@@ -152,9 +152,9 @@ test('the caret moved, typed at and kept in view by real keys, a mouse and a fin
       // here everything is in one the page carries, its widths not rounded to the machine's taste, so that
       // every machine says the same.
       var face = new CSSStyleSheet();
-      face.replaceSync("* { font-family: 'IBM Plex Mono' !important; text-rendering: geometricPrecision !important; }");
+      face.replaceSync("* { font-family: 'Inter' !important; text-rendering: geometricPrecision !important; }");
       document.adoptedStyleSheets = [face];
-      await Promise.all(Array.from(document.fonts).filter(function (f) { return /IBM Plex Mono/.test(f.family); }).map(function (f) { return f.load(); }));
+      await Promise.all(Array.from(document.fonts).filter(function (f) { return /Inter/.test(f.family); }).map(function (f) { return f.load(); }));
       await document.fonts.ready;
     });
     return { kind: kind, context: context, page: page };
