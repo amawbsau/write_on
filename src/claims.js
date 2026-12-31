@@ -378,8 +378,17 @@
     return PROOF.some(function (re) { return re.test(String(text)); });
   }
 
+  var SOCIAL_PROOF = 'Who else says so? Name a client, a measured result or a certificate: readers believe ' +
+    'people like them more than they believe you (Cialdini, social proof).';
+
+  /** What a claim's card asks of its paragraph (CM13): '' for one that names who vouches for it. */
+  function socialProofNote(text) {
+    return namesProof(text) ? '' : SOCIAL_PROOF;
+  }
+
   var WriteOnClaims = {
     namesProof: namesProof,
+    socialProofNote: socialProofNote,
     LISTS: LISTS,
     GREEN_NOTE: GREEN_NOTE,
     MAX_LENGTH: MAX_LENGTH,

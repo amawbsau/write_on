@@ -1,7 +1,7 @@
 'use strict';
 
-// The AI-key options (issue #42, CM11): what each prompt sends, the shelves only behind their
-// own setting (off by default), and the rules held in code whatever the provider answers: at most
+// The AI-key options (issue #42, CM11): what each prompt sends (the draft and its brief,
+// none of the synced lists), and the rules held in code whatever the provider answers: at most
 // five new takes, none while "AI gives feedback only" is on.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -22,23 +22,6 @@ var BRIEF = {
   tone: ''
 };
 
-var SHELVES = {
-  aiSendShelves: true,
-  proofShelf: [{ kind: 'measured', text: '15 kWh/m²a measured', source: 'PHPP' }, { kind: 'testimonial', text: 'Warmest house we have lived in', source: '' }],
-  customerWords: ['the bedroom is freezing']
-};
-
-test('the shelves are sent only while their own setting is on, which is off by default', function () {
-  assert.equal(Options.sendsShelves(undefined), false);
-  assert.equal(Options.sendsShelves({}), false);
-  assert.equal(Options.sendsShelves({ aiSendShelves: 'yes' }), false);
-  assert.equal(Options.shelvesFor({ proofShelf: SHELVES.proofShelf }), null);
-  var s = Options.shelvesFor(SHELVES);
-  assert.equal(s.proof.length, 2);
-  assert.deepEqual(s.words, ['the bedroom is freezing']);
-  assert.deepEqual(Options.shelvesFor({ aiSendShelves: true }), { proof: [], words: [] });
-});
-
 test('the brief goes into a prompt as its filled fields, one per line', function () {
   assert.equal(Options.briefText(BRIEF),
     'For: Homeowner\nThey: Knows the problem\nTheir problem, in their words: cold bedrooms\nThe one thing to say: comfort all year\nCall to action: book a call');
@@ -58,18 +41,13 @@ test('the headline prompt sends the takes so far, the brief and the draft, and a
   assert.doesNotMatch(bare.user, /The brief/);
 });
 
-test('the sceptic quotes the draft, gives no wording, and sees the proof shelf only when it is passed', function () {
-  var without = Options.scepticPrompts({ brief: BRIEF, paragraphs: PARAS });
-  assert.match(without.system, /sceptical reader/);
-  assert.match(without.system, /reading as: Homeowner/);
-  assert.match(without.system, /Never write replacement wording/);
-  assert.match(without.system, /exactly/);
-  assert.doesNotMatch(without.system + without.user, /proof shelf|15 kWh/);
-  var withShelf = Options.scepticPrompts({ brief: BRIEF, paragraphs: PARAS, shelves: Options.shelvesFor(SHELVES) });
-  assert.match(withShelf.system, /proof shelf is given/);
-  assert.match(withShelf.user, /- 15 kWh\/m²a measured \(PHPP\)\n- Warmest house we have lived in\n/);
-  var empty = Options.scepticPrompts({ paragraphs: PARAS, shelves: { proof: [], words: [] } });
-  assert.doesNotMatch(empty.system, /reading as|proof shelf/);
+test('the sceptic quotes the draft and gives no wording', function () {
+  var p = Options.scepticPrompts({ brief: BRIEF, paragraphs: PARAS });
+  assert.match(p.system, /sceptical reader/);
+  assert.match(p.system, /reading as: Homeowner/);
+  assert.match(p.system, /Never write replacement wording/);
+  assert.match(p.system, /exactly/);
+  assert.doesNotMatch(Options.scepticPrompts({ paragraphs: PARAS }).system, /reading as/);
 });
 
 test('a plan is read as a plan: the sceptic aims at the strategy, not the copy (issue #147, TS1)', function () {
@@ -83,14 +61,11 @@ test('a plan is read as a plan: the sceptic aims at the strategy, not the copy (
   assert.match(plan.system, /Never write replacement wording/);
 });
 
-test('the persona reads as the brief’s audience and sees customer words only when they are passed', function () {
-  var without = Options.personaPrompts({ brief: BRIEF, paragraphs: PARAS });
-  assert.match(without.system, /as this reader: Homeowner \(Knows the problem\)/);
-  assert.match(without.system, /Never write replacement wording/);
-  assert.doesNotMatch(without.user, /freezing/);
-  var withWords = Options.personaPrompts({ brief: { audienceLabel: 'Council' }, paragraphs: PARAS, shelves: Options.shelvesFor(SHELVES) });
-  assert.match(withWords.system, /this reader: Council\./);
-  assert.match(withWords.user, /own words:\n- the bedroom is freezing/);
+test('the persona reads as the brief’s audience', function () {
+  var p = Options.personaPrompts({ brief: BRIEF, paragraphs: PARAS });
+  assert.match(p.system, /as this reader: Homeowner \(Knows the problem\)/);
+  assert.match(p.system, /Never write replacement wording/);
+  assert.match(Options.personaPrompts({ brief: { audienceLabel: 'Council' }, paragraphs: PARAS }).system, /this reader: Council\./);
   assert.equal(Options.personaPrompts({ paragraphs: PARAS }).system.indexOf('reader: .') !== -1, true);
 });
 

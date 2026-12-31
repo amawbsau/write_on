@@ -60,7 +60,6 @@
       starter.hand = Starter.deal({
         today: new Date(),
         drafts: draftsForStarter(),
-        customerWords: state.settings.customerWords,
         activeId: state.activeDocId,
         random: Math.random,
         previous: starter.hand.map(function (c) { return c.id; })

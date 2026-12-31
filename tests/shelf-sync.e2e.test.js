@@ -3,8 +3,8 @@
 // The shelves synced with the account on the hosted app (issue #42, CM12; docs/adr/0014), in
 // jsdom against a stand-in for the server: signed in, the proof shelf, customer words and swipe
 // file go to the account with the drafts, and only they leave the settings (not the AI switch that
-// sends the shelves to a provider, which stays off and on this device, nor pasted notes); another
-// device's entries come into the shelves here and a deletion here goes out; signed out, nothing is
+// once sent the shelves to a provider, which stays on this device, nor pasted notes); another
+// device's entries come into the lists here and a deletion there goes from here; signed out, nothing is
 // sent (opened as a file nothing is fetched at all: server.journey.test.js). The real server in
 // Chromium: sync.journey.test.js.
 var test = require('node:test');
@@ -46,10 +46,6 @@ function shelfCalls(server) {
   return server.calls.filter(function (c) { return /shelves/.test(c.key); });
 }
 
-function items(ctx, id) {
-  return Array.prototype.map.call(ctx.doc.getElementById(id).querySelectorAll('.wo-shelf-text'), function (n) { return n.textContent; });
-}
-
 test('signed in, the shelves go to the account with the drafts, and nothing else of the settings goes', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server, Object.assign({ aiSendShelves: false, jargonGlossary: [{ term: 'MVHR', gloss: 'fresh air, heat kept' }] }, SHELVES));
@@ -74,7 +70,7 @@ test('signed in, the shelves go to the account with the drafts, and nothing else
   await appDom.closeApp(ctx.dom);
 });
 
-test('another device\'s entries come into the shelves here; one deleted here is deleted there; recurring phrases from pasted notes are never sent', async function () {
+test('another device\'s entries come into the lists here; one deleted there goes from here', async function () {
   var server = fakeServer(WRITER);
   server.shelves = { shelves: { proofShelf: [], customerWords: ['from the phone'], swipeFile: [] }, head: 'p1', updatedAt: 1 };
   var ctx = open(server, { customerWords: ['from the laptop'] });
@@ -83,18 +79,10 @@ test('another device\'s entries come into the shelves here; one deleted here is 
   assert.deepEqual(server.shelves.shelves.customerWords, ['from the phone', 'from the laptop']);
   assert.deepEqual(JSON.parse(ctx.win.localStorage.getItem(SETTINGS_KEY)).customerWords, ['from the phone', 'from the laptop'], 'kept on this device too');
 
-  // The words tab shows what came in; deleting one there sends the deletion.
-  ctx.App.toggleLabDrawer(true);
-  ctx.doc.getElementById('labIdeasBtn').click();
-  ctx.doc.querySelector('[data-ideas-tab="words"]').click();
-  assert.deepEqual(items(ctx, 'wordsList'), ['from the phone', 'from the laptop']);
-  var notes = ctx.doc.getElementById('wordsNotes');
-  notes.value = 'cold floors upstairs. Always cold floors upstairs in winter.';
-  notes.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
-  Array.prototype.filter.call(ctx.doc.getElementById('wordsList').querySelectorAll('button'), function (b) { return /^Delete$/.test(b.textContent); })[0].click();
+  server.shelves.shelves.customerWords = ['from the laptop'];
+  server.shelves.head = 'p2';
   await ctx.App.syncNow();
-  assert.deepEqual(server.shelves.shelves.customerWords, ['from the laptop']);
-  assert.equal(JSON.stringify(server.calls).indexOf('cold floors'), -1, 'pasted notes are never sent');
+  assert.deepEqual(settings(ctx).customerWords, ['from the laptop']);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -107,19 +95,3 @@ test('signed out, the shelves stay on this device and nothing is sent', async fu
   await appDom.closeApp(ctx.dom);
 });
 
-test('a shelf changed while signed in is sent a few seconds later, without waiting for a draft to change', async function () {
-  var server = fakeServer(WRITER);
-  var ctx = open(server, {});
-  await ready(ctx);
-  ctx.App.toggleLabDrawer(true);
-  ctx.doc.getElementById('labIdeasBtn').click();
-  ctx.doc.querySelector('[data-ideas-tab="swipe"]').click();
-  ctx.doc.getElementById('swipeText').value = 'Lemon.';
-  ctx.doc.getElementById('swipeForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
-  // The pass after a save comes three seconds later (src/app.js, SYNC_AFTER_SAVE_MS).
-  assert.equal(server.shelves.head, null, 'not at once');
-  await new Promise(function (resolve) { setTimeout(resolve, 3300); });
-  await settle();
-  assert.deepEqual(server.shelves.shelves.swipeFile, [{ text: 'Lemon.', note: '' }]);
-  await appDom.closeApp(ctx.dom);
-});

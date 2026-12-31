@@ -60,18 +60,13 @@ async function typeAtEnd(d, words) {
   await d.page.waitForTimeout(400);
 }
 
-/** Keep the reader's words on the shelf, from the idea tools' Words tab (its button shows only with the draft's checks on). */
+/** Put the reader's words in the settings, newest first, and save them by a switch turned on and off: their tab is cut. */
 async function keepWords(d, words) {
-  await d.page.evaluate(function () {
-    window.WriteOnApp.toggleLabDrawer(true);
-    document.getElementById('labIdeasBtn').click();
-    document.querySelector('[data-ideas-tab="words"]').click();
-  });
   await d.page.evaluate(function (w) {
-    document.getElementById('wordsText').value = w;
-    document.getElementById('wordsForm').requestSubmit();
-    document.getElementById('closeIdeasBtn').click();
-    window.WriteOnApp.toggleLabDrawer(false);
+    window.WriteOnApp.getState().settings.customerWords.unshift(w);
+    var box = document.getElementById('settingAiFeedbackOnly');
+    box.click();
+    box.click();
   }, words);
 }
 

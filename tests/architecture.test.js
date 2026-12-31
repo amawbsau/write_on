@@ -73,7 +73,6 @@ var LOGIC_MODULES = {
   'src/prompt-cards.js': [],
   'src/piece-kinds.js': [],
   'src/strategy.js': [],
-  'src/shelves.js': [],
   'src/skim.js': [],
   'src/review-ink.js': [],
   'src/show-words.js': [],

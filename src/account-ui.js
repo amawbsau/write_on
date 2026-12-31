@@ -1051,17 +1051,16 @@
     }
 
     /*
-     * The shelves (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the proof shelf,
-     * customer words and swipe file are merged with the account's and saved there. Only those three
-     * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
-     * them, stay on this device. What came in is merged with any change made here meanwhile, and a
-     * list is tidied only by a screen it still has (app.listScreens; src/synced-lists.js, ADR 0094).
+     * The synced lists (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the six
+     * lists are merged with the account's and saved there. Only those lists go; the rest of the
+     * settings stay on this device. What came in is merged with any change made here meanwhile.
+     * No list has a screen, so each is carried as it is (src/synced-lists.js, ADR 0094).
      */
     function takeShelves(sent, merged) {
       var here = ShelfSync.pick(state.settings);
       var next = ShelfSync.merge(sent, here, merged);
       if (ShelfSync.same(next, here)) return;
-      Object.assign(state.settings, SyncedLists.stored(next, app.listScreens));
+      Object.assign(state.settings, SyncedLists.stored(next));
       saveSettings();
       refreshStatsAndLabIndicators();
       app.fields.listsCame();

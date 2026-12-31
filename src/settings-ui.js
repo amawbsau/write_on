@@ -214,7 +214,6 @@
       app.quietUi.syncSettingsFields();
       el('settingSnapshotKeep').value = String(s.snapshotKeepDays);
       el('settingAiFeedbackOnly').checked = s.aiFeedbackOnly;
-      el('settingAiSendShelves').checked = s.aiSendShelves;
       el('settingSkimView').checked = s.skimView;
       el('settingReviewNotes').value = s.reviewNotes;
       el('settingReviewPen').value = s.reviewPen;
@@ -340,7 +339,6 @@
       bindLookControls();
       keeps('settingAudio', 'change', 'audio', ticked);
       keeps('settingAiFeedbackOnly', 'change', 'aiFeedbackOnly', ticked);
-      keeps('settingAiSendShelves', 'change', 'aiSendShelves', ticked);
       el('settingSkimView').addEventListener('change', function (e) {
         app.setSkimView(Boolean(e.target.checked));
       });

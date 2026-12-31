@@ -238,8 +238,7 @@ test('each kind has a label for the list', function () {
 });
 
 // Balance the sources (issue #42, slice CM13): social proof, after Cialdini. A claim whose
-// paragraph names no customer, result or certification has its card offer the proof shelf with a
-// line asking who else says so.
+// paragraph names no customer, result or certification has its card ask who else says so.
 test('a paragraph names proof when it names a customer, a measured result or a certification', function () {
   assert.equal(Claims.namesProof('Mrs Patel says it is the warmest house she has lived in.'), true);
   assert.equal(Claims.namesProof('Our clients in Leeds call it the best.'), true);
@@ -249,4 +248,9 @@ test('a paragraph names proof when it names a customer, a measured result or a c
   assert.equal(Claims.namesProof('As one owner put it, “we never think about the heating”. The best.'), true);
   assert.equal(Claims.namesProof('We are the best Passivhaus designers in Wales.'), false);
   assert.equal(Claims.namesProof(''), false);
+});
+
+test('a claim’s card asks who else says so only of a paragraph that names nobody who vouches', function () {
+  assert.match(Claims.socialProofNote('We are the best Passivhaus designers in Wales.'), /^Who else says so\? .*\(Cialdini, social proof\)\.$/);
+  assert.equal(Claims.socialProofNote('Our clients in Leeds call it the best.'), '');
 });

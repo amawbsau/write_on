@@ -92,9 +92,8 @@ test('a buzzword can be never checked again, as a phrase can', async function ()
 test('a claim that names no customer, result or certification asks who else says so; one that does, not', async function () {
   var ctx = open(ON);
   try {
-    var offer = cards(ctx, 'claims')[0].querySelector('.wo-shelf-offer');
-    assert.match(offer.querySelector('.wo-social-proof').textContent, /^Who else says so\? Name a client, a measured result or a certificate.*\(Cialdini, social proof\)\.$/);
-    assert.ok(button(offer, /Proof shelf…/), 'the shelf is still offered');
+    var card = cards(ctx, 'claims')[0];
+    assert.match(card.querySelector('.wo-social-proof').textContent, /^Who else says so\? Name a client, a measured result or a certificate.*\(Cialdini, social proof\)\.$/);
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -102,9 +101,7 @@ test('a claim that names no customer, result or certification asks who else says
   named[1] = 'Certified by the Passivhaus Institute, we are the best Passivhaus designers in Wales.';
   ctx = open(ON, null, named);
   try {
-    var offered = cards(ctx, 'claims')[0].querySelector('.wo-shelf-offer');
-    assert.ok(offered, 'the offer stays');
-    assert.equal(offered.querySelector('.wo-social-proof'), null);
+    assert.equal(cards(ctx, 'claims')[0].querySelector('.wo-social-proof'), null);
   } finally {
     await appDom.closeApp(ctx.dom);
   }

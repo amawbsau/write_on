@@ -324,7 +324,7 @@ test('the buttons of Settings: typography, forget, full screen, back up, close a
 var CHANGED = {
   theme: 'dark', font: 'mono', highlight: 'highlighter', chrome: 'minimal', frameless: true, fontSize: 22, audio: true, highContrast: true, ghostOpacity: 75,
   smartTypography: false, spellcheck: false, provider: 'azure', model: 'my-deployment', baseUrl: 'http://here:2', azureEndpoint: 'https://r.openai.azure.com', azureApiVersion: '2025-02-02',
-  typewriter: false, focusDim: 'sentence', snapshotKeepDays: 90, aiFeedbackOnly: true, aiSendShelves: true, skimView: true, reviewNotes: 'hand', reviewPen: 'blue',
+  typewriter: false, focusDim: 'sentence', snapshotKeepDays: 90, aiFeedbackOnly: true, skimView: true, reviewNotes: 'hand', reviewPen: 'blue',
   dailyGoal: 400, goalBar: true, goalConfetti: true, chainCalendar: true, chainRestDays: [1, 2], chainFreezes: 2, chainBy: 'week', chainWeekDays: 3, sprints: true, nudge: true, nudgeAfter: 120,
   milestones: true, weeklyRecap: true, leftOff: false, leftOffChosen: true, starter: true, lawWeek: true, restBar: false, lineLength: 'wide',
   phraseWatchList: ['at the end of the day'], phraseNeverCheck: ['very'], phraseListsOff: ['cliches'], jargonGlossary: [{ term: 'API', gloss: 'a doorway' }]

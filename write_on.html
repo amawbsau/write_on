@@ -10396,27 +10396,6 @@ html[data-scheme="dark"] {
   font-size: calc(12px + var(--wo-chrome-step));
 }
 
-/* The shelves (issue #42, CM10): the proof shelf, customer words and the swipe file, three tabs of
-   the idea tools; and their offer on a claim's or a feature's card in the Lab. Full ink throughout. */
-.wo-shelf-form {
-  display: grid;
-  gap: 4px;
-}
-
-.wo-shelf-form label,
-#ideasWords > label {
-  font-weight: 600;
-}
-
-.wo-shelf-form textarea,
-.wo-shelf-form input,
-.wo-shelf-form select,
-#wordsNotes {
-  width: 100%;
-  box-sizing: border-box;
-  min-width: 0;
-}
-
 /* ==========================================================================
  * Slice U9 (issue #21; the owner's decision of 13 December): the Lab never covers the page.
  * ========================================================================*/
@@ -14479,9 +14458,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <button id="ideasTabScaffolds" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasScaffolds" data-ideas-tab="scaffolds">Scaffolds</button>
           <button id="ideasTabHeadlines" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasHeadlines" data-ideas-tab="headlines">Headlines</button>
           <button id="ideasTabLadder" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasLadder" data-ideas-tab="ladder">Shrink ladder</button>
-          <button id="ideasTabProof" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasProof" data-ideas-tab="proof">Proof shelf</button>
-          <button id="ideasTabWords" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasWords" data-ideas-tab="words">Customer words</button>
-          <button id="ideasTabSwipe" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasSwipe" data-ideas-tab="swipe">Swipe file</button>
         </div>
         <div class="wo-modal-body wo-ideas-body">
           <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
@@ -14533,56 +14509,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <p id="ideasLadderNote"></p>
             <div id="ideasRungs" class="wo-ideas-rungs"></div>
             <p class="wo-ideas-small">The rungs stay while drafti.ng is open. Keep one in Overflow to keep it with the draft.</p>
-          </section>
-          <!-- The shelves (issue #42, CM10; src/shelves.js): kept on this device as settings, for every draft -->
-          <section id="ideasProof" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabProof" data-ideas-panel="proof">
-            <p>Measured results, certifications and testimonials you can show. A claim’s card offers them.</p>
-            <form id="proofForm" class="wo-shelf-form">
-              <label for="proofKind">Kind</label>
-              <select id="proofKind" class="wo-setting-textarea"></select>
-              <label for="proofText">The proof</label>
-              <textarea id="proofText" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
-              <label for="proofSource">Where it comes from</label>
-              <input id="proofSource" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
-              <div class="wo-shelf-form-actions">
-                <button id="proofSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add to the shelf</button>
-                <button id="proofCancelBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-hidden" type="button">Cancel</button>
-              </div>
-            </form>
-            <p id="proofEmpty" class="wo-ideas-small">The proof shelf is empty.</p>
-            <ul id="proofList" class="wo-shelf-list"></ul>
-          </section>
-          <section id="ideasWords" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabWords" data-ideas-panel="words">
-            <p id="wordsProblem"></p>
-            <label for="wordsNotes">Paste notes from a call, an email or a survey</label>
-            <textarea id="wordsNotes" class="wo-setting-textarea" rows="4"></textarea>
-            <p class="wo-ideas-small">The notes are read here and not kept: only the phrases you keep.</p>
-            <ul id="wordsRecurring" class="wo-shelf-list" aria-label="Phrases that recur in the notes"></ul>
-            <form id="wordsForm" class="wo-shelf-form">
-              <label for="wordsText">A phrase in the reader’s own words</label>
-              <input id="wordsText" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
-              <div class="wo-shelf-form-actions">
-                <button id="wordsSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Keep</button>
-                <button id="wordsCancelBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-hidden" type="button">Cancel</button>
-              </div>
-            </form>
-            <p id="wordsEmpty" class="wo-ideas-small">No words kept yet. A feature’s card offers the ones you keep.</p>
-            <ul id="wordsList" class="wo-shelf-list"></ul>
-          </section>
-          <section id="ideasSwipe" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabSwipe" data-ideas-panel="swipe">
-            <p>Lines you admire, to learn from.</p>
-            <form id="swipeForm" class="wo-shelf-form">
-              <label for="swipeText">The line</label>
-              <textarea id="swipeText" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
-              <label for="swipeNote">Whose, or where from</label>
-              <input id="swipeNote" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
-              <div class="wo-shelf-form-actions">
-                <button id="swipeSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Add to the file</button>
-                <button id="swipeCancelBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-hidden" type="button">Cancel</button>
-              </div>
-            </form>
-            <p id="swipeEmpty" class="wo-ideas-small">The swipe file is empty.</p>
-            <ul id="swipeList" class="wo-shelf-list"></ul>
           </section>
         </div>
       </div>
@@ -15006,11 +14932,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <label for="settingAiFeedbackOnly">AI gives feedback only</label>
             </div>
             <p id="settingAiFeedbackOnlyNote" class="wo-setting-note">The AI points out and asks, and never offers wording: <code>??</code> gives only offline synonyms, the AI style review keeps its reasons without suggestions, and AI trims show what to cut and why.</p>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingAiSendShelves" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingAiSendShelvesNote" />
-              <label for="settingAiSendShelves">Send the proof shelf and customer words with AI options</label>
-            </div>
-            <p id="settingAiSendShelvesNote" class="wo-setting-note">Off: a sceptic’s objections and the brief’s reader send only the draft and its brief. On: they also send your proof shelf (to the sceptic) and your customer words (to the brief’s reader) to your AI provider above, or to it through drafti.ng’s server when your key is kept there. Only when you ask.</p>
             <details id="thesaurusSource" class="wo-lab-sources">
               <summary>Offline synonyms: source and licence</summary>
               <p class="wo-setting-note">Offline, <code>??</code> offers drafti.ng’s own short list first, then synonyms from Open English WordNet 2024 (github.com/globalwordnet/english-wordnet) by the Open English Wordnet team, derived from Princeton WordNet. Licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). drafti.ng keeps its one-word headwords and up to eight plain synonyms each. They are built into the app, so nothing is sent.</p>
@@ -35339,7 +35260,8 @@ SOFTWARE.</pre>
     phraseListsOff: [],
     // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
     jargonGlossary: [],
-    // The shelves (issue #42, CM10; src/shelves.js): proof, the reader's own words, lines admired.
+    // The proof shelf, customer words and swipe file (issue #42, CM10): their screens are cut, so
+    // they are only carried and synced (src/synced-lists.js, docs/CUT.md).
     proofShelf: [],
     customerWords: [],
     swipeFile: [],
@@ -35358,7 +35280,7 @@ SOFTWARE.</pre>
     draftFoldersClosed: [],
     // AI gives feedback only (writing help item 13): off until turned on (the owner's decision).
     aiFeedbackOnly: false,
-    // AI options (issue #42, CM11): the proof shelf and customer words are sent only once turned on.
+    // The cut switch that sent the lists to an AI provider (docs/CUT.md): kept as stored, read by nothing.
     aiSendShelves: false,
     // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
     skimView: false,
@@ -36473,8 +36395,17 @@ SOFTWARE.</pre>
     return PROOF.some(function (re) { return re.test(String(text)); });
   }
 
+  var SOCIAL_PROOF = 'Who else says so? Name a client, a measured result or a certificate: readers believe ' +
+    'people like them more than they believe you (Cialdini, social proof).';
+
+  /** What a claim's card asks of its paragraph (CM13): '' for one that names who vouches for it. */
+  function socialProofNote(text) {
+    return namesProof(text) ? '' : SOCIAL_PROOF;
+  }
+
   var WriteOnClaims = {
     namesProof: namesProof,
+    socialProofNote: socialProofNote,
     LISTS: LISTS,
     GREEN_NOTE: GREEN_NOTE,
     MAX_LENGTH: MAX_LENGTH,
@@ -38106,214 +38037,6 @@ SOFTWARE.</pre>
   root.WriteOnStrategy = WriteOnStrategy;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnStrategy;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On shelves: the proof shelf, customer words and the swipe file
- * Clear writing and marketing (issue #42, slice CM10). Three small stores the author keeps on the
- * device, as settings (writeon_settings_v1), sent nowhere but the author's own account when signed
- * in on the hosted app (CM12, src/shelf-sync.js; the owner's "Storage" decision):
- *   proofShelf:    [{ kind: 'result' | 'certification' | 'testimonial', text, source }]
- *   customerWords: ['the reader's own phrase', ...]
- *   swipeFile:     [{ text, note }]
- * The proof is offered on a claim's card (CM2), the reader's words on a feature's card (CM3), and
- * pasted notes give the phrases that recur in them, counted here, offline. Pure: src/app.js draws
- * the shelves and stores what the author keeps.
- */
-(function (root) {
-  'use strict';
-
-  var MAX_ENTRIES = 100;
-  var MAX_TEXT = 400;
-  var MAX_SOURCE = 120;
-  var MAX_OFFERED = 3;
-  var MAX_PHRASES = 12;
-  var MAX_PHRASE_WORDS = 5;
-
-  var PROOF_KINDS = [
-    { id: 'result', label: 'Measured result' },
-    { id: 'certification', label: 'Certification' },
-    { id: 'testimonial', label: 'Testimonial' }
-  ];
-
-  /** Small words: a phrase neither starts nor ends with one, and none is made of them alone. */
-  var SMALL = {};
-  ('a an and are as at be but by do for from had has have he her his i if in is it its me my no ' +
-    'not of on or our she so than that the their them then there they this to too us was we were ' +
-    'what when which who will with you your').split(' ').forEach(function (w) { SMALL[w] = true; });
-
-  function clip(value, max) {
-    return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
-  }
-
-  function isRecord(value) {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  /** An entry's identity on a shelf: its text, whatever its case (a word is its own text). */
-  function keyOf(entry) {
-    return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
-  }
-
-  /** The list's entries made by `make` (null drops one), once each by `key`, `max` at most. */
-  function keptList(value, make, key, max) {
-    var seen = {};
-    var out = [];
-    (Array.isArray(value) ? value : []).forEach(function (item) {
-      var entry = make(item);
-      if (!entry || out.length >= max) return;
-      var k = key(entry);
-      if (seen[k]) return;
-      seen[k] = true;
-      out.push(entry);
-    });
-    return out;
-  }
-
-  function kept(value, make) {
-    return keptList(value, make, keyOf, MAX_ENTRIES);
-  }
-
-  function kindOf(id) {
-    return PROOF_KINDS.some(function (k) { return k.id === id; }) ? id : 'testimonial';
-  }
-
-  function kindLabel(id) {
-    var kind = kindOf(id);
-    return PROOF_KINDS.filter(function (k) { return k.id === kind; })[0].label;
-  }
-
-  function proofEntry(item) {
-    if (!isRecord(item)) return null;
-    var text = clip(item.text, MAX_TEXT);
-    return text ? { kind: kindOf(item.kind), text: text, source: clip(item.source, MAX_SOURCE) } : null;
-  }
-
-  function swipeEntry(item) {
-    var record = isRecord(item) ? item : { text: item };
-    var text = clip(record.text, MAX_TEXT);
-    return text ? { text: text, note: clip(record.note, MAX_SOURCE) } : null;
-  }
-
-  function phraseEntry(item) {
-    return clip(item, MAX_TEXT) || null;
-  }
-
-  function proofShelf(value) { return kept(value, proofEntry); }
-  function customerWords(value) { return kept(value, phraseEntry); }
-  function swipeFile(value) { return kept(value, swipeEntry); }
-
-  /** A copy of the list with `entry` in place of the one at `index`, or at the top for a new one. */
-  function withEntry(list, index, entry) {
-    var out = Array.isArray(list) ? list.slice() : [];
-    if (index >= 0 && index < out.length) out[index] = entry;
-    else out.unshift(entry);
-    return out;
-  }
-
-  function withoutEntry(list, index) {
-    return (Array.isArray(list) ? list : []).filter(function (_, i) { return i !== index; });
-  }
-
-  /** The words of a text, lower case, in order. */
-  function words(text) {
-    return String(text || '').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
-  }
-
-  function contentWords(text) {
-    var set = {};
-    words(text).forEach(function (w) { if (!SMALL[w]) set[w] = true; });
-    return set;
-  }
-
-  /** Each item's index and how many of `wanted`'s words its text shares, best first, else in order. */
-  function ranked(texts, wanted) {
-    var want = contentWords(wanted);
-    return texts.map(function (text, index) {
-      var score = Object.keys(contentWords(text)).filter(function (w) { return want[w]; }).length;
-      return { index: index, score: score };
-    }).sort(function (a, b) { return b.score - a.score || a.index - b.index; });
-  }
-
-  /** The proof to offer for a claim: three entries at most, those sharing its words first, with their index. */
-  function proofFor(shelf, claim) {
-    var list = proofShelf(shelf);
-    return ranked(list.map(function (e) { return e.text; }), claim).slice(0, MAX_OFFERED).map(function (r) {
-      var e = list[r.index];
-      return { index: r.index, kind: e.kind, text: e.text, source: e.source };
-    });
-  }
-
-  /** The reader's words to offer beside a feature: the brief's problem first, then those sharing its words. */
-  function wordsFor(kept, feature, problem) {
-    var first = clip(problem, MAX_TEXT);
-    var list = customerWords(kept).filter(function (w) { return w.toLowerCase() !== first.toLowerCase(); });
-    var offered = ranked(list, feature).map(function (r) { return list[r.index]; });
-    return (first ? [first] : []).concat(offered).slice(0, MAX_OFFERED);
-  }
-
-  function isPhrase(gram) {
-    return !SMALL[gram[0]] && !SMALL[gram[gram.length - 1]];
-  }
-
-  /** Every phrase of two to five words within one sentence of the notes, counted, with where first seen. */
-  function countPhrases(notes) {
-    var counts = {};
-    var order = 0;
-    notes.split(/[.!?;:,\n]+/).forEach(function (sentence) {
-      var ws = words(sentence);
-      for (var i = 0; i < ws.length; i += 1) {
-        for (var n = 2; n <= MAX_PHRASE_WORDS && i + n <= ws.length; n += 1) {
-          var gram = ws.slice(i, i + n);
-          if (!isPhrase(gram)) continue;
-          var key = gram.join(' ');
-          if (!counts[key]) counts[key] = { phrase: key, count: 0, size: n, at: order += 1 };
-          counts[key].count += 1;
-        }
-      }
-    });
-    return Object.keys(counts).map(function (k) { return counts[k]; });
-  }
-
-  /** Whether a longer phrase found as often holds this one. */
-  function heldByLonger(item, all) {
-    return all.some(function (other) {
-      return other.size > item.size && other.count === item.count && (' ' + other.phrase + ' ').indexOf(' ' + item.phrase + ' ') !== -1;
-    });
-  }
-
-  /** The phrases that recur in pasted notes, the most often first, then the longest: twelve at most. */
-  function recurring(notes) {
-    if (typeof notes !== 'string') return [];
-    var all = countPhrases(notes).filter(function (p) { return p.count > 1; });
-    return all.filter(function (p) { return !heldByLonger(p, all); })
-      .sort(function (a, b) { return b.count - a.count || b.size - a.size || a.at - b.at; })
-      .slice(0, MAX_PHRASES)
-      .map(function (p) { return { phrase: p.phrase, count: p.count }; });
-  }
-
-  var api = {
-    MAX_ENTRIES: MAX_ENTRIES,
-    MAX_TEXT: MAX_TEXT,
-    MAX_SOURCE: MAX_SOURCE,
-    PROOF_KINDS: PROOF_KINDS,
-    kindLabel: kindLabel,
-    keyOf: keyOf,
-    proofShelf: proofShelf,
-    customerWords: customerWords,
-    swipeFile: swipeFile,
-    withEntry: withEntry,
-    withoutEntry: withoutEntry,
-    proofFor: proofFor,
-    wordsFor: wordsFor,
-    recurring: recurring
-  };
-
-  root.WriteOnShelves = api;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = api;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -42449,8 +42172,7 @@ SOFTWARE.</pre>
  * Something to write, only when the author asks (slice K6 of the Keep writing stream, issue #26).
  * A deal is three cards that mix sources: the built-in list, the author's own unfinished drafts,
  * passages they set aside in Overflow (K6b), the time of year, and usually one question for the
- * author. Since K6c, the reader's own words the author keeps in Clear writing (customer words,
- * CM10) come back as cards too, never sent to AI. With a key set, and only when asked, AI deals three more in the same shape (K6b): the
+ * author. With a key set, and only when asked, AI deals three more in the same shape (K6b): the
  * prompt and the reading of the reply are here; the network is at the edge, in WriteOnCore. Rules, not AI, turn an answer into a
  * starter of a fitting kind: a question into a post, a disagreement into a thinking piece, a lesson
  * into a checklist or case study. Kinds: work and marketing, thinking pieces, personal writing and
@@ -42472,8 +42194,6 @@ SOFTWARE.</pre>
   var SEASON_SHARE = 0.4;
   var SET_ASIDE_SHARE = 0.35;
   var SET_ASIDE_MIN_WORDS = 5;
-  var CUSTOMER_SHARE = 0.35;
-  var ASKING = /^(can|could|will|would|is|are|am|do|does|did|how|what|why|when|where|who|which|should|shall|may|might|have|has)\b/i;
   var AI_FIELD_LIMIT = 240;
   var MONTHS = Days.MONTHS;
   var FIELDS = ['title', 'topic', 'why', 'angle', 'first', 'shape', 'tag', 'becomes', 'keptOn', 'answer', 'question', 'draftId'];
@@ -42706,54 +42426,6 @@ SOFTWARE.</pre>
     return out.slice(0, 3);
   }
 
-  /** Whether the reader's phrase is a question: it ends with a question mark or opens as one. */
-  function isAsked(phrase) {
-    return /[?？]$/.test(phrase) || ASKING.test(phrase);
-  }
-
-  function customerCard(phrase, index) {
-    var id = 'c-' + (slug(phrase) || index);
-    if (isAsked(phrase)) {
-      var asked = RULES.asked;
-      var q = asQuestion(phrase);
-      return card('customer', 'Your writing', id, asked.kind, {
-        tag: 'Your writing · a customer’s question', becomes: asked.becomes,
-        title: asked.title.replace('%s', function () { return q; }),
-        topic: 'A customer asked: ' + q + ' Answer it once, properly.',
-        why: 'If one customer asked it, others are wondering.',
-        angle: asked.angle, first: asked.first, shape: asked.shape
-      });
-    }
-    var said = asPhrase(phrase);
-    return card('customer', 'Your writing', id, 'work', {
-      tag: 'Your writing · a customer’s words', becomes: 'a post',
-      title: '“' + said + '”: what they mean, and what to do',
-      topic: 'A customer said: “' + said + '”. Start the piece from their words.',
-      why: 'Their words, not yours, are the ones your readers search for.',
-      angle: 'Open with their words; answer in yours.',
-      first: '“' + said + ',” a client told me. They’re not the only one.',
-      shape: 'Their words → what they mean → what to do about it'
-    });
-  }
-
-  /**
-   * The reader's own words the author keeps (customer words, newest first, as strings), at most
-   * three, as cards: a question becomes a post that answers it, other words a post that starts
-   * from them. Blanks and repeats are left out.
-   */
-  function customerWords(words) {
-    var seen = [];
-    return (Array.isArray(words) ? words : []).filter(function (w) {
-      return typeof w === 'string' && w.trim();
-    }).map(function (w, i) {
-      return customerCard(w.trim(), i);
-    }).filter(function (c) {
-      if (seen.indexOf(c.id) !== -1) return false;
-      seen.push(c.id);
-      return true;
-    }).slice(0, 3);
-  }
-
   /*
    * Asked of AI (K6b): only with a key set and only when the author asks. The prompt names the
    * cards on the table from the built-in list, the time of year and the questions, so that AI
@@ -42850,20 +42522,19 @@ SOFTWARE.</pre>
 
   /**
    * At most one card from the author's own writing, put into `held`: an unfinished draft on a draw
-   * under its share, else a passage set aside, else the reader's own words, each on a draw under
-   * its own. The card, in a list.
+   * under its share, else a passage set aside on a draw under its own.
+   * The card, in a list.
    */
   function yourWriting(opts, held, previous, random) {
     var before = held.length;
     maybe(unfinished(opts.drafts, opts.activeId), YOURS_SHARE, held, previous, random);
     if (held.length === before) maybe(setAside(opts.drafts), SET_ASIDE_SHARE, held, previous, random);
-    if (held.length === before) maybe(customerWords(opts.customerWords), CUSTOMER_SHARE, held, previous, random);
     return held.slice(before);
   }
 
   /**
    * Three cards for `opts`: { today, drafts: [{ id, title, words, updatedAt, overflow }], activeId,
-   * customerWords: [string], random, previous: the ids just shown }. Usually one is a question, dealt last; the others come
+   * random, previous: the ids just shown }. Usually one is a question, dealt last; the others come
    * from the author's writing (at most one), the time of year and the built-in list, of different
    * kinds where they can be.
    */
@@ -42954,7 +42625,6 @@ SOFTWARE.</pre>
     seasonal: seasonal,
     unfinished: unfinished,
     setAside: setAside,
-    customerWords: customerWords,
     aiPrompt: aiPrompt,
     fromAi: fromAi,
     deal: deal,
@@ -45653,9 +45323,8 @@ SOFTWARE.</pre>
  * Write_On's AI-key options (issue #42, CM11)
  * With an AI key set, the draft's clear writing and marketing checks on, and only when the author
  * asks each time: more headline takes, a sceptic's objections, and a persona reader's report from
- * the brief's audience. The draft and its brief are sent; the proof shelf and customer words only
- * while the author has turned on a separate setting, off by default (`aiSendShelves`, the owner's
- * "sending is always opt-in"). It follows "AI gives feedback only" (writing help item 13): while
+ * the brief's audience. Only the draft and its brief are sent: none of
+ * the synced lists goes to a provider (the cut, removal 11; docs/CUT.md). It follows "AI gives feedback only" (writing help item 13): while
  * that is on, no headline takes are proposed, and the sceptic and the persona never bring wording
  * whatever the setting (their answers are read as a reader's report is, src/readers-report.js).
  * Pure: prompts out, answers in; src/app.js sends them (Core.requestAiText) and shows the results.
@@ -45665,7 +45334,6 @@ SOFTWARE.</pre>
 
   var MAX_TAKES = 5;
   var MAX_TAKE_CHARS = 200;
-  var MAX_SHELF_ITEMS = 20;
 
   var NO_WORDING = 'You give feedback only: questions and observations. Never write replacement wording, rewrites, new sentences or titles for the author.';
   var SHAPE = 'Return ONLY a JSON object: {"saying":"...","comments":[{"quote":"exact phrase from the draft","comment":"..."}]}.';
@@ -45673,18 +45341,6 @@ SOFTWARE.</pre>
 
   function text(value) {
     return typeof value === 'string' ? value.trim() : '';
-  }
-
-  /** Whether the author has turned on sending the proof shelf and customer words (off by default). */
-  function sendsShelves(settings) {
-    return Boolean(settings) && settings.aiSendShelves === true;
-  }
-
-  /** The shelves as the prompts take them, or null while the setting is off. */
-  function shelvesFor(settings) {
-    if (!sendsShelves(settings)) return null;
-    var list = function (v) { return Array.isArray(v) ? v.slice(0, MAX_SHELF_ITEMS) : []; };
-    return { proof: list(settings.proofShelf), words: list(settings.customerWords) };
   }
 
   var BRIEF_LINES = [
@@ -45717,11 +45373,6 @@ SOFTWARE.</pre>
     return parts.join('\n\n');
   }
 
-  function proofLine(e) {
-    var src = text(e && e.source);
-    return '- ' + text(e && e.text) + (src ? ' (' + src + ')' : '');
-  }
-
   /** The headline prompt: the heading's takes so far, the brief and the draft. */
   function headlinePrompts(ctx) {
     var takes = (ctx.takes || []).map(function (t) { return '- ' + t; }).join('\n');
@@ -45747,9 +45398,8 @@ SOFTWARE.</pre>
       'which assumptions it rests on, and how it would most likely fail.';
   }
 
-  /** The sceptic's prompt; the proof shelf goes with it only when `ctx.shelves` is given. */
+  /** The sceptic's prompt. */
   function scepticPrompts(ctx) {
-    var proof = ctx.shelves && ctx.shelves.proof && ctx.shelves.proof.length ? ctx.shelves.proof : null;
     var who = persona(ctx.brief);
     return {
       system: [
@@ -45757,17 +45407,15 @@ SOFTWARE.</pre>
         NO_WORDING,
         'First say, in one or two sentences, what would stop you believing or acting on this piece.',
         objections(ctx.plan),
-        proof ? 'The author’s proof shelf is given; where an item on it answers an objection, say which.' : '',
         QUOTES,
         SHAPE
       ].filter(Boolean).join(' '),
-      user: userPrompt(ctx, proof ? 'The author’s proof shelf:\n' + proof.map(proofLine).join('\n') : '')
+      user: userPrompt(ctx)
     };
   }
 
-  /** The persona reader's prompt; customer words go with it only when `ctx.shelves` is given. */
+  /** The persona reader's prompt. */
   function personaPrompts(ctx) {
-    var words = ctx.shelves && ctx.shelves.words && ctx.shelves.words.length ? ctx.shelves.words : null;
     var b = ctx.brief || {};
     var aware = text(b.awarenessLabel);
     return {
@@ -45776,11 +45424,10 @@ SOFTWARE.</pre>
         NO_WORDING,
         'First say, in one or two sentences and in that reader’s voice, what you take from the piece and whether it is for you.',
         'Then comment where that reader would stop: lost, unconvinced, interested or ready to act.',
-        words ? 'Phrases in this reader’s own words are given; say where the draft speaks or misses their language.' : '',
         QUOTES,
         SHAPE
       ].filter(Boolean).join(' '),
-      user: userPrompt(ctx, words ? 'The reader’s own words:\n' + words.map(function (w) { return '- ' + w; }).join('\n') : '')
+      user: userPrompt(ctx)
     };
   }
 
@@ -45853,8 +45500,6 @@ SOFTWARE.</pre>
 
   var WriteOnAiOptions = {
     MAX_TAKES: MAX_TAKES,
-    sendsShelves: sendsShelves,
-    shelvesFor: shelvesFor,
     briefText: briefText,
     persona: persona,
     headlinePrompts: headlinePrompts,
@@ -49511,7 +49156,6 @@ SOFTWARE.</pre>
   var Jargon = part('WriteOnJargon', './jargon.js');
   var LeftOff = part('WriteOnLeftOff', './left-off.js');
   var Policy = part('WriteOnStoragePolicy', './storage-policy.js');
-  var Shelves = part('WriteOnShelves', './shelves.js');
   var Starter = part('WriteOnStarter', './starter.js');
   var Sync = part('WriteOnSync', './sync.js');
   var SyncedLists = part('WriteOnSyncedLists', './synced-lists.js');
@@ -49573,7 +49217,6 @@ SOFTWARE.</pre>
   // The settings that hold the writer's own words, each with its reader; an entry its reader drops is
   // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
   var LISTS = Object.assign(carried(), {
-    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
     jargonGlossary: Jargon.stored,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }
@@ -51331,7 +50974,6 @@ SOFTWARE.</pre>
       starter.hand = Starter.deal({
         today: new Date(),
         drafts: draftsForStarter(),
-        customerWords: state.settings.customerWords,
         activeId: state.activeDocId,
         random: Math.random,
         previous: starter.hand.map(function (c) { return c.id; })
@@ -53593,17 +53235,16 @@ SOFTWARE.</pre>
     }
 
     /*
-     * The shelves (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the proof shelf,
-     * customer words and swipe file are merged with the account's and saved there. Only those three
-     * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
-     * them, stay on this device. What came in is merged with any change made here meanwhile, and a
-     * list is tidied only by a screen it still has (app.listScreens; src/synced-lists.js, ADR 0094).
+     * The synced lists (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the six
+     * lists are merged with the account's and saved there. Only those lists go; the rest of the
+     * settings stay on this device. What came in is merged with any change made here meanwhile.
+     * No list has a screen, so each is carried as it is (src/synced-lists.js, ADR 0094).
      */
     function takeShelves(sent, merged) {
       var here = ShelfSync.pick(state.settings);
       var next = ShelfSync.merge(sent, here, merged);
       if (ShelfSync.same(next, here)) return;
-      Object.assign(state.settings, SyncedLists.stored(next, app.listScreens));
+      Object.assign(state.settings, SyncedLists.stored(next));
       saveSettings();
       refreshStatsAndLabIndicators();
       app.fields.listsCame();
@@ -55460,10 +55101,10 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's Lab tools (ADR 0037): the idea tools (prompt cards, scaffolds, the headline workshop and the shrink
- * ladder), the shelves (proof, the reader's own words, the swipe file) and Review ink (the Lab's findings as
+ * ladder) and Review ink (the Lab's findings as
  * ink on the page). A UI part: app.js builds the app context and calls install(app) once; what these places draw
  * and bind lives here, and every rule they follow lives in their gated logic modules (prompt-cards.js,
- * shelves.js, review-ink.js).
+ * review-ink.js).
  */
 (function (root) {
   'use strict';
@@ -55477,11 +55118,10 @@ SOFTWARE.</pre>
   var MarketingLaws = root.WriteOnMarketingLaws;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
-  var Shelves = root.WriteOnShelves;
   var ViewMode = root.WriteOnViewMode;
 
   /**
-   * The part, wired to the app context. Returns what app.js still calls: the idea tools and the shelves
+   * The part, wired to the app context. Returns what app.js still calls: the idea tools
    * it opens and fills, and the ink it draws, hides and redraws.
    */
   function install(app) {
@@ -55505,7 +55145,6 @@ SOFTWARE.</pre>
     var renderSingleBlock = app.renderSingleBlock;
     var saveSettings = app.saveSettings;
     var saveToStorage = app.saveToStorage;
-    var syncSoon = app.syncSoon;
     var scheduleSave = app.scheduleSave;
     var showToast = app.showToast;
     var popoverIds = app.popoverIds;
@@ -55537,9 +55176,8 @@ SOFTWARE.</pre>
       });
     }
 
-    function openIdeas(trigger, tab) {
+    function openIdeas(trigger) {
       if (!Brief.checksOn(activeMeta())) return;
-      if (tab) ideas.tab = tab;
       ideasFollowKind();
       renderIdeas();
       openAccessibleModal('ideasModal', trigger);
@@ -55555,8 +55193,7 @@ SOFTWARE.</pre>
         panel.classList.toggle('wo-hidden', panel.getAttribute('data-ideas-panel') !== ideas.tab);
       });
       var render = {
-        cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder,
-        proof: renderShelf, words: renderWords, swipe: renderShelf
+        cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder
       };
       render[ideas.tab]();
     }
@@ -55788,178 +55425,6 @@ SOFTWARE.</pre>
       box.innerHTML = '';
       var texts = ladderTexts();
       PromptCards.RUNGS.forEach(function (limit, i) { box.appendChild(rungNode(limit, i, texts)); });
-    }
-
-    /* --------------------------------------------------------------------------
-     * The shelves (issue #42, CM10; src/shelves.js): the proof shelf, the reader's own words and the
-     * swipe file, three tabs in the idea tools. Each is kept on this device as a setting, for every
-     * draft (the owner's "Storage" decision); signed in on the hosted app, they also sync with the
-     * author's account (CM12, ADR 0015), and are sent nowhere else. A claim's card offers the
-     * proof, a feature's card the reader's words; pasted notes are read for recurring phrases and
-     * not kept. The panels' ids start with the shelf's name: proofForm, proofList, proofEmpty...
-     * ------------------------------------------------------------------------*/
-
-    function proofLine(e) {
-      return [Shelves.kindLabel(e.kind), e.source].filter(Boolean).join(' · ');
-    }
-
-    var SHELVES = {
-      proof: {
-        setting: 'proofShelf', kept: Shelves.proofShelf, add: 'Add to the shelf', first: 'proofText',
-        blank: { kind: 'result', text: '', source: '' },
-        fields: { kind: 'proofKind', text: 'proofText', source: 'proofSource' },
-        text: function (e) { return e.text; },
-        line: proofLine
-      },
-      words: {
-        setting: 'customerWords', kept: function (list) { return Shelves.customerWords(list.map(wordsOf)); }, add: 'Keep', first: 'wordsText', blank: '',
-        fields: { text: 'wordsText' },
-        text: function (e) { return e; },
-        line: function () { return ''; }
-      },
-      swipe: {
-        setting: 'swipeFile', kept: Shelves.swipeFile, add: 'Add to the file', first: 'swipeText',
-        blank: { text: '', note: '' },
-        fields: { text: 'swipeText', note: 'swipeNote' },
-        text: function (e) { return e.text; },
-        line: function (e) { return e.note; },
-        more: function (e) {
-          return ideaButton('Keep in Overflow', 'wo-btn-plain wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
-        }
-      }
-    };
-
-    /** A shelf's entry as its words: a customer's words are an entry by themselves. */
-    function wordsOf(entry) {
-      return typeof entry === 'string' ? entry : entry.text;
-    }
-
-    // The entry each shelf's form is editing, by its key: another window or a sync may move it. None while it adds a new one.
-    var shelfEditing = {};
-
-    /** Where the entry being edited is on its shelf now; -1 for a new one, or one deleted elsewhere. */
-    function editedAt(name) {
-      return state.settings[SHELVES[name].setting].findIndex(function (e) { return Shelves.keyOf(e) === shelfEditing[name]; });
-    }
-
-    /** Each field of a shelf's form: `each`(the field, `entry`'s text for it, its name). */
-    function eachShelfField(name, entry, each) {
-      var fields = SHELVES[name].fields;
-      Object.keys(fields).forEach(function (f) { each(el(fields[f]), String(f === 'text' ? wordsOf(entry) : entry[f]), f); });
-    }
-
-    /** What the shelf's form says: a field not edited is `entry`'s as it is now, if there is one. */
-    function readShelfForm(name, entry) {
-      var out = {};
-      eachShelfField(name, entry || {}, function (field, now, f) { out[f] = entry && !app.fields.edited(field) ? now : field.value; });
-      return out;
-    }
-
-    /** The tab's lists as another window or a sync has left them, and the entry open in each form. */
-    function shelvesCame() {
-      Object.keys(SHELVES).forEach(function (name) {
-        var entry = state.settings[SHELVES[name].setting][editedAt(name)];
-        if (entry) eachShelfField(name, entry, function (field, text) { app.fields.follow([field], [text]); });
-      });
-      if (SHELVES[ideas.tab]) app.fields.keeping('ideasModal', renderIdeas);
-    }
-
-    /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
-    function setShelf(name, list) {
-      state.settings[SHELVES[name].setting] = SHELVES[name].kept(list);
-      saveSettings();
-      refreshStatsAndLabIndicators();
-      renderIdeas();
-      syncSoon();
-    }
-
-    function shelfForm(name, index) {
-      var shelf = SHELVES[name];
-      var entry = index >= 0 ? state.settings[shelf.setting][index] : shelf.blank;
-      shelfEditing[name] = index >= 0 ? Shelves.keyOf(entry) : null;
-      eachShelfField(name, entry, app.fields.draw);
-      el(name + 'SaveBtn').textContent = index >= 0 ? 'Save' : shelf.add;
-      el(name + 'CancelBtn').classList.toggle('wo-hidden', index < 0);
-    }
-
-    function shelfFormEdited(name) {
-      return Object.keys(SHELVES[name].fields).some(function (f) { return app.fields.edited(el(SHELVES[name].fields[f])); });
-    }
-
-    function saveShelfForm(name) {
-      var shelf = SHELVES[name];
-      var list = state.settings[shelf.setting];
-      var at = editedAt(name);
-      var entry = shelf.kept([readShelfForm(name, list[at])])[0];
-      if (!entry) return;
-      // Deleted elsewhere: it stays deleted, unless it was edited here.
-      var gone = Boolean(shelfEditing[name]) && at === -1 && !shelfFormEdited(name);
-      shelfForm(name, -1);
-      setShelf(name, gone ? list : Shelves.withEntry(list, at, entry));
-    }
-
-    function shelfItem(name, entry, index) {
-      var shelf = SHELVES[name];
-      var li = document.createElement('li');
-      li.className = 'wo-shelf-item';
-      li.appendChild(handText('p', 'wo-shelf-text', shelf.text(entry)));
-      if (shelf.line(entry)) li.appendChild(handText('p', 'wo-shelf-line', shelf.line(entry)));
-      var acts = document.createElement('div');
-      acts.className = 'wo-shelf-actions';
-      var edit = ideaButton('Edit', 'wo-btn-plain wo-btn-xs', function () {
-        shelfForm(name, index);
-        el(shelf.first).focus();
-      });
-      edit.setAttribute('aria-label', 'Edit “' + shelf.text(entry) + '”');
-      var del = ideaButton('Delete', 'wo-btn-plain wo-btn-xs', function () {
-        shelfForm(name, -1);
-        setShelf(name, Shelves.withoutEntry(state.settings[shelf.setting], index));
-      });
-      del.setAttribute('aria-label', 'Delete “' + shelf.text(entry) + '”');
-      [edit, del].concat(shelf.more ? [shelf.more(entry, index)] : []).forEach(function (b) { acts.appendChild(b); });
-      li.appendChild(acts);
-      return li;
-    }
-
-    function renderShelfList(name) {
-      var list = state.settings[SHELVES[name].setting];
-      var holder = el(name + 'List');
-      holder.innerHTML = '';
-      list.forEach(function (entry, index) { holder.appendChild(shelfItem(name, entry, index)); });
-      el(name + 'Empty').classList.toggle('wo-hidden', list.length > 0);
-    }
-
-    function renderShelf() {
-      renderShelfList(ideas.tab);
-    }
-
-    function briefProblem() {
-      return (Brief.forChecks(activeMeta()) || {}).problem || '';
-    }
-
-    function renderWords() {
-      var problem = briefProblem();
-      el('wordsProblem').textContent = problem
-        ? 'Their problem, in the brief: “' + problem + '”. A feature’s card offers it first.'
-        : 'Put the reader’s problem in the brief, in their words, and a feature’s card offers it first.';
-      renderRecurring();
-      renderShelfList('words');
-    }
-
-    /** The phrases recurring in the pasted notes, less those kept, each with how often and Keep. */
-    function renderRecurring() {
-      var holder = el('wordsRecurring');
-      holder.innerHTML = '';
-      var kept = state.settings.customerWords.map(function (w) { return w.toLowerCase(); });
-      Shelves.recurring(el('wordsNotes').value).filter(function (p) { return kept.indexOf(p.phrase) === -1; }).forEach(function (p) {
-        var li = document.createElement('li');
-        li.className = 'wo-shelf-item wo-shelf-found';
-        li.appendChild(handText('span', 'wo-shelf-phrase', p.phrase + ' ×' + p.count));
-        li.appendChild(ideaButton('Keep “' + p.phrase + '”', 'wo-btn-outline wo-btn-xs', function () {
-          setShelf('words', Shelves.withEntry(state.settings.customerWords, -1, p.phrase));
-        }));
-        holder.appendChild(li);
-      });
     }
 
     /* --------------------------------------------------------------------------
@@ -56225,8 +55690,6 @@ SOFTWARE.</pre>
       });
     }
 
-    app.fields.whenListsCome(shelvesCame);
-
     /** Draw the ink again once the window settles at a new size. */
     function bindHandInk() {
       var queued = false;
@@ -56253,14 +55716,7 @@ SOFTWARE.</pre>
       workshopBlock: workshopBlock,
       renderWorkshop: renderWorkshop,
       addTake: addTake,
-      proofLine: proofLine,
-      SHELVES: SHELVES,
-      shelfForm: shelfForm,
-      saveShelfForm: saveShelfForm,
-      briefProblem: briefProblem,
-      renderRecurring: renderRecurring,
       SVG_NS: SVG_NS,
-      handText: handText,
       renderHandInk: renderHandInk,
       setReviewNotes: setReviewNotes,
       escapeHandInk: escapeHandInk,
@@ -56342,7 +55798,6 @@ SOFTWARE.</pre>
     var renderSingleBlock = app.renderSingleBlock;
     var saveToStorage = app.saveToStorage;
     var scheduleSave = app.scheduleSave;
-    var shelfOffers = app.shelfOffers;
     var shorterTake = app.shorterTake;
     var shortcutLabel = app.shortcutLabel;
     var showLabFinding = app.showLabFinding;
@@ -56880,10 +56335,20 @@ SOFTWARE.</pre>
       if (f.quote) card.appendChild(cardQuote(f.quote));
       if (f.note) card.appendChild(cardNote(f.note));
       if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
+      if (f.lens === 'claims') appendSocialProof(card, f);
       card.appendChild(acts);
-      if (shelfOffers()[f.lens]) card.appendChild(shelfOffers()[f.lens](f));
       card.addEventListener('click', function () { chooseFinding(f); });
       return card;
+    }
+
+    /** On a claim's card whose paragraph names nobody who vouches for it: who else says so? */
+    function appendSocialProof(card, f) {
+      var para = plainParagraphs(activeDoc()).filter(function (p) { return p.id === f.blockId; })[0];
+      var asks = Claims.socialProofNote(para ? para.text : '');
+      if (!asks) return;
+      var note = cardNote(asks);
+      note.classList.add('wo-social-proof');
+      card.appendChild(note);
     }
 
     /** A long sentence's first words, so the card says which sentence it means (FW-10). */
@@ -57121,8 +56586,8 @@ SOFTWARE.</pre>
     /* --------------------------------------------------------------------------
      * AI-key options (issue #42, CM11; src/ai-options.js): more headline takes, a sceptic's
      * objections and the brief's reader. Each is sent only when the author asks, only while the
-     * draft has the checks on and an AI provider is set up; the draft's shown words and its brief
-     * go, and the proof shelf and customer words only while Settings, AI says to send them. Answers
+     * draft has the checks on and an AI provider is set up; only the draft's shown words and its brief
+     * go. Answers
      * are kept for this session only, never stored; nothing joins the draft until the author adds it.
      * ------------------------------------------------------------------------*/
 
@@ -57233,8 +56698,7 @@ SOFTWARE.</pre>
     }
 
     function aiReaderPrompts(kind, brief, paragraphs) {
-      var shelves = AiOptions.shelvesFor(state.settings);
-      var ctx = { brief: brief, paragraphs: paragraphs, shelves: shelves, plan: PieceKinds.planName(draftKind(activeDoc())) };
+      var ctx = { brief: brief, paragraphs: paragraphs, plan: PieceKinds.planName(draftKind(activeDoc())) };
       return kind === 'sceptic' ? AiOptions.scepticPrompts(ctx) : AiOptions.personaPrompts(ctx);
     }
 
@@ -71301,7 +70765,6 @@ SOFTWARE.</pre>
       app.quietUi.syncSettingsFields();
       el('settingSnapshotKeep').value = String(s.snapshotKeepDays);
       el('settingAiFeedbackOnly').checked = s.aiFeedbackOnly;
-      el('settingAiSendShelves').checked = s.aiSendShelves;
       el('settingSkimView').checked = s.skimView;
       el('settingReviewNotes').value = s.reviewNotes;
       el('settingReviewPen').value = s.reviewPen;
@@ -71427,7 +70890,6 @@ SOFTWARE.</pre>
       bindLookControls();
       keeps('settingAudio', 'change', 'audio', ticked);
       keeps('settingAiFeedbackOnly', 'change', 'aiFeedbackOnly', ticked);
-      keeps('settingAiSendShelves', 'change', 'aiSendShelves', ticked);
       el('settingSkimView').addEventListener('change', function (e) {
         app.setSkimView(Boolean(e.target.checked));
       });
@@ -76194,10 +75656,8 @@ SOFTWARE.</pre>
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
-  var Claims = globalThis.WriteOnClaims;
   var Jargon = globalThis.WriteOnJargon;
   var PromptCards = globalThis.WriteOnPromptCards;
-  var Shelves = globalThis.WriteOnShelves;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
@@ -76216,7 +75676,6 @@ SOFTWARE.</pre>
   var Snapshots = globalThis.WriteOnSnapshots;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
-  var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var Starting = globalThis.WriteOnStarting;
   var Whose = globalThis.WriteOnWhose;
@@ -76402,20 +75861,14 @@ SOFTWARE.</pre>
    * shared state and the few things every place needs. A member that serves one part names what
    * app.js still owns for it, and leaves when that owner moves into a part.
    */
-  // The synced lists whose screens are in the app, each with how its screen tidies it. A list with
-  // no screen here is carried as it is (src/synced-lists.js, docs/adr/0094): removing a screen
-  // removes its line, never the list.
+  // The synced lists have no screen: each is carried as it is (src/synced-lists.js, docs/adr/0094).
   var SyncedLists = globalThis.WriteOnSyncedLists;
-  var LIST_SCREENS = {
-    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile
-  };
 
   var appContext = {
     state: state,
     el: el,
     showToast: showToast,
     saveSettings: saveSettings,
-    listScreens: LIST_SCREENS,
     scheduleSave: scheduleSave,
     activeDoc: activeDoc,
     modal: { open: openAccessibleModal, close: closeAccessibleModal, closePopovers: closeAllPopoversExcept.bind(null, null) },
@@ -76439,7 +75892,6 @@ SOFTWARE.</pre>
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     settleTyping: settleTyping,
-    syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows
     // and the layout test.
     draftById: draftById,
@@ -76499,7 +75951,7 @@ SOFTWARE.</pre>
     acceptTrimProposal: acceptTrimProposal,
     renderBriefReaders: function () { briefReadersUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
-    // What the Lab's tools (src/lab-tools-ui.js: the idea tools, the shelves and Review ink) still use of app.js.
+    // What the Lab's tools (src/lab-tools-ui.js: the idea tools and Review ink) still use of app.js.
     popoverIds: function () { return POPOVER_IDS; },
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
     labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
@@ -77076,13 +76528,12 @@ SOFTWARE.</pre>
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
-    Object.assign(state.settings, SyncedLists.stored(state.settings, LIST_SCREENS));
+    Object.assign(state.settings, SyncedLists.stored(state.settings));
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
     state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
-    state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
     state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
     state.settings.backup = Backups.stored(state.settings.backup);
@@ -77278,7 +76729,7 @@ SOFTWARE.</pre>
   var makeAllWalkthroughCuts = labPlacesUi.makeAllWalkthroughCuts;
   var stopTrimWalkthrough = labPlacesUi.stopTrimWalkthrough;
 
-  // The Lab's tools (src/lab-tools-ui.js): the idea tools, the shelves and Review ink.
+  // The Lab's tools (src/lab-tools-ui.js): the idea tools and Review ink.
   var labToolsUi = globalThis.WriteOnLabToolsUi.install(appContext);
   appContext.renderHandInk = labToolsUi.renderHandInk;
   var ideas = labToolsUi.ideas;
@@ -77292,14 +76743,7 @@ SOFTWARE.</pre>
   var workshopBlock = labToolsUi.workshopBlock;
   var renderWorkshop = labToolsUi.renderWorkshop;
   var addTake = labToolsUi.addTake;
-  var proofLine = labToolsUi.proofLine;
-  var SHELVES = labToolsUi.SHELVES;
-  var shelfForm = labToolsUi.shelfForm;
-  var saveShelfForm = labToolsUi.saveShelfForm;
-  var briefProblem = labToolsUi.briefProblem;
-  var renderRecurring = labToolsUi.renderRecurring;
   var SVG_NS = labToolsUi.SVG_NS;
-  var handText = labToolsUi.handText;
   var renderHandInk = labToolsUi.renderHandInk;
   var setReviewNotes = labToolsUi.setReviewNotes;
   var escapeHandInk = labToolsUi.escapeHandInk;
@@ -77359,7 +76803,6 @@ SOFTWARE.</pre>
     openInlineAltPopover: openInlineAltPopover,
     refreshStyleReport: refreshStyleReport,
     relRect: relRect,
-    shelfOffers: function () { return SHELF_OFFERS; },
     shortcutLabel: shortcutLabel,
     showLabFinding: showLabFinding,
     SVG_NS: SVG_NS,
@@ -77428,7 +76871,6 @@ SOFTWARE.</pre>
   var rhythmReport = labFindingsUi.rhythmReport;
   var renderRhythmSummary = labFindingsUi.renderRhythmSummary;
   var showLongestSentence = labFindingsUi.showLongestSentence;
-  var plainParagraphs = labFindingsUi.plainParagraphs;
   var labWorthALook = labFindingsUi.labWorthALook;
   var labButtonTitle = labFindingsUi.labButtonTitle;
   var cardButton = labFindingsUi.cardButton;
@@ -78129,90 +77571,6 @@ SOFTWARE.</pre>
   }
 
 
-  function wireShelves() {
-    Shelves.PROOF_KINDS.forEach(function (k) {
-      var opt = document.createElement('option');
-      opt.value = k.id;
-      opt.textContent = k.label;
-      el('proofKind').appendChild(opt);
-    });
-    Object.keys(SHELVES).forEach(function (name) {
-      el(name + 'Form').addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        saveShelfForm(name);
-      });
-      el(name + 'CancelBtn').addEventListener('click', function () { shelfForm(name, -1); });
-    });
-    el('wordsNotes').addEventListener('input', renderRecurring);
-  }
-
-  /** The offer on a Lab card: a title, the entries offered, and the button that opens the shelf. */
-  function shelfOffer(title, entries, tab, label) {
-    var box = document.createElement('div');
-    box.className = 'wo-shelf-offer';
-    box.appendChild(handText('p', 'wo-shelf-offer-title', title));
-    entries.forEach(function (node) { box.appendChild(node); });
-    box.appendChild(cardButton(label, function () { openIdeas(null, tab); }));
-    return box;
-  }
-
-  function offeredEntry(text, line) {
-    var item = document.createElement('div');
-    item.className = 'wo-shelf-offered';
-    item.appendChild(handText('p', 'wo-shelf-text', text));
-    if (line) item.appendChild(handText('p', 'wo-shelf-line', line));
-    return item;
-  }
-
-  /** The finding's paragraph as plain text, to match the shelves' entries against. */
-  function findingParagraph(f) {
-    var para = plainParagraphs(activeDoc()).filter(function (p) { return p.id === f.blockId; })[0];
-    return para ? para.text : '';
-  }
-
-  /** A claim that names no customer, result or certification asks who else says so (CM13, Cialdini). */
-  var SOCIAL_PROOF = 'Who else says so? Name a client, a measured result or a certificate: readers believe ' +
-    'people like them more than they believe you (Cialdini, social proof).';
-
-  /** On a claim's card: the proof that shares its paragraph's words, each to add after that paragraph. */
-  function proofOffer(f) {
-    var offered = Shelves.proofFor(state.settings.proofShelf, findingParagraph(f));
-    var nodes = offered.map(function (e) {
-      var item = offeredEntry(e.text, proofLine(e));
-      var add = cardButton('Add after ¶' + f.paragraph, function () { addProofAfter(f.blockId, e.text); });
-      add.setAttribute('aria-label', 'Add “' + e.text + '” after the claim');
-      item.appendChild(add);
-      return item;
-    });
-    var title = offered.length ? 'From your proof shelf:' : 'Your proof shelf is empty: what can you show for this?';
-    if (!Claims.namesProof(findingParagraph(f))) nodes.unshift(handText('p', 'wo-shelf-line wo-social-proof', SOCIAL_PROOF));
-    return shelfOffer(title, nodes, 'proof', 'Proof shelf…');
-  }
-
-  /** On a feature's card: the reader's own words, the brief's problem first. */
-  function wordsOffer(f) {
-    var offered = Shelves.wordsFor(state.settings.customerWords, findingParagraph(f), briefProblem());
-    var nodes = offered.map(function (w) { return offeredEntry(w, ''); });
-    var title = offered.length ? 'In the reader’s words, what does it do for them?' : 'What would the reader say? Keep their words.';
-    return shelfOffer(title, nodes, 'words', 'Customer words…');
-  }
-
-  var SHELF_OFFERS = { claims: proofOffer, benefits: wordsOffer };
-
-  /** The proof as a paragraph of its own after the claim's, as one undo step. */
-  function addProofAfter(blockId, text) {
-    var doc = activeDoc();
-    var at = findBlockIndex(doc, blockId);
-    var made = Core.createBlock('p', [text]);
-    pushUndoSnapshot();
-    doc.blocks.splice(at === -1 ? doc.blocks.length : at + 1, 0, made);
-    recordHistorySnapshot('Added proof from the shelf');
-    renderPageBlocks();
-    saveToStorage();
-    refreshStatsAndLabIndicators();
-    showToast('Proof added after the claim');
-  }
-
   function wireIdeas() {
     PromptCards.DECKS.forEach(function (d) {
       var btn = ideaButton(d.label, 'wo-btn-outline wo-btn-xs wo-ideas-deck', function () {
@@ -78247,7 +77605,6 @@ SOFTWARE.</pre>
       if (addTake(el('ideasTakeInput').value)) el('ideasTakeInput').value = '';
     });
     wireAiOptions();
-    wireShelves();
   }
 
   function renderTrimProposals() {
