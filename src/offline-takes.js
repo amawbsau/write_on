@@ -221,7 +221,8 @@
   function applyTrimToVariant(rawVariant, proposal) {
     var applied = false;
     var updated = parseInlineTokens(rawVariant).map(function (tok) {
-      var idx = applied || tok.kind !== 'text' ? -1 : phraseIn(tok.value, proposal);
+      // A ghost round ~> would be read as typed text (src/inline-runs.js), so such words are never ghosted.
+      var idx = applied || tok.kind !== 'text' || proposal.phrase.indexOf('~>') !== -1 ? -1 : phraseIn(tok.value, proposal);
       if (idx === -1) return tok;
       applied = true;
       return { kind: 'text', value: trimInText(tok.value, idx, proposal) };

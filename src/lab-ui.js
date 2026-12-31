@@ -114,7 +114,7 @@
         if (idx === -1) continue;
         tokens.splice.apply(tokens, [i, 1].concat(altTokensFor(val, idx, phrase, suggestion)));
         if (!Core.newTakesHold(tokens)) return { applied: false, refused: true, text: rawVariant };
-        tokens = app.reviewUi.matched(block, tokens);
+        tokens = Guides.syncArticlesInTokens(tokens).tokens;
         return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
       }
       return { applied: false, text: rawVariant };

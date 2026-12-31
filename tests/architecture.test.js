@@ -80,16 +80,7 @@ var LOGIC_MODULES = {
   'src/read-aloud.js': [],
   'src/preflight.js': [],
   'src/notes.js': [],
-  'src/critic-markup.js': [],
   'src/critic-plain.js': [], // the export with no tags, 1.0.1's code (ADR 0092)
-  'src/critic-marks.js': [], // where a reviewer's marks are in a text (ADR 0079)
-  'src/critic-tags.js': [], // the tags the export puts after the writer's own pieces (ADR 0092)
-  'src/critic-tagged.js': [], // a tagged file read, and proved to be the draft (ADR 0092)
-  'src/critic-file.js': [], // which way a file is read (ADR 0092)
-  'src/critic-own.js': [], // those pieces found again in a file (ADR 0092)
-  'src/critic-place.js': [], // where a mark that can't be read is left (ADR 0079)
-  'src/critic-read.js': [], // a reviewer's CriticMarkup read back in (ADR 0079)
-  'src/review-marks.js': [], // which takes and ghosts are the reviewer's, while the page is open (ADR 0079)
   'src/browser-files.js': [], // the browser's two pickers are passed in (ADR 0078)
   'src/lab-view.js': [],
   'src/focus-view.js': [],

@@ -11,6 +11,7 @@
 
   var WORD = '[\\p{L}\\p{N}_]';
   var Emphasis = root.WriteOnEmphasis || require('./emphasis.js');
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
 
   /** The core, loaded before this module on the page; required in Node only when first used. */
   function core() {
@@ -86,12 +87,23 @@
     return parts ? { parts: parts, end: close + 1 } : null;
   }
 
+  /** The next place to look from at i: past a substitution, which is typed text (src/inline-runs.js), or null. */
+  function typedEnd(text, i) {
+    var end = InlineRuns.substitutionEnd(text, i);
+    return end === -1 ? null : end;
+  }
+
   /** A take, split into the searchable runs between its markup, each marked text, alternative or ghost. */
   function segments(text) {
     var out = [];
     var plainFrom = 0;
     var i = 0;
     while (i < text.length) {
+      var typed = typedEnd(text, i);
+      if (typed !== null) {
+        i = typed;
+        continue;
+      }
       var markup = text[i] === '{' ? markupAt(text, i) : null;
       if (!markup) {
         i += 1;
@@ -105,9 +117,9 @@
     return out;
   }
 
-  // The inline runs the editor renders (src/core.js, createInlineRunRegex; tests/find.test.js
-  // keeps the two the same): code, equations, images, links, bold and italic.
-  var INLINE_RUNS = /(`[^`]+`|\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)|!\[[^\]\n]*\]\([^)\n]+\)|(?<!\\)\[(?:\\.|[^\]\\\n[])+\]\([^()\s]+\)|(?<!\{)~~[^~\n]+~~(?!\})|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|(?<!\w)__[^_]+__(?!\w)|(?<!\w)_[^_\n]+_(?!\w))/.source;
+  // The inline runs the editor renders, as src/inline-runs.js has them: code, equations, images,
+  // links, bold and italic.
+  var INLINE_RUNS = InlineRuns.createInlineRunRegex().source;
 
   // Side and margin notes (^[note], [note]{.marginnote}) show in the margin, not in the run, and
   // a new thought ([words]{.newthought}) shows its words without its marks (writing help 14).
@@ -133,6 +145,7 @@
 
   function hiddenRun(s, e, token) {
     if (token.endsWith(NEW_THOUGHT_END)) return [{ start: s, end: s + 1 }, { start: e - NEW_THOUGHT_END.length, end: e }];
+    if (token.startsWith('{~~')) return []; // a substitution shows every mark
     if (token === '\\\n') return [{ start: s, end: e, atom: true }];
     if (token[0] === '\\') return [{ start: s, end: s + 1 }];
     if (token[0] === '<') return [{ start: s, end: s + 1 }, { start: e - 1, end: e }];

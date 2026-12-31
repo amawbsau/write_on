@@ -154,7 +154,10 @@
    * before what is typed: { text, caret }. null when there are none, or nothing else is chosen: then they are what is changed.
    */
   function putOver(text, from, to, words) {
-    var ghosts = Array.from(text.matchAll(/\{~~[\s\S]*?~~\}/g)).filter(function (m) { return m.index < to && m.index + m[0].length > from; });
+    var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+    var ghosts = Array.from(text.matchAll(/\{~~[\s\S]*?~~\}/g)).filter(function (m) {
+      return m.index < to && m.index + m[0].length > from && InlineRuns.substitutionEnd(m[0], 0) === -1;
+    });
     if (!ghosts.length) return null;
     var last = ghosts[ghosts.length - 1];
     var first = ghosts[0].index;

@@ -1,6 +1,6 @@
 'use strict';
 
-// The export with no tags in it, as 1.0.1 had it, and 1.0.1's own tests of it (ADR 0092): a CriticMarkup export of what is still open in a draft. Each
+// The CriticMarkup export: what is still open in a draft, in the plain form (ADR 0092 is withdrawn). Each
 // open alternative goes out as a substitution from the take not chosen to the take showing
 // ({~~old~>new~~}), ghosted words as a deletion ({--words--}) and side, margin and paragraph notes
 // as comments ({>>note<<}), so accepting every change gives the settled text the Markdown export

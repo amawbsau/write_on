@@ -1,5 +1,7 @@
 # A reviewer's CriticMarkup read as takes, ghosts and notes
 
+**The cut, 31 December 2026** ([CUT.md](../CUT.md)): nothing reads a reviewer's marks back, so none of the decisions below is built. CriticMarkup opened or pasted is read as any Markdown, kept in its file, and Save writes to that file. `{~~old~>new~~}` is typed text ([ADR 0008](0008-notes-in-pandoc-markdown.md)).
+
 **Status: decided by the owner, 27 December 2026 (stream #259, slices K5 and K7: fq-29, EN-05 A); the mapping below decided by Claude and easy to undo.**
 
 ## Context
