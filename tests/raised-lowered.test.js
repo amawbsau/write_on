@@ -187,6 +187,7 @@ test('Find reads a lone ~ or ^, and marks that are not read, as letters', functi
   assert.deepEqual(found('H~2~O', '~'), [], 'a mark is not a letter');
   assert.deepEqual(found('x^2^[note]', '^'), ['^'], 'the note takes the second');
   assert.deepEqual(found('m^2^^[source] a', 'm2'), ['m^2']);
+  assert.deepEqual(found('**a H~2~O **b', 'H2O'), ['H~2~O'], 'in bold read the older way');
 });
 
 test('Replace leaves no half of a mark', function () {

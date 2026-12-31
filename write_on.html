@@ -64495,16 +64495,10 @@ SOFTWARE.</pre>
     return function (inner) { return mark + inner + mark; };
   }
 
-  /** Raised or lowered: the element's name is the look's. */
-  function scripted(script) {
-    return function (inner) { return InlineRuns.writeScript(script, inner); };
-  }
-
   /** What each element's words are written in; one with no words is written as the spaces it holds. */
   var TAGS = {
     STRONG: between('**'), B: between('**'), EM: between('*'), I: between('*'),
     S: between('~~'), DEL: between('~~'), STRIKE: between('~~'),
-    SUP: scripted('sup'), SUB: scripted('sub'),
     CODE: function (inner) { return Formats.codeSpan(inner); }
   };
 
@@ -64579,17 +64573,20 @@ SOFTWARE.</pre>
     return nodes.slice(0, words);
   }
 
+  /** 'sup' or 'sub' for raised or lowered words, '' for any other node: a sup with a class is a note's number or a take's count. */
+  function scriptOf(node) { return (!node.className && SCRIPT_TAGS[node.tagName]) || ''; }
+
   /** The raised (or lowered) elements side by side from the parent's child at i, as one; null when it isn't one. */
   function scriptAt(parent, i) {
     var first = parent.childNodes[i];
-    if (!SCRIPT_TAGS[first.tagName]) return null;
+    if (!scriptOf(first)) return null;
     var inner = '';
     var count = 0;
-    for (var node = first; node && node.tagName === first.tagName; node = node.nextSibling) {
+    for (var node = first; node && scriptOf(node) === scriptOf(first); node = node.nextSibling) {
       inner += insideOf(node);
       count += 1;
     }
-    return { md: inner.trim() ? TAGS[first.tagName](inner) : inner, count: count };
+    return { md: inner.trim() ? InlineRuns.writeScript(scriptOf(first), inner) : inner, count: count };
   }
 
   /** The Markdown written from the parent's child at i: its own, or that of the raised, lowered or struck run it begins (`count` elements). */
@@ -64617,10 +64614,10 @@ SOFTWARE.</pre>
   }
 
   var KEPT_WHOLE = PIECE_CLASSES.concat(['wo-esc', 'wo-newthought', 'wo-br']);
-  var KEPT_WHOLE_TAGS = { A: true, CODE: true, SUP: true, SUB: true, S: true, DEL: true, STRIKE: true };
+  var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
-  function keptWhole(node) { return KEPT_WHOLE_TAGS[node.tagName] || hasAny(node, KEPT_WHOLE); }
+  function keptWhole(node) { return KEPT_WHOLE_TAGS[node.tagName] || scriptOf(node) || hasAny(node, KEPT_WHOLE); }
 
   /**
    * The paragraph as pieces for Emphasis.write (slice M3): its words with their bold and italic,
@@ -64768,7 +64765,7 @@ SOFTWARE.</pre>
   var AROUND_WORDS = Object.assign({}, KEPT_WHOLE_TAGS, { STRONG: true, B: true, EM: true, I: true });
 
   /** Whether words cut out of the element are still in it: formats, a link, a new thought. */
-  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || has(element, 'wo-newthought'); }
+  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || scriptOf(element) || has(element, 'wo-newthought'); }
 
   /** A copy of what the range holds, in the formats, the link and the new thought it is cut out of. */
   function copyInStyle(range, editable) {
@@ -64794,7 +64791,7 @@ SOFTWARE.</pre>
     var tag = runTag(node) || STRUCK_TAGS[node.tagName];
     var own = { id: node }; // each link, new thought and code is itself: two side by side are two
     if (tag) return Object.assign({}, style, tag === 'b' ? { bold: true } : tag === 'i' ? { italic: true } : { struck: true });
-    if (SCRIPT_TAGS[node.tagName]) return Object.assign({}, style, { script: SCRIPT_TAGS[node.tagName] });
+    if (scriptOf(node)) return Object.assign({}, style, { script: scriptOf(node) });
     if (node.tagName === 'CODE') return Object.assign({}, style, { kind: 'code', code: own });
     if (node.tagName === 'A') return Object.assign({}, style, { link: linkOf(node, style) });
     if (has(node, 'wo-esc')) return Object.assign({}, style, { kind: 'mark' });

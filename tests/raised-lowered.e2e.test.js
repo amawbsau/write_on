@@ -90,6 +90,7 @@ test('elements a browser leaves are read back as marks that hold', async functio
     'm<sup><span class="wo-lens-mark">2</span></sup>': 'm^2^',
     '<strong>m<sup>2</sup></strong> a': '**m^2^** a',
     '<sup><strong>2</strong></sup>': '^**2**^',
+    'a<sup class="wo-note-ref">b</sup>': 'ab',
     'm<sup>2<br class="wo-br">3</sup>': 'm^2^\\\n3'
   };
   Object.keys(cases).forEach(function (given) {
@@ -125,4 +126,63 @@ test('Source shows the marks as they are saved, and what is typed there is drawn
   field.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   appDom.byId(ctx, 'sourceToggleBtn').click();
   assert.equal(html(box(ctx, 0)), 'H<sub>2</sub>O and m<sup>3</sup>');
+});
+
+/** A key's letter as the browser says it is about to go in, then in at the caret, then said to be in. */
+function key(ctx, letter, type) {
+  var node = box(ctx, 0);
+  var inputType = type || 'insertText';
+  node.dispatchEvent(new ctx.win.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: inputType, data: letter }));
+  var range = ctx.win.getSelection().getRangeAt(0);
+  if (letter) {
+    var text = ctx.doc.createTextNode(letter);
+    range.insertNode(text);
+    ctx.win.getSelection().collapse(text, 1);
+  }
+  node.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: inputType, data: letter }));
+}
+
+function caretIn(ctx, node, at) { ctx.win.getSelection().collapse(node, at); }
+
+test('a letter typed at the edge of a raised word goes beside it, inside it in it, and one put right goes back', async function () {
+  var ctx = await open('^14^C\n');
+  function raised() { return box(ctx, 0).querySelector('sup').firstChild; }
+  caretIn(ctx, raised(), 2);
+  key(ctx, 'x');
+  assert.equal(raw(ctx, 0), '^14^xC');
+  caretIn(ctx, raised(), 0);
+  key(ctx, 'a');
+  assert.equal(raw(ctx, 0), 'a^14^xC');
+  caretIn(ctx, raised(), 1);
+  key(ctx, '0');
+  assert.equal(raw(ctx, 0), 'a^104^xC');
+  raised().parentNode.normalize();
+  raised().nodeValue = '10';
+  caretIn(ctx, raised(), 2);
+  key(ctx, null, 'deleteContentBackward');
+  key(ctx, '5');
+  assert.equal(raw(ctx, 0), 'a^105^xC');
+  key(ctx, ',');
+  assert.equal(raw(ctx, 0), 'a^105^,xC', 'one for one');
+  raised().parentNode.normalize();
+  caretIn(ctx, raised(), 3);
+  box(ctx, 0).dispatchEvent(new ctx.win.CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+  key(ctx, 'é', 'insertCompositionText');
+  assert.equal(raw(ctx, 0), 'a^105^é,xC', 'a word an input method composes too');
+});
+
+test('typing elsewhere, a selection or nothing chosen is left to the browser, and a paragraph still active is not drawn again', async function () {
+  var ctx = await open('m^2^ and more\n');
+  caretIn(ctx, box(ctx, 0).lastChild, 3);
+  key(ctx, null, 'deleteContentBackward');
+  key(ctx, null, 'insertText');
+  select(ctx, box(ctx, 0).querySelector('sup').firstChild, 0, box(ctx, 0).lastChild, 2);
+  box(ctx, 0).dispatchEvent(new ctx.win.InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: 'x' }));
+  ctx.win.getSelection().removeAllRanges();
+  box(ctx, 0).dispatchEvent(new ctx.win.InputEvent('beforeinput', { bubbles: true, inputType: 'insertText', data: 'x' }));
+  assert.equal(raw(ctx, 0), 'm^2^ and more');
+  box(ctx, 0).textContent = 'a^2^';
+  box(ctx, 0).focus();
+  left(ctx, 0);
+  assert.equal(box(ctx, 0).querySelector('sup'), null, 'the window was left, not the paragraph');
 });
