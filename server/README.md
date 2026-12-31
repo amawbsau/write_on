@@ -129,8 +129,9 @@ server's own random tokens and go in the query string, which is never logged.
 | `GET /api/settings/history` | | `{ retentionDays }`: `null` keeps everything (the default) |
 | `PUT /api/settings/history` | `{ retentionDays }` | `null`, or 1 to 36500 days; older versions go at once and on each save, never a draft's current one; 400 `bad_retention` otherwise, or for any other field |
 
-`meta` is the draft's own data, as the page keeps it in `doc.meta` (the brief, the clear-writing
-switch, backed claims, images and later paragraph notes and takes): any JSON object, which the
+`meta` is the draft's own data, as the page keeps it in `doc.meta` (the clear-writing switch, backed
+claims, images, paragraph notes and takes, and what features cut since left in it, such as a brief:
+`docs/CUT.md`): any JSON object, which the
 server stores and returns as it was given. Leave it out and it is `{}`; versions saved before it
 existed read back with `{}` too, so older pages work unchanged. It is a version's like its text:
 saved with each one, sealed with it, returned by read, version read and the export, and a

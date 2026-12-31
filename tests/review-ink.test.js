@@ -32,9 +32,8 @@ test('the ink shows only in Review, set to By hand, with the draft’s checks on
   assert.equal(Notes.shows(Object.assign({}, on, { hidden: true })), false, 'Esc hides the ink');
 });
 
-test('each kind gets its mark: claims and vague words circled, cuts crossed out, paragraph findings bracketed, the rest underlined', function () {
-  assert.equal(Notes.mark(finding('claim')), 'circle');
-  assert.equal(Notes.mark(finding('greenClaim')), 'circle');
+test('each kind gets its mark: vague words and slips circled, cuts crossed out, paragraph findings bracketed, the rest underlined', function () {
+  assert.equal(Notes.mark(finding('slip')), 'circle');
   assert.equal(Notes.mark(finding('vague')), 'circle');
   assert.equal(Notes.mark(finding('filler')), 'cross');
   assert.equal(Notes.mark(finding('swap')), 'cross');
@@ -45,17 +44,10 @@ test('each kind gets its mark: claims and vague words circled, cuts crossed out,
   assert.equal(Notes.mark(finding('concrete')), 'bracket');
   assert.equal(Notes.mark(finding('firstSentence')), 'bracket');
   assert.equal(Notes.mark(finding('buzzword')), 'wavy');
-  assert.equal(Notes.mark(finding('jargon')), 'wavy');
-  assert.equal(Notes.mark(finding('benefit')), 'wavy');
   assert.equal(Notes.mark(finding('somethingNew')), 'wavy');
 });
 
 test('each note asks a short question in the margin’s voice, about the words it marks', function () {
-  assert.equal(Notes.question(finding('claim')), '“best”? Says who? Prove it, or cut it.');
-  assert.equal(Notes.question(finding('greenClaim', { matches: ['zero carbon'] })), '“zero carbon”: measured, modelled or hoped for?');
-  assert.equal(Notes.question(finding('benefit')), 'So what? What does that let them do?');
-  assert.equal(Notes.question(finding('jargon', { matches: ['MVHR'] })), '“MVHR”: will they know this word?');
-  assert.equal(Notes.question(finding('compare', { matches: ['15 kWh/m²a'] })), '“15 kWh/m²a”: compared with what?');
   assert.equal(Notes.question(finding('vague', { matches: ['many'] })), '“many”? How many, exactly?');
   assert.equal(Notes.question(finding('point')), 'Where’s your point? Lead with it.');
   assert.equal(Notes.question(finding('ending')), 'How does it end? Give them the next step.');
@@ -75,14 +67,9 @@ test('each note asks a short question in the margin’s voice, about the words i
 });
 
 test('each note has a tag naming the idea’s source', function () {
-  assert.equal(Notes.source(finding('claim')), 'Hopkins');
-  assert.equal(Notes.source(finding('greenClaim')), 'CMA Green Claims Code');
-  assert.equal(Notes.source(finding('benefit')), 'Ogilvy');
   assert.equal(Notes.source(finding('vague')), 'Ogilvy');
   assert.equal(Notes.source(finding('ending')), 'Kahneman, peak-end');
-  assert.equal(Notes.source(finding('compare')), 'Kahneman, anchoring');
   assert.equal(Notes.source(finding('point')), 'Minto, point first');
-  assert.equal(Notes.source(finding('jargon')), 'Orwell');
   assert.equal(Notes.source(finding('passive')), 'Orwell');
   assert.equal(Notes.source(finding('longSentence')), 'Gowers, Plain Words', 'CM13: long sentences to Gowers');
   assert.equal(Notes.source(finding('veryLongSentence')), 'Gowers, Plain Words');
@@ -96,44 +83,35 @@ test('each note has a tag naming the idea’s source', function () {
 });
 
 test('the notes are the findings in order, numbered, with mark, question and tag', function () {
-  var list = Notes.notes([finding('claim'), finding('point', { blockId: 'b2', key: 'p' })]);
+  var list = Notes.notes([finding('vague'), finding('point', { blockId: 'b2', key: 'p' })]);
   assert.deepEqual(list.map(function (n) { return [n.n, n.key, n.blockId, n.mark, n.source]; }), [
-    [1, 'claim-b1', 'b1', 'circle', 'Hopkins'],
+    [1, 'vague-b1', 'b1', 'circle', 'Ogilvy'],
     [2, 'p', 'b2', 'bracket', 'Minto, point first']
   ]);
-  assert.equal(list[0].question, '“best”? Says who? Prove it, or cut it.');
+  assert.equal(list[0].question, '“best”? How many, exactly?');
   assert.deepEqual(list[0].phrases, ['best']);
   assert.ok(list[0].finding, 'the finding, for its tidy card');
   assert.deepEqual(Notes.notes(null), []);
-  var ranked = [finding('vague', { paragraph: 3, key: 'v' }), finding('claim', { paragraph: 1, key: 'c' }), finding('point', { paragraph: 3, key: 'p' })];
+  var ranked = [finding('vague', { paragraph: 3, key: 'v' }), finding('passive', { paragraph: 1, key: 'c' }), finding('point', { paragraph: 3, key: 'p' })];
   assert.deepEqual(Notes.notes(ranked).map(function (x) { return x.n + x.key; }), ['1c', '2v', '3p'], 'in the page’s order, as ranked within a paragraph');
 });
 
-test('the tally line counts what the notes ask, with you and we, and nothing when there is nothing', function () {
+test('the tally line counts what the notes ask, lens by lens, and nothing when there is nothing', function () {
   var findings = [
-    finding('claim', { lens: 'claims', matches: ['best', 'the only'] }),
-    finding('vague', { lens: 'vague', matches: ['many'] }),
-    finding('benefit', { lens: 'benefits', matches: ['it has'] }),
-    finding('jargon', { lens: 'jargon', matches: ['MVHR', 'n50'] }),
-    finding('compare', { lens: 'compare', matches: ['15 kWh'] }),
+    finding('vague', { lens: 'vague', matches: ['many', 'several'] }),
     finding('point', { lens: 'point' }),
     finding('ending', { lens: 'end' }),
     finding('passive', { lens: 'lab' }),
     finding('filler', { lens: 'lab' })
   ];
-  assert.deepEqual(Notes.tally(findings, { you: 1, we: 3 }), [
-    'you 1 · we 3. Flip it.',
-    '2 claims to prove',
-    '1 feature with no “so what”',
-    '2 terms to explain',
-    '1 figure to compare',
-    '1 vague word',
+  assert.deepEqual(Notes.tally(findings), [
+    '2 vague words',
     '1 point to lead with',
     '1 weak ending',
     '2 more from the Lab'
   ]);
-  assert.deepEqual(Notes.tally([finding('point', { lens: 'point' })], { you: 4, we: 1 }), ['you 4 · we 1', '1 point to lead with']);
-  assert.deepEqual(Notes.tally([], { you: 0, we: 0 }), []);
+  assert.deepEqual(Notes.tally([finding('point', { lens: 'point' }), finding('vague', { lens: 'vague', matches: ['many'] })]), ['1 vague word', '1 point to lead with']);
+  assert.deepEqual(Notes.tally([]), []);
   assert.deepEqual(Notes.tally([finding('filler', { lens: 'lab' })]), ['1 more from the Lab']);
 });
 

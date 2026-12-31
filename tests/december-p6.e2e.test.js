@@ -81,16 +81,15 @@ test('ED-12: in the phone\'s list the arrows move along the rows without opening
   await appDom.closeApp(ctx.dom);
 });
 
-test('ED-12: what opens Settings at a section (a gloss from the Lab) shows that section on a phone, with Back to the list', async function () {
+test('ED-12: what opens Settings at a section (the shortcuts, from the palette) shows that section on a phone, with Back to the list', async function () {
   var ctx = openPhone();
   appDom.byId(ctx, 'settingsBtn').click();
   assert.equal(face(ctx), 'list');
   appDom.byId(ctx, 'closeSettingsBtn').click();
-  ctx.App.openGlossarySetting();
+  ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'help.shortcuts'; })[0]);
   assert.equal(face(ctx), 'section', 'straight to the section asked for');
-  assert.deepEqual(shownPanels(ctx), ['settingsPanel-checks']);
-  assert.equal(appDom.byId(ctx, 'settingsSectionName').textContent, 'Checks');
-  assert.equal(ctx.doc.activeElement.id, 'settingJargonGlossary', 'the field it came for keeps the focus');
+  assert.deepEqual(shownPanels(ctx), ['settingsPanel-shortcuts']);
+  assert.equal(appDom.byId(ctx, 'settingsSectionName').textContent, 'Shortcuts');
   appDom.byId(ctx, 'settingsBackBtn').click();
   assert.equal(face(ctx), 'list');
   await appDom.closeApp(ctx.dom);

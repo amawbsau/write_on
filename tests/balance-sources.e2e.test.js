@@ -2,8 +2,7 @@
 
 // Balance the sources (issue #42, slice CM13), in jsdom. With a draft's checks on, GOV.UK's
 // buzzwords, a piece with no example, no number and no story (the Heaths, Made to Stick) and a long
-// first sentence (Sugarman) are Lab cards like any other; a claim that names no customer, result
-// or certification has its card's proof-shelf offer ask who else says so (Cialdini); and the margin
+// first sentence (Sugarman) are Lab cards like any other, headings left out; and the margin
 // notes credit Gowers for long sentences and Strunk & White for filler. With the checks off,
 // none of it shows.
 var test = require('node:test');
@@ -44,13 +43,12 @@ function button(scope, pattern) {
 
 var ON = { clearWriting: true };
 
-test('with the checks off, no buzzword, concrete or first-sentence card, and no social-proof line', async function () {
+test('with the checks off, no buzzword, concrete or first-sentence card', async function () {
   var ctx = open({});
   try {
     assert.deepEqual(cards(ctx, 'buzzwords'), []);
     assert.deepEqual(cards(ctx, 'stick'), []);
     assert.deepEqual(cards(ctx, 'opening'), []);
-    assert.equal(ctx.doc.querySelector('.wo-social-proof'), null);
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -89,19 +87,16 @@ test('a buzzword can be never checked again, as a phrase can', async function ()
   }
 });
 
-test('a claim that names no customer, result or certification asks who else says so; one that does, not', async function () {
-  var ctx = open(ON);
+test('a heading names a topic: its words are not asked about, nor is it the first sentence', async function () {
+  var headed = draft(ON);
+  headed.blocks.unshift({ id: 'h', type: 'h2', variants: ['Many ways we deliver excellent, robust, high quality homes that are much better for a lot of people who want them'], activeVariant: 0 });
+  var ctx = appDom.open({ drafts: [headed] });
   try {
-    var card = cards(ctx, 'claims')[0];
-    assert.match(card.querySelector('.wo-social-proof').textContent, /^Who else says so\? Name a client, a measured result or a certificate.*\(Cialdini, social proof\)\.$/);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-  var named = COPY.slice();
-  named[1] = 'Certified by the Passivhaus Institute, we are the best Passivhaus designers in Wales.';
-  ctx = open(ON, null, named);
-  try {
-    assert.equal(cards(ctx, 'claims')[0].querySelector('.wo-social-proof'), null);
+    ctx.App.toggleLabDrawer(true);
+    ['buzzwords', 'vague', 'opening', 'stick'].forEach(function (lens) {
+      assert.ok(cards(ctx, lens).length > 0, lens + ' asks of the paragraphs');
+      cards(ctx, lens).forEach(function (c) { assert.doesNotMatch(c.getAttribute('data-key'), /\|h\|/, lens); });
+    });
   } finally {
     await appDom.closeApp(ctx.dom);
   }

@@ -1,42 +1,34 @@
 /*
- * Write_On's Lab places that stand on their own (ADR 0037): Skim view, the brief and the draft's clear
- * writing and marketing checks, and the Lab Guide with the cut-by-cut trim walkthrough. A UI part: app.js
+ * Write_On's Lab places that stand on their own (ADR 0037): Skim view, the switch for the draft's clear
+ * writing checks, and the Lab Guide with the cut-by-cut trim walkthrough. A UI part: app.js
  * builds the app context and calls install(app) once; what these places draw and bind lives here, and
- * every rule they follow lives in their gated logic modules (skim.js, brief.js, guides.js, lab.js).
+ * every rule they follow lives in their gated logic modules (skim.js, clear-writing.js, guides.js, lab.js).
  */
 (function (root) {
   'use strict';
 
   var Audio = root.WriteOnAudio;
-  var Brief = root.WriteOnBrief;
+  var ClearWriting = root.WriteOnClearWriting;
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
-  var Marketing = root.WriteOnMarketingChecks;
-  var Quotes = root.WriteOnQuotes;
   var Skim = root.WriteOnSkim;
   var ViewMode = root.WriteOnViewMode;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: Skim view drawn and switched,
-   * the brief opened and wired, and the Lab Guide and the trim walkthrough.
+   * the checks' switch drawn and wired, and the Lab Guide and the trim walkthrough.
    */
   function install(app) {
     var acceptTrimProposal = app.acceptTrimProposal;
     var activeDoc = app.activeDoc;
-    var activeMeta = app.activeMeta;
     var currentViewMode = app.currentViewMode;
-    var draftBrief = app.draftBrief;
     var el = app.el;
     var endingFound = app.endingFound;
     var focusAndPulseBlock = app.focusAndPulseBlock;
-    var plainParagraphs = app.plainParagraphs;
     var pointFound = app.pointFound;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
-    var renderAiReaders = app.renderAiReaders;
-    var renderBackedClaims = app.renderBackedClaims;
-    var renderBriefReaders = app.renderBriefReaders;
     var renderPageBlocks = app.renderPageBlocks;
     var renderTrimProposals = app.renderTrimProposals;
     var renderViewMode = app.renderViewMode;
@@ -49,8 +41,6 @@
     var updateBudgetAndSessionUi = app.updateBudgetAndSessionUi;
     var viewModeForLab = app.viewModeForLab;
     var wireIdeas = app.wireIdeas;
-    var openAccessibleModal = app.modal.open;
-    var closeAccessibleModal = app.modal.close;
 
     /* --------------------------------------------------------------------------
      * Skim view (issue #42, CM5; src/skim.js): what a skimmer sees, in place of the page
@@ -118,18 +108,16 @@
       return li;
     }
 
-    /** The one thing, and the questions keyed by paragraph, only while the draft has the checks on. */
+    /** The checks' questions keyed by paragraph, only while the draft has them on. */
     function skimPoint(doc) {
-      var brief = draftBrief(doc);
-      if (!brief) return { asked: {}, ended: {}, oneThing: '' };
-      var asked = {};
-      pointFound(doc, brief.oneThing).forEach(function (f) { asked[f.blockId] = f; });
-      var ended = {};
-      endingFound(doc, brief.callToAction).forEach(function (f) { ended[f.blockId] = f; });
-      return { asked: asked, ended: ended, oneThing: brief.oneThing };
+      var point = { asked: {}, ended: {} };
+      if (!ClearWriting.isOn(doc.meta)) return point;
+      pointFound(doc).forEach(function (f) { point.asked[f.blockId] = f; });
+      endingFound(doc).forEach(function (f) { point.ended[f.blockId] = f; });
+      return point;
     }
 
-    /** Draw Skim view from the open draft: the title, the one thing (checks on), then the skim. */
+    /** Draw Skim view from the open draft: the title, then the skim. */
     function renderSkimView() {
       var doc = activeDoc();
       var box = el('skimView');
@@ -139,11 +127,6 @@
       box.innerHTML = '';
       // The title once (U15): the page's heading when it says the title, else Skim's own line.
       if (!Skim.titleInItems(skim)) box.appendChild(skimLine('h2', 'wo-skim-title', skim.title || 'Untitled'));
-      if (point.oneThing) {
-        box.appendChild(skimLine('p', 'wo-skim-one', 'Your one thing: ' + point.oneThing));
-        var note = Skim.oneSentence(point.oneThing);
-        if (note) box.appendChild(skimLine('p', 'wo-skim-ask', note));
-      }
       var list = document.createElement('ol');
       list.className = 'wo-skim-list';
       skim.items.forEach(function (item) { list.appendChild(skimItem(item, skimAsked(item, point))); });
@@ -151,7 +134,7 @@
       if (!skim.items.length) box.appendChild(skimLine('p', 'wo-skim-empty', 'Nothing to skim yet: write a paragraph.'));
     }
 
-    /** Redraw Skim view while it is shown, after the draft or its brief changed. */
+    /** Redraw Skim view while it is shown, after the draft or its checks changed. */
     function refreshSkimIfShown() {
       if (currentViewMode() === ViewMode.SKIM) renderSkimView();
     }
@@ -165,125 +148,25 @@
     }
 
     /* --------------------------------------------------------------------------
-     * The brief and the draft's clear writing and marketing checks (issue #42, CM1; src/brief.js)
+     * The draft's clear writing checks (issue #42, CM1; src/clear-writing.js) and the idea tools' button
      * ------------------------------------------------------------------------*/
 
-    /** Keep the brief and the switch in the draft's own record, only what says something. */
-    function setDraftBrief(doc, brief, checksOn) {
-      var meta = doc.meta;
-      var kept = Brief.metaFields({ brief: brief, clearWriting: checksOn });
-      delete meta.brief;
-      delete meta.clearWriting;
-      Object.assign(meta, kept);
-      scheduleSave();
-    }
-
-    /** The Lab's switch, and the brief's summary only while the draft has the checks on. */
+    /** The Lab's switch as the draft has it, and the way to the idea tools while it is on. */
     function renderLabClearWriting() {
-      var meta = activeMeta();
-      var on = Brief.checksOn(meta);
+      var on = ClearWriting.isOn(activeDoc().meta);
       el('labClearWritingToggle').checked = on;
-      var rows = on ? Brief.summary(Brief.normalize(meta.brief)) : [];
-      var list = el('labBriefSummary');
-      list.innerHTML = '';
-      rows.forEach(function (row) {
-        var dt = document.createElement('dt');
-        dt.textContent = row.label;
-        var dd = document.createElement('dd');
-        dd.textContent = row.text;
-        list.appendChild(dt);
-        list.appendChild(dd);
-      });
-      list.classList.toggle('wo-hidden', rows.length === 0);
-      renderBackedClaims(meta, on);
-      renderYouWeMeter(on);
-      if (on) renderAiReaders();
       el('labIdeasBtn').classList.toggle('wo-hidden', !on);
     }
 
-    /** The Marketing meter (issue #42, CM3): "you/your" against "we/our/us" in this draft, while the checks are on. */
-    function renderYouWeMeter(on) {
-      el('labMarketing').classList.toggle('wo-hidden', !on);
-      if (!on) return;
-      var counts = Marketing.youAndWe(plainParagraphs(activeDoc()), { unquote: Quotes.withoutQuotes });
-      var reading = Marketing.meter(counts);
-      var meter = el('labYouWe');
-      var percent = Math.round(reading.youShare * 100);
-      meter.setAttribute('aria-valuenow', String(percent));
-      meter.setAttribute('aria-valuetext', reading.you + ' “you”, ' + reading.we + ' “we”');
-      el('labYouWeFill').style.width = percent + '%';
-      el('labYouWeCounts').textContent = 'you ' + reading.you + ' · we ' + reading.we;
-      el('labYouWeText').textContent = reading.text;
-    }
-
-    function briefFields() {
-      return Array.prototype.slice.call(el('briefForm').querySelectorAll('[data-brief]'));
-    }
-
-    function readBriefForm() {
-      var brief = {};
-      briefFields().forEach(function (f) { brief[f.getAttribute('data-brief')] = f.value; });
-      return brief;
-    }
-
-    function syncBriefAudienceOwn() {
-      el('briefAudienceOwn').classList.toggle('wo-hidden', el('briefAudience').value !== 'own');
-    }
-
-    /** The brief's form as the draft has it. */
-    function fillBrief() {
-      var meta = activeMeta();
-      var brief = Brief.normalize(meta.brief);
-      briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
-      el('briefChecksToggle').checked = Brief.checksOn(meta);
-      renderBriefReaders();
-      syncBriefAudienceOwn();
-    }
-
-    function openBrief(trigger) {
-      fillBrief();
-      openAccessibleModal('briefModal', trigger);
-    }
-
-    /** The draft came from another window or a sync: its open brief shows it, since an edit there stores the whole form. */
-    function refreshBrief() {
-      if (!el('briefModal').classList.contains('wo-hidden')) fillBrief();
-    }
-
-    function onBriefEdited() {
-      syncBriefAudienceOwn();
-      setDraftBrief(activeDoc(), readBriefForm(), el('briefChecksToggle').checked);
+    function onChecksSwitched() {
+      ClearWriting.set(activeDoc().meta, el('labClearWritingToggle').checked);
+      scheduleSave();
       refreshStatsAndLabIndicators();
       refreshSkimIfShown();
     }
 
-    function onChecksSwitched(checked) {
-      var doc = activeDoc();
-      setDraftBrief(doc, doc.meta.brief, checked);
-      refreshStatsAndLabIndicators();
-      refreshSkimIfShown();
-    }
-
-    function fillBriefChoices(select, list) {
-      [{ id: '', label: 'Not set' }].concat(list).forEach(function (item) {
-        var opt = document.createElement('option');
-        opt.value = item.id;
-        opt.textContent = item.label;
-        select.appendChild(opt);
-      });
-    }
-
-    function wireBrief() {
-      fillBriefChoices(el('briefAudience'), Brief.AUDIENCES);
-      fillBriefChoices(el('briefAwareness'), Brief.AWARENESS);
-      el('labBriefBtn').addEventListener('click', function () { openBrief(el('labBriefBtn')); });
-      el('closeBriefBtn').addEventListener('click', function () { closeAccessibleModal('briefModal'); });
-      el('briefForm').addEventListener('input', onBriefEdited);
-      el('briefForm').addEventListener('change', onBriefEdited);
-      el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
-      el('labClearWritingToggle').addEventListener('change', function () {
-        onChecksSwitched(el('labClearWritingToggle').checked);
-      });
+    function wireClearWriting() {
+      el('labClearWritingToggle').addEventListener('change', onChecksSwitched);
       wireIdeas();
     }
 
@@ -449,9 +332,7 @@
 
     return {
       renderLabClearWriting: renderLabClearWriting,
-      openBrief: openBrief,
-      refreshBrief: refreshBrief,
-      wireBrief: wireBrief,
+      wireClearWriting: wireClearWriting,
       updateLabGuideLensBadges: updateLabGuideLensBadges,
       openLabGuideOverlay: openLabGuideOverlay,
       markGuideTrim: markGuideTrim,

@@ -76,7 +76,7 @@ test('each section holds its settings, and the shortcuts list keeps its place', 
     settingChainBy: 'Goals & habits', settingChainWeekDays: 'Goals & habits', settingSprints: 'Goals & habits',
     settingNudge: 'Goals & habits', settingNudgeAfter: 'Goals & habits', settingMilestones: 'Goals & habits',
     settingWeeklyRecap: 'Goals & habits', settingStarter: 'Goals & habits',
-    settingPhraseListChecks: 'Checks', settingPhraseWatchList: 'Checks', settingPhraseNeverCheck: 'Checks', settingJargonGlossary: 'Checks',
+    settingPhraseListChecks: 'Checks', settingPhraseWatchList: 'Checks', settingPhraseNeverCheck: 'Checks',
     settingProvider: 'Suggestions & AI', forgetCredentialsBtn: 'Suggestions & AI',
     shortcutsList: 'Shortcuts', settingsBackupBtn: 'Library & backup'
   };

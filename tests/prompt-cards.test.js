@@ -34,7 +34,7 @@ test('the tags match the margin notes\' names for the same ideas', function () {
   var tags = all.map(function (c) { return c.source; }).filter(Boolean);
   assert.ok(tags.indexOf(Notes.source({ kind: 'point' })) !== -1, 'Minto, point first');
   assert.ok(tags.indexOf(Notes.source({ kind: 'ending' })) !== -1, 'Kahneman, peak-end');
-  assert.ok(tags.indexOf(Notes.source({ kind: 'jargon' })) !== -1, 'Orwell');
+  assert.ok(tags.indexOf(Notes.source({ kind: 'passive' })) !== -1, 'Orwell');
 });
 
 test('the Plans cards: a red team and Rumelt’s questions; the pre-mortem is cut (#420, removal 12)', function () {

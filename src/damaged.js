@@ -15,7 +15,6 @@
   }
 
   var Core = part('WriteOnCore', './core.js');
-  var Jargon = part('WriteOnJargon', './jargon.js');
   var LeftOff = part('WriteOnLeftOff', './left-off.js');
   var Policy = part('WriteOnStoragePolicy', './storage-policy.js');
   var Starter = part('WriteOnStarter', './starter.js');
@@ -79,7 +78,7 @@
   // The settings that hold the writer's own words, each with its reader; an entry its reader drops is
   // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
   var LISTS = Object.assign(carried(), {
-    jargonGlossary: Jargon.stored,
+    jargonGlossary: SyncedLists.list,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }
   });

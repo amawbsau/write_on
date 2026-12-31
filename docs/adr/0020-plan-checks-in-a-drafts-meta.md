@@ -4,6 +4,8 @@
 
 **The cut, 30 December 2026** ([CUT.md](../CUT.md)): the Lab's Plan section is gone, with experiment cards, the list of readers the draft says nothing to and estimate pads (`src/experiments.js`, `estimates.js`, `lab-plan-ui.js`; `planParts` in `piece-kinds.js`), so decision 5 and the parts of decisions 1 and 4 that read them no longer hold. `meta.experiments` is carried, on the device, in sync and through Source view, read by nothing; a pad is a code block. The brief still names the other readers (`meta.readers`, `src/readers.js`, `brief-readers-ui.js`), and the persona reader still reads as one of them, asked from under Marketing in the Lab (`tests/cut-plan-checks.e2e.test.js`, `tests/sync.test.js`, `server/test/account-routes.test.js`).
 
+**The cut, 31 December 2026** ([CUT.md](../CUT.md)): the brief and the persona reader are gone too, with `src/brief.js`, `readers.js` and `brief-readers-ui.js`, so nothing of decisions 2, 5 and 6 is left but the storing: `meta.brief` and `meta.readers` are carried as they are, read by nothing and sent to no AI provider (`tests/cut-brief.e2e.test.js`).
+
 ## Context
 
 A draft is stored whole in `writeon_docs_v1` (with the IndexedDB recovery copy, ADR 0002); the hosted app's sync sends its title, working Markdown and `meta`, less `LOCAL_ONLY` (`src/sync.js`), and the server keeps `meta` sealed as given (ADR 0006). The brief and the switch for the clear writing and marketing checks are `meta.brief` and `meta.clearWriting` (#42, CM1); backed claims are `meta.backedClaims` (CM2). Nothing of the #42 and #147 streams shows on a draft with the checks off.

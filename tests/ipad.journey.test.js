@@ -430,7 +430,7 @@ var LABEL_PLACES = [
   ['More', clickIn(['mobileMoreBtn'])],
   ['the statistics', clickIn(['statsPillBtn'])],
   ['the Lab', clickIn(['labToggleBtn'])],
-  ['the brief', clickIn(['labToggleBtn', 'labBriefBtn'])],
+  ['the idea tools', evaluateIn(function () { ['labToggleBtn', 'labClearWritingToggle', 'labIdeasBtn'].forEach(function (i) { document.getElementById(i).click(); }); })],
   ['Overflow', clickIn(['overflowToggleBtn'])],
   ['the writing chain', clickIn(['chainCalendarBtn'])],
   ['the palette', evaluateIn(function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); })],

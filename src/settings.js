@@ -87,7 +87,7 @@
     phraseWatchList: [],
     phraseNeverCheck: [],
     phraseListsOff: [],
-    // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
+    // The author's own terms and glosses, for the jargon check (issue #42, CM4), which is cut: carried, read by nothing (docs/CUT.md).
     jargonGlossary: [],
     // The proof shelf, customer words and swipe file (issue #42, CM10): their screens are cut, so
     // they are only carried and synced (src/synced-lists.js, docs/CUT.md).
@@ -201,6 +201,7 @@
     next.ghost = group(base.ghost, loaded.ghost);
     next.linkedin = group(base.linkedin, loaded.linkedin);
     if (!Array.isArray(loaded.linkedinContacts)) next.linkedinContacts = base.linkedinContacts;
+    if (!Array.isArray(loaded.jargonGlossary)) next.jargonGlossary = base.jargonGlossary;
     return tidy(next);
   }
 

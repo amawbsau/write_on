@@ -239,10 +239,13 @@ function laterPlaces(page, press, touch) {
     { name: 'the skim', sel: '#skimView', open: async function () {
       await page.evaluate(function () {
         var App = window.WriteOnApp;
-        App.getDoc().meta = Object.assign(App.getDoc().meta || {}, { clearWriting: true, brief: { oneThing: 'The slow walk is worth its eleven minutes.' } }); // so the skim has words of its own
+        // A slow start with the checks on, so the skim has a question of its own.
+        var opening = App.getDoc().blocks.filter(function (b) { return b.type === 'p'; })[0];
+        opening.variants[opening.activeVariant] = 'We are delighted to tell you about it. ' + opening.variants[opening.activeVariant];
+        App.getDoc().meta = Object.assign(App.getDoc().meta || {}, { clearWriting: true });
         App.setViewMode('skim');
       });
-      await page.waitForSelector('#skimView .wo-skim-one');
+      await page.waitForSelector('#skimView .wo-skim-ask');
     }, close: function () { return page.evaluate(function () { window.WriteOnApp.setViewMode('write', true); }); } },
     { name: 'the Starter', sel: '#starterDeal', keep: true, open: async function () {
       await page.evaluate(function () { window.WriteOnApp.createNewDraft(); });

@@ -227,11 +227,11 @@ test('ED-10: at 390 px by touch the rows the review lists are 44 px tall, in the
     await page.tap('#closeDraftsBtn');
 
     await page.tap('#mobileBarLabBtn');
-    await page.waitForSelector('#labDrawer:not(.wo-hidden) .wo-btn-quiet');
+    await page.waitForSelector('#labDrawer:not(.wo-hidden) #labFindingsList .wo-btn-quiet');
     var lab = await drawn(page, '#labDrawer .wo-btn-quiet');
     tall(lab, 'the Lab\'s actions', 3);
     assert.ok(lab.some(function (f) { return f.name === 'Ignore'; }), 'Ignore among them');
-    var labType = await page.evaluate(function () { return getComputedStyle(document.querySelector('#labDrawer .wo-btn-quiet')).fontSize; });
+    var labType = await page.evaluate(function () { return getComputedStyle(document.querySelector('#labFindingsList .wo-btn-quiet')).fontSize; });
     await page.tap('#mobileBarLabBtn');
 
     await page.tap('#mobileBarOverflowBtn');

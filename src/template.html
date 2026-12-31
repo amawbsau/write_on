@@ -665,43 +665,9 @@
         <div id="labFold" class="wo-lab-folded wo-hidden" role="region" aria-label="Finding"></div>
 
         <div id="labClearWriting" class="wo-lab-cw">
-          <!-- The header in rows (slice U11c): the checks' switch, then Brief… and Ideas… side by side as quiet buttons -->
-          <div class="wo-lab-cw-row">
-            <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
-          </div>
-          <div class="wo-lab-cw-actions">
-            <button id="labBriefBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
-            <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
-          </div>
-          <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
-          <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
-            <span class="wo-backed-claims-label">Backed in this draft</span>
-            <ul id="labBackedClaimsList" class="wo-backed-claims-list" aria-label="Claims ticked as backed in this draft"></ul>
-          </div>
-          <div id="labMarketing" class="wo-lab-marketing wo-hidden" role="group" aria-labelledby="labMarketingTitle">
-            <div id="labMarketingTitle" class="wo-lab-marketing-title">Marketing</div>
-            <div class="wo-you-we">
-              <span class="wo-you-we-label" id="labYouWeLabel">You vs we</span>
-              <div id="labYouWe" class="wo-you-we-bar" role="meter" aria-labelledby="labYouWeLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="labYouWeFill" class="wo-you-we-fill"></span></div>
-              <span id="labYouWeCounts" class="wo-you-we-counts"></span>
-            </div>
-            <p id="labYouWeText" class="wo-you-we-text"></p>
-            <!-- AI-key options (issue #42, CM11; src/ai-options.js): sent only when the author asks -->
-            <div id="labAiReaders" class="wo-ai-readers">
-              <p class="wo-reader-intro">Ask your AI provider (Settings, AI) to read this draft and its brief as a doubter, as the brief’s reader or as another reader named there. Sent only when you ask. Feedback only: no wording is shown.</p>
-              <div class="wo-ai-readers-actions">
-                <button id="aiScepticBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">A sceptic’s objections</button>
-                <button id="aiPersonaBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">The brief’s reader</button>
-                <span id="aiOtherReaders" class="wo-ai-others"></span>
-              </div>
-              <p id="aiReadersStatus" class="wo-reader-status" aria-live="polite"></p>
-              <div id="aiReadersBody" class="wo-reader-body wo-hidden">
-                <div id="aiReadersTitle" class="wo-lab-section-title"></div>
-                <p id="aiReadersSaying" class="wo-reader-saying"></p>
-                <ol id="aiReadersList" class="wo-reader-list" aria-labelledby="aiReadersTitle"></ol>
-              </div>
-            </div>
-          </div>
+          <!-- The checks' switch, and beside it, while they are on, the way to the idea tools -->
+          <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing checks</span></label>
+          <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
         <div class="wo-lab-section">
@@ -1260,55 +1226,6 @@
       </div>
     </div>
 
-    <div id="briefModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="briefHeading">
-      <div class="wo-modal wo-brief-modal">
-        <div class="wo-modal-head">
-          <div>
-            <h2 id="briefHeading">Brief</h2>
-            <span class="wo-setting-status">Kept with this draft, on this device.</span>
-          </div>
-          <button id="closeBriefBtn" class="wo-icon-btn" type="button" aria-label="Close the brief">×</button>
-        </div>
-        <form id="briefForm" class="wo-modal-body wo-brief-form" novalidate>
-          <label class="wo-craft-check wo-brief-switch"><input id="briefChecksToggle" type="checkbox" /><span>Clear writing and marketing checks for this draft</span></label>
-          <div class="wo-setting-stack">
-            <label for="briefAudience">Who it’s for</label>
-            <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
-            <input id="briefAudienceOwn" class="wo-setting-textarea wo-hidden" data-brief="audienceOwn" type="text" maxlength="80" aria-label="Who it’s for, in your words" placeholder="In your words" />
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefAwareness">How aware they are</label>
-            <select id="briefAwareness" class="wo-setting-textarea" data-brief="awareness"></select>
-          </div>
-          <div class="wo-setting-stack wo-brief-readers">
-            <label for="briefReader-signs-who">Who else reads this</label>
-            <p class="wo-setting-note">Beside the reader above: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre). Under Marketing in the Lab, your AI provider can read the draft as any of them.</p>
-            <div id="briefReadersRows" class="wo-plan-readers"></div>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefProblem">The problem, in the reader’s words</label>
-            <textarea id="briefProblem" class="wo-setting-textarea" data-brief="problem" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefOneThing">The one thing to say</label>
-            <textarea id="briefOneThing" class="wo-setting-textarea" data-brief="oneThing" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefProof">Proof</label>
-            <textarea id="briefProof" class="wo-setting-textarea" data-brief="proof" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefCallToAction">Call to action</label>
-            <input id="briefCallToAction" class="wo-setting-textarea" data-brief="callToAction" type="text" maxlength="600" />
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefTone">Tone</label>
-            <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
-          </div>
-        </form>
-      </div>
-    </div>
-
     <!-- Idea tools (issue #42, CM9; src/prompt-cards.js): opened by the author, only while the draft has the checks on -->
     <div id="ideasModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
       <div class="wo-modal wo-ideas-modal">
@@ -1366,7 +1283,7 @@
             </form>
             <div id="ideasAiTakes" class="wo-ideas-ai-takes">
               <button id="ideasAiTakesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">More takes from your AI</button>
-              <p class="wo-ideas-small">Sends the heading’s takes, this draft and its brief to your AI provider (Settings, AI), only when you ask. Nothing is added until you choose.</p>
+              <p class="wo-ideas-small">Sends the heading’s takes and this draft to your AI provider (Settings, AI), only when you ask. Nothing is added until you choose.</p>
               <p id="ideasAiTakesStatus" class="wo-ideas-small" aria-live="polite"></p>
               <ul id="ideasAiTakesList" class="wo-shelf-list" aria-label="Takes from your AI"></ul>
             </div>
@@ -1510,7 +1427,7 @@
               <input id="settingSkimView" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSkimViewNote" />
               <label for="settingSkimView">Skim view in the view switch</label>
             </div>
-            <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks whether the opening and each section lead with the brief’s one thing.</p>
+            <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks for the point when the opening starts slowly, and for the next step when the ending is weak.</p>
             <div class="wo-setting-row">
               <label for="settingReviewNotes">Review’s notes</label>
               <select id="settingReviewNotes" aria-describedby="settingReviewNotesNote">
@@ -1699,12 +1616,6 @@
               <textarea id="settingPhraseNeverCheck" class="wo-setting-textarea" rows="3" spellcheck="false" aria-describedby="settingPhraseNote"></textarea>
             </div>
             <p id="settingPhraseNote" class="wo-setting-note">The Lab asks about each phrase on your watch list, and never about a phrase here or a list turned off. Kept with your settings on this device.</p>
-            <h3 class="wo-setting-subhead">Your glossary</h3>
-            <div class="wo-setting-stack">
-              <label for="settingJargonGlossary">Terms and their plain-English glosses, one a line: term = gloss</label>
-              <textarea id="settingJargonGlossary" class="wo-setting-textarea" rows="4" spellcheck="false" aria-describedby="settingJargonNote"></textarea>
-            </div>
-            <p id="settingJargonNote" class="wo-setting-note wo-glossary-note">With the clear writing and marketing checks on, the Lab asks whether the brief’s reader will know each technical term, from its own building physics and Passivhaus list and yours, and shows the gloss. A gloss here replaces the Lab’s own. Terms of four letters or fewer are matched as you write them. Kept with your settings on this device.</p>
           </section>
 
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">

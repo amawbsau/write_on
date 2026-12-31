@@ -2,7 +2,7 @@
 
 **Status: accepted, 15 December 2026.** The owner marked option X1, "Kinds of piece", as "do now" on 15 December 2026 and approved storing the kind in the draft's own data beside its brief (issue #147, "Owner decisions"). Built in slice TS1 with the strategy kernel and bad-strategy lens (S1) and the pre-mortem and red-team cards (H2).
 
-**The cut, 31 December 2026** ([CUT.md](../CUT.md)): kinds of piece are gone, with the picker, `src/piece-kinds.js`, `src/strategy.js`, the strategy kernel and the pre-mortem cards, so decisions 3 and 4 and the Consequences' tests no longer apply. Every draft behaves as one with no kind. `meta.pieceKind` stays where it is (decisions 1 and 2 as to storage): the app reads it nowhere, never writes or removes it, carries it with the rest of a draft's meta through Source view and sync, and still merges it across windows (`src/windows.js`). The red-team and Rumelt cards stay, in the Plans group.
+**The cut, 31 December 2026** ([CUT.md](../CUT.md)): kinds of piece are gone, with the picker, `src/piece-kinds.js`, `src/strategy.js`, the strategy kernel and the pre-mortem cards, so decisions 3 and 4 and the Consequences' tests no longer apply. Every draft behaves as one with no kind. `meta.pieceKind` stays where it is (decisions 1 and 2 as to storage): the app reads it nowhere, never writes or removes it, carries it with the rest of a draft's meta through Source view and sync, and still merges it across windows (`src/windows.js`). The red-team and Rumelt cards stay, in the Plans group. (Later the same day the brief and the sceptic went as well.)
 
 ## Context
 

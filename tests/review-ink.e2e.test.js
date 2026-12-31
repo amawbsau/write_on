@@ -66,15 +66,15 @@ test('Tidy is the default: no ink in Review until Settings chooses By hand, whic
 test('By hand: each note is numbered, asks its question and names its source; a tally line sums them up', function () {
   var ctx = open([draft('doc-a', ON)], { reviewNotes: 'hand' });
   var list = notes(ctx);
-  var claim = list.filter(function (n) { return /Says who\?/.test(n.textContent); })[0];
-  assert.ok(claim, 'the claim is asked: ' + list.map(function (n) { return n.textContent; }).join(' | '));
-  assert.equal(claim.querySelector('.wo-hand-tag').textContent, 'Hopkins');
-  assert.match(claim.querySelector('.wo-hand-q').textContent, /“the best”|“best”/);
+  var vague = list.filter(function (n) { return /How many, exactly\?/.test(n.textContent); })[0];
+  assert.ok(vague, 'the vague word is asked: ' + list.map(function (n) { return n.textContent; }).join(' | '));
+  assert.equal(vague.querySelector('.wo-hand-tag').textContent, 'Ogilvy');
+  assert.match(vague.querySelector('.wo-hand-q').textContent, /“many”/);
   assert.deepEqual(list.map(function (n) { return n.querySelector('.wo-hand-n').textContent; }), list.map(function (_, i) { return String(i + 1); }));
-  assert.equal(claim.getAttribute('aria-expanded'), 'false');
+  assert.equal(vague.getAttribute('aria-expanded'), 'false');
   var tally = byId(ctx, 'handInk').querySelector('.wo-hand-tally').textContent;
-  assert.match(tally, /claims? to prove/);
-  assert.match(tally, /you 0 · we 2\. Flip it\./);
+  assert.match(tally, /1 vague word/);
+  assert.doesNotMatch(tally, /you|claim/);
   assert.ok(byId(ctx, 'handInk').classList.contains('wo-pen-red'), 'the red pen first');
 });
 
@@ -102,17 +102,17 @@ test('nothing for a draft with its checks off, and nothing outside Review', func
 
 test('a note opens its tidy card; Esc closes the card, then hides the ink until asked back', function () {
   var ctx = open([draft('doc-a', ON)], { reviewNotes: 'hand' });
-  var claim = notes(ctx).filter(function (n) { return /Says who\?/.test(n.textContent); })[0];
-  claim.click();
-  claim = notes(ctx).filter(function (n) { return /Says who\?/.test(n.textContent); })[0];
+  var vague = notes(ctx).filter(function (n) { return /How many, exactly\?/.test(n.textContent); })[0];
+  vague.click();
+  vague = notes(ctx).filter(function (n) { return /How many, exactly\?/.test(n.textContent); })[0];
   var card = byId(ctx, 'handInk').querySelector('.wo-hand-card .wo-finding-card');
   assert.ok(card, 'the tidy card');
-  assert.equal(card.getAttribute('data-lens'), 'claims');
-  assert.equal(claim.getAttribute('aria-expanded'), 'true');
-  claim.click();
+  assert.equal(card.getAttribute('data-lens'), 'vague');
+  assert.equal(vague.getAttribute('aria-expanded'), 'true');
+  vague.click();
   assert.equal(byId(ctx, 'handInk').querySelector('.wo-hand-card'), null, 'a second click puts it away');
-  claim = notes(ctx).filter(function (n) { return /Says who\?/.test(n.textContent); })[0];
-  claim.click();
+  vague = notes(ctx).filter(function (n) { return /How many, exactly\?/.test(n.textContent); })[0];
+  vague.click();
   escape(ctx);
   assert.equal(byId(ctx, 'handInk').querySelector('.wo-hand-card'), null, 'Esc closes the card first');
   assert.equal(shown(ctx), true, 'and leaves the ink');
@@ -127,14 +127,14 @@ test('a note opens its tidy card; Esc closes the card, then hides the ink until 
 test('the ink follows the draft: a finding dealt with leaves the margin', function () {
   var ctx = open([draft('doc-a', ON)], { reviewNotes: 'hand' });
   var before = notes(ctx).length;
-  var claim = notes(ctx).filter(function (n) { return /Says who\?/.test(n.textContent); })[0];
-  claim.click();
+  var vague = notes(ctx).filter(function (n) { return /How many, exactly\?/.test(n.textContent); })[0];
+  vague.click();
   var ignore = Array.prototype.filter.call(byId(ctx, 'handInk').querySelectorAll('.wo-hand-card button'), function (b) {
     return b.textContent === 'Ignore';
   })[0];
   ignore.click();
   assert.equal(notes(ctx).length, before - 1);
-  assert.ok(!notes(ctx).some(function (n) { return /Says who\?/.test(n.textContent); }));
+  assert.ok(!notes(ctx).some(function (n) { return /How many, exactly\?/.test(n.textContent); }));
 });
 
 test('with room beside the page, the notes go down the margin with an arrow each; marks are drawn on the words', function () {

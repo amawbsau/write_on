@@ -39,7 +39,7 @@
   }
 
   var MARKS = {
-    claim: 'circle', greenClaim: 'circle', vague: 'circle', slip: 'circle', nearEcho: 'circle',
+    vague: 'circle', slip: 'circle', nearEcho: 'circle',
     filler: 'cross', cut: 'cross', swap: 'cross',
     point: 'bracket', ending: 'bracket', longSentence: 'bracket', veryLongSentence: 'bracket',
     sentence: 'bracket', abstract: 'bracket', consistency: 'bracket', stumble: 'bracket',
@@ -60,11 +60,6 @@
   }
 
   var QUESTIONS = {
-    claim: function (f) { return first(f) + '? Says who? Prove it, or cut it.'; },
-    greenClaim: function (f) { return first(f) + ': measured, modelled or hoped for?'; },
-    benefit: function () { return 'So what? What does that let them do?'; },
-    jargon: function (f) { return first(f) + ': will they know this word?'; },
-    compare: function (f) { return first(f) + ': compared with what?'; },
     vague: function (f) { return first(f) + '? How many, exactly?'; },
     point: function () { return 'Where’s your point? Lead with it.'; },
     ending: function () { return 'How does it end? Give them the next step.'; },
@@ -90,14 +85,9 @@
   }
 
   var SOURCES = {
-    claim: 'Hopkins',
-    greenClaim: 'CMA Green Claims Code',
-    benefit: 'Ogilvy',
     vague: 'Ogilvy',
     ending: 'Kahneman, peak-end',
-    compare: 'Kahneman, anchoring',
     point: 'Minto, point first',
-    jargon: 'Orwell',
     passive: 'Orwell',
     filler: 'Strunk & White',
     longSentence: 'Gowers, Plain Words',
@@ -138,10 +128,6 @@
   }
 
   var TALLY = [
-    ['claims', 'claim to prove', 'claims to prove'],
-    ['benefits', 'feature with no “so what”', 'features with no “so what”'],
-    ['jargon', 'term to explain', 'terms to explain'],
-    ['compare', 'figure to compare', 'figures to compare'],
     ['vague', 'vague word', 'vague words'],
     ['point', 'point to lead with', 'points to lead with'],
     ['end', 'weak ending', 'weak endings']
@@ -151,13 +137,8 @@
     return n + ' ' + (n === 1 ? one : many);
   }
 
-  function youWe(counts) {
-    if (!counts || counts.you + counts.we === 0) return [];
-    return ['you ' + counts.you + ' · we ' + counts.we + (counts.we > counts.you ? '. Flip it.' : '')];
-  }
-
-  /** The tally line: you and we, then what the notes ask, lens by lens, the rest as "more from the Lab". */
-  function tally(findings, counts) {
+  /** The tally line: what the notes ask, lens by lens, the rest as "more from the Lab". */
+  function tally(findings) {
     var by = {};
     var rest = 0;
     var named = TALLY.map(function (t) { return t[0]; });
@@ -167,7 +148,7 @@
     });
     var parts = TALLY.filter(function (t) { return by[t[0]]; }).map(function (t) { return counted(by[t[0]], t[1], t[2]); });
     if (rest) parts.push(rest + ' more from the Lab');
-    return youWe(counts).concat(parts);
+    return parts;
   }
 
   function nodeAt(texts, at) {

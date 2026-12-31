@@ -407,7 +407,7 @@ function key(ctx, name, target) {
 
 function command(ctx, id) { ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === id; })[0]); }
 
-test('opened by a command, by a key and at a given setting', async function () {
+test('opened by a command and at the shortcuts', async function () {
   var ctx = await open({ width: 384 });
   var out = {};
   command(ctx, 'settings.open');
@@ -417,8 +417,6 @@ test('opened by a command, by a key and at a given setting', async function () {
   out.shortcuts = where(ctx);
   out.list = byId(ctx, 'shortcutsList').innerHTML;
   byId(ctx, 'closeSettingsBtn').click();
-  ctx.App.openGlossarySetting();
-  out.glossary = where(ctx);
   asKept('commands', out);
   await close(ctx);
 });
