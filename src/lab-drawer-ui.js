@@ -159,6 +159,7 @@
       });
       renderLensLegend(findings);
       app.labFold.refresh();
+      app.openNotesUi.render();
 
       renderTrimProposals();
       renderStyleGuidesSection();

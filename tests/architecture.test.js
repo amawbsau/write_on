@@ -91,6 +91,8 @@ var LOGIC_MODULES = {
   'src/md-formats.js': [],
   'src/emphasis.js': [],
   'src/flow-marks.js': [],
+  'src/note-gaps.js': [], // the page's nodes are passed in
+  'src/open-notes.js': [],
   'src/md-import.js': [],
   'src/md-sections.js': [],
   'src/view-mode.js': [],

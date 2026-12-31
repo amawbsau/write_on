@@ -563,7 +563,7 @@
             <div>
               <strong>Working Markdown Source</strong>
               <span class="wo-source-legend">
-                <span class="wo-source-legend-item"><code>{opt 1 || &gt;opt 2}</code> inline alt</span> · <span class="wo-source-legend-item"><code>{~~ghost~~}</code> dimmed</span> · <span class="wo-source-legend-item"><code>:::alt</code> block takes</span> · <span class="wo-source-legend-item"><code>:::ghost</code> dimmed block</span> · <span class="wo-source-legend-item"><code>&lt;!-- overflow --&gt;</code></span>
+                <span class="wo-source-legend-item"><code>{opt 1 || &gt;opt 2}</code> inline alt</span> · <span class="wo-source-legend-item"><code>{~~ghost~~}</code> dimmed</span> · <span class="wo-source-legend-item"><code>[? note]</code> to develop</span> · <span class="wo-source-legend-item"><code>[= term]</code> glossary</span> · <span class="wo-source-legend-item"><code>:::alt</code> block takes</span> · <span class="wo-source-legend-item"><code>:::ghost</code> dimmed block</span> · <span class="wo-source-legend-item"><code>&lt;!-- overflow --&gt;</code></span>
               </span>
             </div>
             <button id="applySourceBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Return to page view (Ctrl+U)</button>
@@ -663,6 +663,22 @@
           <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
+        <!-- The writer's own marks, [? note] and [= term] (ADR 0097; src/open-notes-ui.js): each list only when it has something in it -->
+        <details id="labDevelop" class="wo-lab-fold wo-hidden" open>
+          <summary>To develop <span id="labDevelopCount" class="wo-badge wo-badge-muted">0</span></summary>
+          <div class="wo-lab-section">
+            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Delete a note once it is done.</p>
+            <ul id="labDevelopList" class="wo-verify-list" aria-label="Notes to develop in this draft"></ul>
+            <p id="labDevelopOverflow" class="wo-verify-summary"></p>
+          </div>
+        </details>
+        <details id="labGlossary" class="wo-lab-fold wo-hidden">
+          <summary>Glossary <span id="labGlossaryCount" class="wo-badge wo-badge-muted">0</span></summary>
+          <div class="wo-lab-section">
+            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked.</p>
+            <ul id="labGlossaryList" class="wo-verify-list" aria-label="Terms in this draft"></ul>
+          </div>
+        </details>
         <div class="wo-lab-section">
           <div class="wo-lab-section-title">Worth a look</div>
           <div id="labFindingsList" class="wo-drawer-list"></div>
@@ -1715,6 +1731,10 @@
 
           <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">
             <ul id="shortcutsList" class="wo-shortcuts" aria-label="Shortcuts"></ul>
+            <h3>Typed as you write</h3>
+            <p class="wo-setting-note"><code>[? find a reference]</code> leaves a note to develop later. It is never counted and never leaves in an export. In Write it is tucked away once you leave its paragraph, and a ringed dot in the margin brings it back.</p>
+            <p class="wo-setting-note"><code>[= thermal bridge]</code> marks a term. Its words are ordinary text everywhere.</p>
+            <p class="wo-setting-note">The Lab lists both again, under To develop and Glossary. <code>\[</code> types the bracket itself.</p>
           </section>
 
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">

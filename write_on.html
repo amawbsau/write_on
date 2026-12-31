@@ -6911,10 +6911,107 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-recap-card {
   display: inline;
 }
 
-/* Write is the text alone: a term is its words. A note stays in sight there until it has a place of its
-   own to be seen in (stream #420, T2). */
+/* Write is the text alone: a term is its words, and a note is out of sight, with the space that went with
+   it, while the writer is elsewhere (is-tucked, src/tucked-notes-ui.js). A paragraph that is only a note
+   keeps its line, so there is somewhere to press. A side note that is only one goes whole, its number too. */
 html.wo-mode-write .wo-term {
   text-decoration: none;
+}
+
+html.wo-mode-write .is-tucked :is(.wo-develop, .wo-develop-gap, .wo-note.is-only-develop) {
+  display: none;
+}
+
+.is-tucked .wo-editable {
+  min-height: calc(var(--wo-editor-lh) * 1em);
+}
+
+/* The dot: a filled one in a ring, in the accent, out where the gutter's handle is in the other views. No
+   other mark on the page is both: a list's bullets are in the text's own column and ink, a take's dots are
+   plain and small and never in Write. By any pointer it is a 44 px target, and keeps clear of the words. */
+.wo-tucked-dot {
+  --wo-first-line: calc(var(--wo-editor-lh) * 1em);
+  position: absolute;
+  z-index: 1;
+  left: -48px;
+  top: calc(var(--wo-first-line) / 2 - 22px);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 0 12px 0 0;
+  border: 0;
+  border-radius: var(--wo-radius);
+  background: none;
+  color: var(--wo-accent-ink, var(--wo-accent));
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wo-tucked-mark {
+  flex: none;
+  box-sizing: content-box;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+  outline: 1px solid currentcolor;
+  outline-color: color-mix(in srgb, currentcolor 50%, transparent);
+  outline-offset: 2px;
+}
+
+.wo-tucked-count {
+  font: 600 11px/1 var(--wo-font-sans);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-tucked-dot:hover .wo-tucked-mark {
+    outline-color: currentcolor;
+  }
+}
+
+/* The dot is level with the first line, which in a heading or a table is not the page's. */
+.wo-block[data-type="h1"] > .wo-tucked-dot { --wo-first-line: 2.1em; }
+.wo-block[data-type="h2"] > .wo-tucked-dot { --wo-first-line: 1.72em; }
+.wo-block[data-type="h3"] > .wo-tucked-dot { --wo-first-line: 1.55em; }
+.wo-block[data-type="table"] > .wo-tucked-dot { --wo-first-line: calc(26px + 1.32em); }
+
+/* A note the Lab's Show me has brought into view, lit for a few seconds as a new ghost is. */
+.wo-develop.is-shown {
+  background: var(--wo-accent-wash);
+  box-shadow: 0 0 0 2px var(--wo-accent-wash), 0 0 0 3px var(--wo-accent);
+  border-radius: 3px;
+}
+
+/* The Lab's lists: a note's words, where it is, and Show me. */
+.wo-open-note {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: calc(12px + var(--wo-chrome-step));
+  color: var(--wo-ink);
+}
+
+.wo-open-note-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wo-open-note-place {
+  color: var(--wo-ink-muted);
+  white-space: normal;
+}
+
+.wo-open-note .wo-btn {
+  flex: none;
+}
+
+#labDevelopOverflow:empty {
+  display: none;
 }
 
 /* The hosted app's account (src/account.js, docs/adr/0006 W4a), in Settings' Account tab (U11c):
@@ -8789,7 +8886,7 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
     content: none !important;
   }
 
-  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap, .wo-develop, .wo-develop-gap, .wo-term-mark) {
+  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap, .wo-develop, .wo-develop-gap, .wo-note.is-only-develop, .wo-term-mark) {
     display: none !important;
   }
 
@@ -11003,7 +11100,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <div>
               <strong>Working Markdown Source</strong>
               <span class="wo-source-legend">
-                <span class="wo-source-legend-item"><code>{opt 1 || &gt;opt 2}</code> inline alt</span> · <span class="wo-source-legend-item"><code>{~~ghost~~}</code> dimmed</span> · <span class="wo-source-legend-item"><code>:::alt</code> block takes</span> · <span class="wo-source-legend-item"><code>:::ghost</code> dimmed block</span> · <span class="wo-source-legend-item"><code>&lt;!-- overflow --&gt;</code></span>
+                <span class="wo-source-legend-item"><code>{opt 1 || &gt;opt 2}</code> inline alt</span> · <span class="wo-source-legend-item"><code>{~~ghost~~}</code> dimmed</span> · <span class="wo-source-legend-item"><code>[? note]</code> to develop</span> · <span class="wo-source-legend-item"><code>[= term]</code> glossary</span> · <span class="wo-source-legend-item"><code>:::alt</code> block takes</span> · <span class="wo-source-legend-item"><code>:::ghost</code> dimmed block</span> · <span class="wo-source-legend-item"><code>&lt;!-- overflow --&gt;</code></span>
               </span>
             </div>
             <button id="applySourceBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Return to page view (Ctrl+U)</button>
@@ -11103,6 +11200,22 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
+        <!-- The writer's own marks, [? note] and [= term] (ADR 0097; src/open-notes-ui.js): each list only when it has something in it -->
+        <details id="labDevelop" class="wo-lab-fold wo-hidden" open>
+          <summary>To develop <span id="labDevelopCount" class="wo-badge wo-badge-muted">0</span></summary>
+          <div class="wo-lab-section">
+            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Delete a note once it is done.</p>
+            <ul id="labDevelopList" class="wo-verify-list" aria-label="Notes to develop in this draft"></ul>
+            <p id="labDevelopOverflow" class="wo-verify-summary"></p>
+          </div>
+        </details>
+        <details id="labGlossary" class="wo-lab-fold wo-hidden">
+          <summary>Glossary <span id="labGlossaryCount" class="wo-badge wo-badge-muted">0</span></summary>
+          <div class="wo-lab-section">
+            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked.</p>
+            <ul id="labGlossaryList" class="wo-verify-list" aria-label="Terms in this draft"></ul>
+          </div>
+        </details>
         <div class="wo-lab-section">
           <div class="wo-lab-section-title">Worth a look</div>
           <div id="labFindingsList" class="wo-drawer-list"></div>
@@ -12155,6 +12268,10 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
 
           <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">
             <ul id="shortcutsList" class="wo-shortcuts" aria-label="Shortcuts"></ul>
+            <h3>Typed as you write</h3>
+            <p class="wo-setting-note"><code>[? find a reference]</code> leaves a note to develop later. It is never counted and never leaves in an export. In Write it is tucked away once you leave its paragraph, and a ringed dot in the margin brings it back.</p>
+            <p class="wo-setting-note"><code>[= thermal bridge]</code> marks a term. Its words are ordinary text everywhere.</p>
+            <p class="wo-setting-note">The Lab lists both again, under To develop and Glossary. <code>\[</code> types the bracket itself.</p>
           </section>
 
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
@@ -15208,11 +15325,8 @@ SOFTWARE.</pre>
    * (i) → where the one that starts at i in the text ends, or -1.
    */
   function typedEnds(text) {
-    var notes = notesIn(text);
-    return function (i) {
-      var note = notes.find(function (n) { return n.start === i; });
-      return note ? note.end : substitutionEnd(text, i);
-    };
+    var ends = new Map(notesIn(text).map(function (note) { return [note.start, note.end]; }));
+    return function (i) { return ends.has(i) ? ends.get(i) : substitutionEnd(text, i); };
   }
 
   function joined(a, b) { return a + b; }
@@ -27253,6 +27367,93 @@ SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On's gaps round a note to develop (ADR 0097): where a note is out of sight, in Write or on paper, the
+ * space that went with it goes too, so there is no double space and none before a full stop. Each such space is
+ * put in a span of its own, which the stylesheets hide with the note; the page's text, and so the draft, is
+ * unchanged. Which spaces those are is src/flow-marks.js's. Every node is passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var FlowMarks = root.WriteOnFlowMarks;
+
+  /** What shows no words where notes are out of sight: a side note's have a text of their own. */
+  var SKIPPED = '.wo-ghost, .wo-ghost-gap, .wo-term-mark, .wo-alt-dots, .wo-alt-badge, .wo-alt-chord-tag';
+  /** What stands in the line as one thing, whatever is in it. */
+  var WHOLE = '.wo-math, .wo-inline-image';
+  var ONLY = 'is-only-develop'; // a side or margin note that is only a note to develop
+
+  function all(box, selector) { return Array.from(box.querySelectorAll(selector)); }
+
+  /** What an element shows: { node, text } for each text in it, a note to develop as the one letter GONE. */
+  function wordsOfElement(element) {
+    if (element.matches(SKIPPED)) return [];
+    if (element.matches('.wo-develop') || element.classList.contains(ONLY)) return [{ node: null, text: FlowMarks.GONE }];
+    if (element.matches('.wo-note')) return [];
+    if (element.matches(WHOLE)) return [{ node: null, text: '\uFFFC' }];
+    return element.tagName === 'BR' ? [{ node: null, text: '\n' }] : wordsIn(element);
+  }
+
+  function wordsIn(box) {
+    return Array.from(box.childNodes).reduce(function (out, node) {
+      if (node.nodeType === 3) return out.concat({ node: node, text: node.data });
+      return node.nodeType === 1 ? out.concat(wordsOfElement(node)) : out;
+    }, []);
+  }
+
+  /** The space at a place in a text, put in a span of its own. */
+  function setApart(node, at) {
+    var space = node.splitText(at);
+    space.splitText(1);
+    var gap = node.ownerDocument.createElement('span');
+    gap.className = 'wo-develop-gap';
+    space.replaceWith(gap);
+    gap.appendChild(space);
+  }
+
+  function closeLine(line) {
+    var words = wordsIn(line);
+    var text = words.map(function (w) { return w.text; }).join('');
+    FlowMarks.spacesWith(text).sort(function (a, b) { return b - a; }).forEach(function (at) {
+      var before = 0;
+      var on = words.find(function (w) {
+        before += w.text.length;
+        return at < before;
+      });
+      setApart(on.node, at - before + on.text.length);
+    });
+  }
+
+  function isOnlyNotes(body) {
+    var text = wordsIn(body).map(function (w) { return w.text; }).join('');
+    return text.indexOf(FlowMarks.GONE) !== -1 && !text.split(FlowMarks.GONE).join('').trim();
+  }
+
+  /** The spaces that go with the notes of a place set apart, those in its side notes first. */
+  function close(box) {
+    all(box, '.wo-note').forEach(function (note) {
+      var body = note.querySelector('.wo-note-body');
+      closeLine(body);
+      note.classList.toggle(ONLY, isOnlyNotes(body));
+    });
+    closeLine(box);
+  }
+
+  /** Everything under a node as it was: a letter typed in such a span is a letter of the text again. */
+  function open(node) {
+    all(node, '.wo-develop-gap').forEach(function (gap) {
+      var beside = gap.parentNode;
+      gap.replaceWith(gap.ownerDocument.createTextNode(gap.textContent));
+      beside.normalize();
+    });
+    all(node, '.' + ONLY).forEach(function (note) { note.classList.remove(ONLY); });
+  }
+
+  root.WriteOnNoteGaps = { close: close, open: open };
+})(globalThis);
+
+;
+/*
  * Write_On Overflow's recently deleted cards
  * Stream #259, finding ED-02 (owner's choice C, 23 December 2026; docs/adr/0045). A card deleted
  * from Overflow waits 30 days before it is gone for good, as a deleted draft does (ADR 0012). The
@@ -32890,16 +33091,156 @@ SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On's open notes (ADR 0097, stream #420): the draft's notes to develop, [? find a reference], and its
+ * terms, [= thermal bridge], as the Lab lists them and the check before an export counts them. Every note is
+ * found, wherever it is; one the page doesn't show as text says where it is ('take', 'ghost' or 'side').
+ * Nothing is stored: the lists are read from the draft each time. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = sibling('WriteOnCore', './core.js');
+  var FlowMarks = sibling('WriteOnFlowMarks', './flow-marks.js');
+  var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var OverflowCards = sibling('WriteOnOverflowCards', './overflow-cards.js');
+  var Tables = sibling('WriteOnTables', './tables.js');
+
+  /** A module the page loads before this one, or, in Node, required. */
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
+
+  var WHERE = { take: 'in a take that isn’t showing', ghost: 'in ghosted text', side: 'in a side or margin note' };
+
+  function whereLabel(where) { return WHERE[where] || ''; }
+
+  /** The marks `find` gives in a text, as typed. */
+  function marksOf(text, find) {
+    return find(text).map(function (at) { return text.slice(at.start, at.end); });
+  }
+
+  /* What a token holds that is read in its turn: [{ md, where }]. A place out of sight counts before one that shows. */
+  var INSIDE = {
+    alt: function (tok, where) {
+      return tok.options.map(function (md, i) { return { md: md, where: i === tok.active ? where : where || 'take' }; });
+    },
+    ghost: function (tok, where) { return [{ md: tok.text, where: where || 'ghost' }]; },
+    note: function (tok, where) { return [{ md: tok.text, where: where || 'side' }]; },
+    newthought: function (tok, where) { return [{ md: tok.text, where: where }]; }
+  };
+
+  /** Every mark in a paragraph's Markdown, in order: { mark, where }. `find` gives those in plain text, `across` those that hold more than text. */
+  function marksIn(md, where, find, across) {
+    var out = across(md).map(function (mark) { return { mark: mark, where: where }; });
+    return Core.parseInlineTokens(md).reduce(function (all, tok) {
+      if (tok.kind === 'text') return all.concat(marksOf(tok.value, find).map(function (mark) { return { mark: mark, where: where }; }));
+      return INSIDE[tok.kind](tok, where).reduce(function (some, part) { return some.concat(marksIn(part.md, part.where, find, across)); }, all);
+    }, out);
+  }
+
+  /** The Markdown a take of a block is read in: a table's a cell at a time. */
+  function linesOf(block, take) {
+    if (block.type !== 'table') return [take];
+    var cells = [];
+    Tables.map(take, function (cell) {
+      cells.push(cell);
+      return cell;
+    });
+    return cells;
+  }
+
+  /** Every mark in a block, its other takes' included: { blockId, mark, where }. */
+  function marksOfBlock(block, find, across) {
+    if (block.type === 'code' || !block.variants.some(FlowMarks.mayHold)) return [];
+    return block.variants.reduce(function (out, take, i) {
+      var where = block.ghosted ? 'ghost' : i === block.activeVariant ? '' : 'take';
+      return linesOf(block, take).reduce(function (some, md) { return some.concat(marksIn(md, where, find, across)); }, out);
+    }, []).map(function (found) { return { blockId: block.id, mark: found.mark, where: found.where }; });
+  }
+
+  function onOneLine(words) { return words.replace(/\s+/g, ' ').trim(); }
+
+  function isIn(list, mark) { return list.some(function (n) { return n.mark === mark; }); }
+
+  /** A block's notes less those of a take that isn't showing which the block has elsewhere: a take begins as a copy, its notes with it. */
+  function onceEach(found) {
+    var elsewhere = found.filter(function (n) { return n.where !== 'take'; });
+    return found.filter(function (n, i) { return n.where !== 'take' || !(isIn(elsewhere, n.mark) || isIn(found.slice(0, i), n.mark)); });
+  }
+
+  /** Every note to develop in the draft, down the page: { blockId, mark, words, where }, `mark` the note as typed. */
+  function notes(doc) {
+    return doc.blocks.reduce(function (out, block) {
+      return out.concat(onceEach(marksOfBlock(block, InlineRuns.notesIn, function () { return []; })));
+    }, []).map(function (n) {
+      return { blockId: n.blockId, mark: n.mark, words: onOneLine(FlowMarks.partsOf(n.mark).words), where: n.where };
+    });
+  }
+
+  /** The terms in a text that aren't a note's own letters. */
+  function termsIn(text) {
+    var held = InlineRuns.notesIn(text);
+    return InlineRuns.termsIn(text).filter(function (at) {
+      return !held.some(function (note) { return note.start < at.start && at.end <= note.end; });
+    });
+  }
+
+  /** A term's words as they read. */
+  function wordsOfTerm(mark) {
+    return onOneLine(Core.stripMarkdownFormatting(Core.resolveInlineClean(FlowMarks.partsOf(mark).words)));
+  }
+
+  function capitalsIn(words) { return (words.match(/\p{Lu}/gu) || []).length; }
+
+  /** A term met again: its paragraph, that it shows if it does here, and the way of writing it with fewest capitals, as one mid-sentence is. */
+  function metAgain(term, words, found) {
+    if (term.blockIds.indexOf(found.blockId) === -1) term.blockIds.push(found.blockId);
+    if (!found.where) term.where = '';
+    if (capitalsIn(words) < capitalsIn(term.words)) term.words = words;
+  }
+
+  /** Each term once, in the order of a glossary: { key, words, blockIds, where }, `where` only when it shows nowhere as text. */
+  function terms(doc) {
+    var byKey = new Map();
+    doc.blocks.forEach(function (block) {
+      marksOfBlock(block, termsIn, Core.termsAcross).forEach(function (found) {
+        var words = wordsOfTerm(found.mark);
+        var key = words.toLowerCase();
+        if (byKey.has(key)) metAgain(byKey.get(key), words, found);
+        else if (words) byKey.set(key, { key: key, words: words, blockIds: [found.blockId], where: found.where });
+      });
+    });
+    return Array.from(byKey.values()).sort(function (a, b) { return a.key.localeCompare(b.key); });
+  }
+
+  /** How many notes to develop the draft's Overflow cards hold. */
+  function inOverflow(doc) {
+    return (doc.overflow || []).reduce(function (n, card) { return n + notes({ blocks: OverflowCards.read(card.text) }).length; }, 0);
+  }
+
+  var WriteOnOpenNotes = { notes: notes, terms: terms, inOverflow: inOverflow, whereLabel: whereLabel };
+
+  root.WriteOnOpenNotes = WriteOnOpenNotes;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnOpenNotes;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On check before export or publish (writing help, item 9, issue #22)
  * What is still open in a draft, each with its paragraph: a paragraph with more than one take,
- * inline alternatives still open, ghosted paragraphs and passages (they will be left out), TK, TODO
- * and XXX markers, empty headings and likely slips. It lists and asks; it never changes the draft,
- * and the author can always go on (the owner's decision of 13 December 2026: it never blocks).
+ * inline alternatives still open, ghosted paragraphs and passages (they will be left out), notes to develop
+ * (left out too, ADR 0097), TK, TODO and XXX markers, empty headings and likely slips. It lists and
+ * asks; it never changes the draft, and the author can always go on (the owner's decision of
+ * 13 December 2026: it never blocks).
  * Rules only. Pure: the draft's blocks in, with the app's own inline parser (WriteOnCore's
  * parseInlineTokens), its clean paragraphs and its likely slips (WriteOnSlips.slips); items out.
  */
 (function (root) {
   'use strict';
+
+  var OpenNotes = root.WriteOnOpenNotes || require('./open-notes.js');
 
   var MARKERS = /\b(TK|TODO|XXX)\b/g;
   var HEADING = /^h[1-6]$/;
@@ -32961,11 +33302,19 @@ SOFTWARE.</pre>
     return map;
   }
 
-  /** A shown block's items: its edits, an empty heading, its markers and its slips. */
+  /** A block's notes to develop, as one item: how many, and where they are when they are all in one place that doesn't show as text. */
+  function developIn(blockId, notes, out) {
+    if (!notes) return;
+    var where = notes.every(function (n) { return n.where === notes[0].where; }) ? notes[0].where : '';
+    out.push({ kind: 'develop', blockId: blockId, count: notes.length, where: where });
+  }
+
+  /** A shown block's items: its edits, an empty heading, its notes to develop, its markers and its slips. */
   function shownItems(block, o, out) {
     if (o.tokens) editsIn(block, o.tokens, out);
     var plain = (o.clean[block.id] || [{ text: '' }])[0].text;
     if (HEADING.test(block.type) && !plain.trim()) out.push({ kind: 'heading', blockId: block.id });
+    developIn(block.id, o.develop[block.id], out);
     markersIn(block.id, plain, out);
     (o.slips[block.id] || []).forEach(function (s) {
       out.push({ kind: 'slip', blockId: block.id, words: s.words, question: s.question });
@@ -32975,16 +33324,18 @@ SOFTWARE.</pre>
   /**
    * The open items in a draft. opts: { blocks (the draft's blocks, in the page's order), tokens
    * (the inline parser), clean ({ id, text } of the shown paragraphs, plain text), slips (the
-   * likely slips in them) }. Each item: { kind, blockId, and count, words or question }, in the
-   * page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes), heading, marker or slip.
+   * likely slips in them), develop (the notes to develop, WriteOnOpenNotes.notes: the clean text has
+   * none, so they are counted apart) }. Each item: { kind, blockId, and count, words or question }, in
+   * the page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes), heading, develop, marker or slip.
    */
   function find(opts) {
     var o = opts || {};
-    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []) };
+    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []), develop: byBlock(o.develop || []) };
     var out = [];
     (o.blocks || []).forEach(function (block) {
-      if (block.ghosted) out.push({ kind: 'ghosted', blockId: block.id });
-      else shownItems(block, given, out);
+      if (!block.ghosted) return shownItems(block, given, out);
+      out.push({ kind: 'ghosted', blockId: block.id });
+      developIn(block.id, given.develop[block.id], out);
     });
     return out;
   }
@@ -33000,6 +33351,7 @@ SOFTWARE.</pre>
     ghosts: function (i) { return plural(i.count, 'ghosted passage', 'ghosted passages') + ', left out'; },
     heading: function () { return 'an empty heading'; },
     notes: function (i) { return i.count === 1 ? 'an empty note' : i.count + ' empty notes'; },
+    develop: function (i) { return plural(i.count, 'note', 'notes') + ' to develop' + (i.where ? ', ' + OpenNotes.whereLabel(i.where) : ''); },
     marker: function (i) { return '“' + i.words + '” still in the text' + (i.count > 1 ? ', ' + i.count + ' times' : ''); },
     slip: function (i) { return i.question; }
   };
@@ -33023,7 +33375,8 @@ SOFTWARE.</pre>
   function summary(items) {
     var n = items.length;
     if (!n) return 'Nothing is still open in this draft.';
-    return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
+    var notes = items.reduce(function (sum, i) { return i.kind === 'develop' ? sum + i.count : sum; }, 0);
+    return plural(n, 'thing is', 'things are') + ' still open in this draft.' + (notes ? ' Notes still to develop: ' + notes + '.' : '');
   }
 
   var WriteOnPreflight = {
@@ -48152,6 +48505,7 @@ SOFTWARE.</pre>
       });
       renderLensLegend(findings);
       app.labFold.refresh();
+      app.openNotesUi.render();
 
       renderTrimProposals();
       renderStyleGuidesSection();
@@ -52243,10 +52597,276 @@ SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On's notes to develop tucked away in Write (ADR 0097, stream #420, T2): out of sight, with a dot in the
+ * margin, while the writer is elsewhere. What keeps a note from being lost unseen is one rule: a note is in sight
+ * wherever something can act on it. A paragraph's notes show while it has the caret, words of it are chosen, it is
+ * one of several paragraphs chosen, a menu or a dialog opened from it is open, or the find bar is; so no key, menu,
+ * paste, drag or sweep meets a note that isn't seen, and every way of acting on words is left as it is.
+ * A press shows them only once it is over, or the words would move under the pointer; a key that comes before then
+ * shows them and, if it would have changed them, does nothing else.
+ * A table's cells are one block here. The spaces beside a note are src/note-gaps.js's.
+ * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var FlowMarks = root.WriteOnFlowMarks;
+  var Gaps = root.WriteOnNoteGaps;
+  var Places = root.WriteOnWordPlaces;
+
+  var TUCKED = 'is-tucked';
+  var BLOCK = '.wo-block[data-block-id]';
+  var A_KEY_ALONE = /^(?:Shift|Control|Alt|Meta|CapsLock|AltGraph)$/;
+  /** What can act on the words before a press is over. */
+  var ACTS = ['keydown', 'beforeinput', 'compositionstart', 'cut', 'paste'];
+  /** By touch the click, and the caret with it, come a moment after the finger has left. */
+  var TAP_MS = 350;
+
+  function idOf(blockEl) { return blockEl.getAttribute('data-block-id'); }
+
+  /** The notes of a block that Write shows no other way: not those in ghosted text, which is out of sight there itself. */
+  function notesOf(blockEl) {
+    return Array.from(blockEl.querySelectorAll('.wo-develop')).filter(function (note) { return !note.closest('.wo-ghost'); });
+  }
+
+  function wordsOf(note) { return FlowMarks.partsOf(note.textContent).words; }
+
+  /** What the dot is, for a screen reader and the pointer: "2 notes to develop: find a reference; which standard?". */
+  function labelFor(notes) {
+    return (notes.length === 1 ? 'Note' : notes.length + ' notes') + ' to develop: ' + notes.map(wordsOf).join('; ');
+  }
+
+  function mark(className, text) {
+    var span = document.createElement('span');
+    span.className = className;
+    span.setAttribute('aria-hidden', 'true');
+    span.textContent = text;
+    return span;
+  }
+
+  function install(app) {
+    var state = app.state;
+    var atWork = []; // the ids of the blocks whose notes are in sight
+    var pressing = false;
+    var timer = 0;
+
+    function page() { return app.el('editorContainer'); }
+
+    function blocks(selector) { return Array.from(page().querySelectorAll(selector)); }
+
+    function finding() { return !app.el('findBar').classList.contains('wo-hidden'); }
+
+    /* ---- Which blocks are at work ---- */
+
+    function blockRound(node) {
+      var box = node && Places.placeOf(node);
+      return box ? [idOf(box.closest(BLOCK))] : [];
+    }
+
+    /** The blocks the browser's selection has words of. */
+    function chosenBlocks() {
+      var sel = window.getSelection();
+      var range = sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0) : null;
+      if (!range || !range.intersectsNode(page())) return [];
+      return blocks(BLOCK).filter(function (blockEl) { return range.intersectsNode(blockEl); }).map(idOf);
+    }
+
+    function severalChosen() {
+      var over = app.getMultiSelectedBlockRange();
+      return over ? over.blocks.map(function (b) { return b.id; }) : [];
+    }
+
+    /** The paragraph whose words the toolbar holds as chosen, when a field has taken the selection. */
+    function heldBlocks() {
+      var held = window.getSelection().rangeCount ? null : state.selectionState;
+      return held && held.range ? [held.blockId] : [];
+    }
+
+    function somethingOpen() { return Boolean(app.anyPopoverOpen() || app.openModalId()); }
+
+    function blocksAtWork() {
+      var now = blockRound(document.activeElement).concat(chosenBlocks(), severalChosen(), heldBlocks());
+      return somethingOpen() ? now.concat(atWork) : now;
+    }
+
+    function isAtWork(blockEl) { return finding() || atWork.indexOf(idOf(blockEl)) !== -1; }
+
+    /* ---- Out of sight, and back ---- */
+
+    function untuck(blockEl) {
+      blockEl.classList.remove(TUCKED);
+      var dot = blockEl.querySelector('.wo-tucked-dot');
+      if (dot) dot.remove();
+    }
+
+    function dotFor(blockEl, notes) {
+      var dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'wo-tucked-dot';
+      dot.title = labelFor(notes);
+      dot.setAttribute('aria-label', labelFor(notes) + '. Show in the text');
+      if (notes.length > 1) dot.appendChild(mark('wo-tucked-count', String(notes.length)));
+      dot.appendChild(mark('wo-tucked-mark', ''));
+      dot.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        bring(blockEl);
+      });
+      return dot;
+    }
+
+    /** A block's notes as the view and the writer's place have them now. */
+    function tuck(blockEl) {
+      untuck(blockEl);
+      Gaps.open(blockEl);
+      if (app.currentViewMode() !== 'write' || isAtWork(blockEl) || blockEl.classList.contains('is-ghosted')) return;
+      var notes = notesOf(blockEl);
+      if (!notes.length) return;
+      new Set(notes.map(Places.placeOf)).forEach(Gaps.close);
+      blockEl.classList.add(TUCKED);
+      blockEl.insertBefore(dotFor(blockEl, notes), blockEl.firstChild);
+    }
+
+    /** One Tab stop among the dots, as the page is one (ADR 0062): the next note after the caret's paragraph, else the first. */
+    function syncStop() {
+      var dots = blocks('.wo-tucked-dot');
+      var last = state.activeBlockId ? page().querySelector('.wo-block[data-block-id="' + state.activeBlockId + '"]') : null;
+      var next = last && dots.find(function (dot) { return last.compareDocumentPosition(dot) & 4; }); // Node.DOCUMENT_POSITION_FOLLOWING
+      dots.forEach(function (dot) { dot.tabIndex = dot === (next || dots[0]) ? 0 : -1; });
+    }
+
+    /** The whole page drawn, or its view changed, or the find bar opened or closed. */
+    function follow() {
+      atWork = blocksAtWork();
+      new Set(blocks('.wo-develop, .wo-tucked-dot, .wo-develop-gap').map(function (node) { return node.closest(BLOCK); })).forEach(tuck);
+      syncStop();
+    }
+
+    /** One block drawn again. */
+    function afterBlock(blockEl) {
+      tuck(blockEl);
+      syncStop();
+    }
+
+    /** The writer may be somewhere else now: the blocks left are tucked, those come to shown. The blocks whose notes came into sight. */
+    function settle() {
+      if (pressing) return [];
+      var was = atWork;
+      atWork = blocksAtWork();
+      if (was.join() === atWork.join()) return [];
+      var here = blocks(BLOCK).filter(function (blockEl) { return was.concat(atWork).indexOf(idOf(blockEl)) !== -1; });
+      var came = here.filter(function (blockEl) { return isAtWork(blockEl) && blockEl.classList.contains(TUCKED); });
+      came.forEach(untuck); // the spaces stay as they are drawn: the caret may be in one
+      here.filter(function (blockEl) { return !isAtWork(blockEl); }).forEach(tuck);
+      syncStop();
+      return came;
+    }
+
+    /* ---- The dot pressed ---- */
+
+    /** The caret just after a note; after the take or the side note it is in, where no letter can go. */
+    function caretAfter(note, box) {
+      var piece = Places.pieceRound(note, box);
+      if (!piece) return void app.placeCaretAt(box, Places.rangeOf(box, 0, note, note.childNodes.length).toString().length);
+      box.focus();
+      var after = document.createRange();
+      after.setStartAfter(piece);
+      window.getSelection().collapse(after.startContainer, after.startOffset);
+    }
+
+    /** The caret after a note in a table: its cell shows what is typed there once the caret is in it. */
+    function caretInCell(words, box) {
+      box.focus();
+      var at = box.textContent.indexOf(words);
+      if (at !== -1) app.placeCaretAt(box, at + words.length);
+    }
+
+    /** A block's notes in sight again, with the caret by the first. False when it has none out of sight. */
+    function bring(blockEl) {
+      if (!blockEl.classList.contains(TUCKED)) return false;
+      over();
+      var note = notesOf(blockEl)[0];
+      var box = Places.placeOf(note);
+      if (Places.isCell(box)) caretInCell(note.textContent, box);
+      else caretAfter(note, box);
+      settle();
+      if (note.isConnected && note.scrollIntoView) note.scrollIntoView({ block: 'nearest' });
+      return true;
+    }
+
+    /** Show me, for a paragraph: false when it has no note out of sight that can be brought back. */
+    function show(blockId) {
+      var blockEl = page().querySelector('.wo-block[data-block-id="' + blockId + '"]');
+      return Boolean(blockEl) && bring(blockEl);
+    }
+
+    /* ---- A press ---- */
+
+    function onPress() {
+      clearTimeout(timer);
+      pressing = true;
+    }
+
+    function over() {
+      clearTimeout(timer);
+      pressing = false;
+    }
+
+    function overIn(ms) {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        over();
+        settle();
+      }, ms);
+    }
+
+    /** Whether what is about to happen may change a note in these blocks: one among what is chosen, or beside the caret for a deletion. */
+    function reaches(ev, came) {
+      if (state.multiBlockSelection) return true;
+      var range = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0) : null;
+      if (!range || range.collapsed) return /^(?:Backspace|Delete)$/.test(ev.key) || /^delete/.test(ev.inputType);
+      return came.some(function (blockEl) { return notesOf(blockEl).some(function (note) { return range.intersectsNode(note); }); });
+    }
+
+    /** Something acts on the words before a press has shown what is hidden there: that comes first, and is all it does if it would reach a note. */
+    function onAct(ev) {
+      if (!pressing || A_KEY_ALONE.test(ev.key)) return; // Ctrl alone does nothing: the letter after it may cut
+      over();
+      var came = settle();
+      if (!came.length || !reaches(ev, came)) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }
+
+    /** The focus has left a place, for nowhere: to another place, its own arrival says so. */
+    function onLeave(ev) {
+      if (!ev.relatedTarget && ev.target !== document.activeElement) settle();
+    }
+
+    function bind() {
+      page().addEventListener('focusout', onLeave);
+      document.addEventListener('focusin', settle);
+      document.addEventListener('selectionchange', settle);
+      document.addEventListener('pointerdown', onPress, true);
+      document.addEventListener('pointerup', function (ev) { overIn(ev.pointerType === 'touch' ? TAP_MS : 0); }, true);
+      ['pointercancel', 'click', 'contextmenu', 'dragstart'].forEach(function (type) {
+        document.addEventListener(type, function () { overIn(0); }, true);
+      });
+      window.addEventListener('blur', over);
+      ACTS.forEach(function (type) { window.addEventListener(type, onAct, true); });
+    }
+
+    return { afterBlock: afterBlock, bind: bind, follow: follow, settle: settle, show: show };
+  }
+
+  root.WriteOnTuckedNotesUi = { install: install };
+})(globalThis);
+
+;
+/*
  * Write_On's notes to develop and terms on the page (ADR 0097, ADR 0037): [? find it] and [= sill] drawn once the
  * caret leaves the paragraph they were typed or changed in, never while it is there; and kept off paper, with the
- * space that would be left where a note was. How they read is src/flow-marks.js's and src/inline-runs.js's; what
- * they are drawn as, src/inline-render-ui.js's.
+ * space that would be left where a note was (src/note-gaps.js). How they read is src/flow-marks.js's and
+ * src/inline-runs.js's; what they are drawn as, src/inline-render-ui.js's; out of sight in Write, src/tucked-notes-ui.js's.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
 (function (root) {
@@ -52254,14 +52874,13 @@ SOFTWARE.</pre>
 
   var Core = root.WriteOnCore;
   var FlowMarks = root.WriteOnFlowMarks;
+  var Gaps = root.WriteOnNoteGaps;
   var InlineRuns = root.WriteOnInlineRuns;
   var Places = root.WriteOnWordPlaces;
 
   var DRAWN = '.wo-develop, .wo-term';
   /** What a mark may be in that is written from what it keeps, not from what it shows. */
   var KEEPERS = '.wo-alt, .wo-ghost, .wo-note, .wo-term, .wo-develop';
-  /** Words that never reach paper. */
-  var UNPRINTED = '.wo-ghost, .wo-term-mark, .wo-alt-dots, .wo-alt-badge, .wo-alt-chord-tag, .wo-note, .wo-math';
 
   /** Each note and term the Markdown holds in its own words, as it is written, in no order that means anything. */
   function written(md) {
@@ -52290,38 +52909,6 @@ SOFTWARE.</pre>
 
     /* ---- Paper ---- */
 
-    /** The words of a place that paper would show, in order: { node, text }, a note as the one letter GONE. */
-    function printedWords(box) {
-      return Places.textNodes(box).filter(function (node) {
-        return !node.parentElement.closest(UNPRINTED);
-      }).map(function (node) {
-        return { node: node, text: node.parentElement.closest('.wo-develop') ? FlowMarks.GONE : node.data };
-      });
-    }
-
-    /** The space at a place in a text put in a span of its own, which paper leaves out. */
-    function setApart(node, at) {
-      var space = node.splitText(at);
-      space.splitText(1);
-      var gap = document.createElement('span');
-      gap.className = 'wo-develop-gap';
-      space.replaceWith(gap);
-      gap.appendChild(space);
-    }
-
-    function closeGapsIn(box) {
-      var words = printedWords(box);
-      var text = words.map(function (w) { return w.text; }).join('');
-      FlowMarks.spacesWith(text).sort(function (a, b) { return b - a; }).forEach(function (at) {
-        var before = 0;
-        var on = words.find(function (w) {
-          before += w.text.length;
-          return at < before;
-        });
-        setApart(on.node, at - before + on.text.length);
-      });
-    }
-
     /** A cell shows its words once the caret leaves it, and a paragraph being typed in is drawn, its caret kept. */
     function drawWhereCaretIs() {
       var box = Places.placeOf(document.activeElement);
@@ -52340,23 +52927,20 @@ SOFTWARE.</pre>
     }
 
     function toPaper() {
-      fromPaper();
+      Gaps.open(app.el('editorContainer'));
       drawWhereCaretIs();
       var page = app.el('editorContainer');
       var boxes = new Set(Array.from(page.querySelectorAll('.wo-develop')).map(function (note) { return Places.placeOf(note); }));
       boxes.forEach(function (box) {
-        closeGapsIn(box);
+        Gaps.close(box);
         var node = box.closest('.wo-block');
         node.classList.toggle('is-only-notes', isOnlyNotes(app.findBlock(app.activeDoc(), node.getAttribute('data-block-id'))));
       });
     }
 
     function fromPaper() {
-      Array.from(app.el('editorContainer').querySelectorAll('.wo-develop-gap')).forEach(function (gap) {
-        var beside = gap.parentNode;
-        gap.replaceWith(document.createTextNode(gap.textContent));
-        beside.normalize();
-      });
+      Gaps.open(app.el('editorContainer'));
+      app.tuckedNotesUi.follow(); // in Write the notes are out of sight on the screen too
     }
 
     function bind() { app.el('editorContainer').addEventListener('focusout', onLeave); }
@@ -52366,6 +52950,114 @@ SOFTWARE.</pre>
   }
 
   root.WriteOnFlowMarksUi = { install: install };
+})(globalThis);
+
+;
+/*
+ * Write_On's notes to develop and glossary in the Lab (ADR 0097, stream #420, T2): "To develop", each note with
+ * where it is and Show me, and "Glossary", each term once; each list is there only when it has something in it.
+ * What is in them is src/open-notes.js's, read from the draft each time the Lab is drawn: nothing is stored.
+ * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var OpenNotes = root.WriteOnOpenNotes;
+  var Preflight = root.WriteOnPreflight;
+  var ShowWords = root.WriteOnShowWords;
+
+  function words(className, text) {
+    var span = document.createElement('span');
+    span.className = className;
+    span.textContent = text;
+    return span;
+  }
+
+  /** The place of the notes before this one, in its paragraph, that are typed the same. */
+  function nthOf(notes, note) {
+    return notes.slice(0, notes.indexOf(note)).filter(function (n) {
+      return n.blockId === note.blockId && n.mark === note.mark && n.where !== 'take';
+    }).length;
+  }
+
+  function install(app) {
+    var el = app.el;
+
+    /** Where a note or a term is, for its line: its paragraph's number, or that it is in a heading or a table, and what it is in when it doesn't show as text. */
+    function placeOf(blockId, where, ids) {
+      var at = ids.indexOf(blockId);
+      var kind = at === -1 && app.findBlock(app.activeDoc(), blockId).type === 'table' ? 'in a table' : 'in a heading';
+      return [at === -1 ? kind : '¶ ' + (at + 1), OpenNotes.whereLabel(where)].filter(Boolean).join(', ');
+    }
+
+    function row(text, place, label, show) {
+      var li = document.createElement('li');
+      li.className = 'wo-open-note';
+      var said = words('wo-open-note-words', text);
+      if (place) said.append(' ', words('wo-open-note-place', place));
+      var btn = app.cardButton('Show me', function () {
+        if (app.phoneWidth()) app.toggleLabDrawer(false); // the Lab fills a phone's screen: the page was behind it
+        show();
+      });
+      btn.setAttribute('aria-label', label + ' “' + text + '”');
+      li.append(said, btn);
+      return li;
+    }
+
+    /** The note on the page, or undefined when the page doesn't show it: it is in a take that isn't showing. */
+    function onPage(notes, note) {
+      var drawn = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + note.blockId + '"] .wo-develop');
+      return note.where === 'take' ? undefined : Array.from(drawn).filter(function (span) { return span.textContent === note.mark; })[nthOf(notes, note)];
+    }
+
+    /** Bring a note into view and light it for a few seconds; its paragraph where the note itself isn't drawn. */
+    function showNote(notes, note) {
+      if (app.tuckedNotesUi.show(note.blockId)) return;
+      var span = onPage(notes, note);
+      if (!span) return void app.focusAndPulseBlock(note.blockId);
+      if (span.scrollIntoView) span.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      span.classList.add('is-shown');
+      setTimeout(function () { span.classList.remove('is-shown'); }, ShowWords.LASTS);
+    }
+
+    function drawNotes(doc, ids) {
+      var notes = OpenNotes.notes(doc);
+      var set = OpenNotes.inOverflow(doc);
+      el('labDevelop').classList.toggle('wo-hidden', !notes.length && !set);
+      el('labDevelopCount').textContent = String(notes.length);
+      el('labDevelopOverflow').textContent = set ? (set === 1 ? '1 more is' : set + ' more are') + ' in Overflow.' : '';
+      el('labDevelopList').replaceChildren.apply(el('labDevelopList'), notes.map(function (note) {
+        return row(note.words, placeOf(note.blockId, note.where, ids), 'Show me the note', function () { showNote(notes, note); });
+      }));
+    }
+
+    function drawTerms(doc, ids) {
+      var terms = OpenNotes.terms(doc);
+      el('labGlossary').classList.toggle('wo-hidden', !terms.length);
+      el('labGlossaryCount').textContent = String(terms.length);
+      el('labGlossaryList').replaceChildren.apply(el('labGlossaryList'), terms.map(function (term) {
+        return row(term.words, term.where ? placeOf(term.blockIds[0], term.where, ids) : '', 'Show me the term', function () {
+          app.showLabFinding({ kind: 'usedOften', key: 'term ' + term.key, matches: [term.words], blockIds: term.blockIds, blockId: term.blockIds[0] });
+        });
+      }));
+    }
+
+    /** Both lists as the draft is now; a Show me that had the focus keeps it. */
+    function render() {
+      var doc = app.activeDoc();
+      var ids = Preflight.numbered(doc.blocks);
+      var held = document.activeElement.closest('.wo-open-note');
+      var list = held && held.parentElement;
+      var at = held ? Array.from(list.children).indexOf(held) : -1;
+      drawNotes(doc, ids);
+      drawTerms(doc, ids);
+      if (held && list.children[at]) list.children[at].querySelector('button').focus();
+    }
+
+    return { render: render };
+  }
+
+  root.WriteOnOpenNotesUi = { install: install };
 })(globalThis);
 
 ;
@@ -60135,6 +60827,7 @@ SOFTWARE.</pre>
   var Latex = root.WriteOnLatex;
   var LatexBundle = root.WriteOnLatexBundle;
   var Notes = root.WriteOnNotes;
+  var OpenNotes = root.WriteOnOpenNotes;
   var Preflight = root.WriteOnPreflight;
   var Publish = root.WriteOnPublish;
   var Quotes = root.WriteOnQuotes;
@@ -60311,7 +61004,7 @@ SOFTWARE.</pre>
     function preflightItems(doc) {
       if (!doc) return [];
       var clean = plainParagraphs(doc);
-      return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes) });
+      return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes), develop: OpenNotes.notes(doc) });
     }
 
     /** The items as lines, each with Show me: it closes the check and goes to the paragraph. */
@@ -60331,7 +61024,7 @@ SOFTWARE.</pre>
         btn.textContent = 'Show me';
         btn.addEventListener('click', function () {
           modal.close('preflightModal');
-          focusAndPulseBlock(item.blockId);
+          if (item.kind !== 'develop' || !app.tuckedNotesUi.show(item.blockId)) focusAndPulseBlock(item.blockId);
         });
         li.appendChild(text);
         li.appendChild(btn);
@@ -60953,6 +61646,7 @@ SOFTWARE.</pre>
         btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
       });
       app.pageKeysUi.syncRadios();
+      app.tuckedNotesUi.follow();
       if (mode === ViewMode.SKIM) app.renderSkimView();
       app.renderHandInk();
     }
@@ -62609,6 +63303,7 @@ SOFTWARE.</pre>
       }
       app.markCaretBlock(state.activeBlockId);
       app.pageKeysUi.afterRender();
+      app.tuckedNotesUi.follow();
       app.renderDraftsList();
       app.refreshSkimIfShown();
     }
@@ -62679,6 +63374,7 @@ SOFTWARE.</pre>
       renderBlockCadenceRail(blockEl, block);
       redrawMarks(blockEl, block);
       app.pageKeysUi.afterBlock(blockEl);
+      app.tuckedNotesUi.afterBlock(blockEl);
       app.refreshStatsAndLabIndicators();
       app.syncAltTargetDomIdsForBlock(blockId);
     }
@@ -62877,6 +63573,7 @@ SOFTWARE.</pre>
       Array.from(el('editorContainer').querySelectorAll('.wo-block')).forEach(function (node) {
         node.classList.toggle('is-multi-selected', ids.indexOf(node.getAttribute('data-block-id')) !== -1);
       });
+      app.tuckedNotesUi.settle(); // what is chosen shows its notes
     }
 
     /** The paragraphs chosen as text: a list's items on lines of their own, an empty line between the rest. */
@@ -69268,6 +69965,7 @@ SOFTWARE.</pre>
     if (picked) el('findInput').value = picked.text;
     el('findBar').classList.remove('wo-hidden');
     el('findReplaceRow').classList.toggle('wo-hidden', !withReplace);
+    appContext.tuckedNotesUi.follow(); // Find and Replace read the notes too: they are in sight while the bar is
     runFind(picked ? picked.blockId : null);
     el('findInput').focus();
     el('findInput').select();
@@ -69276,6 +69974,7 @@ SOFTWARE.</pre>
   function closeFindBar() {
     var m = finder.matches[finder.index];
     el('findBar').classList.add('wo-hidden');
+    appContext.tuckedNotesUi.follow();
     finder.matches = [];
     finder.index = -1;
     showFindMatch();
@@ -70035,6 +70734,7 @@ SOFTWARE.</pre>
     bindTypingPause();
     focusHelpUi.bindFocusHelp();
     caretUi.bind();
+    appContext.tuckedNotesUi.bind(); // after the toolbar's: what is chosen is known first
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
@@ -70248,6 +70948,9 @@ SOFTWARE.</pre>
   // Notes to develop and terms, drawn on leaving and kept off paper (src/flow-marks-ui.js, ADR 0097).
   var flowMarksUi = globalThis.WriteOnFlowMarksUi.install(appContext);
   appContext.flowMarksUi = flowMarksUi;
+  // A note out of sight in Write, with its dot in the margin (src/tucked-notes-ui.js), and both marks' lists in the Lab (src/open-notes-ui.js).
+  appContext.tuckedNotesUi = globalThis.WriteOnTuckedNotesUi.install(appContext);
+  appContext.openNotesUi = globalThis.WriteOnOpenNotesUi.install(appContext);
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }

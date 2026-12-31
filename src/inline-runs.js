@@ -196,11 +196,8 @@
    * (i) → where the one that starts at i in the text ends, or -1.
    */
   function typedEnds(text) {
-    var notes = notesIn(text);
-    return function (i) {
-      var note = notes.find(function (n) { return n.start === i; });
-      return note ? note.end : substitutionEnd(text, i);
-    };
+    var ends = new Map(notesIn(text).map(function (note) { return [note.start, note.end]; }));
+    return function (i) { return ends.has(i) ? ends.get(i) : substitutionEnd(text, i); };
   }
 
   function joined(a, b) { return a + b; }
