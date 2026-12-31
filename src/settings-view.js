@@ -47,41 +47,41 @@
     return event === 'open' || event === 'back' ? 'list' : 'section';
   }
 
-  // The font, size and marker a theme brings when it is chosen (see pairsOnChange).
-  var PLAIN = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
-  var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
-  var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
+  // The font, size and marker a theme brings when it is chosen (see pairsOnPick).
   var CREAM = { font: 'sans', fontSize: 19, highlight: 'squiggle' };
+  var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
+  // What the cut themes brought, by which a stored copy tells their face from one the writer chose.
+  var WARM = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
+  var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
 
   /**
-   * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
+   * The themes, in the order shown (after SYSTEM_THEME), the look a new writer starts in first: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
    * What each theme brings is said here once (stream #189): whether it is dark (the page's
    * data-scheme, which the stylesheet's dark rules key on) and its font pairing.
    */
   var THEMES = [
-    { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f',
-      dark: false, pairs: PLAIN },
-    { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c',
-      dark: true, pairs: PLAIN },
-    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
-      dark: false, pairs: GWILYM },
-    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
-      dark: true, pairs: GWILYM },
     // The look of the owner's check-in and Tock (stream #309, ADR 0073): the swatch's accent is the
     // highlighter, since the theme's accent for controls is its ink.
     { id: 'tock-light', name: 'Light, cream with highlighter', paper: '#faf6ee', ink: '#1d1a16', accent: '#ffd75e',
       dark: false, pairs: CREAM },
     { id: 'tock-dark', name: 'Dark, umber with highlighter', paper: '#171512', ink: '#f3eee4', accent: '#ffd75e',
-      dark: true, pairs: CREAM }
+      dark: true, pairs: CREAM },
+    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
+      dark: false, pairs: GWILYM },
+    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
+      dark: true, pairs: GWILYM }
   ];
 
   /**
-   * The themes no longer offered (the cut). A stored one is left as stored until the writer picks a
-   * theme, and is drawn as `shown` meanwhile; `pairs` is what it brought, so that pick replaces them.
+   * The themes no longer offered (the cut, ADR 0095). A stored one is left as stored until the writer
+   * picks a theme, and is drawn meanwhile as `shown`, the check-in look of its lightness; `pairs` is
+   * what it brought, which gives way to the shown look's.
    */
   var GONE_THEMES = {
-    'jason-midnight': { shown: 'dark', pairs: MIDNIGHT },
+    light: { shown: 'tock-light', pairs: WARM },
+    dark: { shown: 'tock-dark', pairs: WARM },
+    'jason-midnight': { shown: 'tock-dark', pairs: MIDNIGHT },
     'fizzy-light': { shown: 'tock-light', pairs: CREAM },
     'fizzy-dark': { shown: 'tock-dark', pairs: CREAM }
   };
@@ -101,47 +101,55 @@
     return theme && theme.dark ? 'dark' : 'light';
   }
 
-  /** The font, size and marker a theme brings; System's (Warm or Dark paper) are the plain ones. */
+  /** The font, size and marker of the look an id is drawn in: a gone theme's stand-in, the check-in look for any unknown. */
   function pairsFor(id) {
-    if (isGone(id)) return Object.assign({}, GONE_THEMES[id].pairs);
     var theme = themeFor(resolveTheme(id, false));
-    return Object.assign({}, theme ? theme.pairs : PLAIN);
+    return Object.assign({}, theme ? theme.pairs : CREAM);
   }
 
   /** The face drawn: the stored one, save a gone theme's own, which gives way to the shown theme's. */
   function faceDrawn(id, font) {
     if (!isGone(id) || font !== GONE_THEMES[id].pairs.font) return font;
-    return pairsFor(GONE_THEMES[id].shown).font;
+    return pairsFor(id).font;
   }
 
-  /** What changing theme brings: the new theme's pairing when it differs from the old's, else null. */
-  function pairsOnChange(prevId, nextId) {
-    var was = pairsFor(prevId);
+  /**
+   * What picking a theme over the stored settings brings: its font, size and marker when they differ
+   * from those of the look shown. Within one look the writer's own stay; only what a gone theme had
+   * brought itself gives way.
+   */
+  function pairsOnPick(settings, nextId) {
+    var was = pairsFor(settings.theme);
     var next = pairsFor(nextId);
-    var same = Object.keys(next).every(function (k) { return was[k] === next[k]; });
-    return same ? null : next;
+    var keys = Object.keys(next);
+    if (keys.some(function (k) { return was[k] !== next[k]; })) return next;
+    var gives = {};
+    if (!isGone(settings.theme)) return gives;
+    var brought = GONE_THEMES[settings.theme].pairs;
+    keys.forEach(function (k) { if (settings[k] === brought[k]) gives[k] = next[k]; });
+    return gives;
   }
 
-  /** The browser's colour (the theme-color meta) for a theme: its paper, Warm paper's for any other. */
+  /** The browser's colour (the theme-color meta) for a theme: its paper, the light check-in look's for any other. */
   function browserColour(id) {
     return (themeFor(id) || THEMES[0]).paper;
   }
 
   /**
-   * "System" (slice 13): Warm paper while the system is light, Dark paper while it is dark. Only
-   * the desktop app offered it; a stored choice of it is still followed. Its swatch is the one
-   * paper with the other's ink.
+   * The check-in look by the device's light or dark: what a new writer starts with, offered first
+   * (ADR 0095). Its swatch is half the light paper and half the dark (`night`), its ink one that
+   * shows on both.
    */
-  var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
+  var SYSTEM_THEME = { id: 'system', name: 'Match the device, cream or umber', paper: '#faf6ee', night: '#171512', ink: '#8a8172', accent: '#ffd75e' };
 
-  /** Every theme id a writer may have stored: System, then the rows. */
+  /** Every theme id Settings offers, in its order: System, then the rows. */
   var THEME_IDS = [SYSTEM_THEME.id].concat(THEMES.map(function (t) { return t.id; }));
 
   /**
    * The ids that name a light and a dark row and follow the device between them: "System", and
    * `tock`, which a link asks for (ADR 0073) and which is never stored.
    */
-  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'] };
+  var FOLLOWS = { system: ['tock-light', 'tock-dark'], tock: ['tock-light', 'tock-dark'] };
 
   /** Whether a theme id follows the device's light or dark. */
   function followsDevice(id) {
@@ -204,7 +212,7 @@
     themeFor: themeFor,
     scheme: scheme,
     pairsFor: pairsFor,
-    pairsOnChange: pairsOnChange,
+    pairsOnPick: pairsOnPick,
     browserColour: browserColour,
     isGone: isGone,
     faceDrawn: faceDrawn,

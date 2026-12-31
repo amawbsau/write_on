@@ -51,9 +51,9 @@ test('in the standalone page, Full screen uses the Fullscreen API, in and out', 
 
 // Slice 13: the Windows look, the page's side.
 
-test('the standalone page does not offer "System"', async function () {
+test('the standalone page offers the device\'s light or dark, as the hosted app does (ADR 0095)', async function () {
   var dom = appDom.open().dom;
-  assert.equal(dom.window.document.querySelector('#settingTheme input[value="system"]'), null);
-  assert.equal(dom.window.document.querySelectorAll('#settingTheme input').length, 6);
+  assert.equal(dom.window.document.querySelectorAll('#settingTheme input[value="system"]').length, 1);
+  assert.equal(dom.window.document.querySelectorAll('#settingTheme input').length, 5);
   await appDom.closeApp(dom);
 });

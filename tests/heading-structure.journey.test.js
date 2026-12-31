@@ -64,8 +64,9 @@ async function headings(options) {
   return styles;
 }
 
+// The check-in look dresses headings 1 and 2 itself (themes/tock.css), so the faces' own are read in the other look.
 test('in Alegreya Sans, H2 is upright and bold and H3 italic and regular, in embedded faces', async function () {
-  var s = await headings({ font: 'alegreya' });
+  var s = await headings({ theme: 'gwilym-light', font: 'alegreya' });
   assert.equal(s.font, 'alegreya');
   assert.deepEqual([s.h1.style, s.h1.weight], ['normal', '500'], 'H1 medium, unchanged');
   assert.deepEqual([s.h2.style, s.h2.weight], ['normal', '700'], 'H2 upright and bold');
@@ -85,14 +86,14 @@ test('in Source Sans, H2 is upright and bold and H3 italic and regular', async f
 });
 
 test('in Inter, H2 keeps its 600 upright and H3 is italic and regular', async function () {
-  var s = await headings({ font: 'inter-mono' });
+  var s = await headings({ theme: 'gwilym-light', font: 'inter-mono' });
   assert.equal(s.font, 'inter-mono');
   assert.deepEqual([s.h2.style, s.h2.weight], ['normal', '600']);
   assert.deepEqual([s.h3.style, s.h3.weight], ['italic', '400']);
 });
 
 test('slice M4: headings 4 to 6 at text size, each quieter than the one above, in embedded faces', async function () {
-  var s = await headings({ font: 'alegreya' });
+  var s = await headings({ theme: 'gwilym-light', font: 'alegreya' });
   assert.deepEqual([s.h4.style, s.h4.weight, s.h4.size], ['normal', '700', s.p.size], 'H4 bold upright');
   assert.deepEqual([s.h5.style, s.h5.weight, s.h5.size], ['italic', '400', s.p.size], 'H5 italic regular');
   assert.deepEqual([s.h6.style, s.h6.weight, s.h6.size], ['normal', '400', s.p.size], 'H6 regular');

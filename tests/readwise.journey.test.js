@@ -116,7 +116,7 @@ function look(page) {
 }
 
 async function looksRight(page, name, touch) {
-  for (var id of ['light', 'dark']) {
+  for (var id of ['tock-light', 'tock-dark']) {
     assert.equal(await theme(page, id), id);
     await page.waitForTimeout(350); // the theme's colours fade in
     var seen = await look(page);
@@ -124,7 +124,7 @@ async function looksRight(page, name, touch) {
     if (touch) assert.ok(seen.heights.every(function (h) { return h >= 44; }), name + ' in ' + id + ': 44 px targets, ' + seen.heights);
     await shot(page, 'c3-' + name + '-' + id);
   }
-  await theme(page, 'light');
+  await theme(page, 'tock-light');
 }
 
 /** The picker as it looks: what is shown of it inside the dialog and the window, each text's contrast, its targets' sizes. */
@@ -164,7 +164,7 @@ function lookAtPicker(page) {
 }
 
 async function pickerLooksRight(page, name, touch) {
-  for (var id of ['light', 'dark']) {
+  for (var id of ['tock-light', 'tock-dark']) {
     assert.equal(await theme(page, id), id);
     await page.waitForTimeout(350); // the theme's colours fade in
     var seen = await lookAtPicker(page);
@@ -172,7 +172,7 @@ async function pickerLooksRight(page, name, touch) {
     if (touch) assert.deepEqual(seen.small, [], name + ' in ' + id + ': 44 px targets');
     await shot(page, 'c3b-' + name + '-' + id);
   }
-  await theme(page, 'light');
+  await theme(page, 'tock-light');
 }
 
 function matchLine(page, pattern) {
@@ -252,7 +252,7 @@ async function pickAtDesk(page) {
   await page.waitForFunction(function () { return document.querySelectorAll('.wo-source-card.is-used').length === 1; });
 
   // The word sits at the line's end, inside the card, clear of the source.
-  for (var id of ['light', 'dark']) {
+  for (var id of ['tock-light', 'tock-dark']) {
     await theme(page, id);
     await page.waitForTimeout(350);
     var word = await page.evaluate(function () {
@@ -268,7 +268,7 @@ async function pickAtDesk(page) {
     assert.deepEqual([word.atEnd, word.clear, word.inside, word.same, word.boxed], [true, true, true, true, '0px rgba(0, 0, 0, 0)'], 'the card\'s "Readwise" in ' + id);
     await shot(page, 'c3b-cards-1440-' + id);
   }
-  await theme(page, 'light');
+  await theme(page, 'tock-light');
 }
 
 /** At 390 by touch: the picker fills the phone and is two steps; a tick is kept through Back; the card is added. */

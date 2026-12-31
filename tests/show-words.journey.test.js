@@ -12,7 +12,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var OPENER = ['Writing rarely moves in a straight line. You test two openings and keep the stronger. You fade a doubtful line rather than cut it.',
   'Most drafts get better by small turns, a word here and a line there, until the piece says what it meant to say.'];
 var HARBOUR = ['The boats came in late to the harbour, and the tide was already turning against them.',
@@ -84,7 +84,8 @@ function lookAtMarks(page, words) {
     var box = document.getElementById('shownWords');
     var note = box.querySelector('.wo-shown-note');
     var fill = box.querySelector('.wo-shown-fill');
-    var page = getComputedStyle(document.getElementById('pageContainer')).backgroundColor;
+    // The margin the note stands in shows the body's paper; #pageContainer over it has no colour of its own.
+    var page = getComputedStyle(document.body).backgroundColor;
     return {
       layout: box.getAttribute('data-layout'),
       words: wordRects,
@@ -179,7 +180,7 @@ test('a note too wide for the margin is never drawn off the page: it fits, or th
 });
 
 test('a word used often is marked in each paragraph, B, and the marks follow a resize to A', async function () {
-  var s = await openDraft('light', { width: 1280, height: 860 }, HARBOUR);
+  var s = await openDraft('tock-light', { width: 1280, height: 860 }, HARBOUR);
   try {
     await showMe(s.page, '“harbour”');
     var m = await lookAtMarks(s.page, 'harbour');
@@ -200,7 +201,7 @@ test('a word used often is marked in each paragraph, B, and the marks follow a r
 });
 
 test('on a phone, Show me draws A, on screen, without scrolling the page sideways; the marks go after a few seconds', async function () {
-  var s = await openDraft('dark', { width: 390, height: 844 }, OPENER, { hasTouch: true, isMobile: true });
+  var s = await openDraft('tock-dark', { width: 390, height: 844 }, OPENER, { hasTouch: true, isMobile: true });
   try {
     await s.page.evaluate(function () {
       window.WriteOnApp.toggleLabDrawer(false);

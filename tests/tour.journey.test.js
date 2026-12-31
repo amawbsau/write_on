@@ -18,7 +18,7 @@ var lookAtStep = tourLook.lookAtStep;
 var overlaps = tourLook.overlaps;
 
 var HTML = path.resolve(__dirname, '..', 'write_on.html');
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var SIZES = [
   { name: '1366', viewport: { width: 1366, height: 768 }, touch: false },
   { name: '1180 × 820', viewport: { width: 1180, height: 820 }, touch: true },
@@ -112,7 +112,7 @@ SIZES.forEach(function (size) {
 });
 
 test('rotating an iPad mid-tour re-places the card at the same step', async function () {
-  var s = await firstRun('light', SIZES[2]);
+  var s = await firstRun('tock-light', SIZES[2]);
   try {
     for (var i = 0; i < 3; i += 1) await s.page.tap('#tourNextBtn');
     var upright = await lookAtStep(s.page);
@@ -130,7 +130,7 @@ test('rotating an iPad mid-tour re-places the card at the same step', async func
 });
 
 test('offline, the tour is taken again from Tools › Help and runs the same; Esc gives the page back', async function () {
-  var s = await firstRun('dark', SIZES[0]);
+  var s = await firstRun('tock-dark', SIZES[0]);
   try {
     await s.page.keyboard.press('Escape');
     assert.equal(await s.page.isVisible('#tourCard'), false);

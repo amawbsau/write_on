@@ -195,20 +195,20 @@ function stored(win) {
   return JSON.parse(win.localStorage.getItem(appDom.KEYS.settings));
 }
 
-test('Theme is a group of six swatches named by look; choosing one applies and stores it', async function () {
+test('Theme is a group of five swatches named by look; choosing one applies and stores it', async function () {
   var ctx = open();
   var group = ctx.doc.getElementById('settingTheme');
   assert.equal(group.getAttribute('role'), 'radiogroup');
   var list = radios(ctx.doc, 'settingTheme');
-  assert.equal(list.length, 6);
+  assert.equal(list.length, 5);
   assert.deepEqual(list.map(function (r) { return r.closest('label').textContent.trim(); }),
-    ['Light, warm paper', 'Dark, warm paper', 'Light, ivory with red', 'Dark, charcoal with rose',
-      'Light, cream with highlighter', 'Dark, umber with highlighter']);
+    ['Match the device, cream or umber', 'Light, cream with highlighter', 'Dark, umber with highlighter',
+      'Light, ivory with red', 'Dark, charcoal with rose']);
   assert.doesNotMatch(group.textContent, SOURCES);
   list.forEach(function (r) { assert.ok(r.closest('label').querySelector('.wo-swatch'), r.value + ' has a swatch'); });
-  assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'light');
+  assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'system');
 
-  list[2].click();
+  list[3].click();
   assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'gwilym-light');
   assert.equal(stored(ctx.win).theme, 'gwilym-light');
   assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'gwilym-light');
@@ -246,7 +246,7 @@ test('Marker is a group of three examples named plainly; choosing one applies an
 test('a stored marker no longer offered draws as its nearest and stays stored until another is chosen', async function () {
   var nearest = { sketch: 'squiggle', pencil: 'squiggle', slip: 'dotted', underline: 'dotted' };
   for (var old of Object.keys(nearest)) {
-    var ctx = appDom.open({ settings: { theme: 'light', highlight: old } });
+    var ctx = appDom.open({ settings: { theme: 'tock-light', highlight: old } });
     ctx.doc.getElementById('settingsBtn').click();
     assert.equal(ctx.doc.documentElement.getAttribute('data-hl'), nearest[old], old + ' draws as ' + nearest[old]);
     assert.equal(checkedValue(ctx.doc, 'settingHighlight'), nearest[old], 'Settings shows the marker drawn');

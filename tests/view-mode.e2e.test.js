@@ -44,7 +44,7 @@ function checked(ctx) {
 }
 
 test('the page starts in Write in every theme, with one mode class on its root (FW-04)', function () {
-  [undefined, { theme: 'dark' }, { theme: 'gwilym-light' }].forEach(function (settings) {
+  [undefined, { theme: 'tock-dark' }, { theme: 'gwilym-light' }].forEach(function (settings) {
     var ctx = open(settings, true);
     assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
     assert.deepEqual(checked(ctx), ['write']);
@@ -106,10 +106,10 @@ test('spelling is checked in Write, Edits and Review, in every theme, until the 
   assert.equal(page(), 'false', 'and Review does not turn it back on');
 });
 
-test('a first launch in Dark, warm paper checks the spelling of what is typed (F6)', function () {
-  var ctx = open({ theme: 'dark' }, true);
+test('a first launch in a dark theme checks the spelling of what is typed (F6)', function () {
+  var ctx = open({ theme: 'tock-dark' }, true);
   assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
-  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'dark');
+  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'tock-dark');
   assert.equal(ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable').getAttribute('spellcheck'), 'true');
   assert.equal(ctx.doc.getElementById('docTitleInput').getAttribute('spellcheck'), 'true');
 });
@@ -214,8 +214,8 @@ test('the More sheet has the view modes\' switch as a row, kept in step with the
   assert.deepEqual(moreChecked(ctx), ['edits'], 'and it follows the top bar');
 });
 
-test('the More sheet\'s switch is there in Dark, warm paper, starting on Write', function () {
-  var ctx = open({ theme: 'dark' }, true);
+test('the More sheet\'s switch is there in a dark theme, starting on Write', function () {
+  var ctx = open({ theme: 'tock-dark' }, true);
   assert.deepEqual(moreChecked(ctx), ['write']);
   ctx.doc.querySelector('#mobileViewModeSwitch [data-mode="review"]').click();
   assert.equal(stored(ctx), 'review');

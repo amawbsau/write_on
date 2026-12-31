@@ -12,7 +12,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var TOUCH_SIZES = [
   { name: '390 × 844', viewport: { width: 390, height: 844 } },
   { name: '820 × 1180', viewport: { width: 820, height: 1180 } }
@@ -91,7 +91,7 @@ function selectWords(page, words) {
 
 TOUCH_SIZES.forEach(function (size) {
   test('by touch at ' + size.name + ', the takes, the selection toolbar and the paragraph menu work as the lessons say', async function () {
-    var s = await open('light', size.viewport, true);
+    var s = await open('tock-light', size.viewport, true);
     try {
       await openTutorial(s.page, true);
       var text = await s.page.evaluate(function () { return document.getElementById('editorContainer').textContent; });
@@ -221,7 +221,7 @@ test('at 1366, in all four themes, the draft shows its takes and ghosts in Edits
 });
 
 test('offline, it opens, the Lab lists its findings and the Markdown export works', async function () {
-  var s = await open('light', WIDE, false);
+  var s = await open('tock-light', WIDE, false);
   try {
     await s.context.setOffline(true);
     await openTutorial(s.page, false);

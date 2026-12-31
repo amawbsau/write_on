@@ -23,7 +23,7 @@ var app = staticPage();
 // The paper's width inside the margins the stylesheet asks for (20 mm a side), in CSS pixels, so
 // the emulated layout is the printed one.
 var PAPER = { A4: { width: 643, height: 971 }, Letter: { width: 665, height: 905 } };
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 
 async function open(viewport) {
   var context = await app.browser.newContext({ viewport: viewport || PAPER.A4 });
@@ -39,7 +39,7 @@ async function open(viewport) {
 function setUp(page, how) {
   return page.evaluate(function (given) {
     var select = document.getElementById('settingTheme');
-    select.value = given.theme || 'light';
+    select.value = given.theme || 'tock-light';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     window.WriteOnApp.setViewMode(given.view || 'write');
   }, how || {}).then(function () { return lookSettled(page); }); // the theme is set a frame late
@@ -158,7 +158,7 @@ test('11 pt on a column a reader can follow, on A4 and on US Letter, with side n
   for (var name of Object.keys(PAPER)) {
     var s = await open(PAPER[name]);
     var page = s.page;
-    await setUp(page, { theme: 'dark' });
+    await setUp(page, { theme: 'tock-dark' });
     // The mono typeface: the face this column was always measured in.
     await page.evaluate(function () {
       var font = document.getElementById('settingFont');
@@ -332,7 +332,7 @@ test('the PDF has every page of the piece, on A4 and on US Letter, in a dark the
   var page = s.page;
   var counts = {};
   for (var format of ['A4', 'Letter']) {
-    for (var theme of ['light', 'tock-dark']) {
+    for (var theme of ['tock-light', 'tock-dark']) {
       await setUp(page, { theme: theme, view: 'review' });
       counts[format + ' ' + theme] = pagesOf(await page.pdf({ format: format }));
     }
@@ -341,9 +341,9 @@ test('the PDF has every page of the piece, on A4 and on US Letter, in a dark the
     assert.ok(counts[key] >= 4 && counts[key] <= 7, key + ': ' + counts[key] + ' pages (4 to 7 expected; 1 means the page was cut at the window)');
   });
   // A phone's window prints the same paper as a desk's.
-  await setUp(page, { theme: 'light' });
+  await setUp(page, { theme: 'tock-light' });
   await page.setViewportSize({ width: 390, height: 780 });
-  assert.equal(pagesOf(await page.pdf({ format: 'A4' })), counts['A4 light']);
+  assert.equal(pagesOf(await page.pdf({ format: 'A4' })), counts['A4 tock-light']);
   assert.deepEqual(s.problems, []);
   await s.context.close();
 });
@@ -560,17 +560,20 @@ test('the recovery codes still print as their own sheet, alone', async function 
   await s.context.close();
 });
 
-// Stream #309, T8: paper is the same in every theme (F5, ADR 0065). The check-in look holds that for
-// the words and for every size, line and ink. Its headings' weight and tracking are not the screen's
-// alone (themes/tock.css), so they print as it draws them: a fault older than the cut, held here only
-// as the same in its light and dark.
-test('the check-in\'s look prints words at the default theme\'s weight, size and colour, headings at its size and colour, light and dark alike', async function () {
+// Stream #309, T8: paper is the same in every theme (F5, ADR 0065): the check-in look's heavier,
+// tighter headings are the screen's alone (ADR 0095). Held against the other look in the same face.
+test('one typeface prints alike in both looks, light and dark: headings and words at the same weight, size, tracking and colour', async function () {
   var seen = {};
-  var themes = ['light', 'tock-light', 'tock-dark'];
+  var themes = ['gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
   for (var i = 0; i < themes.length; i += 1) {
     var s = await open();
     try {
       await setUp(s.page, { theme: themes[i] });
+      await s.page.evaluate(function () {
+        var face = document.getElementById('settingFont');
+        face.value = 'sans';
+        face.dispatchEvent(new Event('change', { bubbles: true }));
+      });
       await s.page.emulateMedia({ media: 'print' });
       seen[themes[i]] = {};
       var types = ['h1', 'h2', 'p'];
@@ -581,11 +584,6 @@ test('the check-in\'s look prints words at the default theme\'s weight, size and
       await s.context.close();
     }
   }
-  assert.deepEqual(seen['tock-light'].p, seen.light.p);
-  ['h1', 'h2'].forEach(function (type) {
-    ['font-size', 'line-height', 'color'].forEach(function (property) {
-      assert.equal(seen['tock-light'][type][property], seen.light[type][property], type + ' ' + property);
-    });
-  });
-  assert.deepEqual(seen['tock-dark'], seen['tock-light']);
+  assert.equal(seen['tock-light'].h1['font-weight'], '700');
+  themes.forEach(function (theme) { assert.deepEqual(seen[theme], seen['gwilym-light'], theme); });
 });

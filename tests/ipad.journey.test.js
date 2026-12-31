@@ -270,7 +270,7 @@ test('the page carries the home-screen app\'s status bar style, an embedded touc
     assert.equal(head.capable, 'yes');
     assert.equal(head.statusBar, 'default');
     assert.match(head.icon, /^data:image\/png;base64,/, 'the icon is embedded, not fetched');
-    await s.page.evaluate(function () { document.querySelector('#settingTheme input[value="dark"]').click(); });
+    await s.page.evaluate(function () { document.querySelector('#settingTheme input[value="tock-dark"]').click(); });
     var dark = await s.page.$eval('meta[name="theme-color"]', function (n) { return n.getAttribute('content'); });
     assert.notEqual(dark, head.theme, 'the status bar takes the dark theme\'s colour');
   } finally {

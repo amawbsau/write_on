@@ -21,7 +21,7 @@ var app = staticPage({ routes: { '/cut': CUT, '/stops': STOPS } });
 
 var SIZES = { phone: { width: 384, height: 685 }, desk: { width: 1280, height: 800 } };
 var PRESSABLE = 'button, a[href], input, select, textarea, summary, [contenteditable], [tabindex]';
-var PAPER = { light: 'rgb(250, 248, 245)', dark: 'rgb(22, 21, 19)' }; // --wo-bg of Paper and of Dark paper
+var PAPER = { light: 'rgb(250, 246, 238)', dark: 'rgb(23, 21, 18)' }; // --wo-bg of the check-in look, light and dark
 
 async function open(route, size, context) {
   var ctx = await app.browser.newContext(Object.assign({ viewport: size }, context));

@@ -56,7 +56,7 @@ test('a citation typed with real keys becomes (Author, year) when the caret move
   assert.equal(await body(page), '# Study\n\nIt is settled. See [@doe2019, p. 4] too\n\nNext.');
 
   // Back into the paragraph: from its end, four lefts pass " too"; the fifth steps over the citation whole.
-  await paragraph(page, 1).click();
+  await paragraph(page, 1).click({ position: { x: 5, y: 10 } }); // its first word: the middle may be the citation, which opens
   await page.keyboard.press('End');
   for (var i = 0; i < 5; i += 1) await page.keyboard.press('ArrowLeft');
   await page.keyboard.type('X');

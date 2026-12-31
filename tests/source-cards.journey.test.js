@@ -177,7 +177,7 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
     // The dark theme, with the form open over the list.
     await page.click('#newSourceCardBtn');
     await page.mouse.move(400, 500);
-    for (var id of ['dark']) {
+    for (var id of ['tock-dark']) {
       assert.equal(await theme(page, id), id);
       await page.waitForTimeout(350); // the theme's colours fade in
       var low = await page.evaluate(LOW_TEXTS, { root: '#overflowDrawer', onlyIn: null });
@@ -318,7 +318,7 @@ test('the bar keeps the title\'s room: no Sources button at 700 px; the tab is i
     // for a machine whose fonts are wider.
     var titleWidth = function () { return page.evaluate(function () { return document.getElementById('docTitleInput').getBoundingClientRect().width; }); };
     await page.evaluate(function () { window.WriteOnApp.setViewMode('review', true); });
-    for (var id of ['light']) {
+    for (var id of ['tock-light']) {
       assert.equal(await theme(page, id), id);
       for (var width of [741, 1100, 1280, 1399, 1400]) {
         await page.setViewportSize({ width: width, height: 900 });

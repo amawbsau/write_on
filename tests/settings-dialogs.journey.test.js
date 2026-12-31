@@ -13,7 +13,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var DESKTOP = { width: 1280, height: 800 };
 
 
@@ -75,7 +75,7 @@ function focusLook(page) {
 }
 
 test('a dialog opened from the keyboard focuses its heading with no ring, and its controls keep theirs', async function () {
-  var s = await open('light');
+  var s = await open('tock-light');
   try {
     var dialogs = [['settingsBtn', 'settingsHeading']];
     for (var i = 0; i < dialogs.length; i += 1) {
@@ -118,7 +118,7 @@ test('in all four themes, the paragraph-takes badge and the title\'s placeholder
 });
 
 test('"Skip to the page" is the first tab stop, shown only when focused, and puts the caret in the first paragraph', async function () {
-  var s = await open('light', [['h1', ['A title']], ['p', ['The first paragraph.']], ['p', ['The second paragraph.']]]);
+  var s = await open('tock-light', [['h1', ['A title']], ['p', ['The first paragraph.']], ['p', ['The second paragraph.']]]);
   try {
     var skip = function () {
       return s.page.evaluate(function () {
@@ -192,7 +192,7 @@ function sectionList(page) {
   });
 }
 
-['light'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('at 390 by touch in ' + theme + ', Settings\' sections are a list, every one in sight and reachable', async function () {
     var s = await phoneSettings(theme);
     try {

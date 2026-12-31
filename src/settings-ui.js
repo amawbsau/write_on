@@ -196,7 +196,7 @@
     function syncLookFields() {
       var s = state.settings;
       var opacity = String(s.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
-      el('settingFont').value = s.font;
+      el('settingFont').value = SettingsView.faceDrawn(s.theme, s.font);
       el('settingFontSize').value = String(s.fontSize || 19);
       el('settingFontSizeVal').textContent = String(s.fontSize || 19);
       el('settingAudio').checked = Boolean(s.audio);
@@ -269,15 +269,17 @@
     }
 
     function changeTheme(e) {
-      var prevTheme = state.settings.theme;
-      var nextTheme = e.target.value;
-      // The new theme's font, size and marker, when they differ from the last theme's (THEMES' pairs).
-      var pairs = SettingsView.pairsOnChange(prevTheme, nextTheme);
-      state.settings.theme = nextTheme;
-      if (pairs) {
-        Object.assign(state.settings, pairs);
-        syncSettingsModalFields();
-      }
+      // The new theme's font, size and marker, when they differ from the last look's (THEMES' pairs).
+      Object.assign(state.settings, SettingsView.pairsOnPick(state.settings, e.target.value), { theme: e.target.value });
+      syncSettingsModalFields();
+      app.saveSettings();
+    }
+
+    /** The face a gone theme brought can't be told from one chosen over it: choosing it settles the look it is drawn in. */
+    function changeFace(e) {
+      var s = state.settings;
+      s.font = e.target.value;
+      if (SettingsView.faceDrawn(s.theme, s.font) !== s.font) s.theme = SettingsView.resolveTheme(s.theme, false);
       app.saveSettings();
     }
 
@@ -321,7 +323,7 @@
       keepsTicked('settingHighContrast', 'highContrast');
       listen('settingGhostOpacity', 'input', changeGhostOpacity);
       listen('forgetCredentialsBtn', 'click', forgetCredentials);
-      keeps('settingFont', 'change', 'font', value);
+      el('settingFont').addEventListener('change', changeFace);
       keeps('settingHighlight', 'change', 'highlight', value);
       el('settingFontSize').addEventListener('input', function (e) {
         state.settings.fontSize = Number(e.target.value) || 19;

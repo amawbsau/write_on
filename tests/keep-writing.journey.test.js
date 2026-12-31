@@ -12,7 +12,7 @@ var app = staticPage();
 
 var DESKTOP = { width: 1280, height: 860 };
 var PHONE = { width: 390, height: 844 };
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var MIDDAY = new Date(2026, 5, 10, 12, 0, 0); // a Wednesday, mid-month: far from any day, week, month or year's end
 
 
@@ -62,7 +62,7 @@ function barBox(page) {
     var b = bar.getBoundingClientRect();
     var f = fill.getBoundingClientRect();
     var probe = document.createElement('span');
-    probe.style.color = 'var(--wo-accent)';
+    probe.style.color = 'var(--wo-tock-amber, var(--wo-accent))'; // the check-in look's bars are amber: its accent is ink (ADR 0073)
     document.body.appendChild(probe);
     var accent = getComputedStyle(probe).color;
     probe.remove();
@@ -296,7 +296,7 @@ function sprintBox(page) {
     var fill = document.getElementById('sprintBarFill');
     var b = bar.getBoundingClientRect();
     var probe = document.createElement('span');
-    probe.style.color = 'var(--wo-accent)';
+    probe.style.color = 'var(--wo-tock-amber, var(--wo-accent))'; // the check-in look's bars are amber: its accent is ink (ADR 0073)
     document.body.appendChild(probe);
     var accent = getComputedStyle(probe).color;
     probe.remove();
@@ -811,7 +811,7 @@ async function withAiKey(page) {
   });
 }
 
-['light'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('in ' + theme + ', with a key set, a fourth card asks AI in the ink colour; its three come in with the first focused', async function () {
     var app = await openWith({ theme: theme, starter: true });
     await withAiKey(app.page);

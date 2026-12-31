@@ -14,7 +14,7 @@ var runInvite = require('../server/invite.js').run;
 
 var app = hostedApp();
 var SHOTS = process.env.WRITE_ON_SHOTS || '';
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 function shot(page, name) {
   return SHOTS ? page.screenshot({ path: path.join(SHOTS, name) }) : null;
 }

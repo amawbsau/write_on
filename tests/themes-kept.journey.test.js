@@ -199,7 +199,7 @@ async function typeAndSave(page) {
   await page.waitForFunction(function () { return document.getElementById('saveStatus').textContent.indexOf('Saving') === -1; });
 }
 
-for (var theme of ['dark', 'gwilym-light']) {
+for (var theme of ['tock-dark', 'gwilym-light']) {
   (function (theme) {
     test('The save status in ' + theme + ' says one line in plain time, and moves on by itself', async function () {
       var s = await open(theme, GARDEN, { clock: true, touch: false });
@@ -218,10 +218,10 @@ for (var theme of ['dark', 'gwilym-light']) {
   })(theme);
 }
 
-test('Dark, warm paper keeps its own look, its palette key in focus mode', async function () {
-  var s = await open('dark', GARDEN, { touch: false });
+test('A dark look keeps its own paper, its palette key in focus mode', async function () {
+  var s = await open('tock-dark', GARDEN, { touch: false });
   try {
-    assert.equal(await s.page.evaluate(function () { return getComputedStyle(document.body).backgroundColor; }), 'rgb(22, 21, 19)');
+    assert.equal(await s.page.evaluate(function () { return getComputedStyle(document.body).backgroundColor; }), 'rgb(23, 21, 18)');
     await focusMode(s.page);
     assert.equal(await s.page.evaluate(function () { return document.getElementById('minPaletteKey').getClientRects().length > 0; }), true);
     assert.deepEqual(s.errors, []);
@@ -231,7 +231,7 @@ test('Dark, warm paper keeps its own look, its palette key in focus mode', async
 });
 
 test('Ghosted text keeps the ghost visibility setting', async function () {
-  var s = await open('dark', [['p', 'A garden log. {~~It costs a notebook.~~}']], { touch: false });
+  var s = await open('tock-dark', [['p', 'A garden log. {~~It costs a notebook.~~}']], { touch: false });
   try {
     var o = await s.page.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.wo-ghost')).opacity); });
     assert.ok(Math.abs(o - 0.58) <= 0.01, 'ghost opacity ' + o);
@@ -248,7 +248,7 @@ function shown(page, selector) {
 }
 
 test('A take\'s buttons are all shown, and focus mode\'s Lab button opens the Lab, the guide with its close', async function () {
-  var s = await open('dark', GARDEN);
+  var s = await open('tock-dark', GARDEN);
   try {
     // "?? Suggest" is offered only when it has a take (writing help item 6, the owner's decision of
     // 13 December 2026): offline there is no synonym for "cheapest", so an AI provider is set up.

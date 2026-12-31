@@ -10,7 +10,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var UPRIGHT = [{ width: 820, height: 1180 }, { width: 900, height: 1200 }];
 var PHONE = { width: 390, height: 844 };
 var PANELS = [
@@ -101,7 +101,7 @@ test('on an iPad held upright, at 820 and 900 px in every theme, no side panel c
 });
 
 test('on a phone the panels still take the whole width', async function () {
-  var opened = await openIn('light', PHONE);
+  var opened = await openIn('tock-light', PHONE);
   try {
     var look = await togglePanel(opened.page, PANELS[0]);
     assert.ok(look.drawer, 'the Lab opens');

@@ -29,10 +29,10 @@ test('the defaults name every credential, blank', function () {
   });
 });
 
-test('the defaults are as the app has always started', function () {
+test('the defaults are the check-in look by the device\'s light or dark (ADR 0095), and the rest as the app has always started', function () {
   var d = Settings.defaults();
-  assert.equal(d.theme, 'light');
-  assert.equal(d.font, 'serif');
+  assert.equal(d.theme, 'system');
+  assert.equal(d.font, 'sans');
   assert.equal(d.fontSize, 19);
   assert.equal(d.ghostOpacity, 58);
   assert.equal(d.provider, 'none');
@@ -128,11 +128,11 @@ test('stored fills what an old copy lacks from the settings it is read over', fu
   base.ghost.proxyUrl = 'https://proxy.example';
   var read = Settings.stored({ theme: 'dark', ghost: { siteUrl: 'https://blog.example' } }, base);
   assert.equal(read.theme, 'dark');
-  assert.equal(read.font, 'serif');
+  assert.equal(read.font, 'sans');
   assert.deepEqual(read.ghost, { siteUrl: 'https://blog.example', adminApiKey: '', proxyUrl: 'https://proxy.example' });
   assert.deepEqual(read.linkedin, base.linkedin);
   assert.notEqual(read.linkedin, base.linkedin);
-  assert.equal(base.theme, 'light');
+  assert.equal(base.theme, 'system');
 });
 
 test('stored keeps the contacts only when the copy holds a list', function () {
@@ -183,5 +183,5 @@ test('stored of something that is not settings is the settings it is read over',
 
 test('stored over nothing reads over the defaults', function () {
   assert.deepEqual(Settings.stored({ theme: 'dark' }).theme, 'dark');
-  assert.equal(Settings.stored({ theme: 'dark' }).font, 'serif');
+  assert.equal(Settings.stored({ theme: 'dark' }).font, 'sans');
 });

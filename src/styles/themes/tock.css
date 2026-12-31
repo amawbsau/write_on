@@ -107,15 +107,18 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"])[data-font="sans"] {
   --wo-editor-lh: 1.62;
 }
 
-/* Headings on the page: heavier and tighter, as the check-in's titles. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h1"] .wo-editable {
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
+/* Headings on the page: heavier and tighter, as the check-in's titles. Not on paper, which is the
+ * same in every theme (ADR 0065). */
+@media screen {
+  html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h1"] .wo-editable {
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
 
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h2"] .wo-editable {
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h2"] .wo-editable {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
 }
 
 /* Section labels, as the check-in's "MINIMUMS": 12 px, semibold, 0.8 px apart. */
