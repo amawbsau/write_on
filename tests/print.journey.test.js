@@ -158,7 +158,13 @@ test('11 pt on a column a reader can follow, on A4 and on US Letter, with side n
   for (var name of Object.keys(PAPER)) {
     var s = await open(PAPER[name]);
     var page = s.page;
-    await setUp(page, { theme: 'gwilym-dark' });
+    await setUp(page, { theme: 'dark' });
+    // The mono typeface: the face this column was always measured in.
+    await page.evaluate(function () {
+      var font = document.getElementById('settingFont');
+      font.value = 'mono';
+      font.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await page.emulateMedia({ media: 'print' });
     var facts = await page.evaluate(function () {
       var first = document.querySelector('#editorContainer .wo-block[data-type="p"] .wo-editable');

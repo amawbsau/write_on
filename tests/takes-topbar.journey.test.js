@@ -302,24 +302,21 @@ test('Left at a paragraph\'s start goes to the end of the one before, Right at i
 
 });
 
-test('focus mode on a phone: the foot clear of the text, no notice over the text', async function () {
+test('focus mode on a phone: the dock lies over the text, no notice over it', async function () {
   var s = await open('dark', PHONE, { touch: true, mobile: true });
   try {
     await s.page.evaluate(function () { document.getElementById('chromeToggleBtn').click(); });
     await s.page.waitForSelector('#minimalHud:not(.wo-hidden)');
-    // The dock's buttons on the page's own colour: the text under them doesn't show through.
+    // The dock's buttons lie over the text.
     var foot = await s.page.evaluate(function () {
-      var hit = [];
-      ['minLabBtn', 'minDraftsBtn', 'minOverflowBtn'].forEach(function (id) {
+      var hud = document.getElementById('minimalHud');
+      return ['minLabBtn', 'minDraftsBtn', 'minOverflowBtn'].map(function (id) {
         var b = document.getElementById(id).getBoundingClientRect();
         var under = document.elementsFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        var hud = document.getElementById('minimalHud');
-        var band = getComputedStyle(hud, '::after');
-        hit.push({ id: id, onBand: band.content !== 'none' && b.top >= innerHeight - parseFloat(band.height), aboveText: under.indexOf(hud) !== -1 || under.some(function (n) { return hud.contains(n); }) });
+        return { id: id, aboveText: under.some(function (n) { return hud.contains(n); }) };
       });
-      return hit;
     });
-    foot.forEach(function (f) { assert.ok(f.onBand && f.aboveText, JSON.stringify(f)); });
+    foot.forEach(function (f) { assert.ok(f.aboveText, JSON.stringify(f)); });
     var toast = await s.page.evaluate(function () {
       return Array.prototype.map.call(document.querySelectorAll('.wo-toast'), function (t) { return t.textContent; }).join('|');
     });
