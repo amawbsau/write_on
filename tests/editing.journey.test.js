@@ -110,6 +110,8 @@ function look() {
   var state = window.WriteOnApp.getState();
   var page = document.getElementById('editorContainer');
   function at(node, offset) {
+    // The start of a paragraph and of its first words are one place: which of them Chromium names is chance.
+    while (node && node.nodeType === 1 && offset === 0 && node.firstChild && node.firstChild.nodeType === 3) node = node.firstChild;
     var out = [];
     for (; node && node !== page; node = node.parentNode) {
       if (!node.parentNode) return 'elsewhere';
