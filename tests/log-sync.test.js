@@ -117,9 +117,3 @@ test('read and save: the routes, the answers and the failures', async function (
   assert.deepEqual(await LogSync.read(api(401, { error: 'not_signed_in' })), { ok: false, status: 401, signedOut: true });
   assert.deepEqual(await LogSync.read(api(200, {})), { ok: false, status: 200, signedOut: false });
 });
-
-test('the daily goal\'s note: this device only, unless signed in on the hosted app', function () {
-  assert.match(LogSync.goalNote(false), /Kept on this device only\.$/);
-  assert.match(LogSync.goalNote(true), /added up across every device you sign in on/);
-  assert.doesNotMatch(LogSync.goalNote(true), /this device only/);
-});

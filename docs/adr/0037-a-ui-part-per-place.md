@@ -25,3 +25,5 @@ The logic side has a paved road: one gated, Node-tested module per feature (ADR 
 - Moving a part changes no behaviour: its journeys (jsdom and Chromium) pass unchanged, and the page's markup and stylesheet don't move.
 - Undoing it is easy: a part's body can be pasted back into app.js and its `install` call dropped.
 - The order of the remaining places, one per slice: the rest of Keep writing (goal bar, confetti, milestones and the weekly recap, where you left off), the Starter and a law a week, the hosted-app blocks, the Drafts list with folders and tags, then the Lab's places. The stream (#188) carries it.
+
+**Amended 31 December 2026 (the cut, removal 22; [CUT.md](../CUT.md)):** the goal bar and the confetti are gone from the Keep-writing part, which keeps sprints, the nudge and where you left off.

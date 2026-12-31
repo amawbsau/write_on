@@ -1,5 +1,5 @@
 /*
- * Write_On's Keep-writing place (slices K1 to K7): the goal bar and confetti, sprints, the
+ * Write_On's Keep-writing place (slices K3 to K7): sprints, the
  * keep-going nudge and where you left off. A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app
  * context and calls install(app) once; what this part draws and binds lives here, and every rule
  * it follows lives in its gated logic modules (writing-log.js, sprints.js).
@@ -25,51 +25,6 @@
       ids.forEach(function (id) {
         if (el(id)) el(id).classList.toggle('wo-hidden', !on);
       });
-    }
-
-    // The goal bar and confetti: today's words against the goal, and the shower when it is met.
-    /** The 2 px bar across the top of the page: today's words against the goal, shown only with a goal and the bar on. */
-    function renderGoalBar() {
-      var bar = el('goalBar');
-      if (!bar) return;
-      var goal = state.settings.dailyGoal;
-      var shown = goal > 0 && state.settings.goalBar;
-      bar.classList.toggle('wo-hidden', !shown);
-      if (!shown) return;
-      var words = WritingLog.wordsOn(app.log.shown(), new Date());
-      var shownWords = Math.min(words, goal);
-      bar.setAttribute('aria-valuemax', String(goal));
-      bar.setAttribute('aria-valuenow', String(shownWords));
-      bar.setAttribute('aria-valuetext', words + ' of ' + goal + ' words today');
-      bar.title = 'Today: ' + words + ' of ' + goal + ' words';
-      el('goalBarFill').style.width = (WritingLog.progress(words, goal) * 100) + '%';
-    }
-
-    function prefersReducedMotion() {
-      return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    }
-
-    /** A short shower of confetti over the page, in the theme's colours; none when the system asks for less motion. */
-    function showConfetti() {
-      if (prefersReducedMotion()) return;
-      var old = el('goalConfetti');
-      if (old) old.remove();
-      var shower = document.createElement('div');
-      shower.id = 'goalConfetti';
-      shower.className = 'wo-confetti';
-      shower.setAttribute('aria-hidden', 'true');
-      WritingLog.confettiPieces(48, Math.random).forEach(function (p) {
-        var piece = document.createElement('span');
-        piece.className = 'wo-confetti-piece wo-confetti-tone-' + p.tone;
-        piece.style.left = p.left + '%';
-        piece.style.animationDelay = p.delay + 'ms';
-        piece.style.animationDuration = p.duration + 'ms';
-        piece.style.setProperty('--wo-drift', p.drift + 'px');
-        piece.style.setProperty('--wo-spin', p.spin + 'turn');
-        shower.appendChild(piece);
-      });
-      document.body.appendChild(shower);
-      setTimeout(function () { shower.remove(); }, WritingLog.CONFETTI_MS + 200);
     }
 
     // Sprints (slice K3): a 15, 25, 45 or 90-minute timer with a slim bar, ending in a one-line result logged to the day.
@@ -334,23 +289,6 @@
       app.damagedUi.remove(app.placeKey);
     }
 
-    /** Settings › Goals & habits: the daily goal, the bar and the confetti. */
-    function bindGoalSettings() {
-      el('settingDailyGoal').addEventListener('change', function (e) {
-        state.settings.dailyGoal = WritingLog.normalizeGoal(e.target.value);
-        e.target.value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
-        app.saveSettings();
-      });
-      el('settingGoalBar').addEventListener('change', function (e) {
-        state.settings.goalBar = Boolean(e.target.checked);
-        app.saveSettings();
-      });
-      el('settingGoalConfetti').addEventListener('change', function (e) {
-        state.settings.goalConfetti = Boolean(e.target.checked);
-        app.saveSettings();
-      });
-    }
-
     /**
      * The sprint's ways in (the count popover and the Tools menu), shown only when it is on, and for a visit that came by a link to write for a session (ADR 0072), whatever the stored
      * switch says, and while one runs. The switch itself is never touched by a visit.
@@ -364,25 +302,19 @@
     return {
       renderEntryPoints: renderEntryPoints,
       startSprint: startSprint,
-      /** Settings › Goals & habits: the sprints', the nudge's and the goal's fields, as the settings hold them. */
+      /** Settings › Habits: the sprints' and the nudge's fields, and where you left off's, as the settings hold them. */
       syncSettingsFields: function () {
         el('settingSprints').checked = state.settings.sprints;
         el('settingNudge').checked = state.settings.nudge;
         el('settingNudgeAfter').value = String(state.settings.nudgeAfter);
-        el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
-        el('settingGoalBar').checked = state.settings.goalBar;
-        el('settingGoalConfetti').checked = state.settings.goalConfetti;
         el('settingLeftOff').checked = state.settings.leftOff;
       },
       bind: function () {
-        bindGoalSettings();
         bindSprints();
         bindNudge();
         bindLeftOff();
       },
       liftNudge: liftNudge,
-      renderGoalBar: renderGoalBar,
-      showConfetti: showConfetti,
       openWhereLeftOff: openWhereLeftOff,
       hideLeftOffNote: hideLeftOffNote,
       forgetPlace: forgetPlace,

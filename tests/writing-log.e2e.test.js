@@ -1,9 +1,7 @@
 'use strict';
 
-// Keep writing, slices K1 and K2 (issue #26), in jsdom: the writing log as the author types, the daily
-// goal in Settings, the 2 px bar and the once-a-day confetti, all off until turned on. The bar's
-// layout in each theme, and the confetti in a real browser, are checked in Chromium
-// (tests/browser.journey.test.js).
+// Keep writing, slice K1 (issue #26), in jsdom: the writing log as the author types. The daily goal,
+// its bar and confetti were cut (docs/CUT.md, cut-chain.e2e.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -24,14 +22,7 @@ async function open(options) {
   var ctx = appDom.open({
     drafts: opts.docs,
     settings: opts.settings,
-    storage: storage,
-    beforeParse: function (win) {
-      if (opts.reducedMotion) {
-        win.matchMedia = function (q) {
-          return { matches: /prefers-reduced-motion/.test(q), media: q, addEventListener: function () {}, addListener: function () {} };
-        };
-      }
-    }
+    storage: storage
   });
   await ctx.App.getState().recoveryReady;
   var draft = ctx.Core.parseWorkingMarkdown(DRAFT, { title: 'Harbour' });
@@ -65,41 +56,16 @@ function storedSettings(ctx) {
   return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings));
 }
 
-function bar(ctx) {
-  return ctx.doc.getElementById('goalBar');
-}
-
-function setGoal(ctx, value) {
-  var input = ctx.doc.getElementById('settingDailyGoal');
-  input.value = String(value);
-  input.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-}
-
 function setSwitch(ctx, id, on) {
   var input = ctx.doc.getElementById(id);
   input.checked = on;
   input.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
 }
 
-test('everything is off until the author turns it on', async function () {
-  var ctx = await open();
-  var s = storedSettings(ctx);
-  assert.equal(s.dailyGoal, 0);
-  assert.equal(s.goalBar, false);
-  assert.equal(s.goalConfetti, false);
-  assert.ok(bar(ctx).classList.contains('wo-hidden'), 'no bar');
-  ctx.doc.getElementById('settingsBtn').click();
-  assert.equal(ctx.doc.getElementById('settingDailyGoal').value, '');
-  assert.equal(ctx.doc.getElementById('settingGoalBar').checked, false);
-  assert.equal(ctx.doc.getElementById('settingGoalConfetti').checked, false);
-  assert.ok(ctx.doc.getElementById('settingsPanel-goals').contains(ctx.doc.getElementById('settingDailyGoal')), 'the goal is in Goals & habits (DR6)');
-  await appDom.closeApp(ctx.dom);
-});
-
 test('typing logs the words added today, by draft; cutting takes none back off', async function () {
   var ctx = await open();
   await type(ctx, 'The boats came in late at dusk with gulls.');
-  assert.deepEqual(storedLog(ctx).days[today()], { words: 4, drafts: (function () { var d = {}; d[ctx.docId] = 4; return d; })(), goal: 0 });
+  assert.deepEqual(storedLog(ctx).days[today()], { words: 4, drafts: (function () { var d = {}; d[ctx.docId] = 4; return d; })() });
 
   await type(ctx, 'The boats came.', 'deleteContentBackward');
   assert.equal(storedLog(ctx).days[today()].words, 4, 'the cut takes nothing off');
@@ -137,86 +103,16 @@ test('a new draft or an opened file adds no words: only what is written counts',
 
 test('the log survives a reload, and yesterday\'s words are not today\'s', async function () {
   var log = { days: { '2000-01-01': { words: 900, drafts: { old: 900 } } }, celebrated: '2000-01-01' };
-  var ctx = await open({ log: log, settings: { dailyGoal: 500, goalBar: true } });
-  assert.equal(bar(ctx).getAttribute('aria-valuenow'), '0', 'a day with no writing yet starts at nothing');
+  var ctx = await open({ log: log });
+  assert.equal(ctx.App.getWritingLog().days[today()], undefined, 'a day with no writing yet has no entry');
   await type(ctx, 'The boats came in late at dusk.');
   var stored = ctx.win.localStorage.getItem(LOG_KEY);
   await appDom.closeApp(ctx.dom);
 
-  var again = await open({ log: JSON.parse(stored), settings: { dailyGoal: 500, goalBar: true } });
+  var again = await open({ log: JSON.parse(stored) });
   assert.equal(again.App.getWritingLog().days[today()].words, 2);
   assert.equal(again.App.getWritingLog().days['2000-01-01'].words, 900, 'earlier days are kept');
-  assert.equal(bar(again).getAttribute('aria-valuenow'), '2');
   await appDom.closeApp(again.dom);
-});
-
-test('the goal and the bar are set in Settings; the bar shows only with both, and fills as words are written', async function () {
-  var ctx = await open();
-  ctx.doc.getElementById('settingsBtn').click();
-  setGoal(ctx, 8);
-  assert.ok(bar(ctx).classList.contains('wo-hidden'), 'a goal alone shows no bar');
-  setSwitch(ctx, 'settingGoalBar', true);
-  assert.ok(!bar(ctx).classList.contains('wo-hidden'));
-  assert.equal(bar(ctx).getAttribute('role'), 'progressbar');
-  assert.equal(bar(ctx).getAttribute('aria-valuemax'), '8');
-  assert.equal(bar(ctx).getAttribute('aria-valuenow'), '0');
-
-  await type(ctx, 'The boats came in late at dusk.');
-  assert.equal(bar(ctx).getAttribute('aria-valuenow'), '2');
-  assert.equal(bar(ctx).getAttribute('aria-valuetext'), '2 of 8 words today');
-  assert.equal(ctx.doc.getElementById('goalBarFill').style.width, '25%');
-
-  await type(ctx, 'The boats came in late at dusk, and the gulls followed them home.');
-  assert.equal(bar(ctx).getAttribute('aria-valuenow'), '8', 'full, and no further');
-  assert.equal(ctx.doc.getElementById('goalBarFill').style.width, '100%');
-
-  assert.equal(storedSettings(ctx).dailyGoal, 8);
-  assert.equal(storedSettings(ctx).goalBar, true);
-  setGoal(ctx, '');
-  assert.ok(bar(ctx).classList.contains('wo-hidden'), 'no goal, no bar');
-  assert.equal(storedSettings(ctx).dailyGoal, 0);
-  setGoal(ctx, 'lots');
-  assert.equal(ctx.doc.getElementById('settingDailyGoal').value, '', 'a goal that is not a number is none');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('confetti once, when the day\'s goal is reached', async function () {
-  var ctx = await open({ settings: { dailyGoal: 3, goalBar: true, goalConfetti: true } });
-  await type(ctx, 'The boats came in late two.');
-  assert.equal(ctx.doc.getElementById('goalConfetti'), null, 'not before the goal');
-  await type(ctx, 'The boats came in late two three four.');
-  var shower = ctx.doc.getElementById('goalConfetti');
-  assert.ok(shower, 'the goal is reached: confetti');
-  assert.equal(shower.getAttribute('aria-hidden'), 'true');
-  assert.ok(shower.querySelectorAll('.wo-confetti-piece').length > 0);
-  assert.equal(storedLog(ctx).celebrated, today());
-  shower.remove();
-
-  await type(ctx, 'The boats came in late two three four five six seven.');
-  assert.equal(ctx.doc.getElementById('goalConfetti'), null, 'only once a day');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('the shower clears itself away', async function () {
-  var ctx = await open({ settings: { dailyGoal: 1, goalConfetti: true } });
-  await type(ctx, 'The boats came in late again.');
-  assert.ok(ctx.doc.getElementById('goalConfetti'));
-  await new Promise(function (r) { setTimeout(r, ctx.win.WriteOnWritingLog.CONFETTI_MS + 300); });
-  assert.equal(ctx.doc.getElementById('goalConfetti'), null);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('no confetti when it is off, or when the system asks for reduced motion', async function () {
-  var off = await open({ settings: { dailyGoal: 1, goalBar: true } });
-  await type(off, 'The boats came in late again.');
-  assert.equal(off.doc.getElementById('goalConfetti'), null);
-  await appDom.closeApp(off.dom);
-
-  var calm = await open({ settings: { dailyGoal: 1, goalConfetti: true }, reducedMotion: true });
-  await type(calm, 'The boats came in late again.');
-  assert.equal(calm.doc.getElementById('goalConfetti'), null);
-  assert.equal(storedLog(calm).celebrated, today(), 'the day is still marked, so it does not wait to burst later');
-  await appDom.closeApp(calm.dom);
 });
 
 test('a log another window wrote is added to, not overwritten', async function () {
@@ -227,23 +123,6 @@ test('a log another window wrote is added to, not overwritten', async function (
   await type(ctx, 'The boats came in late again.');
   assert.equal(storedLog(ctx).days[today()].words, 51);
   assert.equal(storedLog(ctx).days[today()].drafts.elsewhere, 50);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('the bar checks the day again when the page comes back', async function () {
-  var ctx = await open({ settings: { dailyGoal: 10, goalBar: true } });
-  await type(ctx, 'The boats came in late again.');
-  assert.equal(bar(ctx).getAttribute('aria-valuenow'), '1');
-  ctx.App.getState().writingLog = { days: {}, celebrated: '' }; // as if midnight had passed
-  ctx.win.dispatchEvent(new ctx.win.Event('focus'));
-  assert.equal(bar(ctx).getAttribute('aria-valuenow'), '0');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('the day\'s goal is kept in its entry as words are written', async function () {
-  var ctx = await open({ settings: { dailyGoal: 500 } });
-  await type(ctx, 'The boats came in late at dusk with gulls.');
-  assert.equal(storedLog(ctx).days[today()].goal, 500);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -280,7 +159,7 @@ function toasts(ctx) {
   return Array.prototype.map.call(ctx.doc.querySelectorAll('#toastContainer .wo-toast'), function (n) { return n.textContent; });
 }
 
-test('sprints and the nudge are off until turned on, beside the goal in Settings > Goals & habits', async function () {
+test('sprints and the nudge are off until turned on, in Settings > Habits', async function () {
   var ctx = await open();
   var s = storedSettings(ctx);
   assert.equal(s.sprints, false);
@@ -290,9 +169,9 @@ test('sprints and the nudge are off until turned on, beside the goal in Settings
   assert.ok(ctx.doc.getElementById('menuSprint').classList.contains('wo-hidden'), 'not in the Tools menu');
   assert.ok(sprintBar(ctx).classList.contains('wo-hidden'));
   ctx.doc.getElementById('settingsBtn').click();
-  var writing = ctx.doc.getElementById('settingsPanel-goals'); // Goals & habits (DR6)
+  var writing = ctx.doc.getElementById('settingsPanel-goals'); // Habits (DR6)
   ['settingSprints', 'settingNudge', 'settingNudgeAfter'].forEach(function (id) {
-    assert.ok(writing.contains(ctx.doc.getElementById(id)), id + ' is in Goals & habits');
+    assert.ok(writing.contains(ctx.doc.getElementById(id)), id + ' is in Habits');
   });
   assert.equal(ctx.doc.getElementById('settingSprints').checked, false);
   assert.equal(ctx.doc.getElementById('settingNudge').checked, false);

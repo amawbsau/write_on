@@ -117,7 +117,7 @@ A change from one theme to another crosses over in about a fifth of a second, an
 
 ## Keep Writing
 
-Settings › Writing has a **daily word goal**, off until you set one. drafti.ng counts the words you add each day, in any draft (a paste counts; cutting never takes words back off), by your local date, and keeps that log on this device only. Switch on a 2 px **progress bar** across the top of the page and, if you like, a short **confetti** shower when the goal is reached (once a day; never when the system asks for reduced motion).
+drafti.ng keeps a log of the words you add each day, in any draft (a paste counts; cutting never takes words back off), by your local date, and of your sprints. Signed in to the hosted app, each device's log is also kept with your account. Settings › Habits has a **sprint timer**, a **keep-going nudge** and a **starter**, each off until you switch it on. There was a daily word goal, with a progress bar and confetti, until the cut ([CUT.md](docs/CUT.md)).
 
 ---
 

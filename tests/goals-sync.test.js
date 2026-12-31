@@ -1,8 +1,8 @@
 'use strict';
 
-// Goals & habits follow the account (issue #23, W12a; docs/adr/0017): signed in on the hosted app,
-// Settings › Goals & habits is kept with the account and every signed-in device follows it. Pure:
-// the API client is passed in, so Node runs it all. Only the goals' fields leave the page: never the
+// The habit settings follow the account (issue #23, W12a; docs/adr/0017): signed in on the hosted app,
+// Settings › Habits is kept with the account and every signed-in device follows it. Pure:
+// the API client is passed in, so Node runs it all. Only the record's fields leave the page: never the
 // look and feel, never another setting. In the page: goals-sync.e2e.test.js and
 // goals-sync.journey.test.js.
 var test = require('node:test');
@@ -28,7 +28,7 @@ var GOALS = {
   milestones: false, weeklyRecap: true, leftOff: false, leftOffChosen: true, starter: true
 };
 
-test('the goals are Settings › Goals & habits only: never the look and feel, a key or another setting', function () {
+test('the record is its own fields only: never the look and feel, a key or another setting', function () {
   assert.deepEqual(GoalsSync.FIELDS.slice().sort(), Object.keys(GOALS).sort());
   var settings = Object.assign({ theme: 'dark', font: 'serif', apiKey: 'never', provider: 'anthropic', proofShelf: [] }, GOALS);
   var picked = GoalsSync.of(settings);
@@ -44,11 +44,16 @@ test('a cut field the server would refuse takes a new writer\'s value; any it wo
   var kept = JSON.parse(JSON.stringify(sound));
   GoalsSync.mend(kept, fresh);
   assert.deepEqual(kept, sound);
-  var damaged = { chainCalendar: 'yes', chainRestDays: [1, 1], chainFreezes: '2', chainBy: 'month', chainWeekDays: 8, milestones: null, weeklyRecap: 1, dailyGoal: 'x' };
+  var damaged = { dailyGoal: '500', goalBar: 'yes', goalConfetti: 1, chainCalendar: 'yes', chainRestDays: [1, 1], chainFreezes: '2', chainBy: 'month', chainWeekDays: 8, milestones: null, weeklyRecap: 1, nudgeAfter: 'x' };
   GoalsSync.mend(damaged, fresh);
   assert.deepEqual(damaged, {
-    chainCalendar: false, chainRestDays: [0, 6], chainFreezes: 1, chainBy: 'day', chainWeekDays: 5, milestones: false, weeklyRecap: false, dailyGoal: 'x'
+    dailyGoal: 0, goalBar: false, goalConfetti: false, chainCalendar: false, chainRestDays: [0, 6], chainFreezes: 1, chainBy: 'day', chainWeekDays: 5, milestones: false, weeklyRecap: false, nudgeAfter: 'x'
   }, 'only the cut fields: the others have their own rules');
+  [[100000, 100000], [100001, 0], [-1, 0], [2.5, 0]].forEach(function (pair) {
+    var one = Object.assign({}, fresh, { dailyGoal: pair[0] });
+    GoalsSync.mend(one, fresh);
+    assert.equal(one.dailyGoal, pair[1], 'the server\'s ceiling');
+  });
   [[7], [-1], 'mon'].forEach(function (days) {
     var one = Object.assign({}, fresh, { chainRestDays: days });
     GoalsSync.mend(one, fresh);
@@ -103,7 +108,7 @@ test('saving sends the goals\' fields alone, wrapped as { goals }', async functi
   assert.equal(limited.ok, false);
 });
 
-test('the line in Goals & habits: that they follow the account, or why they weren\'t kept', function () {
+test('the line in Habits: that they follow the account, or why they weren\'t kept', function () {
   assert.equal(GoalsSync.note(false, ''), '');
   assert.equal(GoalsSync.note(false, 'Something'), '', 'signed out, nothing is said');
   assert.match(GoalsSync.note(true, ''), /follow your account/);

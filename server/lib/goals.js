@@ -1,9 +1,9 @@
 'use strict';
 
-// Goals & habits (issue #23, W12a; docs/adr/0017): the page's Settings › Goals & habits (the daily
-// goal, goal bar, confetti, sprints, the nudge and its pause, where you left off, the starter, and
-// the fields of the chain calendar, milestones and the weekly recap, cut from the page and kept as
-// stored, docs/CUT.md), kept
+// The habit settings (issue #23, W12a; docs/adr/0017): the page's Settings › Habits (sprints, the
+// nudge and its pause, the starter), where you left off, and the fields of the daily goal, its bar
+// and confetti, the chain calendar, milestones and the weekly recap, cut from the page and kept as
+// stored (docs/CUT.md), kept
 // per person so every device they sign in on follows them. One record, the last save winning, as
 // the AI choice (ai-choice.js). Not secret, but it shows how someone writes, so it is sealed at rest
 // (encryption.js) under the drafts keys and bound to its owner, as the shelves are (shelves.js).
