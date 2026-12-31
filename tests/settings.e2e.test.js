@@ -7,8 +7,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-// DR6 (issue #21): Writing split into Writing, Goals & habits and Checks.
-var SECTIONS = ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Shortcuts', 'Library & backup'];
+// DR6 (issue #21): Writing split into Writing, Habits and Checks.
+var SECTIONS = ['Appearance', 'Writing', 'Habits', 'Checks', 'Suggestions & AI', 'Shortcuts', 'Library & backup'];
 
 function open() {
   var ctx = appDom.open();
@@ -71,9 +71,8 @@ test('each section holds its settings, and the shortcuts list keeps its place', 
     settingHighContrast: 'Appearance', settingGhostOpacity: 'Appearance', settingMinimalChrome: 'Appearance',
     settingSmartTypography: 'Writing', settingSpellcheck: 'Writing', settingAudio: 'Writing', formatDraftTypographyBtn: 'Writing',
     settingReadAloudVoice: 'Writing', settingSnapshotKeep: 'Writing', settingLeftOff: 'Writing',
-    settingDailyGoal: 'Goals & habits', settingGoalBar: 'Goals & habits', settingGoalConfetti: 'Goals & habits',
-    settingSprints: 'Goals & habits', settingNudge: 'Goals & habits', settingNudgeAfter: 'Goals & habits',
-    settingStarter: 'Goals & habits',
+    settingSprints: 'Habits', settingNudge: 'Habits', settingNudgeAfter: 'Habits',
+    settingStarter: 'Habits',
     settingPhraseListChecks: 'Checks', settingPhraseWatchList: 'Checks', settingPhraseNeverCheck: 'Checks',
     settingProvider: 'Suggestions & AI', forgetCredentialsBtn: 'Suggestions & AI',
     shortcutsList: 'Shortcuts', settingsBackupBtn: 'Library & backup'
@@ -105,20 +104,20 @@ test('the arrow keys skip a hidden tab, and wrap from the last shown tab to the 
 });
 
 // DR6: each new tab's controls work as before: a change in the tab applies and is stored.
-test('Goals & habits and Checks each change and store their settings as before', async function () {
+test('Habits and Checks each change and store their settings as before', async function () {
   var ctx = open();
   var byId = function (id) { return ctx.doc.getElementById(id); };
   var stored = function () { return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)); };
   byId('settingsTab-goals').click();
-  assert.equal(shown(ctx.doc, byId('settingDailyGoal')), true, 'the daily goal is shown in Goals & habits');
-  byId('settingDailyGoal').value = '500';
-  byId('settingDailyGoal').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  assert.equal(shown(ctx.doc, byId('settingNudgeAfter')), true, 'the nudge\'s pause is shown in Habits');
+  byId('settingNudgeAfter').value = '120';
+  byId('settingNudgeAfter').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
   byId('settingSprints').click();
-  byId('settingGoalBar').click();
+  byId('settingStarter').click();
   byId('settingNudge').click();
-  assert.equal(stored().dailyGoal, 500);
+  assert.equal(stored().nudgeAfter, 120);
   assert.equal(stored().sprints, true);
-  assert.equal(stored().goalBar, true);
+  assert.equal(stored().starter, true);
   assert.equal(stored().nudge, true);
   byId('settingsTab-checks').click();
   assert.equal(shown(ctx.doc, byId('settingPhraseWatchList')), true, 'the watch list is shown in Checks');

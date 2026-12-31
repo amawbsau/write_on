@@ -1,8 +1,8 @@
 'use strict';
 
-// Keep writing, slices K1 to K6 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
-// each theme, the confetti shower appearing once when the goal is reached, and none when the
-// system asks for reduced motion. The log and the settings' wiring are in
+// Keep writing, slices K3 to K6 (issue #26), in real Chromium: sprints, the nudge, where you left off
+// and the starter; and, since the daily goal's bar and confetti were cut (docs/CUT.md), that a writer
+// who had them on opens a page like anyone's. The log and the settings' wiring are in
 // tests/writing-log.e2e.test.js (jsdom).
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -55,133 +55,46 @@ async function write(page, text) {
   await saved(page);
 }
 
-function barBox(page) {
+/** Where the page's top row, its text and its first paragraph lie, and anything drawn across the top. */
+function top(page) {
   return page.evaluate(function () {
-    var bar = document.getElementById('goalBar');
-    var fill = document.getElementById('goalBarFill');
-    var b = bar.getBoundingClientRect();
-    var f = fill.getBoundingClientRect();
-    var probe = document.createElement('span');
-    probe.style.color = 'var(--wo-tock-amber, var(--wo-accent))'; // the check-in look's bars are amber: its accent is ink (ADR 0073)
-    document.body.appendChild(probe);
-    var accent = getComputedStyle(probe).color;
-    probe.remove();
-    var topbar = document.querySelector('.wo-topbar').getBoundingClientRect();
+    function box(selector) {
+      var r = document.querySelector(selector).getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    }
+    var edge = document.elementFromPoint(Math.round(window.innerWidth / 2), 0);
     return {
-      display: getComputedStyle(bar).display,
-      top: b.top, left: b.left, width: b.width, height: b.height,
-      fillWidth: f.width, fill: getComputedStyle(fill).backgroundColor, accent: accent,
-      zBar: Number(getComputedStyle(bar).zIndex), topbarTop: topbar.top,
-      innerWidth: window.innerWidth
+      topbar: box('.wo-topbar'), title: box('#docTitleInput'), text: box('.wo-block .wo-editable'),
+      edge: edge && (edge.id || edge.className), body: getComputedStyle(document.body).paddingTop,
+      gone: document.querySelectorAll('#goalBar, #goalConfetti, [class*="wo-goal"], [class*="wo-confetti"]').length,
+      scrolls: document.documentElement.scrollWidth > window.innerWidth
     };
   });
 }
 
-THEMES.forEach(function (theme) {
-  test('in ' + theme + ', the goal bar is 2 px across the very top, in the theme\'s accent, and fills with the words', async function () {
-    var app = await openWith({ theme: theme, dailyGoal: 8, goalBar: true });
-    await page_waitForFill(app.page, 0);
-    var empty = await barBox(app.page);
-    assert.notEqual(empty.display, 'none');
-    assert.equal(empty.top, 0);
-    assert.equal(empty.left, 0);
-    assert.equal(empty.height, 2);
-    assert.equal(empty.width, empty.innerWidth, 'across the whole page');
-    assert.equal(empty.fillWidth, 0);
-    assert.equal(empty.topbarTop, 0, 'it lies over the page and moves nothing');
+var HAD_GOAL = { dailyGoal: 3, goalBar: true, goalConfetti: true };
+var SCREENS = [['a desktop', { viewport: DESKTOP }], ['an iPad', { viewport: { width: 820, height: 1180 }, hasTouch: true }], ['a phone', { viewport: PHONE, hasTouch: true }]];
 
-    await write(app.page, 'one two three four');
-    await page_waitForFill(app.page, 0.5);
-    var half = await barBox(app.page);
-    assert.ok(Math.abs(half.fillWidth - half.width / 2) <= 1, 'half the goal, half the bar: ' + half.fillWidth);
-    assert.equal(half.fill, half.accent, 'theme-coloured');
-    assert.ok(half.zBar >= 10000, 'above the chrome');
-    assert.deepEqual(app.errors, []);
-    await app.context.close();
+SCREENS.forEach(function (screen) {
+  test('on ' + screen[0] + ', a writer who had the goal bar and confetti on has no gap at the top, in every theme and in focus mode', async function () {
+    for (var theme of THEMES) {
+      for (var chrome of ['full', 'minimal']) {
+        var where = theme + ', ' + chrome;
+        var had = await openWith(Object.assign({ theme: theme, chrome: chrome }, HAD_GOAL), screen[1]);
+        var never = await openWith({ theme: theme, chrome: chrome }, screen[1]);
+        await write(had.page, 'one two three four five');
+        await write(never.page, 'one two three four five');
+        var seen = await top(had.page);
+        assert.deepEqual(seen, await top(never.page), where);
+        assert.equal(seen.gone, 0, where);
+        assert.equal(seen.body, '0px', where);
+        assert.equal(seen.scrolls, false, where);
+        assert.deepEqual(had.errors, []);
+        await had.context.close();
+        await never.context.close();
+      }
+    }
   });
-});
-
-/** Wait for the fill's width to settle at a share of the bar (it eases). */
-function page_waitForFill(page, share) {
-  return page.waitForFunction(function (s) {
-    var bar = document.getElementById('goalBar').getBoundingClientRect().width;
-    var fill = document.getElementById('goalBarFill').getBoundingClientRect().width;
-    return Math.abs(fill - bar * s) <= 1;
-  }, share);
-}
-
-test('on a phone, the bar fits the screen', async function () {
-  var app = await openWith({ dailyGoal: 4, goalBar: true }, { viewport: PHONE });
-  await write(app.page, 'one two three four five');
-  await page_waitForFill(app.page, 1);
-  var box = await barBox(app.page);
-  assert.equal(box.width, PHONE.width);
-  assert.ok(Math.abs(box.fillWidth - PHONE.width) <= 1, 'full, and no wider than the screen');
-  var scrollWidth = await app.page.evaluate(function () { return document.documentElement.scrollWidth; });
-  assert.ok(scrollWidth <= PHONE.width);
-  await app.context.close();
-});
-
-test('without the bar switched on, or without a goal, there is no bar', async function () {
-  var app = await openWith({ dailyGoal: 4, goalBar: false });
-  assert.equal((await barBox(app.page)).display, 'none');
-  await app.context.close();
-  var noGoal = await openWith({ dailyGoal: 0, goalBar: true });
-  assert.equal((await barBox(noGoal.page)).display, 'none');
-  await noGoal.context.close();
-});
-
-test('the goal reached, confetti falls over the page once, then clears; not again that day', async function () {
-  var app = await openWith({ dailyGoal: 3, goalBar: true, goalConfetti: true });
-  await write(app.page, 'one two');
-  assert.equal(await app.page.$('#goalConfetti'), null, 'not before the goal');
-
-  await write(app.page, ' three');
-  var shower = await app.page.evaluate(function () {
-    var s = document.getElementById('goalConfetti');
-    if (!s) return null;
-    var r = s.getBoundingClientRect();
-    var pieces = s.querySelectorAll('.wo-confetti-piece');
-    return {
-      width: r.width, height: r.height, pieces: pieces.length,
-      running: pieces[0].getAnimations().length,
-      pointer: getComputedStyle(s).pointerEvents
-    };
-  });
-  assert.ok(shower, 'the shower appears');
-  assert.equal(shower.width, DESKTOP.width);
-  assert.equal(shower.height, DESKTOP.height);
-  assert.ok(shower.pieces > 20);
-  assert.ok(shower.running > 0, 'the pieces fall');
-  assert.equal(shower.pointer, 'none', 'the page can still be clicked and typed in');
-
-  await app.page.waitForSelector('#goalConfetti', { state: 'detached', timeout: 5000 });
-  await write(app.page, ' four five six');
-  await app.page.waitForTimeout(300);
-  assert.equal(await app.page.$('#goalConfetti'), null, 'once a day');
-
-  await app.page.reload();
-  await app.page.waitForSelector('.wo-editable');
-  await app.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
-  await saved(app.page);
-  await write(app.page, 'seven eight');
-  assert.equal(await app.page.$('#goalConfetti'), null, 'not again after a reload either');
-  assert.deepEqual(app.errors, []);
-  await app.context.close();
-});
-
-test('with reduced motion asked for, the goal is reached without confetti or the bar easing', async function () {
-  var app = await openWith({ dailyGoal: 2, goalBar: true, goalConfetti: true }, { reducedMotion: 'reduce' });
-  await write(app.page, 'one two three');
-  await app.page.waitForTimeout(300);
-  assert.equal(await app.page.$('#goalConfetti'), null);
-  var state = await app.page.evaluate(function () {
-    var fill = document.getElementById('goalBarFill');
-    return { duration: parseFloat(getComputedStyle(fill).transitionDuration), celebrated: window.WriteOnApp.getWritingLog().celebrated };
-  });
-  assert.ok(state.duration < 0.001, 'no easing');
-  assert.ok(state.celebrated, 'the day is marked');
-  await app.context.close();
 });
 
 // Slice K3: sprints and the keep-going nudge.

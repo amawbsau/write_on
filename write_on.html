@@ -230,8 +230,7 @@
   --wo-z-callout: 95;       /* the right-click menu */
   --wo-z-dialog: 100;
   --wo-z-toast: 120;
-  --wo-z-top: 10000;        /* over everything: the goal and sprint bars, the skip link */
-  --wo-z-confetti: 10001;
+  --wo-z-top: 10000;        /* over everything: the sprint bar, the skip link */
 
   /* The least a finger can hit (WCAG 2.5.5, Apple's 44 pt). */
   --wo-touch: 44px;
@@ -5787,67 +5786,7 @@ html[data-high-contrast="on"] select:focus-visible {
   outline-offset: 2px;
 }
 
-/* Keep writing (issue #26): today's words against the goal, a 2 px bar across the top of the page. */
-.wo-setting-row input.wo-input-goal {
-  width: 110px;
-}
-
-.wo-goal-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  z-index: var(--wo-z-top);
-  pointer-events: none;
-}
-
-.wo-goal-bar-fill {
-  height: 100%;
-  width: 0;
-  background: var(--wo-accent);
-  transition: width 0.4s ease;
-}
-
-/* The goal reached: a short shower over the page, in the theme's colours. Never with reduced motion. */
-.wo-confetti {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: var(--wo-z-confetti);
-}
-
-.wo-confetti-piece {
-  position: absolute;
-  top: -16px;
-  width: 7px;
-  height: 11px;
-  border-radius: 1.5px;
-  opacity: 0;
-  animation-name: wo-confetti-fall;
-  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
-  animation-fill-mode: both;
-}
-
-.wo-confetti-tone-0 { background: var(--wo-accent); }
-.wo-confetti-tone-1 { background: var(--wo-ink); }
-.wo-confetti-tone-2 { background: var(--wo-accent-hover); }
-.wo-confetti-tone-3 { background: var(--wo-ink-muted); }
-
-@keyframes wo-confetti-fall {
-  0% { opacity: 1; transform: translate(0, 0) rotate(0turn); }
-  85% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--wo-drift, 0px), 105vh) rotate(var(--wo-spin, 1turn)); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wo-confetti {
-    display: none;
-  }
-}
-
-/* Goals & habits and Checks: a group of ticks, and a short list. */
+/* Checks: a group of ticks, and a short list. */
 .wo-setting-fieldset {
   margin: 4px 0;
   padding: 6px 0;
@@ -6352,9 +6291,9 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-mode-btn[ar
   color: var(--wo-on-hl);
 }
 
-/* The goal and sprint bars in amber: ink would make them thin black lines, and the highlighter
- * is too pale at 2 px. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-goal-bar-fill, .wo-sprint-bar-fill) {
+/* The sprint bar in amber: ink would make it a thin black line, and the highlighter
+ * is too pale at 3 px. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-bar-fill {
   background: var(--wo-tock-amber);
 }
 
@@ -8581,7 +8520,7 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 
   /* Only the piece: at each step down to it, everything beside the way is left out. This is what
      keeps the bar, the Library, the Lab, Overflow, the drawing place, dialogs, toasts,
-     the goal bar, the hint line, Find, a finished draft's line and Source's box off the paper. */
+     the hint line, Find, a finished draft's line and Source's box off the paper. */
   html:not(.wo-print-codes) body > :not(#appRoot),
   html:not(.wo-print-codes) #appRoot > :not(.wo-main-shell),
   html:not(.wo-print-codes) .wo-main-shell > :not(#pageContainer),
@@ -10364,7 +10303,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
     <p class="wo-boot-late">Still loading. On a slow connection this can take a minute or more. If nothing changes, reload the page.</p>
     <p class="wo-boot-failed">drafti.ng did not start. Reload the page to try again.</p>
   </div>
-  <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
   <p id="leftOffNote" class="wo-left-off-note wo-hidden" role="status"><button id="leftOffBtn" class="wo-left-off-btn" type="button"><span class="wo-left-off-label">You left off at</span> <span id="leftOffLine" class="wo-left-off-line"></span></button></p>
@@ -11689,7 +11627,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
             <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
             <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>
-            <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Goals &amp; habits</button>
+            <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Habits</button>
             <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
             <!-- The hosted app, signed in (src/readwise-ui.js, ADR 0070): what the account is connected to. -->
@@ -11814,19 +11752,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
 
           <section id="settingsPanel-goals" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-goals">
             <p id="goalsAccountNote" class="wo-setting-status wo-hidden" role="status"></p>
-            <div class="wo-setting-row">
-              <label for="settingDailyGoal">Daily word goal</label>
-              <input id="settingDailyGoal" class="wo-input-goal" type="number" min="0" max="100000" step="50" inputmode="numeric" placeholder="None" aria-describedby="settingDailyGoalNote" />
-            </div>
-            <p id="settingDailyGoalNote" class="wo-setting-note">Words written today, in any draft: what you add counts, and cutting never takes words back off. Kept on this device only.</p>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingGoalBar" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingGoalBar">Progress bar across the top of the page</label>
-            </div>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingGoalConfetti" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingGoalConfetti">Confetti when the goal is reached (once a day; none with reduced motion)</label>
-            </div>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote visitSprintsNote" />
               <label for="settingSprints">Sprint timer, from the word count and the Tools menu</label>
@@ -34235,9 +34160,9 @@ SOFTWARE.</pre>
  * stream, issue #26). It stays on the device; on the hosted app, signed in, a copy also goes to the
  * account and every device's are added up where they're shown (W12b, src/log-sync.js). "Words written" is the words added
  * in an edit, not the draft's length: a paste counts, and cutting text never takes words back off
- * the day. The daily goal, its bar and its once-a-day confetti read from it. Each day also keeps its
- * sprints (slice K3): { minutes, words, endedAt }. `recapShown` is the day the weekly recap, since cut
- * (docs/CUT.md), was last shown: a log that has it keeps it, and nothing reads it.
+ * the day. Each day also keeps its sprints (slice K3): { minutes, words, endedAt }. A day's `goal`, the
+ * day the goal was `celebrated` and the day the weekly recap was last shown (`recapShown`) are from
+ * features since cut (docs/CUT.md): a log that has them keeps them, and nothing reads them.
  */
 (function (root) {
   'use strict';
@@ -34248,8 +34173,6 @@ SOFTWARE.</pre>
   var dayKey = Days.dayKey;
   var DAY = /^\d{4}-\d{2}-\d{2}$/;
   var MAX_GOAL = 100000;
-  var CONFETTI_MS = 2400;
-  var CONFETTI_TONES = 4;
   var MAX_SPRINT_MINUTES = 90; // the longest of Sprints.LENGTHS (ADR 0072)
 
   /** How many times each word appears in a text, case aside. */
@@ -34281,7 +34204,7 @@ SOFTWARE.</pre>
     return { days: {}, celebrated: '' };
   }
 
-  /** A new log with these days, keeping when the goal was celebrated, and a stored recap's day. */
+  /** A new log with these days, keeping a stored celebration's day and recap's day. */
   function withDays(log, days) {
     return carryRecap({ days: days, celebrated: log.celebrated }, log);
   }
@@ -34295,12 +34218,8 @@ SOFTWARE.</pre>
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   }
 
-  /**
-   * A new log with words added to the day of `date`, for the draft and in all. Given the daily goal
-   * of the moment (0 for none), the day keeps it, so the day is later judged against the goal it had
-   * (slice K2); without one, the day keeps the goal it has.
-   */
-  function record(log, docId, words, date, goal) {
+  /** A new log with words added to the day of `date`, for the draft and in all. */
+  function record(log, docId, words, date) {
     var add = count(words);
     if (!add) return log;
     var key = dayKey(date);
@@ -34308,7 +34227,7 @@ SOFTWARE.</pre>
     var drafts = Object.assign({}, day.drafts);
     drafts[docId] = (drafts[docId] || 0) + add;
     var days = Object.assign({}, log.days);
-    days[key] = withGoal(withSprints({ words: day.words + add, drafts: drafts }, day.sprints), goal === undefined ? day.goal : goal);
+    days[key] = withGoal(withSprints({ words: day.words + add, drafts: drafts }, day.sprints), day.goal);
     return withDays(log, days);
   }
 
@@ -34332,9 +34251,9 @@ SOFTWARE.</pre>
     return withDays(log, days);
   }
 
-  /** A day with its goal, normalised, when it has one (0 meaning no goal that day). */
+  /** A day with its goal, when it has one (0 meaning no goal that day). */
   function withGoal(day, goal) {
-    if (goal !== undefined) day.goal = normalizeGoal(goal);
+    if (goal !== undefined) day.goal = goal;
     return day;
   }
 
@@ -34380,9 +34299,12 @@ SOFTWARE.</pre>
     });
   }
 
-  /** A stored goal: a number of words (negative reads as none), or undefined when it isn't a number. */
+  /** A stored goal, a whole number of words up to MAX_GOAL (0 for none); undefined when it isn't a number. */
   function readGoal(value) {
-    return typeof value === 'number' ? normalizeGoal(value) : undefined;
+    if (typeof value !== 'number') return undefined;
+    var n = Math.round(value);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(n, MAX_GOAL);
   }
 
   function isDay(value) {
@@ -34411,58 +34333,9 @@ SOFTWARE.</pre>
     return log;
   }
 
-  /** A daily goal: a whole number of words up to MAX_GOAL, or 0 for none. */
-  function normalizeGoal(value) {
-    var n = Math.round(Number(value));
-    if (!Number.isFinite(n) || n <= 0) return 0;
-    return Math.min(n, MAX_GOAL);
-  }
-
-  /** The share of the goal written, from 0 to 1; 0 without a goal. */
-  function progress(words, goal) {
-    if (!goal) return 0;
-    return Math.min(1, words / goal);
-  }
-
-  function reached(log, goal, date) {
-    return goal > 0 && wordsOn(log, date) >= goal;
-  }
-
-  /** Whether the goal is reached today and not yet celebrated today. */
-  function dueCelebration(log, goal, date) {
-    return reached(log, goal, date) && log.celebrated !== dayKey(date);
-  }
-
-  function celebrate(log, date) {
-    return carryRecap({ days: log.days, celebrated: dayKey(date) }, log);
-  }
-
-  /**
-   * The confetti shower's pieces, from a random source in [0, 1): where each starts across the
-   * page (percent), when it starts and how long it falls (ms, landed within CONFETTI_MS), its drift
-   * sideways (px), its spin (turns) and which of the theme's tones it takes, in turn.
-   */
-  function confettiPieces(n, random) {
-    var pieces = [];
-    for (var i = 0; i < n; i += 1) {
-      var duration = 1400 + Math.round(random() * 600);
-      pieces.push({
-        left: Math.round(random() * 1000) / 10,
-        delay: Math.round(random() * (CONFETTI_MS - duration)),
-        duration: duration,
-        drift: Math.round((random() - 0.5) * 160),
-        spin: Math.round((random() * 4 - 2) * 10) / 10,
-        tone: i % CONFETTI_TONES
-      });
-    }
-    return pieces;
-  }
-
   var WriteOnWritingLog = {
     MAX_GOAL: MAX_GOAL,
     MAX_SPRINT_MINUTES: MAX_SPRINT_MINUTES,
-    CONFETTI_MS: CONFETTI_MS,
-    CONFETTI_TONES: CONFETTI_TONES,
     dayKey: dayKey,
     wordsAdded: wordsAdded,
     empty: empty,
@@ -34470,13 +34343,7 @@ SOFTWARE.</pre>
     addSprint: addSprint,
     wordsOn: wordsOn,
     serialize: serialize,
-    parse: parse,
-    normalizeGoal: normalizeGoal,
-    progress: progress,
-    reached: reached,
-    dueCelebration: dueCelebration,
-    celebrate: celebrate,
-    confettiPieces: confettiPieces
+    parse: parse
   };
 
   root.WriteOnWritingLog = WriteOnWritingLog;
@@ -34889,7 +34756,7 @@ SOFTWARE.</pre>
   }
 
   /**
-   * An account's Goals & habits as this device reads them: a copy kept before ADR 0067 has no
+   * An account's Habits record as this device reads them: a copy kept before ADR 0067 has no
    * `leftOffChosen`, so its "on" was chosen and its "off" was only the default.
    */
   function goalsRead(goals) {
@@ -38978,17 +38845,17 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On goals sync
- * Goals & habits follow the account (issue #23, W12a; docs/adr/0017). Signed in on the hosted app,
- * Settings › Goals & habits (the daily goal, goal bar, confetti, sprints, the nudge and its pause,
- * where you left off, the starter) is kept with the account (GET and PUT /api/settings/goals), and every
+ * The habit settings follow the account (issue #23, W12a; docs/adr/0017). Signed in on the hosted app,
+ * Settings › Habits (sprints, the nudge and its pause, where you left off,
+ * the starter) is kept with the account (GET and PUT /api/settings/goals), and every
  * device signed in to it follows it, as the AI choice does (src/ai-choice.js): at sign-in the
  * account's goals are applied here, or, when the account has none yet, this device's are sent up; a
  * change made here is sent. Only these fields leave the page; the look and feel and every other
  * setting stay on the device. The offline page never uses this.
  *
- * The record also holds the settings of the chain calendar, milestones and the weekly recap, which
- * were cut (docs/CUT.md). It is replaced whole on each save, so they stay in FIELDS and are carried
- * as stored.
+ * The record also holds the settings of the daily goal, its bar and confetti, the chain calendar,
+ * milestones and the weekly recap, which were cut (docs/CUT.md). It is replaced whole on each save,
+ * so they stay in FIELDS and are carried as stored.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
@@ -39013,15 +38880,16 @@ SOFTWARE.</pre>
 
   // The cut fields, each with what the server accepts for it (server/lib/goals.js).
   var CUT = {
+    dailyGoal: whole(0, 100000), goalBar: isFlag, goalConfetti: isFlag,
     chainCalendar: isFlag, chainRestDays: isDays, chainFreezes: whole(0, 2),
     chainBy: function (value) { return value === 'day' || value === 'week'; },
     chainWeekDays: whole(1, 7), milestones: isFlag, weeklyRecap: isFlag
   };
 
-  var FOLLOWING = 'Signed in, your Goals & habits follow your account on every device you sign in on.';
-  var OFFLINE = 'Can’t reach drafti.ng’s server, so your Goals & habits weren’t kept with your account. They’re kept on this device.';
-  var SIGNED_OUT = 'You’ve been signed out, so your Goals & habits weren’t kept with your account. Sign in again.';
-  var FAILED = 'Your Goals & habits couldn’t be kept with your account just now. They’re kept on this device.';
+  var FOLLOWING = 'Signed in, your Habits settings follow your account on every device you sign in on.';
+  var OFFLINE = 'Can’t reach drafti.ng’s server, so your Habits settings weren’t kept with your account. They’re kept on this device.';
+  var SIGNED_OUT = 'You’ve been signed out, so your Habits settings weren’t kept with your account. Sign in again.';
+  var FAILED = 'Your Habits settings couldn’t be kept with your account just now. They’re kept on this device.';
 
   var failure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, other: FAILED });
 
@@ -39031,7 +38899,7 @@ SOFTWARE.</pre>
 
   /**
    * A cut field the server would refuse (a damaged store) takes a new writer's value from `fresh`,
-   * so that it can't stop the other goals being saved. Every other value is left as it is.
+   * so that it can't stop the other settings being saved. Every other value is left as it is.
    */
   function mend(settings, fresh) {
     Object.keys(CUT).forEach(function (name) {
@@ -39039,7 +38907,7 @@ SOFTWARE.</pre>
     });
   }
 
-  /** The goals' fields of `settings` (copied), and nothing else. */
+  /** The record's fields of `settings` (copied), and nothing else. */
   function of(settings) {
     var s = settings || {};
     var out = {};
@@ -39072,7 +38940,7 @@ SOFTWARE.</pre>
     return api.put(ROUTE, { goals: of(settings) }).then(answer);
   }
 
-  /** The line under Goals & habits: signed in, that they follow the account, or why they weren't kept. */
+  /** The line under Habits: signed in, that they follow the account, or why they weren't kept. */
   function note(signedIn, message) {
     if (!signedIn) return '';
     return message || FOLLOWING;
@@ -39122,9 +38990,6 @@ SOFTWARE.</pre>
   var DEVICE = /^[a-z0-9]{16}$/;
   var LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-  var NOTE = 'Words written today, in any draft: what you add counts, and cutting never takes words back off.';
-  var HERE = NOTE + ' Kept on this device only.';
-  var ADDED_UP = NOTE + ' Signed in, the words you write are added up across every device you sign in on.';
 
   /** This device's id: the one kept here, or a new one from 16 random bytes. Nothing personal. */
   function deviceId(stored, bytes) {
@@ -39249,11 +39114,6 @@ SOFTWARE.</pre>
     return api.put(ROUTE, { device: device, log: log }).then(function (r) { return answer(r, 'log'); });
   }
 
-  /** The daily goal's note: signed in on the hosted app, today's words are added up across devices. */
-  function goalNote(signedIn) {
-    return signedIn ? ADDED_UP : HERE;
-  }
-
   var WriteOnLogSync = {
     DEVICE_KEY: DEVICE_KEY,
     deviceId: deviceId,
@@ -39262,8 +39122,7 @@ SOFTWARE.</pre>
     incoming: incoming,
     merge: merge,
     read: read,
-    save: save,
-    goalNote: goalNote
+    save: save
   };
 
   root.WriteOnLogSync = WriteOnLogSync;
@@ -41770,7 +41629,7 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On's Keep-writing place (slices K1 to K7): the goal bar and confetti, sprints, the
+ * Write_On's Keep-writing place (slices K3 to K7): sprints, the
  * keep-going nudge and where you left off. A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app
  * context and calls install(app) once; what this part draws and binds lives here, and every rule
  * it follows lives in its gated logic modules (writing-log.js, sprints.js).
@@ -41796,51 +41655,6 @@ SOFTWARE.</pre>
       ids.forEach(function (id) {
         if (el(id)) el(id).classList.toggle('wo-hidden', !on);
       });
-    }
-
-    // The goal bar and confetti: today's words against the goal, and the shower when it is met.
-    /** The 2 px bar across the top of the page: today's words against the goal, shown only with a goal and the bar on. */
-    function renderGoalBar() {
-      var bar = el('goalBar');
-      if (!bar) return;
-      var goal = state.settings.dailyGoal;
-      var shown = goal > 0 && state.settings.goalBar;
-      bar.classList.toggle('wo-hidden', !shown);
-      if (!shown) return;
-      var words = WritingLog.wordsOn(app.log.shown(), new Date());
-      var shownWords = Math.min(words, goal);
-      bar.setAttribute('aria-valuemax', String(goal));
-      bar.setAttribute('aria-valuenow', String(shownWords));
-      bar.setAttribute('aria-valuetext', words + ' of ' + goal + ' words today');
-      bar.title = 'Today: ' + words + ' of ' + goal + ' words';
-      el('goalBarFill').style.width = (WritingLog.progress(words, goal) * 100) + '%';
-    }
-
-    function prefersReducedMotion() {
-      return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    }
-
-    /** A short shower of confetti over the page, in the theme's colours; none when the system asks for less motion. */
-    function showConfetti() {
-      if (prefersReducedMotion()) return;
-      var old = el('goalConfetti');
-      if (old) old.remove();
-      var shower = document.createElement('div');
-      shower.id = 'goalConfetti';
-      shower.className = 'wo-confetti';
-      shower.setAttribute('aria-hidden', 'true');
-      WritingLog.confettiPieces(48, Math.random).forEach(function (p) {
-        var piece = document.createElement('span');
-        piece.className = 'wo-confetti-piece wo-confetti-tone-' + p.tone;
-        piece.style.left = p.left + '%';
-        piece.style.animationDelay = p.delay + 'ms';
-        piece.style.animationDuration = p.duration + 'ms';
-        piece.style.setProperty('--wo-drift', p.drift + 'px');
-        piece.style.setProperty('--wo-spin', p.spin + 'turn');
-        shower.appendChild(piece);
-      });
-      document.body.appendChild(shower);
-      setTimeout(function () { shower.remove(); }, WritingLog.CONFETTI_MS + 200);
     }
 
     // Sprints (slice K3): a 15, 25, 45 or 90-minute timer with a slim bar, ending in a one-line result logged to the day.
@@ -42105,23 +41919,6 @@ SOFTWARE.</pre>
       app.damagedUi.remove(app.placeKey);
     }
 
-    /** Settings › Goals & habits: the daily goal, the bar and the confetti. */
-    function bindGoalSettings() {
-      el('settingDailyGoal').addEventListener('change', function (e) {
-        state.settings.dailyGoal = WritingLog.normalizeGoal(e.target.value);
-        e.target.value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
-        app.saveSettings();
-      });
-      el('settingGoalBar').addEventListener('change', function (e) {
-        state.settings.goalBar = Boolean(e.target.checked);
-        app.saveSettings();
-      });
-      el('settingGoalConfetti').addEventListener('change', function (e) {
-        state.settings.goalConfetti = Boolean(e.target.checked);
-        app.saveSettings();
-      });
-    }
-
     /**
      * The sprint's ways in (the count popover and the Tools menu), shown only when it is on, and for a visit that came by a link to write for a session (ADR 0072), whatever the stored
      * switch says, and while one runs. The switch itself is never touched by a visit.
@@ -42135,25 +41932,19 @@ SOFTWARE.</pre>
     return {
       renderEntryPoints: renderEntryPoints,
       startSprint: startSprint,
-      /** Settings › Goals & habits: the sprints', the nudge's and the goal's fields, as the settings hold them. */
+      /** Settings › Habits: the sprints' and the nudge's fields, and where you left off's, as the settings hold them. */
       syncSettingsFields: function () {
         el('settingSprints').checked = state.settings.sprints;
         el('settingNudge').checked = state.settings.nudge;
         el('settingNudgeAfter').value = String(state.settings.nudgeAfter);
-        el('settingDailyGoal').value = state.settings.dailyGoal ? String(state.settings.dailyGoal) : '';
-        el('settingGoalBar').checked = state.settings.goalBar;
-        el('settingGoalConfetti').checked = state.settings.goalConfetti;
         el('settingLeftOff').checked = state.settings.leftOff;
       },
       bind: function () {
-        bindGoalSettings();
         bindSprints();
         bindNudge();
         bindLeftOff();
       },
       liftNudge: liftNudge,
-      renderGoalBar: renderGoalBar,
-      showConfetti: showConfetti,
       openWhereLeftOff: openWhereLeftOff,
       hideLeftOffNote: hideLeftOffNote,
       forgetPlace: forgetPlace,
@@ -44605,8 +44396,8 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's hosted-app server places (docs/adr/0006; slice 7e of the app split, stream #188): the server's
- * versions of the open draft (W5), AI keys kept on the server and the relay (W6), the AI choice and Goals &
- * habits that follow the account (W11, W12a) and the writing log added up across devices (W12b). A UI part
+ * versions of the open draft (W5), AI keys kept on the server and the relay (W6), the AI choice and Habits
+ * that follow the account (W11, W12a) and the writing log added up across devices (W12b). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app) once; the
  * rules live in src/history.js, src/ai-keys.js, src/ai-choice.js, src/goals-sync.js and src/log-sync.js.
  * Opened as a file, none of this shows and nothing is fetched.
@@ -44997,7 +44788,7 @@ SOFTWARE.</pre>
 
     /* --------------------------------------------------------------------------
      * The hosted app: a part of the settings that follows the account, the AI choice (ADR 0016) and
-     * Goals & habits (ADR 0017) alike. Built once per part by followAccount from its module (of, same,
+     * Habits (ADR 0017) alike. Built once per part by followAccount from its module (of, same,
      * atSignIn, read, save) and the name of the field its answers carry. At sign-in the account's copy
      * is applied here (`apply`), or, when it has none, this device's is sent up; a change made here is
      * sent a moment later, and each send's promise is left at state[wait] for the journeys. A failure
@@ -45102,12 +44893,12 @@ SOFTWARE.</pre>
     }
 
     /* --------------------------------------------------------------------------
-     * The hosted app: Goals & habits follow the account (issue #23, W12a; docs/adr/0017; logic in
-     * src/goals-sync.js). Signed in, Settings › Goals & habits is kept with the account and every
-     * device signed in to it follows it, the AI choice's way: at sign-in the account's goals are
+     * The hosted app: Habits follow the account (issue #23, W12a; docs/adr/0017; logic in
+     * src/goals-sync.js). Signed in, Settings › Habits is kept with the account and every
+     * device signed in to it follows it, the AI choice's way: at sign-in the account's record is
      * applied here (or, when it has none, this device's are sent up); a change made here is sent a
-     * moment later. Only the goals' fields leave the page; look and feel and every other setting stay
-     * here. A failure says so quietly and keeps this device's goals. Signed out or opened as a file,
+     * moment later. Only that record's fields leave the page; look and feel and every other setting stay
+     * here. A failure says so quietly and keeps this device's settings. Signed out or opened as a file,
      * nothing here runs and nothing is fetched.
      * ------------------------------------------------------------------------*/
 
@@ -45119,7 +44910,6 @@ SOFTWARE.</pre>
       var text = GoalsSync.note(Boolean(account.hosted && account.user), goalsSync.note);
       el('goalsAccountNote').textContent = text;
       el('goalsAccountNote').classList.toggle('wo-hidden', !text);
-      el('settingDailyGoalNote').textContent = LogSync.goalNote(Boolean(account.hosted && account.user));
     }
 
     /** Follows sign-in and sign-out (from renderAccountButton): the account's goals are read, or forgotten. */
@@ -45147,8 +44937,8 @@ SOFTWARE.</pre>
     /*
      * The hosted app: the writing log added up across devices (issue #23, W12b; docs/adr/0017; logic
      * in src/log-sync.js). In each sync pass, signed in, this device sends its own log (only when it
-     * changed) under a random device id kept here, then reads every device's; the goal bar, confetti,
-     * chain calendar, milestones and recap show them added up (shownLog). This device still writes
+     * changed) under a random device id kept here, then reads every device's, added up by shownLog
+     * (nothing on the page shows the total since the cut, docs/CUT.md). This device still writes
      * only its own log, so nothing is counted twice. A failure leaves the last logs read in place.
      * Signed out or opened as a file, nothing here runs.
      * ------------------------------------------------------------------------*/
@@ -45178,9 +44968,7 @@ SOFTWARE.</pre>
     /** Signed out or another account: only this device's words are shown again. */
     function forgetOtherLogs() {
       logSync = { sent: null };
-      if (!state.otherLogs.length) return;
       state.otherLogs = [];
-      keepWriting.renderGoalBar();
     }
 
     function sendWritingLog(device, map) {
@@ -45198,7 +44986,6 @@ SOFTWARE.</pre>
       state.otherLogs = LogSync.incoming(devices, device, map).map(function (d) {
         return Object.assign({}, d, { log: WritingLog.parse(JSON.stringify(d.log)) });
       });
-      keepWriting.renderGoalBar();
     }
 
     /** After the drafts and shelves: this device's log up, every device's down. The pass's status stays. */
@@ -57441,7 +57228,6 @@ SOFTWARE.</pre>
       app.refreshStatsAndLabIndicators();
       app.syncSettingsModalFields();
       app.fields.listsCame();
-      app.keepWriting.renderGoalBar();
     }
 
     /** The ids of the drafts shown that have something in them. */
@@ -60581,7 +60367,6 @@ SOFTWARE.</pre>
       html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
       html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
       setSizesOnRoot(html);
-      app.keepWriting.renderGoalBar();
       app.keepWriting.renderEntryPoints();
       app.starterUi.renderEntryPoints();
       syncOpenDrawersLayout();
@@ -67278,10 +67063,9 @@ SOFTWARE.</pre>
     Object.assign(state.settings, QuietPage.options(state.settings));
   }
 
-  /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
+  /** Settings › Habits, normalised: from storage, or from the account (W12a). */
   function normalizeGoalSettings() {
-    state.settings.dailyGoal = WritingLog.normalizeGoal(state.settings.dailyGoal);
-    ['goalBar', 'goalConfetti', 'sprints', 'nudge', 'leftOff', 'starter'].forEach(function (name) {
+    ['sprints', 'nudge', 'leftOff', 'starter'].forEach(function (name) {
       state.settings[name] = state.settings[name] === true;
     });
     // Where you left off is on until the writer turns it off (FW-02): an `off` nobody chose is the old default.
@@ -67343,20 +67127,14 @@ SOFTWARE.</pre>
     return state.otherLogs.length ? LogSync.merge(log, state.otherLogs) : log;
   }
 
-  /** Add the words just written to today, then move the bar and, once a day, celebrate the goal. */
+  /** Add the words just written to today. */
   function logWordsWritten(docId, words) {
-    var now = new Date();
     loadWritingLog(); // another window may have written since
-    var next = WritingLog.record(state.writingLog, docId, words, now, state.settings.dailyGoal);
+    var next = WritingLog.record(state.writingLog, docId, words, new Date());
     if (next === state.writingLog) return;
     if (state.sprint) state.sprint = Sprints.addWords(state.sprint, words);
     state.writingLog = next;
-    if (state.settings.goalConfetti && WritingLog.dueCelebration(shownLog(next), state.settings.dailyGoal, now)) {
-      state.writingLog = WritingLog.celebrate(next, now);
-      keepWriting.showConfetti();
-    }
     saveWritingLog();
-    keepWriting.renderGoalBar();
   }
 
   // Files in and out (src/export-ui.js): open and save the working .md, the check before an export, every
@@ -67388,8 +67166,8 @@ SOFTWARE.</pre>
     download: triggerBrowserDownload // the recovery codes as a file (src/account-ui.js, HE-05)
   });
 
-  // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, sprints, the nudge
-  // and where you left off.
+  // The Keep-writing place (src/keep-writing-ui.js): sprints, the nudge and where
+  // you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
 
   // A draft's file (src/file-ui.js): open and save where the browser can write a file, a
@@ -67728,7 +67506,7 @@ SOFTWARE.</pre>
   function saveSettings() {
     storeSettings();
     applySettingsToDom();
-    if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Goals & habits (W12a) go to the account
+    if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Habits (W12a) go to the account
       hostedUi.aiChoice.changed();
       hostedUi.goalsSync.changed();
     }
@@ -69950,7 +69728,7 @@ SOFTWARE.</pre>
   var account = accountUi.account;
 
   // The hosted app's server places (src/hosted-ui.js): the server's versions of a draft, AI keys kept on
-  // the server, the AI choice and goals that follow the account, and the writing log across devices.
+  // the server, the AI choice and habit settings that follow the account, and the writing log across devices.
   appContext.accountUi = accountUi;
   appContext.keepWriting = keepWriting;
   var hostedUi = globalThis.WriteOnHostedUi.install(appContext);
@@ -70098,9 +69876,6 @@ SOFTWARE.</pre>
     maybeNudgeBackup();
     // "Saved 5 minutes ago" moves on by itself (slice U10).
     setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
-    // After midnight the bar starts again: check the day whenever the page comes back.
-    document.addEventListener('visibilitychange', keepWriting.renderGoalBar);
-    window.addEventListener('focus', keepWriting.renderGoalBar);
     labelShortcuts();
     settingsUi.renderShortcutsList();
     lookUi.followDevice();

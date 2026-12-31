@@ -1,9 +1,9 @@
 'use strict';
 
 // The writing log added up across devices, in Chromium against the real server (issue #23, W12b;
-// docs/adr/0017): words written on one device count towards today's goal on another signed in to
-// the same account, after a sync; each device's own log keeps only its own words, so the goal bar
-// shows the sum on both and nothing is counted twice. Nothing leaves the app's origin.
+// docs/adr/0017): words written on one device are added to today's on another signed in to the same
+// account, after a sync; each device's own log keeps only its own words, so both add up to the same
+// and nothing is counted twice. Nothing on the page shows the total since the goal was cut. Nothing leaves the app's origin.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var kit = require('./helpers/chromium.js');
@@ -22,12 +22,16 @@ async function write(page, text) {
   await page.waitForTimeout(400);
 }
 
-/** After a sync pass, today's words in the goal bar (poll from Node: see "Learnt in W11"). */
-async function barAfterSync(page, want) {
+/** After a sync pass, today's words added up across devices (poll from Node: see "Learnt in W11"). */
+async function totalAfterSync(page, want) {
   var now = null;
   for (var tries = 0; tries < 50 && now !== want; tries += 1) {
     await page.evaluate(function () { return window.WriteOnApp.syncNow(); });
-    now = Number(await page.getAttribute('#goalBar', 'aria-valuenow'));
+    now = await page.evaluate(function () {
+      var log = window.WriteOnApp.getShownLog();
+      var key = Object.keys(log.days).sort().pop();
+      return key ? log.days[key].words : 0;
+    });
     if (now !== want) await page.waitForTimeout(100);
   }
   return now;
@@ -41,7 +45,7 @@ function ownWords(page) {
   });
 }
 
-test('words written on one device count towards today\'s goal on another, added up and never twice', async function () {
+test('words written on one device are added to today\'s on another and never twice', async function () {
   var laptop = await device();
   await laptop.page.goto(runInvite(app.env, [], function () {}).url);
   await laptop.page.waitForSelector('.wo-editable');
@@ -52,17 +56,14 @@ test('words written on one device count towards today\'s goal on another, added 
   var codes = await laptop.page.$$eval('#accountCodesList li', function (items) { return items.map(function (li) { return li.textContent; }); });
   await laptop.page.click('#accountCodesDoneBtn');
   await laptop.page.click('#settingsTab-goals');
-  await laptop.page.fill('#settingDailyGoal', '100');
-  await laptop.page.press('#settingDailyGoal', 'Tab');
-  await laptop.page.check('#settingGoalBar');
-  assert.match(await laptop.page.textContent('#settingDailyGoalNote'), /added up across every device/);
+  await laptop.page.check('#settingSprints');
   await laptop.page.click('#closeSettingsBtn');
   await write(laptop.page, 'The tide came in over the long grey sand.');
   var laptopWords = await ownWords(laptop.page);
   assert.ok(laptopWords >= 8, String(laptopWords));
-  assert.equal(await barAfterSync(laptop.page, laptopWords), laptopWords);
+  assert.equal(await totalAfterSync(laptop.page, laptopWords), laptopWords);
 
-  // Another device, at a phone's width, signed in with a recovery code: the laptop's words show in its bar.
+  // Another device, at a phone's width, signed in with a recovery code: the laptop's words are added there.
   var phone = await device(390);
   await phone.page.goto(app.origin + '/');
   await phone.page.waitForSelector('.wo-editable');
@@ -73,20 +74,18 @@ test('words written on one device count towards today\'s goal on another, added 
   await phone.page.fill('#accountRecoveryCode', codes[0]);
   await phone.page.click('#accountRecoverBtn');
   await phone.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
-  await phone.page.waitForFunction(function () { return window.WriteOnApp.getState().settings.dailyGoal === 100; });
+  await phone.page.waitForFunction(function () { return window.WriteOnApp.getState().settings.sprints === true; });
   await phone.page.click('#closeSettingsBtn');
-  assert.equal(await barAfterSync(phone.page, laptopWords), laptopWords, 'the laptop\'s words, on the phone');
+  assert.equal(await totalAfterSync(phone.page, laptopWords), laptopWords, 'the laptop\'s words, on the phone');
   assert.equal(await ownWords(phone.page), 0, 'the phone\'s own log holds none of them');
 
-  // The phone writes too: both show the sum after a sync.
+  // The phone writes too: both add up to the sum after a sync.
   await write(phone.page, 'Gulls over the harbour wall.');
   var phoneWords = await ownWords(phone.page);
   assert.ok(phoneWords >= 4, String(phoneWords));
-  assert.equal(await barAfterSync(phone.page, laptopWords + phoneWords), laptopWords + phoneWords);
-  assert.equal(await barAfterSync(laptop.page, laptopWords + phoneWords), laptopWords + phoneWords, 'added up on the laptop too');
+  assert.equal(await totalAfterSync(phone.page, laptopWords + phoneWords), laptopWords + phoneWords);
+  assert.equal(await totalAfterSync(laptop.page, laptopWords + phoneWords), laptopWords + phoneWords, 'added up on the laptop too');
   assert.equal(await ownWords(laptop.page), laptopWords, 'the laptop\'s own log is still only its words');
-  var bar = await phone.page.locator('#goalBar').boundingBox();
-  assert.ok(bar.x >= 0 && bar.x + bar.width <= 390, JSON.stringify(bar));
 
   [laptop, phone].forEach(function (d) {
     assert.deepEqual(d.seen.problems, []);

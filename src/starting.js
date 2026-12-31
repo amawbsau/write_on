@@ -106,7 +106,7 @@
   }
 
   /**
-   * An account's Goals & habits as this device reads them: a copy kept before ADR 0067 has no
+   * An account's Habits record as this device reads them: a copy kept before ADR 0067 has no
    * `leftOffChosen`, so its "on" was chosen and its "off" was only the default.
    */
   function goalsRead(goals) {

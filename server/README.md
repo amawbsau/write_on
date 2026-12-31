@@ -217,15 +217,15 @@ It isn't secret, so it isn't sealed; it is in the export as `aiChoice` (`null` w
 deleted with the account. Tests named `security: ...` in `test/ai-choice-routes.test.js` hold that
 one person never reads or changes another's, and that no key is taken or kept.
 
-## Goals & habits
+## Habits (the `goals` record)
 
-A signed-in person's Settings › Goals & habits (issue #23, W12a;
+A signed-in person's Settings › Habits (issue #23, W12a;
 [ADR 0017](../docs/adr/0017-goals-follow-the-account.md)), kept with the account so every device
-they sign in on follows it: the daily goal, goal bar, confetti, sprints, the nudge and its pause,
-where you left off and the starter. The record also holds the fields of the chain calendar,
+they sign in on follows it: sprints, the nudge and its pause and the starter, with where you left
+off. The record also holds the fields of the daily goal, its bar and confetti, the chain calendar,
 milestones and the weekly recap, cut from the page ([CUT.md](../docs/CUT.md)) and kept as stored.
 Look and feel and the other settings stay on each device. Both routes
-need a session and reach only the signed-in person's own goals.
+need a session and reach only the signed-in person's own record.
 
 | Route | Body | Gives |
 |---|---|---|
@@ -249,10 +249,10 @@ nothing else is taken or kept.
 
 Each signed-in device's writing log (issue #23, W12b;
 [ADR 0017](../docs/adr/0017-goals-follow-the-account.md)): the words it wrote per day and per
-draft, its sprints and each day's goal, as the page keeps it (`src/writing-log.js`). Every device
-sends only its own log, under a random device id it keeps; the page adds every device's up, so the
-goal bar, confetti, chain calendar, milestones and weekly recap count the words written on all of
-them. Nothing is added up on the server. Both routes need a session and reach only the signed-in
+draft, its sprints and, on days logged before the daily goal was cut, that day's goal, as the page
+keeps it (`src/writing-log.js`). Every device sends only its own log, under a random device id it
+keeps; the page adds every device's up, though nothing on it shows the total since the cut
+([CUT.md](../docs/CUT.md)). Nothing is added up on the server. Both routes need a session and reach only the signed-in
 person's own logs.
 
 | Route | Body | Gives |

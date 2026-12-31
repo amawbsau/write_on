@@ -129,9 +129,9 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-mode-btn[ar
   color: var(--wo-on-hl);
 }
 
-/* The goal and sprint bars in amber: ink would make them thin black lines, and the highlighter
- * is too pale at 2 px. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-goal-bar-fill, .wo-sprint-bar-fill) {
+/* The sprint bar in amber: ink would make it a thin black line, and the highlighter
+ * is too pale at 3 px. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-bar-fill {
   background: var(--wo-tock-amber);
 }
 

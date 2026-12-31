@@ -92,9 +92,8 @@ test('on the hosted app, signed in: the choices are as stored after a sync, a se
 
   // A setting that follows the account, changed here, and the account's own, changed elsewhere.
   await page.click('#settingsTab-goals');
-  await page.fill('#settingDailyGoal', '300');
-  await page.press('#settingDailyGoal', 'Tab');
-  await page.waitForFunction(function () { return fetch('/api/settings/goals').then(function (r) { return r.json(); }).then(function (a) { return Boolean(a.goals) && a.goals.dailyGoal === 300; }); });
+  await page.selectOption('#settingNudgeAfter', '120');
+  await page.waitForFunction(function () { return fetch('/api/settings/goals').then(function (r) { return r.json(); }).then(function (a) { return Boolean(a.goals) && a.goals.nudgeAfter === 120; }); });
   assert.deepEqual(await kept(page), HAD, 'after a sync');
   assertLook(await drawn(person.context, page), CREAM, 'a stored light');
 

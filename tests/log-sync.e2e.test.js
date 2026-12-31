@@ -1,9 +1,9 @@
 'use strict';
 
 // The writing log added up across devices, in jsdom (issue #23, W12b; docs/adr/0017), against the
-// stand-in server: 300 words written here and 200 on another device show 500 towards today's goal;
-// this device sends only its own words; the confetti shows once a day across devices; signed out,
-// or opened as a file, nothing is asked. Chromium and the real server: log-sync.journey.test.js.
+// stand-in server: 300 words written here and 200 on another device add up to 500 for today; this
+// device sends only its own words; what a log keeps from the cut goal (docs/CUT.md) is sent and read
+// on; signed out, or opened as a file, nothing is asked. Nothing on the page shows the total. Chromium and the real server: log-sync.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -11,7 +11,6 @@ var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
 var LOG_KEY = appDom.KEYS.log;
-var GOAL = { dailyGoal: 500, goalBar: true, goalConfetti: true };
 var PHONE = 'phone-device-0001';
 
 function today() {
@@ -33,7 +32,6 @@ function open(server, opts) {
   var seeded = !/^file:/.test(o.url || ''); // a file: page has no storage to seed in jsdom
   return appDom.open({
     url: o.url,
-    settings: seeded ? GOAL : undefined,
     storage: seeded ? storage : undefined,
     beforeParse: function (win) {
       if (server) win.fetch = server.fetch;
@@ -50,8 +48,8 @@ async function ready(ctx) {
   await settle();
 }
 
-function bar(ctx) {
-  return Number(ctx.doc.getElementById('goalBar').getAttribute('aria-valuenow'));
+function total(ctx) {
+  return ctx.App.getShownLog().days[today()].words;
 }
 
 function puts(server) {
@@ -73,13 +71,12 @@ function words(n) {
   return new Array(n).fill('tide').map(function (w, i) { return w + i; }).join(' ');
 }
 
-test('300 words here and 200 on another device show 500 towards today\'s goal; only this device\'s are sent', async function () {
+test('300 words here and 200 on another device add up to 500; only this device\'s are sent', async function () {
   var server = fakeServer(WRITER);
   server.writingLogs[PHONE] = { device: PHONE, log: logOf(200), updatedAt: 5 };
   var ctx = open(server, { log: logOf(300) });
   await ready(ctx);
-  assert.equal(bar(ctx), 500);
-  assert.match(ctx.doc.getElementById('goalBar').getAttribute('aria-valuetext'), /^500 of 500 words today$/);
+  assert.equal(total(ctx), 500);
   assert.equal(puts(server).length, 1);
   var sent = puts(server)[0].body;
   assert.equal(sent.log.days[today()].words, 300, 'this device\'s own words, never the sum');
@@ -88,41 +85,38 @@ test('300 words here and 200 on another device show 500 towards today\'s goal; o
   assert.equal(ctx.App.getWritingLog().days[today()].words, 300, 'this device\'s log stays its own');
   await ctx.App.syncNow();
   assert.equal(puts(server).length, 1, 'unchanged, not sent again');
-  assert.match(ctx.doc.getElementById('settingDailyGoalNote').textContent, /added up across every device/);
   await appDom.closeApp(ctx.dom);
 });
 
-test('the confetti shows once a day across devices', async function () {
+test('a day\'s goal and the day it was celebrated are sent and read on; a new day gets neither', async function () {
   var server = fakeServer(WRITER);
-  server.writingLogs[PHONE] = { device: PHONE, log: logOf(495, { celebrated: today() }), updatedAt: 5 };
-  var ctx = open(server, { log: logOf(0) });
+  var theirs = logOf(495, { celebrated: today() });
+  theirs.days[today()].goal = 400;
+  server.writingLogs[PHONE] = { device: PHONE, log: theirs, updatedAt: 5 };
+  var own = { days: { '2000-01-01': { words: 9, drafts: {}, goal: 250 } }, celebrated: '2000-01-01' };
+  var ctx = open(server, { log: own });
   await ready(ctx);
   await write(ctx, words(10));
-  assert.equal(ctx.doc.getElementById('goalConfetti'), null, 'celebrated on the phone already');
+  await ctx.App.syncNow();
+  var sent = puts(server).pop().body.log;
+  assert.equal(sent.days['2000-01-01'].goal, 250);
+  assert.equal(sent.celebrated, '2000-01-01');
+  assert.equal('goal' in sent.days[today()], false, 'no new day is stamped');
+  assert.equal(ctx.App.getShownLog().days[today()].goal, 400, 'the other device\'s stamp is read');
+  assert.equal(ctx.App.getShownLog().celebrated, today());
+  assert.equal(total(ctx), 505);
   await appDom.closeApp(ctx.dom);
-
-  var fresh = fakeServer(WRITER);
-  fresh.writingLogs[PHONE] = { device: PHONE, log: logOf(495), updatedAt: 5 };
-  var other = open(fresh, { log: logOf(0) });
-  await ready(other);
-  await write(other, words(10));
-  assert.ok(other.doc.getElementById('goalConfetti'), 'the goal reached with the phone\'s words: confetti here');
-  assert.equal(other.App.getWritingLog().celebrated, today());
-  await other.App.syncNow();
-  assert.equal(puts(fresh).pop().body.log.celebrated, today(), 'so the other devices don\'t celebrate again');
-  await appDom.closeApp(other.dom);
 });
 
-test('signed out, the other devices\' words are no longer shown', async function () {
+test('signed out, the other devices\' words are no longer added', async function () {
   var server = fakeServer(WRITER);
   server.writingLogs[PHONE] = { device: PHONE, log: logOf(200), updatedAt: 5 };
   var ctx = open(server, { log: logOf(300) });
   await ready(ctx);
-  assert.equal(bar(ctx), 500);
+  assert.equal(total(ctx), 500);
   ctx.doc.getElementById('accountSignOutBtn').click();
   await settle(50);
-  assert.equal(bar(ctx), 300);
-  assert.match(ctx.doc.getElementById('settingDailyGoalNote').textContent, /Kept on this device only\.$/);
+  assert.equal(total(ctx), 300);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -131,7 +125,7 @@ test('signed out, or opened as a file, the writing log is never asked for or sen
   var ctx = open(server, { log: logOf(300) });
   await ready(ctx);
   assert.equal(server.calls.filter(function (c) { return /writing-log/.test(c.key); }).length, 0);
-  assert.equal(bar(ctx), 300);
+  assert.equal(total(ctx), 300);
   assert.equal(ctx.win.localStorage.getItem(appDom.KEYS.device), null, 'no device id made');
   await appDom.closeApp(ctx.dom);
 
@@ -140,7 +134,5 @@ test('signed out, or opened as a file, the writing log is never asked for or sen
   file.win.fetch = function (url) { asked.push(url); return Promise.reject(new Error('offline')); };
   await ready(file);
   assert.deepEqual(asked, []);
-  assert.equal(file.doc.getElementById('settingDailyGoalNote').textContent,
-    'Words written today, in any draft: what you add counts, and cutting never takes words back off. Kept on this device only.');
   await appDom.closeApp(file.dom);
 });

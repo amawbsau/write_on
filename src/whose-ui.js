@@ -131,7 +131,6 @@
       app.refreshStatsAndLabIndicators();
       app.syncSettingsModalFields();
       app.fields.listsCame();
-      app.keepWriting.renderGoalBar();
     }
 
     /** The ids of the drafts shown that have something in them. */

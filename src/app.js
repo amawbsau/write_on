@@ -888,10 +888,9 @@
     Object.assign(state.settings, QuietPage.options(state.settings));
   }
 
-  /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
+  /** Settings › Habits, normalised: from storage, or from the account (W12a). */
   function normalizeGoalSettings() {
-    state.settings.dailyGoal = WritingLog.normalizeGoal(state.settings.dailyGoal);
-    ['goalBar', 'goalConfetti', 'sprints', 'nudge', 'leftOff', 'starter'].forEach(function (name) {
+    ['sprints', 'nudge', 'leftOff', 'starter'].forEach(function (name) {
       state.settings[name] = state.settings[name] === true;
     });
     // Where you left off is on until the writer turns it off (FW-02): an `off` nobody chose is the old default.
@@ -953,20 +952,14 @@
     return state.otherLogs.length ? LogSync.merge(log, state.otherLogs) : log;
   }
 
-  /** Add the words just written to today, then move the bar and, once a day, celebrate the goal. */
+  /** Add the words just written to today. */
   function logWordsWritten(docId, words) {
-    var now = new Date();
     loadWritingLog(); // another window may have written since
-    var next = WritingLog.record(state.writingLog, docId, words, now, state.settings.dailyGoal);
+    var next = WritingLog.record(state.writingLog, docId, words, new Date());
     if (next === state.writingLog) return;
     if (state.sprint) state.sprint = Sprints.addWords(state.sprint, words);
     state.writingLog = next;
-    if (state.settings.goalConfetti && WritingLog.dueCelebration(shownLog(next), state.settings.dailyGoal, now)) {
-      state.writingLog = WritingLog.celebrate(next, now);
-      keepWriting.showConfetti();
-    }
     saveWritingLog();
-    keepWriting.renderGoalBar();
   }
 
   // Files in and out (src/export-ui.js): open and save the working .md, the check before an export, every
@@ -998,8 +991,8 @@
     download: triggerBrowserDownload // the recovery codes as a file (src/account-ui.js, HE-05)
   });
 
-  // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, sprints, the nudge
-  // and where you left off.
+  // The Keep-writing place (src/keep-writing-ui.js): sprints, the nudge and where
+  // you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
 
   // A draft's file (src/file-ui.js): open and save where the browser can write a file, a
@@ -1338,7 +1331,7 @@
   function saveSettings() {
     storeSettings();
     applySettingsToDom();
-    if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Goals & habits (W12a) go to the account
+    if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Habits (W12a) go to the account
       hostedUi.aiChoice.changed();
       hostedUi.goalsSync.changed();
     }
@@ -3560,7 +3553,7 @@
   var account = accountUi.account;
 
   // The hosted app's server places (src/hosted-ui.js): the server's versions of a draft, AI keys kept on
-  // the server, the AI choice and goals that follow the account, and the writing log across devices.
+  // the server, the AI choice and habit settings that follow the account, and the writing log across devices.
   appContext.accountUi = accountUi;
   appContext.keepWriting = keepWriting;
   var hostedUi = globalThis.WriteOnHostedUi.install(appContext);
@@ -3708,9 +3701,6 @@
     maybeNudgeBackup();
     // "Saved 5 minutes ago" moves on by itself (slice U10).
     setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
-    // After midnight the bar starts again: check the day whenever the page comes back.
-    document.addEventListener('visibilitychange', keepWriting.renderGoalBar);
-    window.addEventListener('focus', keepWriting.renderGoalBar);
     labelShortcuts();
     settingsUi.renderShortcutsList();
     lookUi.followDevice();

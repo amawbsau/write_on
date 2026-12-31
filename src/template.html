@@ -35,7 +35,6 @@
     <p class="wo-boot-late">Still loading. On a slow connection this can take a minute or more. If nothing changes, reload the page.</p>
     <p class="wo-boot-failed">drafti.ng did not start. Reload the page to try again.</p>
   </div>
-  <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
   <p id="leftOffNote" class="wo-left-off-note wo-hidden" role="status"><button id="leftOffBtn" class="wo-left-off-btn" type="button"><span class="wo-left-off-label">You left off at</span> <span id="leftOffLine" class="wo-left-off-line"></span></button></p>
@@ -1360,7 +1359,7 @@
           <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
             <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
             <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>
-            <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Goals &amp; habits</button>
+            <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Habits</button>
             <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
             <!-- The hosted app, signed in (src/readwise-ui.js, ADR 0070): what the account is connected to. -->
@@ -1485,19 +1484,6 @@
 
           <section id="settingsPanel-goals" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-goals">
             <p id="goalsAccountNote" class="wo-setting-status wo-hidden" role="status"></p>
-            <div class="wo-setting-row">
-              <label for="settingDailyGoal">Daily word goal</label>
-              <input id="settingDailyGoal" class="wo-input-goal" type="number" min="0" max="100000" step="50" inputmode="numeric" placeholder="None" aria-describedby="settingDailyGoalNote" />
-            </div>
-            <p id="settingDailyGoalNote" class="wo-setting-note">Words written today, in any draft: what you add counts, and cutting never takes words back off. Kept on this device only.</p>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingGoalBar" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingGoalBar">Progress bar across the top of the page</label>
-            </div>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingGoalConfetti" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingGoalConfetti">Confetti when the goal is reached (once a day; none with reduced motion)</label>
-            </div>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote visitSprintsNote" />
               <label for="settingSprints">Sprint timer, from the word count and the Tools menu</label>

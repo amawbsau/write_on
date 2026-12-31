@@ -70,3 +70,5 @@ The owner asked for "a theme to match fizzy.do" with "a smooth transition from o
 - The theme is set a frame after the choice, once the browser has pictured the old page. What needs it sooner asks `lookUi.shownTheme()`.
 - None with reduced motion, on paper, at the first paint, in a hidden tab (and dropped if the tab is hidden during it), when the desktop app first says whether the system is dark, or in a browser with no view transitions: there the theme changes at once, as before.
 - A journey that measures colours after changing the theme waits until the class is gone and no transition is left (`tests/helpers/look-settled.js`): some elements have short transitions of their own.
+
+**Amended 31 December 2026 (the cut, removal 22; [CUT.md](../CUT.md)):** the goal bar is gone; the sprint bar stays amber.

@@ -192,7 +192,7 @@ test('check 2: the first key in the page starts the sprint; the line goes, and t
   assert.ok(shown(full, 'sprintBar'));
   assert.ok(!shown(full, 'arrivalOffer'));
   assert.ok(!html(full).classList.contains('wo-arrival-foot'));
-  assert.equal(stored(full).sprints, false, 'the switch in Goals & habits is the writer\'s');
+  assert.equal(stored(full).sprints, false, 'the switch in Habits is the writer\'s');
   assert.ok(sprintWays(full), 'the sprint\'s dialog is in the Tools menu and the count while one runs');
   $(full, 'menuSprint').click();
   assert.match($(full, 'sprintStatus').textContent, /^\d\d:\d\d left · \d+ words?$/);

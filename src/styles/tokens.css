@@ -33,8 +33,7 @@
   --wo-z-callout: 95;       /* the right-click menu */
   --wo-z-dialog: 100;
   --wo-z-toast: 120;
-  --wo-z-top: 10000;        /* over everything: the goal and sprint bars, the skip link */
-  --wo-z-confetti: 10001;
+  --wo-z-top: 10000;        /* over everything: the sprint bar, the skip link */
 
   /* The least a finger can hit (WCAG 2.5.5, Apple's 44 pt). */
   --wo-touch: 44px;

@@ -428,7 +428,7 @@ function settingsLook(page) {
       var list = await settingsLook(page);
       assert.equal(list.face, 'list');
       assert.deepEqual(list.rows.map(function (r) { return r.text; }),
-        ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Shortcuts', 'Library & backup'], 'all seven, in order');
+        ['Appearance', 'Writing', 'Habits', 'Checks', 'Suggestions & AI', 'Shortcuts', 'Library & backup'], 'all seven, in order');
       list.rows.forEach(function (r, i) {
         assert.ok(r.height >= 44, r.text + ' is a ' + r.height + ' px row');
         assert.ok(r.left >= list.modal.left && r.right <= list.modal.right + 0.5, r.text + ' is whole, not cut off');

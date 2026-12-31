@@ -989,7 +989,7 @@ function settingsGeometry(page) {
     try {
       await clickById(s.page, 'settingsBtn');
       var g = await settingsGeometry(s.page);
-      assert.equal(g.tabs.length, 7, 'Writing, Goals & habits and Checks among them (DR6)');
+      assert.equal(g.tabs.length, 7, 'Writing, Habits and Checks among them (DR6)');
       g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
       if (viewport === PHONE) {
         // A list of rows, every one whole and in sight (ED-12 A, stream #259, replacing DR12's sideways row): each is opened below.
@@ -2475,7 +2475,7 @@ test('in all six themes, every text in every section of Settings has a contrast 
       await waitForBoot(page);
       await clickById(page, 'settingsBtn');
       var tabs = await page.$$eval('#settingsSections [role="tab"]:not(.wo-hidden)', function (ns) { return ns.map(function (n) { return n.id; }); });
-      assert.ok(tabs.length >= 7, themes[t] + ': every section is visited, Goals & habits and Checks too (DR6)');
+      assert.ok(tabs.length >= 7, themes[t] + ': every section is visited, Habits and Checks too (DR6)');
       var low = [];
       var measured = 0;
       for (var i = 0; i < tabs.length; i += 1) {
