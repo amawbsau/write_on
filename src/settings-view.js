@@ -73,11 +73,6 @@
     { id: 'tock-light', name: 'Light, cream with highlighter', paper: '#faf6ee', ink: '#1d1a16', accent: '#ffd75e',
       dark: false, pairs: CREAM },
     { id: 'tock-dark', name: 'Dark, umber with highlighter', paper: '#171512', ink: '#f3eee4', accent: '#ffd75e',
-      dark: true, pairs: CREAM },
-    // The look of a Fizzy board (stream #309, T8; ADR 0073, amended), in the same marker.
-    { id: 'fizzy-light', name: 'Light, Fizzy white with blue', paper: '#ffffff', ink: '#17233c', accent: '#1c61d4',
-      dark: false, pairs: CREAM },
-    { id: 'fizzy-dark', name: 'Dark, Fizzy navy with blue', paper: '#0d181d', ink: '#f0f2f4', accent: '#72adfb',
       dark: true, pairs: CREAM }
   ];
 
@@ -86,7 +81,9 @@
    * theme, and is drawn as `shown` meanwhile; `pairs` is what it brought, so that pick replaces them.
    */
   var GONE_THEMES = {
-    'jason-midnight': { shown: 'dark', pairs: MIDNIGHT }
+    'jason-midnight': { shown: 'dark', pairs: MIDNIGHT },
+    'fizzy-light': { shown: 'tock-light', pairs: CREAM },
+    'fizzy-dark': { shown: 'tock-dark', pairs: CREAM }
   };
 
   function isGone(id) {
@@ -142,9 +139,9 @@
 
   /**
    * The ids that name a light and a dark row and follow the device between them: "System", and
-   * `tock` and `fizzy`, which a link asks for (ADR 0073) and which are never stored.
+   * `tock`, which a link asks for (ADR 0073) and which is never stored.
    */
-  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'], fizzy: ['fizzy-light', 'fizzy-dark'] };
+  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'] };
 
   /** Whether a theme id follows the device's light or dark. */
   function followsDevice(id) {

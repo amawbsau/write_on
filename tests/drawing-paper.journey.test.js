@@ -3,7 +3,7 @@
 // A drawing on the theme's paper, in real Chromium (docs/adr/0071, stream #259 slice G5), measured
 // by pixels and not by eye. A drawing stored as main stored it before this slice (the fixture: a
 // white rectangle behind a red-edged blue box, a dark box and a red picture) is shown, unopened,
-// on the sheet in each of the eight themes; in the dark ones its ink is light, its hues are kept
+// on the sheet in each of the six themes; in the dark ones its ink is light, its hues are kept
 // and its picture is not a negative; a change of theme is followed at once; printed, it is dark
 // ink on white. The canvas opens on the sheet's colour; what Done stores is on white, as is the
 // PNG an export takes; and a colour the writer gave the canvas is kept, the page showing it as
@@ -19,8 +19,8 @@ var kit = require('./helpers/chromium.js');
 var app = kit.staticPage();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
 var OLD = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8');
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
-var DARK = { dark: true, 'gwilym-dark': true, 'tock-dark': true, 'fizzy-dark': true };
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var DARK = { dark: true, 'gwilym-dark': true, 'tock-dark': true };
 // Points of the fixture, in its own 260 by 170: nothing drawn, the dark box's edge, the blue
 // fill, the red edge, the picture.
 var AT = { ground: [125, 85], ink: [150, 40], fill: [60, 40], red: [10, 40], picture: [180, 130] };
@@ -126,7 +126,7 @@ async function editDrawing(page) {
   await canvasReady(page);
 }
 
-test('a drawing made before this slice is on the sheet in all eight themes, its ink reading; a theme change is followed; print is dark on white', async function () {
+test('a drawing made before this slice is on the sheet in all six themes, its ink reading; a theme change is followed; print is dark on white', async function () {
   var s = await openPage();
   try {
     var page = s.page;

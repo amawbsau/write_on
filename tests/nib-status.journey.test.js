@@ -15,7 +15,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'fizzy-light', 'fizzy-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
 var PLACES = [
   { name: 'desktop', viewport: { width: 1366, height: 800 }, touch: false },
   { name: 'iPad landscape', viewport: { width: 1180, height: 820 }, touch: true },

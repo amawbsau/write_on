@@ -423,9 +423,6 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     // Stream #309, T2: the cream theme's two rows, on their sheets.
     await captureAndVerifyTheme('tock-light', [255, 255, 255]);
     await captureAndVerifyTheme('tock-dark', [33, 30, 26]);
-    // Stream #309, T8: the Fizzy look's two rows.
-    await captureAndVerifyTheme('fizzy-light', [255, 255, 255]);
-    await captureAndVerifyTheme('fizzy-dark', [17, 30, 39]);
 
     // Build clean labelled 2-theme visual comparison card screenshot
     var cmpPage = await context.newPage();

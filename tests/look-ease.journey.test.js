@@ -67,10 +67,10 @@ function eased(page) { return page.evaluate(function () { return window.__eased;
 function shown(page) { return page.evaluate(function () { return document.documentElement.getAttribute('data-theme'); }); }
 
 test('the first paint is not eased', async function () {
-  var s = await open('fizzy-dark');
+  var s = await open('tock-dark');
   try {
     assert.equal(await eased(s.page), 0);
-    assert.equal(await shown(s.page), 'fizzy-dark');
+    assert.equal(await shown(s.page), 'tock-dark');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -99,10 +99,10 @@ test('two changes one after the other end on the second, with nothing left', asy
   var s = await open('light');
   try {
     await choose(s.page, 'dark');
-    await choose(s.page, 'fizzy-light');
-    await s.page.waitForSelector('html[data-theme="fizzy-light"]:not(.wo-look-easing)');
+    await choose(s.page, 'tock-light');
+    await s.page.waitForSelector('html[data-theme="tock-light"]:not(.wo-look-easing)');
     await s.page.waitForTimeout(400);
-    assert.equal(await shown(s.page), 'fizzy-light');
+    assert.equal(await shown(s.page), 'tock-light');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -130,12 +130,12 @@ test('a tab hidden during the change drops the fade and keeps the new theme', as
 });
 
 test('the device going dark is eased too', async function () {
-  var s = await open('light', { colorScheme: 'light' }, '#theme=fizzy');
+  var s = await open('light', { colorScheme: 'light' }, '#theme=tock');
   try {
-    await s.page.waitForSelector('html[data-theme="fizzy-light"]');
+    await s.page.waitForSelector('html[data-theme="tock-light"]');
     assert.equal(await eased(s.page), 0, 'a link\'s theme is there at the first paint');
     await s.page.emulateMedia({ colorScheme: 'dark' });
-    await s.page.waitForSelector('html[data-theme="fizzy-dark"]');
+    await s.page.waitForSelector('html[data-theme="tock-dark"]');
     await s.page.waitForSelector('html:not(.wo-look-easing)');
     assert.ok(await eased(s.page) > 0);
     assert.deepEqual(s.errors, []);

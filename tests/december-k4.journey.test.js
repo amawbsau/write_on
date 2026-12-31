@@ -11,7 +11,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 var NOTICE = 'This piece is finished. Move back to Drafts to change it.';
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
 
 var QUAY = '# The {quay || >harbour} by the sea\n\nThe {old || >new || grey} boat came in at dusk.\n\nNets were drying on the wall.\n';
 var WALK = '# The slow walk\n\nMost mornings I really just walk to work the long way, basically.\n\nThe short way is very quick and loud, and in order to take it you ask nothing.\n';

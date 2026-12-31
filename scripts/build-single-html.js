@@ -207,7 +207,7 @@ var CSS_FILES = [
   'selection-toolbar.css', 'popovers.css', 'context-menus.css', 'dialogs.css', 'toasts.css', 'file-alert.css',
   'minimal-chrome.css', 'stats.css', 'overflow.css', 'style-guide.css',
   'bars.css', 'figures.css', 'drawing.css', 'tables.css', 'citations.css',
-  'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/tock.css', 'themes/fizzy.css',
+  'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/tock.css',
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
   'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
   'ideas.css', 'laws.css', 'lab-beside-page.css',
