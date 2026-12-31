@@ -1,8 +1,7 @@
 'use strict';
 
 // A phone's "•••" in the Library's head (stream #259, slice L1; src/library-menu-ui.js): the
-// Library's backup block opens and closes as a menu, says when a backup is due, and opens the
-// week's law. What it looks like, and that it is a phone's alone, is src/styles/library-phone.css,
+// Library's backup block opens and closes as a menu and says when a backup is due. What it looks like, and that it is a phone's alone, is src/styles/library-phone.css,
 // measured in Chromium (tests/phone-library.journey.test.js); here, the part's own behaviour.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -22,7 +21,6 @@ function parts(ctx) {
   return {
     more: doc.getElementById('libraryMoreBtn'),
     box: doc.getElementById('draftsBackup'),
-    week: doc.getElementById('lawWeekMenuBtn'),
     backup: doc.getElementById('backupDraftsBtn'),
     search: doc.getElementById('draftsSearchInput')
   };
@@ -127,43 +125,6 @@ test('when a backup is due "•••" is marked and says so; after a backup it 
   await new Promise(function (resolve) { setTimeout(resolve, 20); });
   assert.equal(p.more.classList.contains('is-due'), false);
   assert.equal(p.more.getAttribute('aria-label'), 'Library options');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('the week\'s law: no entry while the course is off; on, "This week: …" opens it and Close goes back to "•••"', async function () {
-  var ctx = appDom.open();
-  var p = parts(ctx);
-  openLibrary(ctx);
-  p.more.click();
-  assert.equal(p.week.classList.contains('wo-hidden'), true);
-  assert.equal(p.week.textContent, '');
-  p.more.click();
-
-  ctx.doc.getElementById('settingLawWeek').click();
-  p.more.click();
-  assert.equal(p.week.classList.contains('wo-hidden'), false);
-  assert.match(p.week.textContent, /^This week: .+…$/);
-  assert.equal(p.week.getAttribute('aria-haspopup'), 'dialog');
-  p.week.click();
-  assert.equal(isOpen(p), false);
-  assert.equal(ctx.doc.getElementById('lawWeekModal').classList.contains('wo-hidden'), false);
-  assert.match(ctx.doc.getElementById('lawWeekWhere').textContent, /^Week 1 of 22 · /);
-  ctx.doc.getElementById('closeLawWeekBtn').click();
-  assert.equal(ctx.doc.activeElement, p.more);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('once the course is done the entry is its last line', async function () {
-  var ctx = appDom.open();
-  var LawWeek = ctx.win.WriteOnLawWeek;
-  var state = ctx.App.getState();
-  state.settings.lawWeek = LawWeek.begin([], new Date(Date.now() - 400 * DAY));
-  var now = LawWeek.current(state.settings.lawWeek, new Date());
-  assert.equal(now.finished, true);
-  var p = parts(ctx);
-  openLibrary(ctx);
-  p.more.click();
-  assert.equal(p.week.textContent, now.line);
   await appDom.closeApp(ctx.dom);
 });
 

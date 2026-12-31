@@ -15,69 +15,40 @@
   line-height: 1.45;
 }
 
-/* A law a week (issue #166, ML1): a quiet line in the Library, the week's question in the Lab. */
-.wo-law-week-line {
-  display: block;
-  width: 100%;
-  margin: 6px 0 0;
-  padding: 4px 2px;
-  border: 0;
-  background: none;
-  color: var(--wo-ink-soft, inherit);
-  font: italic calc(12.5px + var(--wo-chrome-step)) var(--wo-font-sans);
-  text-align: left;
+/* All 22 in one list under the deck (the cut, removal 10): the dialog's own scroll carries it. */
+.wo-ideas-all-laws summary {
+  padding: 6px 0;
+  font-weight: 600;
   cursor: pointer;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .wo-law-week-line:hover {
-    color: var(--wo-ink);
-    text-decoration: underline;
-  }
+.wo-ideas-all-laws ol {
+  margin: 8px 0 12px;
+  padding-left: 26px;
 }
 
-.wo-lab-law-week {
-  margin: 8px 0 0;
-  font-size: calc(12.5px + var(--wo-chrome-step));
-  line-height: 1.45;
+.wo-ideas-all-laws ol > li {
+  margin-bottom: 14px;
+  overflow-wrap: break-word;
 }
 
-.wo-law-week-source {
-  font-style: italic;
-  opacity: 0.8;
-}
-
-.wo-law-week-body {
-  display: grid;
-  gap: 10px;
-}
-
-.wo-law-week-title {
-  margin: 0;
-  font-family: var(--wo-font-serif);
-  font-size: calc(22px + var(--wo-chrome-step));
-}
-
-.wo-law-week-text {
-  margin: 4px 0 8px;
+.wo-ideas-all-laws h3 {
+  margin: 0 0 4px;
   font-family: var(--wo-font-serif);
   font-size: calc(17px + var(--wo-chrome-step));
-  line-height: 1.4;
 }
 
-.wo-law-week-questions {
-  margin: 0 0 8px;
+.wo-ideas-all-laws ul {
+  margin: 4px 0;
   padding-left: 18px;
 }
 
-.wo-law-week-exercise {
-  margin: 0 0 8px;
-}
-
-.wo-law-week-credit {
-  margin: 0;
-  font-size: calc(12px + var(--wo-chrome-step));
-  opacity: 0.8;
+@media (pointer: coarse) {
+  .wo-ideas-all-laws summary {
+    min-height: var(--wo-touch);
+    box-sizing: border-box;
+    padding: 12px 0;
+  }
 }
 
 .wo-ideas-frameworks {

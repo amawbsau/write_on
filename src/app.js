@@ -49,7 +49,6 @@
   var LogSync = globalThis.WriteOnLogSync;
   var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
-  var LawWeek = globalThis.WriteOnLawWeek;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
@@ -243,8 +242,7 @@
   // removes its line, never the list.
   var SyncedLists = globalThis.WriteOnSyncedLists;
   var LIST_SCREENS = {
-    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    lawWeek: LawWeek.list
+    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile
   };
 
   var appContext = {
@@ -266,7 +264,7 @@
     baseName: baseName,
     safeFilename: safeFilename,
     draftOutline: draftOutline,
-    // What the Starter and a law a week still use of app.js: the draft's meta, the AI settings and
+    // What the Starter still uses of app.js: the draft's meta, the AI settings and
     // transport, the draft and page actions, and where the kept starters are stored.
     activeMeta: activeMeta,
     aiReady: aiReady,
@@ -277,13 +275,11 @@
     saveToStorage: saveToStorage,
     settleTyping: settleTyping,
     syncSoon: function () { return accountUi.syncSoon(); },
-    // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
-    // the layout test, and the law-a-week line the Starter draws above the list.
+    // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows
+    // and the layout test.
     draftById: draftById,
     narrowWidth: narrowWidth,
     toggleDraftsSidebar: toggleDraftsSidebar,
-    renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
-    openLawWeek: function (opener) { starterUi.openLawWeek(opener); },
     startersKey: STORAGE_STARTERS_KEY,
     // What Time-Lapse and the snapshot history (src/timelapse-ui.js) use of app.js: this device's database.
     device: device,
@@ -338,7 +334,6 @@
     acceptTrimProposal: acceptTrimProposal,
     renderBriefReaders: function () { briefReadersUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
-    renderLabLawWeek: function (on) { return starterUi.renderLabLawWeek(on); },
     // What the Lab's tools (src/lab-tools-ui.js: the idea tools, the shelves and Review ink) still use of app.js.
     popoverIds: function () { return POPOVER_IDS; },
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
@@ -1061,7 +1056,7 @@
   // About and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 
-  // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
+  // The Starter's place (src/starter-ui.js): the three cards.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
   appContext.starterUi = starterUi;
 
@@ -2980,7 +2975,7 @@
     var modal = el(activeModalContext.id);
     if (!modal || modal.classList.contains('wo-hidden')) return false;
     var focusable = Array.prototype.filter.call(
-      modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'),
       function (node) { return node.offsetParent !== null; }
     );
     return FocusLoop.turn(ev, modal, focusable, document.activeElement);

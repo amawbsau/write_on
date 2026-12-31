@@ -2,13 +2,11 @@
  * in Midnight blue showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
  *   - the head is one line: Library, the search, + New, the folder button as an icon, "•••", ×;
  *   - the three lists are drawn about 36 px tall and, by touch, keep their 44 px target (phone.css);
- *   - the weekly line is not shown (the week's law opens from "•••");
  *   - the backup block is not at the foot: it is the menu "•••" opens (src/library-menu-ui.js);
  *   - a row is its title and one line; its first line and the time of day are not shown.
  * Wider than a phone nothing here applies but the three rules that keep the phone's parts away. */
 .wo-library-more,
-.wo-library-folder-icon,
-.wo-library-week {
+.wo-library-folder-icon {
   display: none;
 }
 
@@ -44,7 +42,6 @@
   #draftTagChips { grid-row: 3; margin-top: 6px; }
   #newFolderForm { grid-row: 4; margin-top: 8px; }
   #draftsList { grid-row: 5; align-self: stretch; margin-top: 8px; padding-bottom: 10px; }
-  #lawWeekLine { display: none; }
 
   /* The folder button is its icon, a 44 px square; its words stay its name. "•••" beside it. */
   #newFolderBtn {
@@ -129,7 +126,6 @@
     text-align: left;
     white-space: normal;
   }
-  #draftsBackup.is-open .wo-library-week:not(.wo-hidden) { display: inline-flex; }
   #draftsBackup.is-open .wo-backup-when {
     flex-basis: auto;
     margin-top: 5px;

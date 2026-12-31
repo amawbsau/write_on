@@ -143,7 +143,6 @@ src/lab-view.js
 src/lab.js
 src/latex-bundle.js
 src/latex.js
-src/law-week.js
 src/left-off.js
 src/library-menu-ui.js
 src/line-nav.js

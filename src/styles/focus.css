@@ -92,8 +92,3 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-tour-title:focus {
   outline: none;
 }
-
-.wo-law-week-line:focus-visible {
-  color: var(--wo-ink);
-  text-decoration: underline;
-}

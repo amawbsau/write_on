@@ -17,15 +17,9 @@ var byId = appDom.byId;
 
 var KEPT = path.join(__dirname, 'fixtures', 'settings-ui.json');
 
-/** Today as the law a week stores it (src/law-week.js). Its start is the one thing kept that moves with the calendar. */
-function today() {
-  var d = new Date();
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(function (n) { return String(n).padStart(2, '0'); }).join('-');
-}
-
 /** `actual` is what was kept when this was written on the code before the move. */
 function asKept(name, seen) {
-  var actual = JSON.parse(JSON.stringify(seen).split(today()).join('<today>'));
+  var actual = JSON.parse(JSON.stringify(seen));
   var kept = fs.existsSync(KEPT) ? JSON.parse(fs.readFileSync(KEPT, 'utf8')) : {};
   if (process.env.PIN_SETTINGS) {
     kept[name] = actual;
@@ -125,7 +119,7 @@ function page(ctx) {
     app: byId(ctx, 'appRoot').className,
     spell: byId(ctx, 'pageView').getAttribute('spellcheck'),
     words: Array.from(ctx.doc.querySelectorAll('#editorContainer .wo-editable'), function (n) { return n.innerHTML; }),
-    shown: ['goalBar', 'skimBar', 'lawWeekLine', 'startStarterBtn', 'chainCalendarBtn', 'sprintBtn'].map(function (id) {
+    shown: ['goalBar', 'skimBar', 'startStarterBtn', 'chainCalendarBtn', 'sprintBtn'].map(function (id) {
       return byId(ctx, id) ? byId(ctx, id).className : null;
     })
   };

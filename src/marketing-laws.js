@@ -5,8 +5,8 @@
  * The owner's decision of 15 December 2026: the app's own words, credited. Each one-line
  * paraphrase (the draft wording the owner accepted), question and exercise is written fresh;
  * nothing quotes or closely paraphrases the book. Kept here, in one place, so the wording is easy
- * to change. Used by the prompt cards' Laws group (src/prompt-cards.js) and the course, a law a
- * week (src/law-week.js). Pure data and lookups.
+ * to change. Used by the prompt cards' Laws group (src/prompt-cards.js) and the list of all 22
+ * under it (src/lab-tools-ui.js). Pure data.
  */
 (function (root) {
   'use strict';
@@ -18,7 +18,7 @@
     return { id: id, title: title, line: line, questions: questions, exercise: exercise };
   }
 
-  /** The laws, in the book's order. The first question is the one a week's draft is asked. */
+  /** The laws, in the book's order. */
   var LAWS = [
     law('leadership', 'Leadership', 'People remember who opened a field far longer than who later did it a little better.', [
       'What field could you be the first name in, even a small one?',
@@ -111,32 +111,30 @@
     ], 'Write what it would cost, in time and money, to put your idea in front of a hundred of the right readers.')
   ];
 
-  /** The law with this id, or null. */
-  function find(id) {
-    for (var i = 0; i < LAWS.length; i += 1) {
-      if (LAWS[i].id === id) return LAWS[i];
-    }
-    return null;
-  }
-
-  /** The law at a place in the book's order, wrapping both ways. */
-  function at(index) {
-    var n = LAWS.length;
-    return LAWS[((Math.trunc(Number(index)) || 0) % n + n) % n];
-  }
-
   /** The credit, as the margin notes and prompt cards tag a writer: "Ries & Trout, Focus". */
   function source(l) {
     return CREDIT + ', ' + l.title;
+  }
+
+  /** Each law as the list of all of them shows it (the Laws deck's panel). */
+  function reading() {
+    return LAWS.map(function (l) {
+      return { title: l.title, line: l.line, questions: l.questions, exercise: 'Ten minutes: ' + l.exercise };
+    });
+  }
+
+  /** Whose laws these are, said under that list. */
+  function attribution() {
+    return 'After ' + CREDIT + ': ' + BOOK + '. In drafti.ng’s own words.';
   }
 
   var WriteOnMarketingLaws = {
     CREDIT: CREDIT,
     BOOK: BOOK,
     LAWS: LAWS,
-    law: find,
-    at: at,
-    source: source
+    source: source,
+    reading: reading,
+    attribution: attribution
   };
 
   root.WriteOnMarketingLaws = WriteOnMarketingLaws;

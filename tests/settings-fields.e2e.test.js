@@ -287,31 +287,7 @@ test('an entry deleted in the other window stays out if it wasn’t edited here,
   });
 });
 
-/* A law a week, contacts, folders and tags -------------------------------------------------------- */
-
-test('a law a week: the note and the switch show the other window’s', async function () {
-  var today = new Date();
-  var start = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
-  await two({}, async function (a, b, at) {
-    openSettings(b);
-    click(b, byId(b, 'settingLawWeek'));
-    await pause();
-    assert.equal(byId(a, 'settingLawWeek').checked, true, 'so a click in A turns it off, and doesn’t start it again');
-    click(a, byId(a, 'lawWeekLine'));
-    var note = byId(a, 'lawWeekNote');
-    note.focus();
-    note.value = 'Be first ';
-    fire(a, note, 'input');
-    assert.equal(note.value, 'Be first ', 'typing isn’t tidied under the writer');
-    await pause();
-    a.doc.hasFocus = function () { return false; };
-    click(b, byId(b, 'lawWeekLine'));
-    put(b, 'lawWeekNote', 'Be first, then loud', 'input');
-    await pause();
-    assert.equal(note.value, 'Be first, then loud');
-    assert.deepEqual(stored(at, 'lawWeek').map(function (e) { return e.text; }), [start, 'Be first, then loud']);
-  });
-});
+/* Contacts, folders and tags -------------------------------------------------------- */
 
 test('Undo of a deleted folder keeps a folder made meanwhile in the other window', async function () {
   await two({ draftFolders: ['Coast', 'Shed'] }, async function (a, b, at) {

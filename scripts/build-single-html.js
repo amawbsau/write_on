@@ -87,7 +87,6 @@ var SOURCE_SCRIPTS = [
   'marketing-checks.js',
   'jargon.js',
   'marketing-laws.js',
-  'law-week.js',
   'prompt-cards.js',
   'piece-kinds.js',
   'strategy.js',

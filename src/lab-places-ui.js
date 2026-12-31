@@ -38,7 +38,6 @@
     var renderAiReaders = app.renderAiReaders;
     var renderBackedClaims = app.renderBackedClaims;
     var renderBriefReaders = app.renderBriefReaders;
-    var renderLabLawWeek = app.renderLabLawWeek;
     var renderPageBlocks = app.renderPageBlocks;
     var renderTrimProposals = app.renderTrimProposals;
     var renderViewMode = app.renderViewMode;
@@ -202,7 +201,6 @@
       renderYouWeMeter(on);
       if (on) renderAiReaders();
       el('labIdeasBtn').classList.toggle('wo-hidden', !on);
-      renderLabLawWeek(on);
     }
 
     /** The brief's summary rows, its kind first, without the fields the kind doesn't ask for (#147 TS1). */
