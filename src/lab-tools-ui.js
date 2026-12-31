@@ -132,14 +132,14 @@
       el('ideasAllLaws').classList.toggle('wo-hidden', ideas.deck !== 'laws');
       var list = el('ideasAllLawsList');
       if (ideas.deck !== 'laws' || list.firstChild) return;
-      MarketingLaws.LAWS.forEach(function (l) {
+      MarketingLaws.reading().forEach(function (l) {
         var item = node('li', '');
         var questions = node('ul', '');
         l.questions.forEach(function (q) { questions.appendChild(node('li', q)); });
-        [node('h3', l.title), node('p', l.line), questions, node('p', 'Ten minutes: ' + l.exercise)].forEach(function (n) { item.appendChild(n); });
+        [node('h3', l.title), node('p', l.line), questions, node('p', l.exercise)].forEach(function (n) { item.appendChild(n); });
         list.appendChild(item);
       });
-      el('ideasLawsCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In drafti.ng’s own words.';
+      el('ideasLawsCredit').textContent = MarketingLaws.attribution();
     }
 
     function stepIdeaCard(delta) {

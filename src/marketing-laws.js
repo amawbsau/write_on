@@ -116,11 +116,25 @@
     return CREDIT + ', ' + l.title;
   }
 
+  /** Each law as the list of all of them shows it (the Laws deck's panel). */
+  function reading() {
+    return LAWS.map(function (l) {
+      return { title: l.title, line: l.line, questions: l.questions, exercise: 'Ten minutes: ' + l.exercise };
+    });
+  }
+
+  /** Whose laws these are, said under that list. */
+  function attribution() {
+    return 'After ' + CREDIT + ': ' + BOOK + '. In drafti.ng’s own words.';
+  }
+
   var WriteOnMarketingLaws = {
     CREDIT: CREDIT,
     BOOK: BOOK,
     LAWS: LAWS,
-    source: source
+    source: source,
+    reading: reading,
+    attribution: attribution
   };
 
   root.WriteOnMarketingLaws = WriteOnMarketingLaws;

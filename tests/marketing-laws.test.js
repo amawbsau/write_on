@@ -45,3 +45,12 @@ test('credited as the margin notes credit a writer: “Ries & Trout” and the l
   assert.equal(Laws.BOOK, 'Al Ries and Jack Trout, The 22 Immutable Laws of Marketing (1993)');
   assert.equal(Laws.source(law('ladder')), 'Ries & Trout, Ladder');
 });
+
+test('the laws as they are read all together: title, line, questions and the ten-minute exercise, the book credited', function () {
+  var read = Laws.reading();
+  assert.equal(read.length, 22);
+  assert.deepEqual(read[0], {
+    title: 'Leadership', line: Laws.LAWS[0].line, questions: Laws.LAWS[0].questions, exercise: 'Ten minutes: ' + Laws.LAWS[0].exercise
+  });
+  assert.equal(Laws.attribution(), 'After Ries & Trout: Al Ries and Jack Trout, The 22 Immutable Laws of Marketing (1993). In drafti.ng’s own words.');
+});
