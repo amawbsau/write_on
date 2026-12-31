@@ -171,8 +171,7 @@ test('confetti: a shower of pieces across the page, each with its own fall, from
   });
 });
 
-// Slice K2: "a goal day" is judged against the goal as it was that day, so the day's goal is stored
-// in its entry when words are recorded (the owner's decision on storing the log, issue #26).
+// A day keeps the goal it had: it is stored in the day's entry when words are recorded (the owner's decision on storing the log, issue #26).
 test('recording with a goal keeps the day\'s goal in its entry, the last goal set that day', function () {
   var log = Log.record(Log.empty(), 'doc-1', 12, at(13, 9), 500);
   assert.deepEqual(log.days['2026-12-13'], { words: 12, drafts: { 'doc-1': 12 }, goal: 500 });
@@ -182,8 +181,7 @@ test('recording with a goal keeps the day\'s goal in its entry, the last goal se
   assert.equal(log.days['2026-12-14'].goal, 0, 'no goal that day is kept as 0');
   log = Log.record(log, 'doc-1', 3, at(14, 11));
   assert.equal(log.days['2026-12-14'].goal, 0, 'recorded without a goal, the day keeps the one it has');
-  assert.equal(Log.goalOn(log, at(13, 12)), 300);
-  assert.equal(Log.goalOn(log, at(15, 12)), undefined, 'a day with no entry has no goal');
+  assert.equal(log.days['2026-12-13'].goal, 300, 'another day\'s recording leaves it');
 });
 
 test('the day\'s goal survives a reload; a broken one is dropped and a day logged before K2 has none', function () {
@@ -202,20 +200,6 @@ test('the day\'s goal survives a reload; a broken one is dropped and a day logge
   assert.equal('goal' in read.days['2026-12-11'], false);
   assert.equal(read.days['2026-12-12'].goal, 0);
   assert.equal(read.days['2026-12-13'].goal, 0);
-});
-
-test('days logged before K2 take the goal of the moment they are first shown, once', function () {
-  var stored = JSON.stringify({
-    days: { '2026-12-10': { words: 700, drafts: {} }, '2026-12-11': { words: 90, drafts: {}, goal: 100 } },
-    celebrated: '2026-12-11'
-  });
-  var log = Log.parse(stored);
-  var stamped = Log.stampGoals(log, 500);
-  assert.equal(stamped.days['2026-12-10'].goal, 500);
-  assert.equal(stamped.days['2026-12-11'].goal, 100, 'a day that has its goal keeps it');
-  assert.equal(stamped.celebrated, '2026-12-11');
-  assert.equal(log.days['2026-12-10'].goal, undefined, 'the log given is unchanged');
-  assert.equal(Log.stampGoals(stamped, 900), stamped, 'nothing left to stamp returns the same log');
 });
 
 // Slice K3: sprints logged to the day.
@@ -243,7 +227,6 @@ test('words recorded after a sprint keep the day\'s sprints', function () {
   var log = Log.record(Log.addSprint(Log.empty(), sprint), 'doc-1', 5, at(13, 10), 0);
   assert.deepEqual(log.days['2026-12-13'].sprints, [sprint]);
   assert.equal(log.days['2026-12-13'].words, 5);
-  assert.deepEqual(Log.stampGoals(Log.addSprint(Log.empty(), sprint), 100).days['2026-12-13'].sprints, [sprint]);
 });
 
 test('sprints survive a reload; a broken sprint is dropped and the rest kept', function () {
@@ -267,25 +250,17 @@ test('sprints survive a reload; a broken sprint is dropped and the rest kept', f
   assert.equal(read.days['2026-12-13'].words, 7);
 });
 
-// Slice K4: when the weekly recap was last shown, kept beside `celebrated`.
+// The weekly recap was cut (docs/CUT.md): a log that says when it was last shown still says so.
 
-test('the recap is marked shown on a day, and every change to the log keeps that mark', function () {
-  var shown = Log.recapShown(Log.empty(), at(14, 9));
-  assert.deepEqual(shown, { days: {}, celebrated: '', recapShown: '2026-12-14' });
+test('a stored recap day is kept through every change to the log and a reload; a broken one is dropped', function () {
   var sprint = { minutes: 25, words: 3, endedAt: at(14, 10).getTime() };
+  var shown = Log.parse('{"days":{},"celebrated":"","recapShown":"2026-12-14"}');
   var log = Log.record(shown, 'doc-1', 5, at(14, 11), 500);
   assert.equal(log.recapShown, '2026-12-14', 'record keeps it');
   assert.equal(Log.addSprint(log, sprint).recapShown, '2026-12-14', 'addSprint keeps it');
   assert.equal(Log.celebrate(log, at(14, 12)).recapShown, '2026-12-14', 'celebrate keeps it');
-  var unstamped = Log.recapShown(Log.parse(JSON.stringify({ days: { '2026-12-10': { words: 9, drafts: {} } } })), at(14, 9));
-  assert.equal(Log.stampGoals(unstamped, 100).recapShown, '2026-12-14', 'stampGoals keeps it');
-  assert.equal(Log.recapShown(log, at(14, 13)).days, log.days, 'marking it keeps the days');
-  assert.equal(Log.celebrate(Log.empty(), at(14, 12)).recapShown, undefined, 'a log never shown a recap has no mark');
-});
-
-test('the recap\'s mark survives a reload; a broken one is dropped', function () {
-  var log = Log.recapShown(Log.record(Log.empty(), 'doc-1', 5, at(14, 11), 0), at(14, 9));
   assert.deepEqual(Log.parse(Log.serialize(log)), log);
+  assert.equal(Log.celebrate(Log.empty(), at(14, 12)).recapShown, undefined, 'a log without one gets none');
   assert.equal(Log.parse('{"days":{},"recapShown":"soon"}').recapShown, undefined);
   assert.equal(Log.parse('{"days":{},"recapShown":7}').recapShown, undefined);
 });

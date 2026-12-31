@@ -1,13 +1,16 @@
 /*
  * Write_On goals sync
  * Goals & habits follow the account (issue #23, W12a; docs/adr/0017). Signed in on the hosted app,
- * Settings › Goals & habits (the daily goal, goal bar, confetti, chain calendar with its rest days,
- * freezes and how it counts, sprints, the nudge and its pause, milestones, the weekly recap, where
- * you left off, the starter) is kept with the account (GET and PUT /api/settings/goals), and every
+ * Settings › Goals & habits (the daily goal, goal bar, confetti, sprints, the nudge and its pause,
+ * where you left off, the starter) is kept with the account (GET and PUT /api/settings/goals), and every
  * device signed in to it follows it, as the AI choice does (src/ai-choice.js): at sign-in the
  * account's goals are applied here, or, when the account has none yet, this device's are sent up; a
  * change made here is sent. Only these fields leave the page; the look and feel and every other
  * setting stay on the device. The offline page never uses this.
+ *
+ * The record also holds the settings of the chain calendar, milestones and the weekly recap, which
+ * were cut (docs/CUT.md). It is replaced whole on each save, so they stay in FIELDS and are carried
+ * as stored.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
@@ -19,6 +22,24 @@
     'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'leftOffChosen', 'starter'];
   var ROUTE = '/api/settings/goals';
 
+  function isFlag(value) { return typeof value === 'boolean'; }
+
+  function whole(min, max) {
+    return function (value) { return Number.isInteger(value) && value >= min && value <= max; };
+  }
+
+  function isDays(value) {
+    return Array.isArray(value) && value.every(whole(0, 6)) &&
+      value.every(function (day, i) { return value.indexOf(day) === i; });
+  }
+
+  // The cut fields, each with what the server accepts for it (server/lib/goals.js).
+  var CUT = {
+    chainCalendar: isFlag, chainRestDays: isDays, chainFreezes: whole(0, 2),
+    chainBy: function (value) { return value === 'day' || value === 'week'; },
+    chainWeekDays: whole(1, 7), milestones: isFlag, weeklyRecap: isFlag
+  };
+
   var FOLLOWING = 'Signed in, your Goals & habits follow your account on every device you sign in on.';
   var OFFLINE = 'Can’t reach drafti.ng’s server, so your Goals & habits weren’t kept with your account. They’re kept on this device.';
   var SIGNED_OUT = 'You’ve been signed out, so your Goals & habits weren’t kept with your account. Sign in again.';
@@ -28,6 +49,16 @@
 
   function copy(value) {
     return Array.isArray(value) ? value.slice() : value;
+  }
+
+  /**
+   * A cut field the server would refuse (a damaged store) takes a new writer's value from `fresh`,
+   * so that it can't stop the other goals being saved. Every other value is left as it is.
+   */
+  function mend(settings, fresh) {
+    Object.keys(CUT).forEach(function (name) {
+      if (!CUT[name](settings[name])) settings[name] = copy(fresh[name]);
+    });
   }
 
   /** The goals' fields of `settings` (copied), and nothing else. */
@@ -71,6 +102,7 @@
 
   var WriteOnGoalsSync = {
     FIELDS: FIELDS,
+    mend: mend,
     of: of,
     same: same,
     atSignIn: atSignIn,

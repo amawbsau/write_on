@@ -146,7 +146,6 @@ src/md-formats.js
 src/md-import.js
 src/md-sections.js
 src/media-ui.js
-src/milestones.js
 src/note-gaps.js
 src/notes-ui.js
 src/notes.js
@@ -235,7 +234,6 @@ src/windows-ui.js
 src/windows.js
 src/word-places.js
 src/words.js
-src/writing-chain.js
 src/writing-log.js
 tools/crap.mjs
 tools/gated.mjs

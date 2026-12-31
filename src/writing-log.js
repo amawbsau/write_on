@@ -5,8 +5,8 @@
  * account and every device's are added up where they're shown (W12b, src/log-sync.js). "Words written" is the words added
  * in an edit, not the draft's length: a paste counts, and cutting text never takes words back off
  * the day. The daily goal, its bar and its once-a-day confetti read from it. Each day also keeps its
- * sprints (slice K3): { minutes, words, endedAt }. `recapShown` is the day the weekly recap was last
- * shown (slice K4), present once it has been.
+ * sprints (slice K3): { minutes, words, endedAt }. `recapShown` is the day the weekly recap, since cut
+ * (docs/CUT.md), was last shown: a log that has it keeps it, and nothing reads it.
  */
 (function (root) {
   'use strict';
@@ -50,7 +50,7 @@
     return { days: {}, celebrated: '' };
   }
 
-  /** A new log with these days, keeping when the goal was celebrated and the recap shown. */
+  /** A new log with these days, keeping when the goal was celebrated, and a stored recap's day. */
   function withDays(log, days) {
     return carryRecap({ days: days, celebrated: log.celebrated }, log);
   }
@@ -105,26 +105,6 @@
   function withGoal(day, goal) {
     if (goal !== undefined) day.goal = normalizeGoal(goal);
     return day;
-  }
-
-  /** The goal the day of `date` had: a number, 0 for none, undefined when unknown. */
-  function goalOn(log, date) {
-    var day = log.days[dayKey(date)];
-    return day ? day.goal : undefined;
-  }
-
-  /**
-   * Days logged before their goal was kept (before slice K2) take the goal of the moment they are
-   * first shown, once: the owner's choice. The same log comes back when every day has its goal.
-   */
-  function stampGoals(log, goal) {
-    var missing = Object.keys(log.days).filter(function (key) { return log.days[key].goal === undefined; });
-    if (!missing.length) return log;
-    var days = Object.assign({}, log.days);
-    missing.forEach(function (key) {
-      days[key] = withGoal(Object.assign({}, days[key]), goal);
-    });
-    return withDays(log, days);
   }
 
   function wordsOn(log, date) {
@@ -226,11 +206,6 @@
     return carryRecap({ days: log.days, celebrated: dayKey(date) }, log);
   }
 
-  /** A new log marking the weekly recap (slice K4) shown on the day of `date`. */
-  function recapShown(log, date) {
-    return { days: log.days, celebrated: log.celebrated, recapShown: dayKey(date) };
-  }
-
   /**
    * The confetti shower's pieces, from a random source in [0, 1): where each starts across the
    * page (percent), when it starts and how long it falls (ms, landed within CONFETTI_MS), its drift
@@ -262,8 +237,6 @@
     empty: empty,
     record: record,
     addSprint: addSprint,
-    goalOn: goalOn,
-    stampGoals: stampGoals,
     wordsOn: wordsOn,
     serialize: serialize,
     parse: parse,
@@ -272,7 +245,6 @@
     reached: reached,
     dueCelebration: dueCelebration,
     celebrate: celebrate,
-    recapShown: recapShown,
     confettiPieces: confettiPieces
   };
 

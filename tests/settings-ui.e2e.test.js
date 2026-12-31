@@ -119,7 +119,7 @@ function page(ctx) {
     app: byId(ctx, 'appRoot').className,
     spell: byId(ctx, 'pageView').getAttribute('spellcheck'),
     words: Array.from(ctx.doc.querySelectorAll('#editorContainer .wo-editable'), function (n) { return n.innerHTML; }),
-    shown: ['goalBar', 'skimBar', 'startStarterBtn', 'chainCalendarBtn', 'sprintBtn'].map(function (id) {
+    shown: ['goalBar', 'skimBar', 'startStarterBtn', 'sprintBtn'].map(function (id) {
       return byId(ctx, id) ? byId(ctx, id).className : null;
     })
   };

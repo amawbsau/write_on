@@ -72,10 +72,8 @@ test('each section holds its settings, and the shortcuts list keeps its place', 
     settingSmartTypography: 'Writing', settingSpellcheck: 'Writing', settingAudio: 'Writing', formatDraftTypographyBtn: 'Writing',
     settingReadAloudVoice: 'Writing', settingSnapshotKeep: 'Writing', settingLeftOff: 'Writing',
     settingDailyGoal: 'Goals & habits', settingGoalBar: 'Goals & habits', settingGoalConfetti: 'Goals & habits',
-    settingChainCalendar: 'Goals & habits', settingChainRest1: 'Goals & habits', settingChainFreezes: 'Goals & habits',
-    settingChainBy: 'Goals & habits', settingChainWeekDays: 'Goals & habits', settingSprints: 'Goals & habits',
-    settingNudge: 'Goals & habits', settingNudgeAfter: 'Goals & habits', settingMilestones: 'Goals & habits',
-    settingWeeklyRecap: 'Goals & habits', settingStarter: 'Goals & habits',
+    settingSprints: 'Goals & habits', settingNudge: 'Goals & habits', settingNudgeAfter: 'Goals & habits',
+    settingStarter: 'Goals & habits',
     settingPhraseListChecks: 'Checks', settingPhraseWatchList: 'Checks', settingPhraseNeverCheck: 'Checks',
     settingProvider: 'Suggestions & AI', forgetCredentialsBtn: 'Suggestions & AI',
     shortcutsList: 'Shortcuts', settingsBackupBtn: 'Library & backup'
@@ -116,12 +114,12 @@ test('Goals & habits and Checks each change and store their settings as before',
   byId('settingDailyGoal').value = '500';
   byId('settingDailyGoal').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
   byId('settingSprints').click();
-  byId('settingChainCalendar').click();
-  byId('settingChainRest1').click();
+  byId('settingGoalBar').click();
+  byId('settingNudge').click();
   assert.equal(stored().dailyGoal, 500);
   assert.equal(stored().sprints, true);
-  assert.equal(stored().chainCalendar, true);
-  assert.ok(stored().chainRestDays.indexOf(1) !== -1, 'Monday is a rest day');
+  assert.equal(stored().goalBar, true);
+  assert.equal(stored().nudge, true);
   byId('settingsTab-checks').click();
   assert.equal(shown(ctx.doc, byId('settingPhraseWatchList')), true, 'the watch list is shown in Checks');
   byId('settingPhraseWatchList').value = 'pivot';

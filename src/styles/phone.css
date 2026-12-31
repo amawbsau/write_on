@@ -356,7 +356,6 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
  * one folded note in Settings get the height. */
 :where(html[data-pointer="touch"]) .wo-setting-switch > label,
 :where(html[data-pointer="touch"]) .wo-craft-check,
-:where(html[data-pointer="touch"]) .wo-chain-rest-day,
 :where(html[data-pointer="touch"]) .wo-phrase-list-checks label {
   display: inline-flex;
   align-items: center;

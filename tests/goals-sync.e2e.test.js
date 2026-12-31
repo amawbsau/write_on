@@ -73,7 +73,7 @@ test('a fresh device signed in to an account with goals takes them: the goal bar
   assert.equal(settings.theme, 'dark', 'the look and feel stays this device\'s');
   assert.equal(hidden(ctx, 'goalBar'), false, 'the goal bar shows');
   assert.equal($(ctx, 'settingDailyGoal').value, '600');
-  assert.equal($(ctx, 'settingChainBy').value, 'week');
+  assert.equal($(ctx, 'settingNudgeAfter').value, '120');
   assert.equal($(ctx, 'settingSprints').checked, true);
   assert.match($(ctx, 'goalsAccountNote').textContent, /follow your account/);
   assert.equal(hidden(ctx, 'goalsAccountNote'), false);

@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 20 December 2026 (stream #188, slice 7 `app-split`, step 1).** From the design review of 19 December, which the owner accepted whole. Nothing stored or sent changes.
 
+**Amended 31 December 2026 (the cut, removal 21; [CUT.md](../CUT.md)):** Keep writing's chain calendar, milestones and weekly recap are gone, with `writing-chain.js` and `milestones.js`, and the app context's `setChainOptions`. The part and these rules stand.
+
 ## Context
 
 `src/app.js` is one closure of about 19,300 lines and 1,000 functions, with a state bag of about 150 keys. Its banner comments already name its places (Keep writing, Starter, the Drafts list, Alternatives, Overflow, the Lab, Publish Studio, the hosted app), but a reader finds a place only by searching, and no place can be held to the gates on its own: app.js is a legacy module with 92 functions over complexity 10. Every ADR since 0006 adds "a block in `src/app.js`", so it only grows.
