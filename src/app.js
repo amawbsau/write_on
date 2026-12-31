@@ -298,11 +298,9 @@
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     normalizeGoalSettings: normalizeGoalSettings,
     // What the drawing place (src/drawing-ui.js) uses of app.js: a draft's images.
-    // What the Lab's other places (src/lab-places-ui.js: Skim view, the clear writing switch, the Lab Guide and
+    // What the Lab's other places (src/lab-places-ui.js: the clear writing switch, the Lab Guide and
     // the trim walkthrough) still use of app.js: the view mode, the draft's checks, and the cards they redraw.
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
-    pointFound: function (doc) { return labFindingsUi.pointFound(doc); },
-    endingFound: function (doc) { return labFindingsUi.endingFound(doc); },
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
@@ -518,7 +516,6 @@
     syncPhraseSettingsFields: syncPhraseSettingsFields,
     openModalId: function () { return activeModalContext && activeModalContext.id; },
     toggleMinimalChrome: toggleMinimalChrome,
-    setSkimView: function (on) { setSkimView(on); },
     applySnapshotLimit: function () { applySnapshotLimit(); },
     formatDocumentTypography: function () { formatDocumentTypography(); }
   });
@@ -1021,15 +1018,11 @@
   var reportToast = labUi.reportToast;
   var askReadersReport = labUi.askReadersReport;
 
-  // The Lab's other places (src/lab-places-ui.js): Skim view, the clear writing switch, the Lab Guide and the trim walkthrough.
+  // The Lab's other places (src/lab-places-ui.js): the clear writing switch, the Lab Guide and the trim walkthrough.
   var labPlacesUi = globalThis.WriteOnLabPlacesUi.install(appContext);
   Object.assign(appContext, {
-    placeSkimButtons: labPlacesUi.placeSkimButtons,
-    renderSkimView: labPlacesUi.renderSkimView,
     openLabGuideOverlay: labPlacesUi.openLabGuideOverlay
   });
-  var refreshSkimIfShown = labPlacesUi.refreshSkimIfShown;
-  var setSkimView = labPlacesUi.setSkimView;
   var renderLabClearWriting = labPlacesUi.renderLabClearWriting;
   var wireClearWriting = labPlacesUi.wireClearWriting;
   var updateLabGuideLensBadges = labPlacesUi.updateLabGuideLensBadges;
@@ -2252,7 +2245,7 @@
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    viewModeNext: function () { chooseViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
+    viewModeNext: function () { chooseViewMode(ViewMode.next(currentViewMode())); },
     ideaTools: function () { openIdeas(); },
     viewModeWrite: function () { chooseViewMode('write'); },
     viewModeEdits: function () { chooseViewMode('edits'); },
@@ -2797,7 +2790,6 @@
       renderLabDrawer();
     }
     applyLabMarkersToBlocks();
-    // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
   }
 
   /*
@@ -3574,7 +3566,6 @@
     bindParagraphHover: bindParagraphHover,
     createEditableContent: createEditableContent,
     insertOverflowCard: insertOverflowCard,
-    refreshSkimIfShown: refreshSkimIfShown,
     renderBlockText: renderBlockText,
     renderCodeInto: renderCodeInto,
     renderPageTags: draftsUi.renderPageTags,

@@ -211,7 +211,7 @@
       var look = chosenLook();
       var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
       var mode = app.currentViewMode();
-      // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
+      // Spelling is checked in every view the text is typed in (F6).
       var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
       setLookOnRoot(html, look);

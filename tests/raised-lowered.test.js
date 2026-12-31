@@ -15,7 +15,6 @@ var Notes = require('../src/notes.js');
 var PartFormat = require('../src/part-format.js');
 var Publish = require('../src/publishing.js');
 var Runs = require('../src/inline-runs.js');
-var Skim = require('../src/skim.js');
 var SourceCards = require('../src/source-cards.js');
 var Words = require('../src/words.js');
 
@@ -211,7 +210,6 @@ test('every other place that takes marks off a line takes these off, and leaves 
   assert.equal(Articles.matchArticle('I made an ', '^14^C sample'), 'I made a ');
   assert.equal(Drafts.firstLine('15 kWh/m^2^a of CO~2~', ''), '15 kWh/m2a of CO2');
   assert.equal(Drafts.firstLine('2^10 is 1024', ''), '2^10 is 1024');
-  assert.equal(Skim.view([{ id: 'a', type: 'p', text: 'CO~2~ rose by ~5.' }]).items[0].text, 'CO2 rose by ~5.');
 });
 
 test('an excerpt with ^ or ~ in it is quoted as it stands', function () {

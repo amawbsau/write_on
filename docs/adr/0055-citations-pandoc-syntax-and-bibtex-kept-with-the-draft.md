@@ -2,6 +2,8 @@
 
 **Status: accepted, 23 December 2026.** The owner's decision "EN-04: C" on the decisions page of the full review of 23 December 2026 is recorded in stream #259: tables, then citations. Slice P3 brought tables ([ADR 0053](0053-tables-pipe-tables-as-a-block.md)); slice P4 brings citations. The format, where the references live, what counts, and what each export makes of a citation were left to the slice; they are decided here.
 
+**Amended by the cut ([CUT.md](../CUT.md), removal 24):** Skim view is gone, so “citations in Skim” is no longer a later slice.
+
 ## Context
 
 The LaTeX and Tufte exports are for reports and papers, and a paper cites its sources. The notes already follow Pandoc ([ADR 0008](0008-notes-in-pandoc-markdown.md)), and Pandoc has a citation syntax that every tool around it reads.

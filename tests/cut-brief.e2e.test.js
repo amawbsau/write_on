@@ -118,7 +118,7 @@ function editInSource(ctx, from, to) {
 }
 
 test('nothing of the brief, the marketing checks or the AI readers is in the app, though the draft holds all of it', async function () {
-  await run([draft('doc-a', Object.assign({ clearWriting: true }, LEFT))], { settings: { skimView: true, jargonGlossary: [{ term: 'THE-TERM', gloss: 'x' }] } }, async function (ctx) {
+  await run([draft('doc-a', Object.assign({ clearWriting: true }, LEFT))], { settings: { jargonGlossary: [{ term: 'THE-TERM', gloss: 'x' }] } }, async function (ctx) {
     ['Brief', 'Readers', 'BriefReadersUi', 'Jargon'].forEach(function (name) { assert.equal(ctx.win['WriteOn' + name], undefined, name); });
     assert.equal(ctx.doc.querySelector('[id^="brief"], [id^="labBrief"], [id^="aiReaders"], [id^="aiPersona"], [id^="aiSceptic"], [id^="labYouWe"], #labMarketing, #labBackedClaims, #settingJargonGlossary'), null);
     assert.deepEqual(lenses(ctx).filter(function (l) { return CUT_LENSES.indexOf(l) !== -1; }), []);
@@ -132,8 +132,6 @@ test('nothing of the brief, the marketing checks or the AI readers is in the app
       assert.equal((said.match(gone) || [''])[0], '', tab);
       assert.doesNotMatch(said, MARK, tab);
     });
-    ctx.App.setViewMode('skim');
-    assert.doesNotMatch(byId(ctx, 'skimView').textContent, MARK);
     ctx.win.WriteOnCommands.COMMANDS.forEach(function (c) { assert.doesNotMatch(c.label + ' ' + (c.words || ''), /\bbrief\b|sceptic|persona|jargon|glossar|claims/i, c.id); });
   });
 });

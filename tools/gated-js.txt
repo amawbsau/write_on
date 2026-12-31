@@ -192,7 +192,7 @@ src/shorter-take-ui.js
 src/show-paths.js
 src/show-words.js
 src/shown-images.js
-src/skim.js
+src/opening-ending.js
 src/slips.js
 src/snapshots.js
 src/source-cards-ui.js

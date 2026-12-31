@@ -6,7 +6,7 @@
 // every page of it, black on white in every theme, at 11 pt on a column a reader can follow, with
 // nothing of the app around it; the showing takes only and no ghosts; side notes in the margin;
 // headings kept with what follows and figures, tables, quotations and code kept whole; a link's
-// address after its words; and the same paper from Write, Edits, Review, Skim and Source, from a
+// address after its words; and the same paper from Write, Edits, Review and Source, from a
 // finished draft, and with the Library, the Lab, Overflow or Settings open.
 // Q3 (the owner, 25 December 2026): the piece ends with its reference list, as the Word and HTML
 // exports do (OQ-17), and every page has its number at the foot in the middle (OQ-18, ADR 0076). K3 (the owner,
@@ -249,12 +249,12 @@ test('a link prints its address after its words; a citation and a take print as 
   await s.context.close();
 });
 
-test('Write, Edits, Review, Skim and Source, a finished draft, and open panels all print the same clean page', async function () {
+test('Write, Edits, Review and Source, a finished draft, and open panels all print the same clean page', async function () {
   var s = await open();
   var page = s.page;
   await page.emulateMedia({ media: 'print' });
   var clean = (await onPaper(page)).words;
-  for (var view of ['edits', 'review', 'skim']) {
+  for (var view of ['edits', 'review']) {
     await setUp(page, { view: view });
     var paper = await onPaper(page);
     assert.equal(paper.words, clean, view + ' prints the page as Write shows it');

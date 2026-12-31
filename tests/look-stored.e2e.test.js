@@ -194,14 +194,6 @@ test('the view modes: the switch, and the Lab on Review and back', async functio
   record('review chosen again', ctx);
   click(ctx, '#mobileViewModeSwitch [data-mode="edits"]');
   record('edits chosen on the sheet', ctx);
-  set(ctx, 'settingSkimView', true);
-  record('skim on', ctx);
-  assert.equal(ctx.App.setViewMode('skim'), 'skim');
-  record('skim chosen', ctx);
-  assert.equal(ctx.App.setViewMode('nonsense'), 'skim');
-  set(ctx, 'settingSkimView', false);
-  record('skim off while in it', ctx);
-  assert.equal(ctx.App.getViewMode(), 'edits');
   await close(ctx);
 });
 

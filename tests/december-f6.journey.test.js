@@ -157,7 +157,7 @@ function run(page, id) {
  * The places F6 left (its decision 9) and those made since, which Q2 reached (OQ-06 A): the Lab
  * guide and the walkthrough bars, Time-Lapse, the Outline, the calendar, the Starter,
  * the find bar, citations, the Sources tab with a card and its form, the finished page's
- * line, the selection toolbar, Ideas and the skim. The weekly recap and the arrival line are
+ * line, the selection toolbar, and Ideas. The weekly recap and the arrival line are
  * there from the launch, so they have tests of their own below; versions, the Readwise picker and
  * Connections need the server (tests/history.journey.test.js, tests/readwise.journey.test.js);
  * the Board needs its bundle (tests/board.journey.test.js).
@@ -232,17 +232,6 @@ function laterPlaces(page, press, touch) {
       await para.selectText();
       await show(page, 'selectionToolbar');
     } },
-    { name: 'the skim', sel: '#skimView', open: async function () {
-      await page.evaluate(function () {
-        var App = window.WriteOnApp;
-        // A slow start with the checks on, so the skim has a question of its own.
-        var opening = App.getDoc().blocks.filter(function (b) { return b.type === 'p'; })[0];
-        opening.variants[opening.activeVariant] = 'We are delighted to tell you about it. ' + opening.variants[opening.activeVariant];
-        App.getDoc().meta = Object.assign(App.getDoc().meta || {}, { clearWriting: true });
-        App.setViewMode('skim');
-      });
-      await page.waitForSelector('#skimView .wo-skim-ask');
-    }, close: function () { return page.evaluate(function () { window.WriteOnApp.setViewMode('write', true); }); } },
     { name: 'the Starter', sel: '#starterDeal', keep: true, open: async function () {
       await page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
       await clickId(page, 'starterBtn');
@@ -277,7 +266,7 @@ function laterPlaces(page, press, touch) {
       await page.evaluate(function (id) { document.getElementById(id).click(); }, 'ideasTab' + tab);
     } };
   });
-  places.splice.apply(places, [places.length - 4, 0].concat(ideas)); // before the skim, the Starter and the finished line, which leave the draft
+  places.splice.apply(places, [places.length - 3, 0].concat(ideas)); // before the Starter and the finished line, which leave the draft
   if (touch) places.unshift({ name: 'the phone\'s bar', sel: '#mobileBar', open: function () { return show(page, 'mobileBar'); } });
   return places.filter(function (p) { return !process.env.F6_ONLY || p.name.indexOf(process.env.F6_ONLY) !== -1; });
 }
@@ -400,7 +389,7 @@ THEMES.forEach(function (theme) {
 // (rounder corners, Inter).
 THEMES.forEach(function (theme) {
   test('in ' + theme + ', wide: the places F6 left take the step and hold at the largest text', async function () {
-    var s = await open({ width: 1440, height: 900 }, false, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true, skimView: true });
+    var s = await open({ width: 1440, height: 900 }, false, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true });
     try {
       await seed(s.page);
       assert.deepEqual(await walk(s.page, laterPlaces(s.page, null, false), false), []);
@@ -411,7 +400,7 @@ THEMES.forEach(function (theme) {
   });
 
   test('in ' + theme + ', on a phone by touch: the places F6 left take the step, and nothing is smaller to press', async function () {
-    var s = await open({ width: 390, height: 844 }, true, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true, skimView: true });
+    var s = await open({ width: 390, height: 844 }, true, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true });
     try {
       await seed(s.page);
       assert.deepEqual(await walk(s.page, laterPlaces(s.page, null, true), true), []);

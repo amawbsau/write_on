@@ -323,7 +323,6 @@
       app.pageKeysUi.afterRender();
       app.tuckedNotesUi.follow();
       app.renderDraftsList();
-      app.refreshSkimIfShown();
     }
 
     function renderPageBlocks() {

@@ -1,9 +1,8 @@
 'use strict';
 
-// The Lab's other places (src/lab-places-ui.js, ADR 0037), in jsdom: Skim view's guards (no page, no
-// box, a title the page already says, an empty draft, leaving it when it was entered from nowhere), the
+// The Lab's other places (src/lab-places-ui.js, ADR 0037), in jsdom: the
 // Lab Guide's lenses and overlay when something is missing, and the trim walkthrough's every guard.
-// The journeys for what each place does when all is well are in skim.e2e, brief.e2e and lab.e2e.
+// The journeys for what each place does when all is well are in lab.e2e.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -13,7 +12,7 @@ var DRAFT = '# Notes\n\nThis is a very simple plan that is really quite basicall
   + 'The second paragraph is very, very long and really needs to be cut back a little bit.\n';
 
 async function open(markdown, settings) {
-  var ctx = appDom.open({ settings: settings || { skimView: true } });
+  var ctx = appDom.open({ settings: settings });
   await ctx.App.getState().recoveryReady;
   var doc = ctx.Core.parseWorkingMarkdown(markdown === undefined ? DRAFT : markdown, { title: 'Notes' });
   ctx.App.getState().docs.unshift(doc);
@@ -25,54 +24,6 @@ async function close(ctx) {
   await new Promise(function (r) { setTimeout(r, 100); });
   ctx.dom.window.close();
 }
-
-function modeOf(ctx) {
-  return byId(ctx, 'viewModeSwitch').querySelector('[aria-checked="true"]').getAttribute('data-mode');
-}
-
-function change(ctx, id, checked) {
-  var box = byId(ctx, id);
-  box.checked = checked;
-  box.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-}
-
-test('Skim view leaves for Write when it was entered from nowhere, and Settings turning it off leaves for Review', async function () {
-  var ctx = await open();
-  ctx.App.setViewMode('skim', true);
-  ctx.App.getState().skimFrom = null;
-  ctx.doc.querySelector('.wo-skim-go').click();
-  assert.equal(modeOf(ctx), 'write');
-  ctx.App.setViewMode('skim', true);
-  ctx.App.getState().skimFrom = null;
-  change(ctx, 'settingSkimView', false);
-  assert.equal(modeOf(ctx), 'review');
-  assert.equal(ctx.doc.querySelector('[data-mode="skim"]'), null, 'its button leaves the switch');
-  change(ctx, 'settingSkimView', false);
-  assert.equal(modeOf(ctx), 'review', 'off again, while not in it, changes nothing');
-  close(ctx);
-});
-
-test('Skim view says nothing to skim for an empty draft, and the title once when the page does not say it', async function () {
-  var ctx = await open('');
-  ctx.App.setViewMode('skim', true);
-  assert.match(byId(ctx, 'skimView').textContent, /Nothing to skim yet/);
-  close(ctx);
-  var said = await open('# Notes\n\nA first line. A second.\n');
-  said.App.setViewMode('skim', true);
-  assert.equal(said.doc.querySelectorAll('.wo-skim-title').length, 0, 'the heading already says the title');
-  close(said);
-  var silent = await open('Just a line. And another.\n');
-  silent.App.setViewMode('skim', true);
-  assert.equal(silent.doc.querySelectorAll('.wo-skim-title').length, 1);
-  close(silent);
-});
-
-test('Skim view draws nothing when its box is not on the page', async function () {
-  var ctx = await open();
-  byId(ctx, 'skimView').remove();
-  assert.doesNotThrow(function () { ctx.App.setViewMode('skim', true); });
-  close(ctx);
-});
 
 test('Lab Guide: badges and lenses cope with a missing analysis, an unknown lens and a missing overlay', async function () {
   var ctx = await open();

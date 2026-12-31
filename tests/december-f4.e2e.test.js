@@ -220,17 +220,6 @@ test('Down at the end of a draft that closes on a rule makes a paragraph after i
   reset(ctx);
 });
 
-test('in Skim view the page is not the draft\'s text: a click under it types nothing (FW-05)', async function () {
-  var ctx = await page('a');
-  show(ctx, '# Harbour\n\nThe boats came in late.\n\n---\n');
-  choose(ctx, 'settingSkimView', true);
-  ctx.App.setViewMode('skim');
-  clickUnderTheText(ctx, 'pageView');
-  assert.deepEqual(types(ctx), ['h1', 'p', 'hr']);
-  choose(ctx, 'settingSkimView', false);
-  reset(ctx);
-});
-
 // FW-06 -----------------------------------------------------------------------------------------
 
 test('the bar rests after two seconds of typing, not before (FW-06)', async function () {

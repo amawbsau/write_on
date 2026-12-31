@@ -273,7 +273,7 @@
     return { lens: 'phrases', kind: 'phrase', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
   }
 
-  /** A point-first finding (WriteOnSkim.check, CM5): its questions on one line. */
+  /** A point-first finding (WriteOnOpeningEnding.check, CM5): its questions on one line. */
   function fromPoint(p) {
     return { lens: 'point', kind: 'point', blockId: p.blockId, match: p.words, severity: 'info', question: p.questions.join(' ') };
   }
@@ -283,7 +283,7 @@
     return { lens: 'vague', kind: 'vague', blockId: v.blockId, match: v.words, severity: 'info', question: v.question };
   }
 
-  /** The weak ending (WriteOnSkim.ending, CM6): its questions on one line. */
+  /** The weak ending (WriteOnOpeningEnding.ending, CM6): its questions on one line. */
   function fromEnding(e) {
     return { lens: 'end', kind: 'ending', blockId: e.blockId, match: e.words, severity: 'info', question: e.questions.join(' ') };
   }
@@ -327,9 +327,9 @@
    * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
    * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
    * less any whose words the Lab or a style guide already flags) and the point first finding
-   * (WriteOnSkim.check, issue #42 CM5: one card) and the vague words (WriteOnMarketingChecks.vague,
+   * (WriteOnOpeningEnding.check, issue #42 CM5: one card) and the vague words (WriteOnMarketingChecks.vague,
    * CM6: one card a paragraph; a phrase-list card on the same words gives way) and the weak ending
-   * (WriteOnSkim.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
+   * (WriteOnOpeningEnding.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
    * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
    * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the
    * rhythm view's repeated openers

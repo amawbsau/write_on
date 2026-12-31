@@ -4,7 +4,7 @@
  * among them), each finding's card with its remedy, and the things to verify. A UI part: app.js builds
  * the app context and calls install(app) once; what these places draw and bind lives here, and every
  * rule they follow lives in their gated logic modules (show-words.js, lab-view.js, claims.js,
- * marketing-checks.js, skim.js, rhythm.js).
+ * marketing-checks.js, opening-ending.js, rhythm.js).
  */
 (function (root) {
   'use strict';
@@ -23,7 +23,7 @@
   var ShowPaths = root.WriteOnShowPaths;
   var Rhythm = root.WriteOnRhythm;
   var ShowWords = root.WriteOnShowWords;
-  var Skim = root.WriteOnSkim;
+  var OpeningEnding = root.WriteOnOpeningEnding;
   var Spell = root.WriteOnSpellcheck;
   var WatchList = root.WriteOnWatchList;
 
@@ -282,9 +282,9 @@
       });
     }
 
-    /** Point first (src/skim.js, issue #42 CM5): a slow start asked for the point. */
+    /** Point first (src/opening-ending.js, issue #42 CM5): a slow start asked for the point. */
     function pointFound(doc) {
-      return Skim.check(plainBlocks(doc));
+      return OpeningEnding.check(plainBlocks(doc));
     }
 
     /** The vague words (src/marketing-checks.js, CM6), headings left out. */
@@ -306,9 +306,9 @@
       lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
     }
 
-    /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases. */
+    /** A strong end (src/opening-ending.js, CM6): the last paragraph's weak phrases. */
     function endingFound(doc) {
-      return Skim.ending(plainBlocks(doc));
+      return OpeningEnding.ending(plainBlocks(doc));
     }
 
     /** The headings' ids, part of the name of a lens report that leaves headings out. */
@@ -669,8 +669,6 @@
       escapeShownWords: escapeShownWords,
       bindShownWords: bindShownWords,
       bodyParagraphs: bodyParagraphs,
-      pointFound: pointFound,
-      endingFound: endingFound,
       rhythmReport: rhythmReport,
       renderRhythmSummary: renderRhythmSummary,
       showLongestSentence: showLongestSentence,

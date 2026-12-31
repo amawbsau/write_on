@@ -20,12 +20,11 @@
     /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
     function currentViewMode() {
       if (app.finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-      return ViewMode.resolve(app.arrivalUi.view() || state.settings.viewMode, state.settings.skimView, app.firstView());
+      return ViewMode.resolve(app.arrivalUi.view() || state.settings.viewMode, app.firstView());
     }
 
     /** One mode class on the page's root; both switches follow. */
     function renderViewMode(mode) {
-      app.placeSkimButtons(state.settings.skimView, mode);
       var html = document.documentElement;
       ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
       html.classList.add(ViewMode.rootClass(mode));
@@ -34,7 +33,6 @@
       });
       app.pageKeysUi.syncRadios();
       app.tuckedNotesUi.follow();
-      if (mode === ViewMode.SKIM) app.renderSkimView();
     }
 
     /**
@@ -43,10 +41,9 @@
      */
     function setViewMode(mode, quiet) {
       app.settleTyping();
-      var next = ViewMode.normalize(mode, state.settings.skimView);
+      var next = ViewMode.normalize(mode);
       if (!next) return currentViewMode();
       var prev = currentViewMode();
-      if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
       app.arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
       state.settings.viewMode = next;
       if (!ViewMode.shows(next, 'lab')) {

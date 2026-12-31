@@ -3839,11 +3839,6 @@ del.wo-alt-cut {
   line-height: 1.45;
 }
 
-/* Skim view's note: --wo-ink, as muted ink can fall short of 4.5:1. */
-.wo-setting-note.wo-skim-note {
-  color: var(--wo-ink);
-}
-
 /* Damaged copies (ADR 0082): each one's words, then its two buttons, under them where there is no room. Ink, as above. */
 .wo-setting-note.wo-damaged-note { margin-top: 14px; color: var(--wo-ink); }
 .wo-damaged-list { margin: 0; padding: 0; list-style: none; }
@@ -5749,11 +5744,6 @@ html[data-high-contrast="on"] select:focus-visible {
   outline-offset: 2px;
 }
 
-.wo-skim-go:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 1px;
-}
-
 /* Checks: a group of ticks, and a short list. */
 .wo-setting-fieldset {
   margin: 4px 0;
@@ -6285,7 +6275,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-btn {
  * and the few boxes that carry such a bar (a trim card, a flagged paragraph in the outline, a
  * source in the Readwise picker) keep a quiet corner, so the bar stays a straight line; the section
  * of Settings you are in is marked as the check-in marks it, with the highlighter and no bar. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-block, .wo-trim-card, .wo-outline-item.is-flagged, .wo-skim-item.is-asked, .wo-rw-source) {
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-block, .wo-trim-card, .wo-outline-item.is-flagged, .wo-rw-source) {
   border-radius: 6px;
 }
 
@@ -7236,93 +7226,6 @@ html.wo-mode-write .is-tucked :is(.wo-develop, .wo-develop-gap, .wo-note.is-only
 .wo-reader-comment {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-/* Skim view (issue #42, CM5): what a skimmer sees takes the page's place in the Skim mode; the
- * page is only hidden, never changed. Each line goes back to its paragraph. Small text keeps
- * --wo-ink: muted ink can fall short of 4.5:1. */
-html:not(.wo-mode-skim) .wo-skim,
-html.wo-mode-skim #editorContainer,
-html.wo-mode-skim #starterDeal,
-html.wo-mode-skim .wo-page-footer-actions {
-  display: none;
-}
-
-.wo-skim {
-  font-family: var(--wo-font-body, inherit);
-  color: var(--wo-ink);
-}
-
-.wo-skim-title {
-  margin: 0 0 8px;
-  font-size: 1.5em;
-  line-height: 1.25;
-}
-
-.wo-skim-list {
-  list-style: none;
-  margin: 16px 0 0;
-  padding: 0;
-}
-
-.wo-skim-item {
-  margin: 0 0 6px;
-  overflow-wrap: anywhere;
-}
-
-.wo-skim-go {
-  display: block;
-  width: 100%;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: var(--wo-radius);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-skim-go:hover {
-    background: var(--wo-chrome-hover);
-  }
-}
-
-.wo-skim-heading .wo-skim-go {
-  font-weight: 700;
-  margin-top: 10px;
-}
-
-.wo-skim-level-1 .wo-skim-go { font-size: 1.3em; }
-.wo-skim-level-2 .wo-skim-go { font-size: 1.15em; }
-
-.wo-skim-bold .wo-skim-go {
-  padding-left: 24px;
-  font-weight: 700;
-}
-
-.wo-skim-label {
-  margin-right: 8px;
-  font-family: var(--wo-font-sans);
-  font-size: calc(12px + var(--wo-chrome-step));
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.wo-skim-item.is-asked {
-  border-left: 3px solid var(--wo-lens-point);
-}
-
-.wo-skim-ask,
-.wo-skim-empty {
-  margin: 2px 0 6px 8px;
-  font-family: var(--wo-font-sans);
-  font-size: calc(13px + var(--wo-chrome-step));
-  line-height: 1.45;
-  color: var(--wo-ink);
 }
 
 /* "Show me" marks the repeated words (slice U8, issue #21). The owner's decision of 13 December:
@@ -8327,7 +8230,7 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   }
 
   /* The app is one screen high and scrolls inside itself; paper is as long as the piece. The page
-     is shown from Source, Skim and the drawing place too. */
+     is shown from Source and the drawing place too. */
   html:not(.wo-print-codes),
   html:not(.wo-print-codes) body,
   html:not(.wo-print-codes) #appRoot,
@@ -10455,9 +10358,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <!-- OQ-17: the reference list a printed piece ends with, drawn when the page is printed (src/citation-ui.js); never on the screen -->
           <section id="printReferences" class="wo-print-references"></section>
 
-          <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
-          <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
-
           <!-- The starter (slice K6): three cards dealt on the page, only when asked -->
           <section id="starterDeal" class="wo-starter wo-hidden" aria-labelledby="starterHeading">
             <div class="wo-starter-head">
@@ -11455,11 +11355,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <input id="settingMinimalChrome" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingMinimalChrome">Focus mode: hide the toolbar (Ctrl+Shift+M; Esc leaves)</label>
             </div>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingSkimView" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSkimViewNote" />
-              <label for="settingSkimView">Skim view in the view switch</label>
-            </div>
-            <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks for the point when the opening starts slowly, and for the next step when the ending is weak.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
@@ -29667,7 +29562,7 @@ SOFTWARE.</pre>
     aiFeedbackOnly: false,
     // The cut switch that sent the lists to an AI provider (docs/CUT.md): kept as stored, read by nothing.
     aiSendShelves: false,
-    // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
+    // The cut Skim view's switch (docs/CUT.md): kept as stored, read by nothing.
     skimView: false,
     // The cut choice of Review's notes and their pen (docs/CUT.md): kept as stored, read by nothing.
     reviewNotes: 'tidy',
@@ -31200,21 +31095,18 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On Skim (clear writing, slice CM5, issue #42)
- * Point first, Skim view. What a reader who skims takes from a draft: its title, its headings, each
- * paragraph's first sentence, the bold text and the last line. And two questions the draft's checks ask:
- * a slow start ("In today's world", "We are delighted to") is asked for the point instead, and a last
- * paragraph that ends weakly ("don't hesitate", "any questions", "learn more") for the next step, after
- * the peak-end rule (CM6). Pure: src/lab-findings-ui.js and src/lab-places-ui.js read the draft and draw.
+ * Write_On: how a draft opens and ends (clear writing, slices CM5 and CM6, issue #42)
+ * Two questions the draft's checks ask: a slow start ("In today's world", "We are delighted to") is
+ * asked for the point instead, and a last paragraph that ends weakly ("don't hesitate", "any
+ * questions", "learn more") for the next step, after the peak-end rule. Pure:
+ * src/lab-findings-ui.js reads the draft and src/lab-view.js words the findings.
  */
 (function (root) {
   'use strict';
 
-  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var Marketing = root.WriteOnMarketingChecks || (typeof require === 'function' ? require('./marketing-checks.js') : null);
 
-  var HEADINGS = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
-  var LISTS = { ul: true, ol: true };
+  var HEADINGS = { h1: true, h2: true, h3: true, h4: true, h5: true, h6: true };
 
   /** Openings that clear the throat before the point. */
   var SLOW_START = new RegExp('^(?:so,?\\s+|well,?\\s+)?(' + [
@@ -31226,7 +31118,6 @@ SOFTWARE.</pre>
     'let me start', 'i[\'’]d like to (?:start|begin)'
   ].join('|') + ')\\b', 'i');
 
-
   /** Endings that leave the reader with no next step. */
   var WEAK_END = /\b(?:don['’]t hesitate|do not hesitate|any questions|learn more|find out more|feel free|get in touch|thanks for reading|thank you for reading|in conclusion|to sum up|to conclude|watch this space|stay tuned|more to come|click here)\b/gi;
 
@@ -31235,68 +31126,8 @@ SOFTWARE.</pre>
       .filter(function (s) { return s.text; });
   }
 
-  function defaultPlain(md) {
-    return InlineRuns.withoutScripts(md).replace(/\*\*|__/g, '').replace(/[*_`]/g, '');
-  }
-
-  /** The bold spans of a paragraph's markdown from a position on, each { index, text }. */
-  function boldFrom(md, from, plain) {
-    var out = [];
-    var re = /\*\*([^*]+)\*\*|__([^_]+)__/g;
-    var m;
-    while ((m = re.exec(md)) !== null) {
-      if (m.index >= from) out.push(plain(m[1] || m[2]).trim());
-    }
-    return out.filter(Boolean);
-  }
-
   function isBody(b) {
     return !HEADINGS[b.type] && b.type !== 'hr' && Boolean(String(b.text || '').trim());
-  }
-
-  function lastBodyId(list) {
-    var body = list.filter(isBody);
-    return body.length ? body[body.length - 1].id : null;
-  }
-
-  /** A paragraph's part of the skim: its first sentence (unless it carries on a list), its bold, maybe the last line. */
-  function paragraphItems(b, opts) {
-    var said = sentencesOf(b.text);
-    var items = [];
-    var from = 0;
-    if (!opts.continuesList) {
-      from = said[0].end;
-      items.push({ kind: 'first', blockId: b.id, text: opts.plain(said[0].text).trim() });
-    }
-    boldFrom(b.text, from, opts.plain).forEach(function (t) { items.push({ kind: 'bold', blockId: b.id, text: t }); });
-    if (opts.isLast) {
-      if (said.length > 1) items.push({ kind: 'last', blockId: b.id, text: opts.plain(said[said.length - 1].text).trim() });
-      else if (!opts.continuesList) items[0].last = true;
-    }
-    return items;
-  }
-
-  /**
-   * What a skimmer sees: { title, items }, each item { kind, blockId, text } in the draft's order, a
-   * kind one of heading (with its level), first (a paragraph's first sentence; last: true when it is
-   * also the draft's last line), bold or last. blocks are [{ id, type, text }], the text markdown;
-   * opts { title, plain } (plain takes the markdown off a piece of text).
-   */
-  function view(blocks, opts) {
-    var o = opts || {};
-    var plain = o.plain || defaultPlain;
-    var lastId = lastBodyId(blocks);
-    var items = [];
-    var prev = null;
-    blocks.forEach(function (b) {
-      if (HEADINGS[b.type]) items.push({ kind: 'heading', blockId: b.id, level: HEADINGS[b.type], text: plain(b.text).trim() });
-      if (isBody(b)) {
-        var continuesList = Boolean(prev && LISTS[b.type] && prev.type === b.type);
-        items = items.concat(paragraphItems(b, { plain: plain, continuesList: continuesList, isLast: b.id === lastId }));
-      }
-      if (b.type !== 'hr') prev = b;
-    });
-    return { title: o.title || '', items: items };
   }
 
   /**
@@ -31330,29 +31161,14 @@ SOFTWARE.</pre>
     }];
   }
 
-  function sameWords(a, b) {
-    var norm = function (t) { return String(t || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
-    return norm(a) !== '' && norm(a) === norm(b);
-  }
-
-  /**
-   * Whether a skim already shows its title: a heading says it (the page's title, usually its H1).
-   * Skim view then leaves out its own title line, so the title shows once (U15).
-   */
-  function titleInItems(skim) {
-    return skim.items.some(function (item) { return item.kind === 'heading' && sameWords(skim.title, item.text); });
-  }
-
-  var WriteOnSkim = {
-    view: view,
-    titleInItems: titleInItems,
+  var WriteOnOpeningEnding = {
     check: check,
     ending: ending
   };
 
-  root.WriteOnSkim = WriteOnSkim;
+  root.WriteOnOpeningEnding = WriteOnOpeningEnding;
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnSkim;
+    module.exports = WriteOnOpeningEnding;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -32808,7 +32624,7 @@ SOFTWARE.</pre>
     return { lens: 'phrases', kind: 'phrase', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
   }
 
-  /** A point-first finding (WriteOnSkim.check, CM5): its questions on one line. */
+  /** A point-first finding (WriteOnOpeningEnding.check, CM5): its questions on one line. */
   function fromPoint(p) {
     return { lens: 'point', kind: 'point', blockId: p.blockId, match: p.words, severity: 'info', question: p.questions.join(' ') };
   }
@@ -32818,7 +32634,7 @@ SOFTWARE.</pre>
     return { lens: 'vague', kind: 'vague', blockId: v.blockId, match: v.words, severity: 'info', question: v.question };
   }
 
-  /** The weak ending (WriteOnSkim.ending, CM6): its questions on one line. */
+  /** The weak ending (WriteOnOpeningEnding.ending, CM6): its questions on one line. */
   function fromEnding(e) {
     return { lens: 'end', kind: 'ending', blockId: e.blockId, match: e.words, severity: 'info', question: e.questions.join(' ') };
   }
@@ -32862,9 +32678,9 @@ SOFTWARE.</pre>
    * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
    * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
    * less any whose words the Lab or a style guide already flags) and the point first finding
-   * (WriteOnSkim.check, issue #42 CM5: one card) and the vague words (WriteOnMarketingChecks.vague,
+   * (WriteOnOpeningEnding.check, issue #42 CM5: one card) and the vague words (WriteOnMarketingChecks.vague,
    * CM6: one card a paragraph; a phrase-list card on the same words gives way) and the weak ending
-   * (WriteOnSkim.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
+   * (WriteOnOpeningEnding.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
    * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
    * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the
    * rhythm view's repeated openers
@@ -33562,16 +33378,12 @@ SOFTWARE.</pre>
  * whole app, for how much markup the page shows. Write is the text only; Edits the author's own
  * changes (alternatives, ghosts, takes); Review everything, the Lab's and the checks' findings
  * included. Hiding never removes anything: the page's root carries one class the stylesheet reads.
- * Skim (issue #42, slice CM5) is a fourth mode, offered only while Settings turns Skim view on: the
- * page gives way to what a skimmer sees (src/skim.js), and no marks.
  */
 (function (root) {
   'use strict';
 
   var MODES = ['write', 'edits', 'review'];
-  var SKIM = 'skim';
-  var WITH_SKIM = MODES.concat(SKIM);
-  var LABELS = { write: 'Write', edits: 'Edits', review: 'Review', skim: 'Skim' };
+  var LABELS = { write: 'Write', edits: 'Edits', review: 'Review' };
 
   // What each mode shows. Edits is the author's own changes; Review adds what the app found.
   // Spelling is the browser's own check of what is being typed, so every view the text is typed
@@ -33579,32 +33391,25 @@ SOFTWARE.</pre>
   var TYPED = ['spelling'];
   var OWN = ['alternatives', 'ghosts', 'takes'];
   var FOUND = ['findings', 'lab'];
-  var SHOWN = { write: TYPED, edits: TYPED.concat(OWN), review: TYPED.concat(OWN, FOUND), skim: [] };
+  var SHOWN = { write: TYPED, edits: TYPED.concat(OWN), review: TYPED.concat(OWN, FOUND) };
 
   // Write is where every theme starts (FW-04, ADR 0067): nothing is counted or marked while a first
   // draft is being written. A view the writer chose is stored, and kept.
   var FIRST = 'write';
 
-  /** The modes offered: Skim joins the three while Skim view is on in Settings. */
-  function modes(skimOn) {
-    return skimOn ? WITH_SKIM : MODES;
-  }
-
-  /** A known mode, or null; Skim only while it is on. */
-  function normalize(mode, skimOn) {
-    return modes(skimOn).indexOf(mode) === -1 ? null : mode;
+  /** A known mode, or null. */
+  function normalize(mode) {
+    return MODES.indexOf(mode) === -1 ? null : mode;
   }
 
   /** The mode in use: the one the writer chose (the stored one), else `first`, else Write. */
-  function resolve(stored, skimOn, first) {
-    return normalize(stored, skimOn) || normalize(first, false) || FIRST;
+  function resolve(stored, first) {
+    return normalize(stored) || normalize(first) || FIRST;
   }
 
-  /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, (Skim,) Write. */
-  function next(mode, skimOn) {
-    var list = modes(skimOn);
-    var at = list.indexOf(mode);
-    return list[(at + 1) % list.length];
+  /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, Write. */
+  function next(mode) {
+    return MODES[(MODES.indexOf(mode) + 1) % MODES.length];
   }
 
   function label(mode) {
@@ -33644,9 +33449,7 @@ SOFTWARE.</pre>
   var WriteOnViewMode = {
     MODES: MODES,
     FIRST: FIRST,
-    SKIM: SKIM,
-    ROOT_CLASSES: WITH_SKIM.map(rootClass),
-    modes: modes,
+    ROOT_CLASSES: MODES.map(rootClass),
     normalize: normalize,
     resolve: resolve,
     next: next,
@@ -45007,10 +44810,10 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On's Lab places that stand on their own (ADR 0037): Skim view, the switch for the draft's clear
- * writing checks, and the Lab Guide with the cut-by-cut trim walkthrough. A UI part: app.js
+ * Write_On's Lab places that stand on their own (ADR 0037): the switch for the draft's clear
+ * writing checks and the Lab Guide with the cut-by-cut trim walkthrough. A UI part: app.js
  * builds the app context and calls install(app) once; what these places draw and bind lives here, and
- * every rule they follow lives in their gated logic modules (skim.js, clear-writing.js, guides.js, lab.js).
+ * every rule they follow lives in their gated logic modules (clear-writing.js, guides.js, lab.js).
  */
 (function (root) {
   'use strict';
@@ -45019,141 +44822,28 @@ SOFTWARE.</pre>
   var ClearWriting = root.WriteOnClearWriting;
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
-  var Skim = root.WriteOnSkim;
-  var ViewMode = root.WriteOnViewMode;
 
   /**
-   * The part, wired to the app context. Returns what app.js still calls: Skim view drawn and switched,
-   * the checks' switch drawn and wired, and the Lab Guide and the trim walkthrough.
+   * The part, wired to the app context. Returns what app.js still calls: the checks' switch drawn and
+   * wired, and the Lab Guide and the trim walkthrough.
    */
   function install(app) {
     var acceptTrimProposal = app.acceptTrimProposal;
     var activeDoc = app.activeDoc;
-    var currentViewMode = app.currentViewMode;
     var el = app.el;
-    var endingFound = app.endingFound;
     var focusAndPulseBlock = app.focusAndPulseBlock;
-    var pointFound = app.pointFound;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var renderPageBlocks = app.renderPageBlocks;
     var renderTrimProposals = app.renderTrimProposals;
-    var renderViewMode = app.renderViewMode;
-    var saveSettings = app.saveSettings;
     var saveToStorage = app.saveToStorage;
     var scheduleSave = app.scheduleSave;
-    var setViewMode = app.setViewMode;
     var showToast = app.showToast;
     var state = app.state;
     var updateBudgetAndSessionUi = app.updateBudgetAndSessionUi;
     var viewModeForLab = app.viewModeForLab;
     var wireIdeas = app.wireIdeas;
-
-    /* --------------------------------------------------------------------------
-     * Skim view (issue #42, CM5; src/skim.js): what a skimmer sees, in place of the page
-     * ------------------------------------------------------------------------*/
-
-    /** Skim's button in both switches while Skim view is on in Settings; none while it is off. */
-    function placeSkimButtons(on, mode) {
-      ['viewModeSwitch', 'mobileViewModeSwitch'].forEach(function (id) {
-        var group = el(id);
-        var btn = group.querySelector('[data-mode="' + ViewMode.SKIM + '"]');
-        if (!on && btn) group.removeChild(btn);
-        if (!on || btn) return;
-        btn = document.createElement('button');
-        btn.className = 'wo-mode-btn';
-        btn.type = 'button';
-        btn.setAttribute('role', 'radio');
-        btn.setAttribute('data-mode', ViewMode.SKIM);
-        btn.setAttribute('aria-checked', String(mode === ViewMode.SKIM));
-        btn.title = 'Skim: the title, headings, first sentences, bold text and the last line';
-        btn.textContent = ViewMode.label(ViewMode.SKIM);
-        btn.addEventListener('click', function () { setViewMode(ViewMode.SKIM); });
-        group.appendChild(btn);
-      });
-    }
-
-    /** Leave Skim view for the mode it was entered from, at a paragraph. */
-    function skimTo(blockId) {
-      setViewMode(state.skimFrom || 'write');
-      focusAndPulseBlock(blockId);
-    }
-
-    function skimLine(tag, className, text) {
-      var node = document.createElement(tag);
-      node.className = className;
-      node.textContent = text;
-      return node;
-    }
-
-    var SKIM_LABELS = { bold: 'Bold', last: 'Last line' };
-
-    /** The questions under a line of the skim: point first under a first sentence, the ending under the last line. */
-    function skimAsked(item, point) {
-      if (item.kind === 'first' && point.asked[item.blockId]) return point.asked[item.blockId];
-      var isLast = item.kind === 'last' || item.last;
-      return isLast ? point.ended[item.blockId] : null;
-    }
-
-    /** One line of the skim: a button that goes to its paragraph, with its questions under it. */
-    function skimItem(item, asked) {
-      var li = document.createElement('li');
-      li.className = 'wo-skim-item wo-skim-' + item.kind + (item.level ? ' wo-skim-level-' + item.level : '');
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-skim-go';
-      btn.setAttribute('data-block-id', item.blockId);
-      var label = SKIM_LABELS[item.kind] || (item.last ? SKIM_LABELS.last : '');
-      if (label) btn.appendChild(skimLine('span', 'wo-skim-label', label));
-      btn.appendChild(document.createTextNode(item.text));
-      btn.addEventListener('click', function () { skimTo(item.blockId); });
-      li.appendChild(btn);
-      if (asked) {
-        li.classList.add('is-asked');
-        asked.questions.forEach(function (q) { li.appendChild(skimLine('p', 'wo-skim-ask', q)); });
-      }
-      return li;
-    }
-
-    /** The checks' questions keyed by paragraph, only while the draft has them on. */
-    function skimPoint(doc) {
-      var point = { asked: {}, ended: {} };
-      if (!ClearWriting.isOn(doc.meta)) return point;
-      pointFound(doc).forEach(function (f) { point.asked[f.blockId] = f; });
-      endingFound(doc).forEach(function (f) { point.ended[f.blockId] = f; });
-      return point;
-    }
-
-    /** Draw Skim view from the open draft: the title, then the skim. */
-    function renderSkimView() {
-      var doc = activeDoc();
-      var box = el('skimView');
-      if (!doc || !box) return;
-      var skim = Skim.view(Core.resolveCleanBlocks(doc), { title: doc.title, plain: Core.stripMarkdownFormatting });
-      var point = skimPoint(doc);
-      box.innerHTML = '';
-      // The title once (U15): the page's heading when it says the title, else Skim's own line.
-      if (!Skim.titleInItems(skim)) box.appendChild(skimLine('h2', 'wo-skim-title', skim.title || 'Untitled'));
-      var list = document.createElement('ol');
-      list.className = 'wo-skim-list';
-      skim.items.forEach(function (item) { list.appendChild(skimItem(item, skimAsked(item, point))); });
-      box.appendChild(list);
-      if (!skim.items.length) box.appendChild(skimLine('p', 'wo-skim-empty', 'Nothing to skim yet: write a paragraph.'));
-    }
-
-    /** Redraw Skim view while it is shown, after the draft or its checks changed. */
-    function refreshSkimIfShown() {
-      if (currentViewMode() === ViewMode.SKIM) renderSkimView();
-    }
-
-    /** Settings' switch for Skim view: off takes Skim out of the switch, and leaves it if it is on. */
-    function setSkimView(on) {
-      if (!on && currentViewMode() === ViewMode.SKIM) setViewMode(state.skimFrom || 'review');
-      state.settings.skimView = on;
-      saveSettings();
-      renderViewMode(currentViewMode());
-    }
 
     /* --------------------------------------------------------------------------
      * The draft's clear writing checks (issue #42, CM1; src/clear-writing.js) and the idea tools' button
@@ -45170,7 +44860,6 @@ SOFTWARE.</pre>
       ClearWriting.set(activeDoc().meta, el('labClearWritingToggle').checked);
       scheduleSave();
       refreshStatsAndLabIndicators();
-      refreshSkimIfShown();
     }
 
     function wireClearWriting() {
@@ -45350,11 +45039,7 @@ SOFTWARE.</pre>
       keepCurrentWalkthroughCut: keepCurrentWalkthroughCut,
       ghostCurrentWalkthroughCut: ghostCurrentWalkthroughCut,
       makeAllWalkthroughCuts: makeAllWalkthroughCuts,
-      stopTrimWalkthrough: stopTrimWalkthrough,
-      placeSkimButtons: placeSkimButtons,
-      renderSkimView: renderSkimView,
-      refreshSkimIfShown: refreshSkimIfShown,
-      setSkimView: setSkimView
+      stopTrimWalkthrough: stopTrimWalkthrough
     };
   }
 
@@ -45738,7 +45423,7 @@ SOFTWARE.</pre>
  * among them), each finding's card with its remedy, and the things to verify. A UI part: app.js builds
  * the app context and calls install(app) once; what these places draw and bind lives here, and every
  * rule they follow lives in their gated logic modules (show-words.js, lab-view.js, claims.js,
- * marketing-checks.js, skim.js, rhythm.js).
+ * marketing-checks.js, opening-ending.js, rhythm.js).
  */
 (function (root) {
   'use strict';
@@ -45757,7 +45442,7 @@ SOFTWARE.</pre>
   var ShowPaths = root.WriteOnShowPaths;
   var Rhythm = root.WriteOnRhythm;
   var ShowWords = root.WriteOnShowWords;
-  var Skim = root.WriteOnSkim;
+  var OpeningEnding = root.WriteOnOpeningEnding;
   var Spell = root.WriteOnSpellcheck;
   var WatchList = root.WriteOnWatchList;
 
@@ -46016,9 +45701,9 @@ SOFTWARE.</pre>
       });
     }
 
-    /** Point first (src/skim.js, issue #42 CM5): a slow start asked for the point. */
+    /** Point first (src/opening-ending.js, issue #42 CM5): a slow start asked for the point. */
     function pointFound(doc) {
-      return Skim.check(plainBlocks(doc));
+      return OpeningEnding.check(plainBlocks(doc));
     }
 
     /** The vague words (src/marketing-checks.js, CM6), headings left out. */
@@ -46040,9 +45725,9 @@ SOFTWARE.</pre>
       lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
     }
 
-    /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases. */
+    /** A strong end (src/opening-ending.js, CM6): the last paragraph's weak phrases. */
     function endingFound(doc) {
-      return Skim.ending(plainBlocks(doc));
+      return OpeningEnding.ending(plainBlocks(doc));
     }
 
     /** The headings' ids, part of the name of a lens report that leaves headings out. */
@@ -46403,8 +46088,6 @@ SOFTWARE.</pre>
       escapeShownWords: escapeShownWords,
       bindShownWords: bindShownWords,
       bodyParagraphs: bodyParagraphs,
-      pointFound: pointFound,
-      endingFound: endingFound,
       rhythmReport: rhythmReport,
       renderRhythmSummary: renderRhythmSummary,
       showLongestSentence: showLongestSentence,
@@ -53066,7 +52749,7 @@ SOFTWARE.</pre>
 
     /** A click on the empty page under the text types after it (FW-05: "+ Add paragraph" is gone). */
     function onPageClick(ev) {
-      if (UNDER_THE_TEXT.indexOf(ev.target.id) === -1 || html.classList.contains('wo-mode-skim')) return;
+      if (UNDER_THE_TEXT.indexOf(ev.target.id) === -1) return;
       var last = el('editorContainer').lastElementChild;
       if (last && ev.clientY < last.getBoundingClientRect().bottom) return;
       app.typeAfterTheDraft();
@@ -59514,7 +59197,7 @@ SOFTWARE.</pre>
       var look = chosenLook();
       var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
       var mode = app.currentViewMode();
-      // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
+      // Spelling is checked in every view the text is typed in (F6).
       var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
       setLookOnRoot(html, look);
@@ -59692,12 +59375,11 @@ SOFTWARE.</pre>
     /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
     function currentViewMode() {
       if (app.finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-      return ViewMode.resolve(app.arrivalUi.view() || state.settings.viewMode, state.settings.skimView, app.firstView());
+      return ViewMode.resolve(app.arrivalUi.view() || state.settings.viewMode, app.firstView());
     }
 
     /** One mode class on the page's root; both switches follow. */
     function renderViewMode(mode) {
-      app.placeSkimButtons(state.settings.skimView, mode);
       var html = document.documentElement;
       ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
       html.classList.add(ViewMode.rootClass(mode));
@@ -59706,7 +59388,6 @@ SOFTWARE.</pre>
       });
       app.pageKeysUi.syncRadios();
       app.tuckedNotesUi.follow();
-      if (mode === ViewMode.SKIM) app.renderSkimView();
     }
 
     /**
@@ -59715,10 +59396,9 @@ SOFTWARE.</pre>
      */
     function setViewMode(mode, quiet) {
       app.settleTyping();
-      var next = ViewMode.normalize(mode, state.settings.skimView);
+      var next = ViewMode.normalize(mode);
       if (!next) return currentViewMode();
       var prev = currentViewMode();
-      if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
       app.arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
       state.settings.viewMode = next;
       if (!ViewMode.shows(next, 'lab')) {
@@ -60347,7 +60027,6 @@ SOFTWARE.</pre>
       app.quietUi.syncSettingsFields();
       el('settingSnapshotKeep').value = String(s.snapshotKeepDays);
       el('settingAiFeedbackOnly').checked = s.aiFeedbackOnly;
-      el('settingSkimView').checked = s.skimView;
     }
 
     /** The fields other parts draw, then the window's own two. */
@@ -60461,9 +60140,6 @@ SOFTWARE.</pre>
       bindLookControls();
       keeps('settingAudio', 'change', 'audio', ticked);
       keeps('settingAiFeedbackOnly', 'change', 'aiFeedbackOnly', ticked);
-      el('settingSkimView').addEventListener('change', function (e) {
-        app.setSkimView(Boolean(e.target.checked));
-      });
       el('settingSnapshotKeep').addEventListener('change', function (e) {
         state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
         app.saveSettings();
@@ -61344,7 +61020,6 @@ SOFTWARE.</pre>
       app.pageKeysUi.afterRender();
       app.tuckedNotesUi.follow();
       app.renderDraftsList();
-      app.refreshSkimIfShown();
     }
 
     function renderPageBlocks() {
@@ -65610,11 +65285,9 @@ SOFTWARE.</pre>
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     normalizeGoalSettings: normalizeGoalSettings,
     // What the drawing place (src/drawing-ui.js) uses of app.js: a draft's images.
-    // What the Lab's other places (src/lab-places-ui.js: Skim view, the clear writing switch, the Lab Guide and
+    // What the Lab's other places (src/lab-places-ui.js: the clear writing switch, the Lab Guide and
     // the trim walkthrough) still use of app.js: the view mode, the draft's checks, and the cards they redraw.
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
-    pointFound: function (doc) { return labFindingsUi.pointFound(doc); },
-    endingFound: function (doc) { return labFindingsUi.endingFound(doc); },
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
@@ -65830,7 +65503,6 @@ SOFTWARE.</pre>
     syncPhraseSettingsFields: syncPhraseSettingsFields,
     openModalId: function () { return activeModalContext && activeModalContext.id; },
     toggleMinimalChrome: toggleMinimalChrome,
-    setSkimView: function (on) { setSkimView(on); },
     applySnapshotLimit: function () { applySnapshotLimit(); },
     formatDocumentTypography: function () { formatDocumentTypography(); }
   });
@@ -66333,15 +66005,11 @@ SOFTWARE.</pre>
   var reportToast = labUi.reportToast;
   var askReadersReport = labUi.askReadersReport;
 
-  // The Lab's other places (src/lab-places-ui.js): Skim view, the clear writing switch, the Lab Guide and the trim walkthrough.
+  // The Lab's other places (src/lab-places-ui.js): the clear writing switch, the Lab Guide and the trim walkthrough.
   var labPlacesUi = globalThis.WriteOnLabPlacesUi.install(appContext);
   Object.assign(appContext, {
-    placeSkimButtons: labPlacesUi.placeSkimButtons,
-    renderSkimView: labPlacesUi.renderSkimView,
     openLabGuideOverlay: labPlacesUi.openLabGuideOverlay
   });
-  var refreshSkimIfShown = labPlacesUi.refreshSkimIfShown;
-  var setSkimView = labPlacesUi.setSkimView;
   var renderLabClearWriting = labPlacesUi.renderLabClearWriting;
   var wireClearWriting = labPlacesUi.wireClearWriting;
   var updateLabGuideLensBadges = labPlacesUi.updateLabGuideLensBadges;
@@ -67564,7 +67232,7 @@ SOFTWARE.</pre>
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    viewModeNext: function () { chooseViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
+    viewModeNext: function () { chooseViewMode(ViewMode.next(currentViewMode())); },
     ideaTools: function () { openIdeas(); },
     viewModeWrite: function () { chooseViewMode('write'); },
     viewModeEdits: function () { chooseViewMode('edits'); },
@@ -68109,7 +67777,6 @@ SOFTWARE.</pre>
       renderLabDrawer();
     }
     applyLabMarkersToBlocks();
-    // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
   }
 
   /*
@@ -68886,7 +68553,6 @@ SOFTWARE.</pre>
     bindParagraphHover: bindParagraphHover,
     createEditableContent: createEditableContent,
     insertOverflowCard: insertOverflowCard,
-    refreshSkimIfShown: refreshSkimIfShown,
     renderBlockText: renderBlockText,
     renderCodeInto: renderCodeInto,
     renderPageTags: draftsUi.renderPageTags,
