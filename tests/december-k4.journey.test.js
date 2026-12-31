@@ -1,9 +1,8 @@
 'use strict';
 
-// Stream #259 slice K4 (the owner's last answers of 27 December), in real Chromium. fq-32: "To
-// column…" by the arrow keys moves a card once, at Enter. fq-33: a heading with a take is named by
-// its words alone, and the count still shows. fq-34's takes list: the cases found hardest. fq-37: on a finished page the Lab's, Overflow's and
-// the Board's changing actions are greyed, say why, and are still Tab stops, at 1440 and 390 px and
+// Stream #259 slice K4 (the owner's last answers of 27 December), in real Chromium. fq-33: a heading with a take is named by
+// its words alone, and the count still shows. fq-34's takes list: the cases found hardest. fq-37: on a finished page the Lab's, Overflow's
+// changing actions are greyed, say why, and are still Tab stops, at 1440 and 390 px and
 // in every theme. fq-40: a format in a table's cell goes on and off; in Source a format over
 // several paragraphs leaves no mark showing. The branches are in jsdom (tests/december-k4-*.e2e.test.js).
 var test = require('node:test');
@@ -11,7 +10,6 @@ var assert = require('node:assert/strict');
 var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
 var staticPage = require('./helpers/chromium.js').staticPage;
-var moves = require('./helpers/board-moves.js');
 
 var app = staticPage();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
@@ -52,43 +50,6 @@ function blockText(page, i) {
     return b.variants[b.activeVariant];
   }, i);
 }
-
-// fq-32 -----------------------------------------------------------------------------------------
-
-test('fq-32: an arrow on "To column…" moves no card; Enter moves it once, to the column showing', async function () {
-  var t = await openPage(SECTIONS, { url: FILE });
-  var page = t.page;
-  await moves.openBoard(page);
-  var before = await moves.lines(page);
-  var pick = page.locator('#boardList select[aria-label="Move ¶ 1 to column…"]');
-  await pick.focus();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  var held = await pick.evaluate(function (node) { return { value: node.options[node.selectedIndex].textContent, held: node.hasAttribute('data-held') }; });
-  // Chromium on Linux and Windows changes a closed list at each arrow; a Mac opens it, and then nothing is held.
-  if (held.held) {
-    assert.equal(held.value, '3 · Its far end');
-    assert.equal(await page.isHidden('#boardChange'), true, 'two arrows have moved nothing');
-    assert.match(await page.textContent('#boardSaid'), /^3 · Its far end: press Enter to move ¶ 1 there, Esc to leave it\.$/);
-    await page.keyboard.press('Enter');
-  } else {
-    await page.keyboard.press('Enter');
-  }
-  await page.waitForFunction(function () { return /is 2 of 2 under “Its far end”\.$/.test(document.getElementById('boardSaid').textContent); });
-  assert.equal(await page.textContent('#boardChangeTitle'), '1 paragraph moved');
-  assert.equal(await page.evaluate(function () { return document.activeElement.getAttribute('aria-label'); }), 'Move ¶ 1 to column…', 'the keyboard is where it was');
-  // Esc lets a held column go and stays in the Board.
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Escape');
-  assert.equal(await page.isVisible('#boardView'), true);
-  assert.equal(await page.locator('#boardList select[aria-label="Move ¶ 1 to column…"]').inputValue(), '');
-  await page.click('#boardApplyBtn');
-  var after = await moves.lines(page);
-  assert.deepEqual(after.slice().sort(), before.slice().sort(), 'every line of the draft is still there');
-  assert.deepEqual(after, ['The harbour', 'The wall', 'Gulls sat along it.', 'Its far end', 'Nets were drying.', 'Boats came in.']);
-  assert.deepEqual(t.errors, []);
-  await t.context.close();
-});
 
 // fq-33 -----------------------------------------------------------------------------------------
 
@@ -150,7 +111,6 @@ test('fq-33: a heading with a take is named by its words alone; its count still 
     assert.equal(await page.locator('#overflowDrawer button', { hasText: /^Copy$/ }).first().getAttribute('aria-disabled'), null, 'Copy changes no word');
     await use.click({ force: true });
     assert.equal(await words(page), before);
-    assert.equal(await page.getAttribute('#boardApplyBtn', 'aria-disabled'), 'true');
 
     // Greyed is told from live in every theme: its words are not the colour of a control that works.
     for (var i = 0; i < THEMES.length; i += 1) {

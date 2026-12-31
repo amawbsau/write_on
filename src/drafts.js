@@ -294,7 +294,7 @@
   /**
    * An older draft put back (`older`, by Undo or Redo) over the draft as it is now: its words, and
    * all else as it is now: the file it is kept in and what that holds, what was sent, Time-Lapse,
-   * the Board, source cards. A field nobody lists is kept (ADR 0035's amendments). `left` is the
+   * a stored board, source cards. A field nobody lists is kept (ADR 0035's amendments). `left` is the
    * draft as the step left it, when the writer has typed notes or cards since: those stay. With no
    * draft now, nobody knows what the file holds. None of the three is changed.
    */

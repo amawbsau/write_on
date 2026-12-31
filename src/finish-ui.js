@@ -162,10 +162,9 @@
     }
 
     /**
-     * A control outside the page that would change the text (the Lab's, Overflow's, Sources' and the
-     * Board's): while the draft is finished it is greyed and says why, by its title and, for a screen
-     * reader, the line it is described by. It stays a Tab stop, so the reason is reached; a press is
-     * refused above, with the way to change the piece. Its own title comes back with the draft.
+     * A control outside the page that would change the text (the Lab's, Overflow's and Sources'): while the
+     * draft is finished it is greyed and says why, by its title and, for a screen reader, the line it is
+     * described by. It stays a Tab stop, so the reason is reached; a press is refused above, with the way to change the piece. Its own title comes back with the draft.
      */
     function setGreyed(control, off) {
       if (off === (control.getAttribute('aria-describedby') === WHY)) return;

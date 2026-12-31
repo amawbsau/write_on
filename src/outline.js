@@ -94,7 +94,7 @@
     };
   }
 
-  /** An empty paragraph kept for its note: one the Board made from a card "not written yet" (ADR 0052). */
+  /** An empty paragraph kept for its note: drafts have them from the Board's "not written yet" cards (ADR 0052, cut). */
   function plannedRow(id, number) {
     return {
       kind: 'paragraph', blockId: id, number: number, job: NOT_WRITTEN, lead: '', words: 0, sentences: 0,

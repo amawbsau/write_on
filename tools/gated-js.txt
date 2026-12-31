@@ -68,8 +68,6 @@ src/articles.js
 src/azure-openai.js
 src/backups.js
 src/bibtex.js
-src/board-ui.js
-src/board.js
 src/boot.js
 src/brief-readers-ui.js
 src/brief.js

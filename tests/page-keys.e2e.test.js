@@ -299,20 +299,6 @@ test('the view switch is one Tab stop, on the chosen view; the arrows, Home and 
   await appDom.closeApp(ctx.dom);
 });
 
-test('Board beside the switch is its own stop and no radio; a held modifier and other keys are left alone (ED-08)', async function () {
-  var ctx = await open();
-  var board = byId(ctx, 'viewBoardBtn');
-  assert.equal(board.getAttribute('role'), null);
-  assert.equal(board.tabIndex, 0);
-  var before = chosen(ctx, 'viewModeSwitch');
-  assert.equal(press(ctx, board, 'ArrowLeft').defaultPrevented, false);
-  var on = byId(ctx, 'viewModeSwitch').querySelector('[aria-checked="true"]');
-  assert.equal(press(ctx, on, 'ArrowRight', { ctrlKey: true }).defaultPrevented, false);
-  assert.equal(press(ctx, on, 'x').defaultPrevented, false);
-  assert.deepEqual(chosen(ctx, 'viewModeSwitch'), before);
-  await appDom.closeApp(ctx.dom);
-});
-
 /* ED-09: headings -------------------------------------------------------------------------------- */
 
 test('a heading block is a heading of its level round its text box; a paragraph is not (ED-09)', async function () {

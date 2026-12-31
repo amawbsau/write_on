@@ -2,6 +2,8 @@
 
 **Status: accepted, 24 December 2026.** The owner's choices on the decisions page of the full review of 23 December 2026 are recorded in stream #259: ED-07 A (one stop for the page; the handle's menu reached from the paragraph with a key), ED-08 A (the view switch a real radio group), ED-09 A (heading blocks given a heading role of their level) and ED-05 A (a new take shows the word once). Slice P5 builds them. Which key, how a heading is both a heading and a text box, and what "one stop" means beside a table were left to the slice; they are decided here. Nothing stored changes.
 
+**The cut, 31 December 2026** ([CUT.md](../CUT.md)): the Board is gone, so no button stands beside the view switch (decision 6) and the drawing place is the one place decision 9 names outside the dialogs.
+
 ## Context
 
 Each block of the page is its own `contenteditable` text box with a handle (`⋮`) beside it. Tab went handle, paragraph, handle, paragraph: two stops a paragraph, and every handle a button named "⋮". Headings were text boxes like any other, so a screen reader had no headings to list. The view switch said "radio" and ignored the arrows. The Up and Down arrows already move the caret from one paragraph to the next ([`src/line-nav.js`](../../src/line-nav.js)).

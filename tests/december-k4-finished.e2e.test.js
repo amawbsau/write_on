@@ -1,9 +1,8 @@
 'use strict';
 
-// Stream #259 slice K4, fq-37 (from Q1 #340; ADR 0065): on a finished page the Lab's, Overflow's,
-// Sources' and the Board's actions that would change the text are greyed and say why, not only
-// refused when pressed; what does not change the text (Ignore, Show me, Copy, Edit a card, moving a
-// card on the Board) stays; moved back to Drafts, each is a control again. In jsdom; the look and
+// Stream #259 slice K4, fq-37 (from Q1 #340; ADR 0065): on a finished page the Lab's, Overflow's
+// and Sources' actions that would change the text are greyed and say why, not only
+// refused when pressed; what does not change the text (Ignore, Show me, Copy, Edit a card) stays; moved back to Drafts, each is a control again. In jsdom; the look and
 // the keyboard are tests/december-k4.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -101,11 +100,8 @@ test('Overflow\'s Use and a source card\'s Add to essay are greyed and say why; 
   await appDom.closeApp(ctx.dom);
 });
 
-test('the Board\'s Apply is greyed on a finished page and says why; moved back to Drafts, every one is a control again', async function () {
+test('moved back to Drafts, every greyed action is a control again', async function () {
   var ctx = open();
-  assert.equal(off(byId(ctx, 'boardApplyBtn')), true);
-  assert.equal(saysWhy(ctx, byId(ctx, 'boardApplyBtn')), true);
-  assert.equal(off(byId(ctx, 'boardNewBtn')), false, 'the board itself is not the piece: a card can still be planned');
   ctx.App.toggleLabDrawer();
   ctx.App.toggleOverflowDrawer();
   await appDom.settle(ctx);
@@ -133,14 +129,14 @@ test('a draft that is not finished greys nothing; a control with a title of its 
   var use = buttons(ctx, 'overflowDrawer', /^Use$/)[0];
   assert.equal(off(use), false);
   assert.equal(ctx.doc.querySelectorAll('[aria-describedby="finishedWhy"]').length, 0);
-  byId(ctx, 'boardApplyBtn').title = 'Its own words';
+  byId(ctx, 'trimWalkGhostBtn').title = 'Its own words';
   ctx.App.markDraftFinished(ctx.id);
   await appDom.settle(ctx);
-  assert.equal(byId(ctx, 'boardApplyBtn').title, NOTICE);
-  assert.equal(off(byId(ctx, 'boardApplyBtn')), true);
+  assert.equal(byId(ctx, 'trimWalkGhostBtn').title, NOTICE);
+  assert.equal(off(byId(ctx, 'trimWalkGhostBtn')), true);
   byId(ctx, 'finishedMoveBackBtn').click();
   await appDom.settle(ctx);
-  assert.equal(byId(ctx, 'boardApplyBtn').title, 'Its own words');
-  assert.equal(off(byId(ctx, 'boardApplyBtn')), false);
+  assert.equal(byId(ctx, 'trimWalkGhostBtn').title, 'Its own words');
+  assert.equal(off(byId(ctx, 'trimWalkGhostBtn')), false);
   await appDom.closeApp(ctx.dom);
 });

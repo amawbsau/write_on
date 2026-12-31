@@ -169,7 +169,6 @@ var WAYS_OUT = {
   'the draft deleted': function (ctx) { ctx.App.removeDraft('doc-harbour'); },
   'Save': function (ctx) { return ctx.App.saveWorkingMarkdown(false); },
   'an export': function (ctx) { return ctx.App.exportCleanMarkdown(); },
-  'the board': function (ctx) { press(ctx, 'viewBoardBtn'); },
   'a file opened': function (ctx) {
     var input = byId(ctx, 'browserFileInput');
     Object.defineProperty(input, 'files', { value: [new ctx.win.File(['# Picked\n\nWords.\n'], 'picked.md')], configurable: true });

@@ -312,8 +312,6 @@
     return {
       bind: bind,
       insert: insert,
-      loadBundle: loadBundle,
-      openLink: openLink,
       isOpen: function () { return Boolean(drawing); },
       syncFigureControls: syncFigureControls,
       show: show,

@@ -4,7 +4,7 @@
 // a stumble store, byte for byte; the cues in order with speech, without it and with no voices;
 // play, pause, stop, reading from here; and that its timer and the speech stop. Written on the code
 // as it stood in app.js, before the move. What stops a pass by itself (another draft, Source, the
-// Board, Time-Lapse, Esc), and what it does when the words change under it, came after (ear-stops).
+// Time-Lapse, Esc), and what it does when the words change under it, came after (ear-stops).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -329,7 +329,6 @@ test('it stops whenever the draft it reads is no longer the one shown', async fu
     },
     'Source opened': function (app) { app.toggleSourceMode(); },
     'Time-Lapse opened': function (app) { app.openTimelapse(); },
-    'the Board opened': function (app, ctx) { byId(ctx, 'boardBtn').click(); },
     'the page going': function (app, ctx) { ctx.win.dispatchEvent(new ctx.win.Event('pagehide')); }
   };
   for (var how of Object.keys(ways)) {

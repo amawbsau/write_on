@@ -220,7 +220,7 @@
       else startEarPass();
     }
 
-    /** Stop, saying nothing, a pass that is on: Esc, Source, the Board, the page going. Whether one was. */
+    /** Stop, saying nothing, a pass that is on: Esc, Source, the page going. Whether one was. */
     function stopIfReading() {
       if (!state.earState.active) return false;
       stopEarPass();

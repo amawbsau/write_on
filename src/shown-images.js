@@ -4,7 +4,7 @@
  * any address; the page loads nothing (CLAUDE.md, "Boundaries"), so it draws only the pictures the
  * draft holds as data. For any other it says in words where the picture is, with its address. The
  * draft, a save and an export keep the address as it is written. The one rule for every place that
- * draws a picture: the page, table cells, the references, the page preview, drawings and the Board.
+ * draws a picture: the page, table cells, the references, the page preview and drawings.
  * Pure: an address in, what to show out.
  */
 (function (root) {
