@@ -31104,7 +31104,7 @@ SOFTWARE.</pre>
 (function (root) {
   'use strict';
 
-  var Marketing = root.WriteOnMarketingChecks || (typeof require === 'function' ? require('./marketing-checks.js') : null);
+  var Marketing = root.WriteOnMarketingChecks || require('./marketing-checks.js');
 
   var HEADINGS = { h1: true, h2: true, h3: true, h4: true, h5: true, h6: true };
 
