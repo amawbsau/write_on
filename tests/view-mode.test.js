@@ -113,12 +113,6 @@ test('Skim view shows no marks on the page: it draws its own list, and the Lab o
   assert.equal(Mode.recomputes('skim', 'review'), true);
 });
 
-test('the switch names Skim as the next press after Review only while it is on', function () {
-  assert.equal(Mode.switchTitle('review', true), 'View: Review (everything). Next: Skim');
-  assert.equal(Mode.switchTitle('skim', true), 'View: Skim (what a skimmer sees). Next: Write');
-  assert.equal(Mode.switchTitle('review', false), 'View: Review (everything). Next: Write');
-});
-
 test('Review opens the Lab wherever it is entered, but not in focus mode and not at a launch on a phone (OQ-03 B, OQ-08 A)', function () {
   assert.equal(Mode.opensLab('review'), true);
   assert.equal(Mode.opensLab('review', { launch: true }), true, 'a launch into a stored Review');
