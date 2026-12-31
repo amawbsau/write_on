@@ -15205,7 +15205,63 @@ SOFTWARE.</pre>
     return { text: inner, italic: true };
   }
 
+  // The characters that are digits and signs raised or lowered, for a way out that takes plain text alone.
+  var SIGNS = '0123456789+-\u2212=()';
+  var CHARACTERS = {
+    sup: '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b\u207b\u207c\u207d\u207e',
+    sub: '\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u208a\u208b\u208b\u208c\u208d\u208e'
+  };
+
+  /** Words raised ('sup') or lowered ('sub') as characters of their own (m², CO₂), or null when any of them has none. */
+  function charactersFor(script, words) {
+    var out = Array.from(words, function (ch) { return CHARACTERS[script].charAt(SIGNS.indexOf(ch)); });
+    return out.length && out.every(Boolean) ? out.join('') : null;
+  }
+
+  /** A run's words with every mark taken off: a link's are its own words', a picture's its description. */
+  function runWords(r) {
+    if (r.image) return r.alt;
+    return r.link ? plainCharacters(r.text) : r.text;
+  }
+
+  /**
+   * The runs for plain text: each raised or lowered word written as characters, or, when one of its letters has
+   * none, all of it left flat. Runs that are neither stay as they are.
+   */
+  function asCharacters(runs) {
+    var out = [];
+    var i = 0;
+    while (i < runs.length) {
+      var end = i + 1;
+      while (runs[i].script && end < runs.length && runs[end].script === runs[i].script) end += 1;
+      out.push.apply(out, runs[i].script ? markAsCharacters(runs.slice(i, end)) : [runs[i]]);
+      i = end;
+    }
+    return out;
+  }
+
+  /** The runs of one mark, as characters when all of its words have them. */
+  function markAsCharacters(runs) {
+    var written = runs.map(function (r) { return charactersFor(r.script, runWords(r)); });
+    if (written.indexOf(null) !== -1) return runs;
+    return runs.map(function (r, k) { return Object.assign({}, r, { text: written[k] }); });
+  }
+
+  /** A line of Markdown's words as plain text takes them, raised and lowered digits and signs as characters. */
+  function plainCharacters(md) {
+    return asCharacters(parseInlineRuns(md)).map(runWords).join('');
+  }
+
+  /** Whether any words of the line, a link's among them, are raised or lowered. */
+  function hasScripts(md) {
+    return parseInlineRuns(md).some(function (r) { return Boolean(r.script) || Boolean(r.link && hasScripts(r.text)); });
+  }
+
   var WriteOnInlineRuns = {
+    asCharacters: asCharacters,
+    charactersFor: charactersFor,
+    hasScripts: hasScripts,
+    plainCharacters: plainCharacters,
     INLINE_ATOMS: INLINE_ATOMS,
     substitutionEnd: substitutionEnd,
     endsRaised: endsRaised,
@@ -16748,14 +16804,26 @@ SOFTWARE.</pre>
     });
   }
 
-  function latexPreamble(kind, title, uses, escape) {
+  /**
+   * The words of the heading a title was taken from, its notes left out, when some are raised or lowered
+   * (ADR 0096): the title is then set from them, not from its plain letters. '' otherwise.
+   */
+  function markedTitle(heading) {
+    var words = split(heading).map(function (seg) {
+      if (seg.kind === 'note') return '';
+      return seg.kind === 'text' ? seg.value : seg.text;
+    }).join('');
+    return InlineRuns.hasScripts(words) ? words : '';
+  }
+
+  function latexPreamble(kind, title, uses) {
     var lines = ['\\documentclass{tufte-' + kind + '}', '\\usepackage[utf8]{inputenc}'];
     if (uses.math) lines.push('\\usepackage{amsmath,amssymb}');
     if (uses.strike) lines.push('\\usepackage[normalem]{ulem}');
     if (uses.graphics) lines.push('\\usepackage{graphicx}');
     if (uses.tables) lines.push('\\usepackage{booktabs}');
     lines.push('');
-    if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
+    if (title) lines.push('\\title{' + title + '}', '\\author{}', '\\date{}', '');
     lines.push('\\begin{document}');
     if (title) lines.push('\\maketitle');
     lines.push('');
@@ -16790,6 +16858,7 @@ SOFTWARE.</pre>
     var bib = Latex().bibliography(doc, opts); // the Tufte classes load natbib themselves
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
+    var marked = title.start ? markedTitle(blocks[0].text) : '';
     blocks = blocks.slice(title.start);
     var words = function (t) { return Latex().formatLatexRuns(t, images, bib.known); };
     var run = function (t) { return latex(t, words, TUFTE); };
@@ -16797,7 +16866,8 @@ SOFTWARE.</pre>
     var headings = HEADINGS[kind] || HEADINGS.handout;
     var uses = { math: usesMath(blocks, Core), strike: Latex().usesStrike(blocks), graphics: Object.keys(images).length > 0,
       tables: Latex().usesTables(blocks) };
-    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Latex().escapeLatex);
+    var titleTex = marked ? words(marked) : Latex().escapeLatex(title.text);
+    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', titleTex, uses);
     var i = 0;
     while (i < blocks.length) {
       lines = lines.concat(fenceEdge(blocks, i, '\\begin{fullwidth}', '\\end{fullwidth}'));
@@ -16843,6 +16913,14 @@ SOFTWARE.</pre>
     'label.margin-toggle:not(.sidenote-number){display:inline;cursor:pointer}',
     '.sidenote,.marginnote{display:none}',
     '.margin-toggle:checked+.sidenote,.margin-toggle:checked+.marginnote{display:block;float:left;clear:both;width:95%;margin:1rem 2.5%}}'
+  ].join('\n');
+
+  // Raised and lowered words (ADR 0096) with no height of their own, as the page draws them: the line they are
+  // in is as tall as any other. Only in a page that has one, so that any other draft's page is as it was.
+  var SCRIPT_CSS = [
+    'sup,sub{font-size:.7em;line-height:0}',
+    'sup{vertical-align:.5em}',
+    'sub{vertical-align:-.25em}'
   ].join('\n');
 
   function escapeHtml(text) {
@@ -16894,7 +16972,8 @@ SOFTWARE.</pre>
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'text' });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
-    return { title: title.text, blocks: blocks.slice(title.start) };
+    var marked = title.start ? markedTitle(blocks[0].text) : '';
+    return { title: title.text, marked: marked, blocks: blocks.slice(title.start) };
   }
 
   /** The words of a line as HTML, pictures as the addresses in `imageUrlMap`: (text) → { html, containsMath }. */
@@ -16927,7 +17006,8 @@ SOFTWARE.</pre>
     var runs = function (t) { return render(t).html; };
     var counter = { n: 0 };
     var inline = function (t, wide) { return htmlInline(t, runs, counter, wide); };
-    var body = parts.title ? ['<h1>' + escapeHtml(parts.title) + '</h1>'] : [];
+    var heading = parts.marked ? runs(parts.marked) : escapeHtml(parts.title);
+    var body = parts.title ? ['<h1>' + heading + '</h1>'] : [];
     htmlPieces(blocks, inline).forEach(function (piece) {
       body = body.concat(fenceEdge(blocks, piece.from, '<div class="fullwidth">', '</div>').filter(Boolean), piece.html);
     });
@@ -16982,7 +17062,7 @@ SOFTWARE.</pre>
     var made = article(doc, Core, renderRuns);
     return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
       '<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>' + escapeHtml(made.title || 'Untitled') +
-      '</title>\n<style>\n' + CSS + '\n</style>\n</head>\n<body>\n<article>\n' + made.html + '\n</article>\n</body>\n</html>\n';
+      '</title>\n<style>\n' + CSS + (/<su[bp]>/.test(made.html) ? '\n' + SCRIPT_CSS : '') + '\n</style>\n</head>\n<body>\n<article>\n' + made.html + '\n</article>\n</body>\n</html>\n';
   }
 
   /* Word ------------------------------------------------------------------- */
@@ -17030,6 +17110,7 @@ SOFTWARE.</pre>
     UNDER_CODE_BLOCK: UNDER_WIDE_CODE,
     joinFenced: joinFenced,
     latex: latex,
+    markedTitle: markedTitle,
     tufteLatex: tufteLatex,
     article: article,
     plainHtml: plainHtml,
@@ -20854,7 +20935,7 @@ SOFTWARE.</pre>
 
   function mathRunXml(r) {
     return (
-      '<w:r><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/><w:i/></w:rPr>' +
+      '<w:r><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/><w:i/>' + vertAlign(r.script) + '</w:rPr>' +
       '<w:t xml:space="preserve">' + escapeXml(r.text) + '</w:t></w:r>'
     );
   }
@@ -20867,16 +20948,23 @@ SOFTWARE.</pre>
     ['code', '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:shd w:val="clear" w:color="auto" w:fill="F2EFE9"/>']
   ];
 
-  /** The formatting of a text run: the link style, then bold, italic, strike and code. */
+  // Raised and lowered words (ADR 0096). Word wants this after every other mark a run here can have.
+  var VERT_ALIGN = { sup: '<w:vertAlign w:val="superscript"/>', sub: '<w:vertAlign w:val="subscript"/>' };
+
+  function vertAlign(script) {
+    return script ? VERT_ALIGN[script] : '';
+  }
+
+  /** The formatting of a text run: the link style, then bold, italic, strike and code, then raised or lowered. */
   function runProperties(r, linkRel) {
-    var marks = RUN_MARKS.filter(function (m) { return r[m[0]]; }).map(function (m) { return m[1]; }).join('');
+    var marks = RUN_MARKS.filter(function (m) { return r[m[0]]; }).map(function (m) { return m[1]; }).join('') + vertAlign(r.script);
     if (!marks && !linkRel) return '';
     return '<w:rPr>' + (linkRel ? '<w:rStyle w:val="Hyperlink"/>' : '') + marks + '</w:rPr>';
   }
 
   /** Words in Word: `w` in its own marks and those of the run it is in. */
   function wordsXml(w, r, linkRel) {
-    var marks = {};
+    var marks = { script: w.script || r.script };
     RUN_MARKS.forEach(function (m) { marks[m[0]] = w[m[0]] || r[m[0]]; });
     return '<w:r>' + runProperties(marks, linkRel) + '<w:t xml:space="preserve">' + escapeXml(w.text) + '</w:t></w:r>';
   }
@@ -21187,7 +21275,7 @@ SOFTWARE.</pre>
 
   /** One inline run in LaTeX. `known` says which keys the draft has a reference for (ADR 0055). */
   function latexRun(r, images, known) {
-    if (r.math) return r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$');
+    if (r.math) return latexScripted(r.script, r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$'));
     if (r.image) return latexImage(r, images);
     if (r.link) return latexLink(r);
     if (r.hardBreak) return '\\\\\n';
@@ -21225,9 +21313,17 @@ SOFTWARE.</pre>
     return out;
   }
 
-  /** A run's escaped words in its style: code, bold, italic or both, struck through (ulem's \\sout) or not. */
+  var SCRIPT_COMMANDS = { sup: '\\textsuperscript', sub: '\\textsubscript' };
+
+  /** LaTeX raised ('sup') or lowered ('sub'), as it is when neither (ADR 0096). */
+  function latexScripted(script, tex) {
+    return script ? SCRIPT_COMMANDS[script] + '{' + tex + '}' : tex;
+  }
+
+  /** A run's escaped words in its style: code, bold, italic or both, raised or lowered, struck through (ulem's \\sout) or not. */
   function latexStyled(r, esc) {
     if (r.strike) return '\\sout{' + latexStyled(Object.assign({}, r, { strike: false }), esc) + '}';
+    if (r.script) return latexScripted(r.script, latexStyled(Object.assign({}, r, { script: '' }), esc));
     if (r.code) return '\\texttt{' + esc.replace(/ {2,}/g, function (run) { return '\\ '.repeat(run.length); }) + '}'; // TeX makes one of plain spaces
     if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
     if (r.bold) return '\\textbf{' + esc + '}';
@@ -21242,8 +21338,8 @@ SOFTWARE.</pre>
     if (r.italic) words = '\\emph{' + words + '}';
     if (r.strike) words = '\\sout{' + words + '}';
     var href = Links.safeHref(r.href);
-    if (!href) return words;
-    return '\\href{' + href.replace(/([\\%#{}])/g, '\\$1') + '}{' + words + '}';
+    if (href) words = '\\href{' + href.replace(/([\\%#{}])/g, '\\$1') + '}{' + words + '}';
+    return latexScripted(r.script, words); // a whole link raised or lowered
   }
 
   /**
@@ -21297,7 +21393,7 @@ SOFTWARE.</pre>
     return title;
   }
 
-  /** The preamble up to \\begin{document}: only the packages the draft uses. */
+  /** The preamble up to \\begin{document}: only the packages the draft uses. `title` is LaTeX. */
   function preamble(blocks, images, title, natbib) {
     var lines = [
       '\\documentclass[11pt]{article}',
@@ -21315,7 +21411,7 @@ SOFTWARE.</pre>
     if (usesTables(blocks)) lines.push('\\usepackage{booktabs}');
     if (natbib) lines.push('\\usepackage{natbib}');
     lines.push('');
-    if (title) lines.push('\\title{' + escapeLatex(title) + '}', '\\date{}', '');
+    if (title) lines.push('\\title{' + title + '}', '\\date{}', '');
     lines.push('\\begin{document}');
     if (title) lines.push('\\maketitle');
     lines.push('');
@@ -21354,6 +21450,12 @@ SOFTWARE.</pre>
     return lines;
   }
 
+  /** The \\title's LaTeX: the title's letters, or, taken from a `heading` with raised or lowered words, the heading's. */
+  function latexTitle(title, heading, images, known) {
+    var marked = Notes.markedTitle(heading);
+    return marked ? formatLatexRuns(marked, images, known) : escapeLatex(title);
+  }
+
   /**
    * The article's LaTeX: side notes as footnotes, margin notes in \\marginpar. opts.images maps an
    * image's src to its file in the export's zip (src/latex-bundle.js); without it, images stay placeholders.
@@ -21367,7 +21469,8 @@ SOFTWARE.</pre>
     var title = raw && raw !== 'Untitled' ? raw : '';
     // A leading H1 that exactly matches the \title is skipped as redundant.
     var skip = blocks.length > 0 && blocks[0].type === 'h1' && title && Core.stripMarkdownFormatting(blocks[0].text).trim() === title.trim();
-    var lines = preamble(blocks, images, title, bib.natbib).concat(bodyLines(blocks, skip ? 1 : 0, run), bib.lines);
+    var titleTex = latexTitle(title, skip ? blocks[0].text : '', images, bib.known);
+    var lines = preamble(blocks, images, titleTex, bib.natbib).concat(bodyLines(blocks, skip ? 1 : 0, run), bib.lines);
     lines.push('\\end{document}');
     return lines.join('\n');
   }
@@ -23698,6 +23801,7 @@ SOFTWARE.</pre>
   'use strict';
 
   var Core = root.WriteOnCore || require('./core.js');
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var Links = root.WriteOnLinks || require('./links.js');
   var Shown = root.WriteOnShownImages || require('./shown-images.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
@@ -24044,12 +24148,17 @@ SOFTWARE.</pre>
     return { html: html, containsMath: containsMath };
   }
 
+  /** A line's runs for a post, which takes no markup: raised and lowered digits and signs as characters (ADR 0096). */
+  function linkedinRuns(md) {
+    return InlineRuns.asCharacters(Core.parseInlineRuns(md));
+  }
+
   /** A table in a LinkedIn post, which has none (ADR 0053): a row a line, its cells parted by a bar. */
   function linkedinTable(b) {
     return Tables.text(Tables.parse(b.text), function (cell) {
-      return Core.parseInlineRuns(cell).map(function (r) {
+      return linkedinRuns(cell).map(function (r) {
         if (r.image) return '';
-        return r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '';
+        return r.link ? linkedinLinkText(InlineRuns.plainCharacters(r.text), r.href) : r.text || '';
       }).join('').trim();
     });
   }
@@ -24090,7 +24199,7 @@ SOFTWARE.</pre>
         lines.push({ text: LINKEDIN_WHOLE[b.type](b) });
         continue;
       }
-      var runs = Core.parseInlineRuns(b.text);
+      var runs = linkedinRuns(b.text);
       var textParts = [];
       runs.forEach(function (r) {
         if (r.image) {
@@ -24102,7 +24211,7 @@ SOFTWARE.</pre>
           textParts.push(r.text.trim());
           return;
         }
-        textParts.push(r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '');
+        textParts.push(r.link ? linkedinLinkText(InlineRuns.plainCharacters(r.text), r.href) : r.text || '');
       });
       var cleanText = Core.joinPieces(textParts, function (a, b) { return a + b; }).trim();
       if (!cleanText) continue;
@@ -26512,6 +26621,8 @@ SOFTWARE.</pre>
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns;
+
   var Core = root.WriteOnCore;
   var Drops = root.WriteOnDrops;
 
@@ -26612,6 +26723,66 @@ SOFTWARE.</pre>
     field.dispatchEvent(new doc.defaultView.InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
   }
 
+  /* ---- Raised and lowered words as plain text ---- */
+
+  // A sup with a class is a count or a note's number.
+  var MARKS = 'sup:not([class]), sub';
+
+  function marksIn(box, range) {
+    return Array.from(box.querySelectorAll(MARKS)).filter(function (mark) { return range.intersectsNode(mark); });
+  }
+
+  /** The range with each raised or lowered word it takes part of taken whole, so its mark goes with it. */
+  function withMarks(box, range) {
+    var grown = range.cloneRange();
+    marksIn(box, range).forEach(function (mark) {
+      if (mark.contains(grown.startContainer)) grown.setStartBefore(mark);
+      if (mark.contains(grown.endContainer)) grown.setEndAfter(mark);
+    });
+    return grown;
+  }
+
+  function textNodes(element) {
+    var walker = element.ownerDocument.createTreeWalker(element, 4); // NodeFilter.SHOW_TEXT
+    var out = [];
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) out.push(node);
+    return out;
+  }
+
+  /** Write a raised or lowered word's digits and signs as characters, noting what was there; a word with any other letter is left. */
+  function writeCharacters(mark, was) {
+    var script = mark.tagName.toLowerCase();
+    if (InlineRuns.charactersFor(script, letters(mark.textContent)) === null) return;
+    textNodes(mark).forEach(function (node) {
+      was.push([node, node.data]);
+      // One character for one, so a place in the words stays the place it was.
+      node.data = Array.from(node.data, function (ch) { return InlineRuns.charactersFor(script, ch) || ch; }).join('');
+    });
+  }
+
+  /**
+   * `read()` while the raised and lowered digits and signs the range takes are written as characters (m², CO₂),
+   * as plain text takes them (ADR 0096). The page and the range are left as they were.
+   */
+  function asCharacters(box, range, read) {
+    var ends = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+    var put = function () {
+      range.setStart(ends[0], ends[1]);
+      range.setEnd(ends[2], ends[3]);
+      var selection = box.ownerDocument.defaultView.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    var was = [];
+    marksIn(box, range).forEach(function (mark) { writeCharacters(mark, was); });
+    if (!was.length) return read();
+    put(); // writing in a text puts a range's end in it back at its start
+    var out = read();
+    was.forEach(function (one) { one[0].data = one[1]; });
+    put();
+    return out;
+  }
+
   /* ---- A selection as HTML for other apps ---- */
 
   /** What may stand on an element given to another app: what shows, and nothing of the page's own. */
@@ -26674,6 +26845,8 @@ SOFTWARE.</pre>
   }
 
   root.WriteOnWordPlaces = {
+    asCharacters: asCharacters,
+    withMarks: withMarks,
     holdsPieces: holdsPieces,
     holdsMoreThanShows: holdsMoreThanShows,
     isCell: isCell,
@@ -54789,6 +54962,7 @@ SOFTWARE.</pre>
      * paragraph and what is left of it.
      */
     var kept = null;
+    var flat = ''; // the last words copied, as the browser itself writes them
     var plain = false; // the last key pressed was that of a plain paste
 
     /* ---- The clipboard ---- */
@@ -54861,15 +55035,22 @@ SOFTWARE.</pre>
       return Boolean(piece) && !Clips.same(range.toString(), (piece.querySelector('.wo-alt-label, .wo-note-body') || piece).textContent);
     }
 
-    /** The words of a range copied from a paragraph: whole pieces, but a word out of a take is a word. */
+    /**
+     * The words of a range copied from a paragraph: whole pieces, but a word out of a take is a word. Where
+     * `clip` writes raised or lowered words as characters, their marks are kept wherever it was copied from, so
+     * that pasting it back writes the marks, not the characters.
+     */
     function keepWords(box, range, clip) {
       kept = null;
       if (!isPlain(box) && !app.finishUi.holds() && !partOfPiece(box, range)) keepTaken(box, Places.takenBy(box, range), clip);
+      if (kept || clip === flat) return;
+      var words = app.serializeDomNodes(Places.withMarks(box, range).cloneContents(), true);
+      keep(clip, [words], { words: words, more: false, flat: flat });
     }
 
     function keepTaken(box, taken, clip) {
       var words = app.splitEditable(box, taken, true).selectedMd;
-      keep(clip, [words], { words: words, more: Places.holdsPieces(taken) });
+      keep(clip, [words], { words: words, more: Places.holdsPieces(taken), flat: flat });
     }
 
     /** The words of a range leave their paragraph, whole pieces with them, as one undo step; the caret stays there. */
@@ -54907,11 +55088,11 @@ SOFTWARE.</pre>
     }
 
     /**
-     * Where the words hold a take, ghosted words or a note, the clipboard is given what shows of them here.
-     * The HTML given; null when the browser copies.
+     * Where the words hold a take, ghosted words or a note, or raised or lowered words the plain text writes as
+     * characters, the clipboard is given what shows of them here. The HTML given; null when the browser copies.
      */
     function giveShown(ev, at, clip) {
-      if (!ev.clipboardData || !Places.holdsMoreThanShows(Places.takenBy(at.box, at.range))) return null;
+      if (!ev.clipboardData || !(clip !== flat || Places.holdsMoreThanShows(Places.takenBy(at.box, at.range)))) return null;
       var html = Places.shownHtml(at.box, at.range);
       ev.preventDefault();
       ev.clipboardData.setData('text/plain', clip);
@@ -54936,14 +55117,19 @@ SOFTWARE.</pre>
       if (kept) Object.assign(kept, { html: true, given: given });
     }
 
-    /** The selected words just as the browser would write them: it gives a picture's description before it. */
+    /**
+     * The selected words as the browser would write them (it gives a picture's description before it), but
+     * raised and lowered digits and signs as characters (ADR 0096). `flat` is left as the browser's own.
+     */
     function selectedWords(at) {
       var said = Array.from(at.box.querySelectorAll('img[alt]')).filter(function (img) { return at.range.intersectsNode(img); }).map(function (img) {
         return img.parentNode.insertBefore(document.createTextNode(img.alt), img);
       });
-      var words = window.getSelection().toString();
+      var read = function () { return Clips.plainWords(window.getSelection().toString()); };
+      flat = read();
+      var words = Places.asCharacters(at.box, at.range, read);
       said.forEach(function (node) { node.remove(); });
-      return Clips.plainWords(words);
+      return words;
     }
 
     function onCopy(ev) {
@@ -55107,7 +55293,7 @@ SOFTWARE.</pre>
       if (!over && !range) return false;
       if (!over && Places.isCode(box)) {
         sayWordsOnly();
-        return app.pasteInCode(blockOf(box), box, range, clip);
+        return app.pasteInCode(blockOf(box), box, range, kept.flat || clip); // code takes no marks
       }
       bringPictures();
       if (over) return app.pasteOverBlocks(over, clip, newBlocks());

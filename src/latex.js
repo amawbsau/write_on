@@ -48,7 +48,7 @@
 
   /** One inline run in LaTeX. `known` says which keys the draft has a reference for (ADR 0055). */
   function latexRun(r, images, known) {
-    if (r.math) return r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$');
+    if (r.math) return latexScripted(r.script, r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$'));
     if (r.image) return latexImage(r, images);
     if (r.link) return latexLink(r);
     if (r.hardBreak) return '\\\\\n';
@@ -86,9 +86,17 @@
     return out;
   }
 
-  /** A run's escaped words in its style: code, bold, italic or both, struck through (ulem's \\sout) or not. */
+  var SCRIPT_COMMANDS = { sup: '\\textsuperscript', sub: '\\textsubscript' };
+
+  /** LaTeX raised ('sup') or lowered ('sub'), as it is when neither (ADR 0096). */
+  function latexScripted(script, tex) {
+    return script ? SCRIPT_COMMANDS[script] + '{' + tex + '}' : tex;
+  }
+
+  /** A run's escaped words in its style: code, bold, italic or both, raised or lowered, struck through (ulem's \\sout) or not. */
   function latexStyled(r, esc) {
     if (r.strike) return '\\sout{' + latexStyled(Object.assign({}, r, { strike: false }), esc) + '}';
+    if (r.script) return latexScripted(r.script, latexStyled(Object.assign({}, r, { script: '' }), esc));
     if (r.code) return '\\texttt{' + esc.replace(/ {2,}/g, function (run) { return '\\ '.repeat(run.length); }) + '}'; // TeX makes one of plain spaces
     if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
     if (r.bold) return '\\textbf{' + esc + '}';
@@ -103,8 +111,8 @@
     if (r.italic) words = '\\emph{' + words + '}';
     if (r.strike) words = '\\sout{' + words + '}';
     var href = Links.safeHref(r.href);
-    if (!href) return words;
-    return '\\href{' + href.replace(/([\\%#{}])/g, '\\$1') + '}{' + words + '}';
+    if (href) words = '\\href{' + href.replace(/([\\%#{}])/g, '\\$1') + '}{' + words + '}';
+    return latexScripted(r.script, words); // a whole link raised or lowered
   }
 
   /**
@@ -158,7 +166,7 @@
     return title;
   }
 
-  /** The preamble up to \\begin{document}: only the packages the draft uses. */
+  /** The preamble up to \\begin{document}: only the packages the draft uses. `title` is LaTeX. */
   function preamble(blocks, images, title, natbib) {
     var lines = [
       '\\documentclass[11pt]{article}',
@@ -176,7 +184,7 @@
     if (usesTables(blocks)) lines.push('\\usepackage{booktabs}');
     if (natbib) lines.push('\\usepackage{natbib}');
     lines.push('');
-    if (title) lines.push('\\title{' + escapeLatex(title) + '}', '\\date{}', '');
+    if (title) lines.push('\\title{' + title + '}', '\\date{}', '');
     lines.push('\\begin{document}');
     if (title) lines.push('\\maketitle');
     lines.push('');
@@ -215,6 +223,12 @@
     return lines;
   }
 
+  /** The \\title's LaTeX: the title's letters, or, taken from a `heading` with raised or lowered words, the heading's. */
+  function latexTitle(title, heading, images, known) {
+    var marked = Notes.markedTitle(heading);
+    return marked ? formatLatexRuns(marked, images, known) : escapeLatex(title);
+  }
+
   /**
    * The article's LaTeX: side notes as footnotes, margin notes in \\marginpar. opts.images maps an
    * image's src to its file in the export's zip (src/latex-bundle.js); without it, images stay placeholders.
@@ -228,7 +242,8 @@
     var title = raw && raw !== 'Untitled' ? raw : '';
     // A leading H1 that exactly matches the \title is skipped as redundant.
     var skip = blocks.length > 0 && blocks[0].type === 'h1' && title && Core.stripMarkdownFormatting(blocks[0].text).trim() === title.trim();
-    var lines = preamble(blocks, images, title, bib.natbib).concat(bodyLines(blocks, skip ? 1 : 0, run), bib.lines);
+    var titleTex = latexTitle(title, skip ? blocks[0].text : '', images, bib.known);
+    var lines = preamble(blocks, images, titleTex, bib.natbib).concat(bodyLines(blocks, skip ? 1 : 0, run), bib.lines);
     lines.push('\\end{document}');
     return lines.join('\n');
   }

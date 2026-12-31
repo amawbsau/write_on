@@ -155,7 +155,7 @@ function fixture(name) {
   return fs.readFileSync(path.join(FIXTURES, name), 'utf8');
 }
 
-['tufte-handout.tex', 'tufte-book.tex', 'article.tex'].forEach(function (name) {
+['tufte-handout.tex', 'tufte-book.tex', 'article.tex', 'raised-lowered.tex'].forEach(function (name) {
   test('the page\'s ' + name.replace('.tex', '') + ' export compiles to a PDF', { skip: NO_TEX }, async function () {
     var out = await real().compile(fixture(name));
     assert.ok(out.pdf, JSON.stringify(out));

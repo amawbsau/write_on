@@ -315,7 +315,63 @@
     return { text: inner, italic: true };
   }
 
+  // The characters that are digits and signs raised or lowered, for a way out that takes plain text alone.
+  var SIGNS = '0123456789+-\u2212=()';
+  var CHARACTERS = {
+    sup: '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b\u207b\u207c\u207d\u207e',
+    sub: '\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u208a\u208b\u208b\u208c\u208d\u208e'
+  };
+
+  /** Words raised ('sup') or lowered ('sub') as characters of their own (m², CO₂), or null when any of them has none. */
+  function charactersFor(script, words) {
+    var out = Array.from(words, function (ch) { return CHARACTERS[script].charAt(SIGNS.indexOf(ch)); });
+    return out.length && out.every(Boolean) ? out.join('') : null;
+  }
+
+  /** A run's words with every mark taken off: a link's are its own words', a picture's its description. */
+  function runWords(r) {
+    if (r.image) return r.alt;
+    return r.link ? plainCharacters(r.text) : r.text;
+  }
+
+  /**
+   * The runs for plain text: each raised or lowered word written as characters, or, when one of its letters has
+   * none, all of it left flat. Runs that are neither stay as they are.
+   */
+  function asCharacters(runs) {
+    var out = [];
+    var i = 0;
+    while (i < runs.length) {
+      var end = i + 1;
+      while (runs[i].script && end < runs.length && runs[end].script === runs[i].script) end += 1;
+      out.push.apply(out, runs[i].script ? markAsCharacters(runs.slice(i, end)) : [runs[i]]);
+      i = end;
+    }
+    return out;
+  }
+
+  /** The runs of one mark, as characters when all of its words have them. */
+  function markAsCharacters(runs) {
+    var written = runs.map(function (r) { return charactersFor(r.script, runWords(r)); });
+    if (written.indexOf(null) !== -1) return runs;
+    return runs.map(function (r, k) { return Object.assign({}, r, { text: written[k] }); });
+  }
+
+  /** A line of Markdown's words as plain text takes them, raised and lowered digits and signs as characters. */
+  function plainCharacters(md) {
+    return asCharacters(parseInlineRuns(md)).map(runWords).join('');
+  }
+
+  /** Whether any words of the line, a link's among them, are raised or lowered. */
+  function hasScripts(md) {
+    return parseInlineRuns(md).some(function (r) { return Boolean(r.script) || Boolean(r.link && hasScripts(r.text)); });
+  }
+
   var WriteOnInlineRuns = {
+    asCharacters: asCharacters,
+    charactersFor: charactersFor,
+    hasScripts: hasScripts,
+    plainCharacters: plainCharacters,
     INLINE_ATOMS: INLINE_ATOMS,
     substitutionEnd: substitutionEnd,
     endsRaised: endsRaised,
