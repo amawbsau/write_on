@@ -26,7 +26,9 @@ An older copy of the app, or a tab opened before this, shows the marks as typed 
 
 ## Consequences
 
-- Clean Markdown carries the marks. Tables, and the HTML ways out that share the page's writer, have `<sup>` and `<sub>`. Print follows the page. Until brief S2, Word, LaTeX, the PDF and Copy for LinkedIn give the letters flat (m2, CO2), with no marks.
+- Clean Markdown and CriticMarkup carry the marks. Word has raised and lowered runs, LaTeX and the PDF `\textsuperscript` and `\textsubscript` (both are in LaTeX itself, so no package is added), the HTML ways out `<sup>` and `<sub>`. Print follows the page. A title taken from a heading keeps its marks; a browser tab's name and a file's name are plain letters.
+- Where only plain text goes out (Copy for LinkedIn, the text of a finished piece, words copied or cut from a paragraph), digits and `+ - − = ( )` become Unicode (m², CO₂, 10⁻³). A mark with any other letter goes flat, all of it (1st). No such character is written into the `.md`: a copy pasted back into the page gets the marks. Pasting as plain text, or into another tab, pastes what the clipboard holds.
+- Copies that are Markdown (several paragraphs chosen, an Overflow card, a table's cell while it is worked in) keep the marks as written.
 - A picture's caption is plain words, so marks in one show as typed.
 - Pandoc's `\ `, a space kept inside a mark, is not read: such text shows as typed.
 - The line is no taller for a raised or lowered word: its box has no height of its own (`src/styles/editor.css`).

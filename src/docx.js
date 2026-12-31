@@ -139,7 +139,7 @@
 
   function mathRunXml(r) {
     return (
-      '<w:r><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/><w:i/></w:rPr>' +
+      '<w:r><w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/><w:i/>' + vertAlign(r.script) + '</w:rPr>' +
       '<w:t xml:space="preserve">' + escapeXml(r.text) + '</w:t></w:r>'
     );
   }
@@ -152,16 +152,23 @@
     ['code', '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:shd w:val="clear" w:color="auto" w:fill="F2EFE9"/>']
   ];
 
-  /** The formatting of a text run: the link style, then bold, italic, strike and code. */
+  // Raised and lowered words (ADR 0096). Word wants this after every other mark a run here can have.
+  var VERT_ALIGN = { sup: '<w:vertAlign w:val="superscript"/>', sub: '<w:vertAlign w:val="subscript"/>' };
+
+  function vertAlign(script) {
+    return script ? VERT_ALIGN[script] : '';
+  }
+
+  /** The formatting of a text run: the link style, then bold, italic, strike and code, then raised or lowered. */
   function runProperties(r, linkRel) {
-    var marks = RUN_MARKS.filter(function (m) { return r[m[0]]; }).map(function (m) { return m[1]; }).join('');
+    var marks = RUN_MARKS.filter(function (m) { return r[m[0]]; }).map(function (m) { return m[1]; }).join('') + vertAlign(r.script);
     if (!marks && !linkRel) return '';
     return '<w:rPr>' + (linkRel ? '<w:rStyle w:val="Hyperlink"/>' : '') + marks + '</w:rPr>';
   }
 
   /** Words in Word: `w` in its own marks and those of the run it is in. */
   function wordsXml(w, r, linkRel) {
-    var marks = {};
+    var marks = { script: w.script || r.script };
     RUN_MARKS.forEach(function (m) { marks[m[0]] = w[m[0]] || r[m[0]]; });
     return '<w:r>' + runProperties(marks, linkRel) + '<w:t xml:space="preserve">' + escapeXml(w.text) + '</w:t></w:r>';
   }

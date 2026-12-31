@@ -6,6 +6,8 @@
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns;
+
   var Core = root.WriteOnCore;
   var Drops = root.WriteOnDrops;
 
@@ -106,6 +108,66 @@
     field.dispatchEvent(new doc.defaultView.InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
   }
 
+  /* ---- Raised and lowered words as plain text ---- */
+
+  // A sup with a class is a count or a note's number.
+  var MARKS = 'sup:not([class]), sub';
+
+  function marksIn(box, range) {
+    return Array.from(box.querySelectorAll(MARKS)).filter(function (mark) { return range.intersectsNode(mark); });
+  }
+
+  /** The range with each raised or lowered word it takes part of taken whole, so its mark goes with it. */
+  function withMarks(box, range) {
+    var grown = range.cloneRange();
+    marksIn(box, range).forEach(function (mark) {
+      if (mark.contains(grown.startContainer)) grown.setStartBefore(mark);
+      if (mark.contains(grown.endContainer)) grown.setEndAfter(mark);
+    });
+    return grown;
+  }
+
+  function textNodes(element) {
+    var walker = element.ownerDocument.createTreeWalker(element, 4); // NodeFilter.SHOW_TEXT
+    var out = [];
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) out.push(node);
+    return out;
+  }
+
+  /** Write a raised or lowered word's digits and signs as characters, noting what was there; a word with any other letter is left. */
+  function writeCharacters(mark, was) {
+    var script = mark.tagName.toLowerCase();
+    if (InlineRuns.charactersFor(script, letters(mark.textContent)) === null) return;
+    textNodes(mark).forEach(function (node) {
+      was.push([node, node.data]);
+      // One character for one, so a place in the words stays the place it was.
+      node.data = Array.from(node.data, function (ch) { return InlineRuns.charactersFor(script, ch) || ch; }).join('');
+    });
+  }
+
+  /**
+   * `read()` while the raised and lowered digits and signs the range takes are written as characters (m², CO₂),
+   * as plain text takes them (ADR 0096). The page and the range are left as they were.
+   */
+  function asCharacters(box, range, read) {
+    var ends = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+    var put = function () {
+      range.setStart(ends[0], ends[1]);
+      range.setEnd(ends[2], ends[3]);
+      var selection = box.ownerDocument.defaultView.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    var was = [];
+    marksIn(box, range).forEach(function (mark) { writeCharacters(mark, was); });
+    if (!was.length) return read();
+    put(); // writing in a text puts a range's end in it back at its start
+    var out = read();
+    was.forEach(function (one) { one[0].data = one[1]; });
+    put();
+    return out;
+  }
+
   /* ---- A selection as HTML for other apps ---- */
 
   /** What may stand on an element given to another app: what shows, and nothing of the page's own. */
@@ -168,6 +230,8 @@
   }
 
   root.WriteOnWordPlaces = {
+    asCharacters: asCharacters,
+    withMarks: withMarks,
     holdsPieces: holdsPieces,
     holdsMoreThanShows: holdsMoreThanShows,
     isCell: isCell,

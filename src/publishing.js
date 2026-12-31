@@ -10,6 +10,7 @@
   'use strict';
 
   var Core = root.WriteOnCore || require('./core.js');
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var Links = root.WriteOnLinks || require('./links.js');
   var Shown = root.WriteOnShownImages || require('./shown-images.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
@@ -356,12 +357,17 @@
     return { html: html, containsMath: containsMath };
   }
 
+  /** A line's runs for a post, which takes no markup: raised and lowered digits and signs as characters (ADR 0096). */
+  function linkedinRuns(md) {
+    return InlineRuns.asCharacters(Core.parseInlineRuns(md));
+  }
+
   /** A table in a LinkedIn post, which has none (ADR 0053): a row a line, its cells parted by a bar. */
   function linkedinTable(b) {
     return Tables.text(Tables.parse(b.text), function (cell) {
-      return Core.parseInlineRuns(cell).map(function (r) {
+      return linkedinRuns(cell).map(function (r) {
         if (r.image) return '';
-        return r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '';
+        return r.link ? linkedinLinkText(InlineRuns.plainCharacters(r.text), r.href) : r.text || '';
       }).join('').trim();
     });
   }
@@ -402,7 +408,7 @@
         lines.push({ text: LINKEDIN_WHOLE[b.type](b) });
         continue;
       }
-      var runs = Core.parseInlineRuns(b.text);
+      var runs = linkedinRuns(b.text);
       var textParts = [];
       runs.forEach(function (r) {
         if (r.image) {
@@ -414,7 +420,7 @@
           textParts.push(r.text.trim());
           return;
         }
-        textParts.push(r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '');
+        textParts.push(r.link ? linkedinLinkText(InlineRuns.plainCharacters(r.text), r.href) : r.text || '');
       });
       var cleanText = Core.joinPieces(textParts, function (a, b) { return a + b; }).trim();
       if (!cleanText) continue;
