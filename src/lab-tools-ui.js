@@ -307,7 +307,11 @@
      * the page in Review, for a draft with its checks on, once Settings chooses By hand
      * ------------------------------------------------------------------------*/
 
-    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var SVG_NS = app.SVG_NS;
+    var gutterLeft = app.gutterLeft;
+    var relRect = app.relRect;
+    var svgPath = app.svgPath;
+    var textNodesOf = app.textNodesOf;
 
     /** Whether the ink would show for the open draft, Esc aside. */
     function handInkWanted(doc) {
@@ -436,18 +440,6 @@
       return true;
     }
 
-    /** A paragraph's text nodes, in order. */
-    function textNodesOf(node) {
-      var walker = document.createTreeWalker(node, 4);
-      var out = [];
-      while (walker.nextNode()) out.push(walker.currentNode);
-      return out;
-    }
-
-    function relRect(r, origin) {
-      return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top };
-    }
-
     /** Where a phrase sits in a paragraph, a rect a line, relative to origin; none when it isn't there as typed. */
     function phraseRects(editable, phrase, origin) {
       var nodes = textNodesOf(editable);
@@ -459,18 +451,6 @@
       return Array.prototype.filter.call(range.getClientRects(), function (r) { return r.width > 0; }).map(function (r) {
         return relRect(r, origin);
       });
-    }
-
-    /**
-     * The left of whatever stands left of a paragraph's text (CM7b, 4A): its handle or takes counter
-     * in the gutter, its list bullet or number, else the text itself; relative to origin.
-     */
-    function gutterLeft(editable, origin) {
-      var parts = editable.closest('.wo-block').querySelectorAll('.wo-block-gutter > *, .wo-list-marker');
-      return Array.prototype.reduce.call(parts, function (left, part) {
-        var r = part.getBoundingClientRect();
-        return r.width > 0 ? Math.min(left, r.left - origin.left) : left;
-      }, editable.getBoundingClientRect().left - origin.left);
     }
 
     /** A note's marks, as SVG paths, and the point its arrow goes to; null when its paragraph isn't on the page. */
@@ -491,13 +471,6 @@
         paths: rects.map(function (r, i) { return draw(r, note.n + i); }),
         to: { x: rects[0].right + 4, y: rects[0].top + (rects[0].bottom - rects[0].top) / 2 }
       };
-    }
-
-    function svgPath(svg, d, className) {
-      var path = document.createElementNS(SVG_NS, 'path');
-      path.setAttribute('d', d);
-      path.setAttribute('class', className);
-      svg.appendChild(path);
     }
 
     function svgNumber(svg, n, at) {
@@ -590,14 +563,9 @@
       workshopBlock: workshopBlock,
       renderWorkshop: renderWorkshop,
       addTake: addTake,
-      SVG_NS: SVG_NS,
       renderHandInk: renderHandInk,
       setReviewNotes: setReviewNotes,
       escapeHandInk: escapeHandInk,
-      textNodesOf: textNodesOf,
-      relRect: relRect,
-      gutterLeft: gutterLeft,
-      svgPath: svgPath,
       bindHandInk: bindHandInk
     };
   }

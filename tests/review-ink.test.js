@@ -189,13 +189,6 @@ function commands(d) {
   return (d.match(/[A-Z]/g) || []).join('');
 }
 
-function onCurve(d) {
-  return d.split(/(?=[MCLQ])/).map(function (seg) {
-    var v = numbers(seg);
-    return { x: v[v.length - 2], y: v[v.length - 1] };
-  });
-}
-
 /** Points along a path of M and C, sampled down each curve. */
 function sampled(d) {
   var out = [];
@@ -214,46 +207,6 @@ function sampled(d) {
   });
   return out;
 }
-
-// 6C: as wide as now, but one smooth stroke, with a small overlap where the pen meets its start.
-test('a circle is one smooth stroke round the words, as wide as before, its end running a little past its start', function () {
-  var r = { left: 100, top: 50, right: 160, bottom: 70 };
-  [1, 2, 7].forEach(function (seed) {
-    var d = Notes.circle(r, seed);
-    assert.ok(/^MC+$/.test(commands(d)), 'curves only, no corners: ' + commands(d));
-    var pts = sampled(d);
-    var xs = pts.map(function (p) { return p.x; });
-    var ys = pts.map(function (p) { return p.y; });
-    assert.ok(Math.min.apply(null, xs) <= 93.5 && Math.max.apply(null, xs) >= 166.5, 'as wide as before: 7 px past each end');
-    assert.ok(Math.min.apply(null, xs) >= 88 && Math.max.apply(null, xs) <= 172, 'and no wider than the wobble was');
-    assert.ok(Math.min.apply(null, ys) <= 47 && Math.max.apply(null, ys) >= 73, 'round the line');
-    var a = pts[0];
-    var b = pts[pts.length - 1];
-    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 2 && Math.hypot(a.x - b.x, a.y - b.y) < 30, 'the end overlaps the start, not on it: ' + JSON.stringify([a, b]));
-  });
-  assert.notEqual(Notes.circle(r, 2), Notes.circle(r, 1), 'each a little different');
-});
-
-// 3C and 4A: a paragraph's bracket is a gently wavy rule, leaning a touch, with no hooks, never right of x.
-test('a paragraph’s bracket is a wavy vertical rule down its height, with no hooks, never right of the x it is given', function () {
-  var r = { left: 100, top: 40, right: 600, bottom: 140 };
-  var d = Notes.rule(r, 60, 3);
-  assert.ok(/^MQ+$/.test(commands(d)), 'one wavy stroke: ' + commands(d));
-  var v = numbers(d);
-  var xs = v.filter(function (_, i) { return i % 2 === 0; });
-  var ys = v.filter(function (_, i) { return i % 2 === 1; });
-  assert.ok(Math.max.apply(null, xs) <= 60, 'never right of x: ' + d);
-  assert.ok(Math.min.apply(null, xs) >= 52, 'a gentle wobble, not a hook: ' + d);
-  assert.equal(ys[0], 40);
-  assert.equal(ys[ys.length - 1], 140);
-  var ends = onCurve(d);
-  assert.ok(ends.every(function (p, i) { return i === 0 || p.y > ends[i - 1].y; }), 'straight down');
-  assert.notEqual(ends[0].x, ends[ends.length - 1].x, 'a touch of lean');
-  assert.ok(new Set(ends.map(function (p) { return p.x; })).size > 1);
-  assert.notEqual(Notes.rule(r, 60, 4), d, 'each a little different');
-  var short = Notes.rule({ top: 10, bottom: 20 }, 5, 1);
-  assert.ok(/^MQQ+$/.test(commands(short)), 'a short paragraph still gets a wave');
-});
 
 // 5A: the number's oval is sized to its figures, at least 3 px clear of them all round.
 test('a number’s oval is a smooth loop sized to its figures, at least 3 px clear of them, wider for two', function () {

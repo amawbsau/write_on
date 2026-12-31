@@ -1056,6 +1056,9 @@
   var makeAllWalkthroughCuts = labPlacesUi.makeAllWalkthroughCuts;
   var stopTrimWalkthrough = labPlacesUi.stopTrimWalkthrough;
 
+  // Marks drawn on the page (src/drawn-marks-ui.js): measuring a paragraph and adding a path.
+  Object.assign(appContext, globalThis.WriteOnDrawnMarksUi.install(appContext));
+
   // The Lab's tools (src/lab-tools-ui.js): the idea tools and Review ink.
   var labToolsUi = globalThis.WriteOnLabToolsUi.install(appContext);
   appContext.renderHandInk = labToolsUi.renderHandInk;
@@ -1070,14 +1073,9 @@
   var workshopBlock = labToolsUi.workshopBlock;
   var renderWorkshop = labToolsUi.renderWorkshop;
   var addTake = labToolsUi.addTake;
-  var SVG_NS = labToolsUi.SVG_NS;
   var renderHandInk = labToolsUi.renderHandInk;
   var setReviewNotes = labToolsUi.setReviewNotes;
   var escapeHandInk = labToolsUi.escapeHandInk;
-  var textNodesOf = labToolsUi.textNodesOf;
-  var relRect = labToolsUi.relRect;
-  var gutterLeft = labToolsUi.gutterLeft;
-  var svgPath = labToolsUi.svgPath;
   var bindHandInk = labToolsUi.bindHandInk;
 
   // The takes popover (src/takes-popover-ui.js): opening, placing and cycling. The list's parts install later.
@@ -1119,20 +1117,15 @@
     applyStyleFindingAsAlt: applyStyleFindingAsAlt,
     consistencyClashes: consistencyClashes,
     craftLensReport: craftLensReport,
-    gutterLeft: gutterLeft,
     isHeading: isHeading,
     likelySlips: likelySlips,
     listedPhrases: listedPhrases,
     openBlockAltPopover: openBlockAltPopover,
     openInlineAltPopover: openInlineAltPopover,
     refreshStyleReport: refreshStyleReport,
-    relRect: relRect,
     shortcutLabel: shortcutLabel,
     showLabFinding: showLabFinding,
-    SVG_NS: SVG_NS,
     stumblesFound: stumblesFound,
-    svgPath: svgPath,
-    textNodesOf: textNodesOf,
     usedOftenFound: usedOftenFound,
     writeAnotherVersion: function () { takesListUi.writeAnotherVersion(); }
   });

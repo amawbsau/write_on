@@ -153,11 +153,11 @@
     function ensureStartOfDay() {
       var doc = activeDoc();
       if (!doc || state.timelapse) return;
-      var day = TodaysInk.dayStart(Date.now());
+      var day = Snapshots.dayStart(Date.now());
       if (state.startOfDayChecked[doc.id] === day) return;
       state.startOfDayChecked[doc.id] = day;
-      if (TodaysInk.needsStartOfDay(doc.meta.historySnapshots, day)) {
-        recordHistorySnapshot(TodaysInk.START_LABEL, true);
+      if (Snapshots.needsStartOfDay(doc.meta.historySnapshots, day)) {
+        recordHistorySnapshot(Snapshots.START_LABEL, true);
         state.sessionStarted[doc.id] = true;
       }
       ensureStartOfSession(doc);

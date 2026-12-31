@@ -40,7 +40,7 @@ var KEPT = {
   'figures.css .wo-inline-image-caption': PAGE,
   'figures.css .wo-inline-image-missing': PAGE,
   'source-view.css .wo-source-textarea': PAGE,
-  'review-ink.css .wo-shown-note': HAND,
+  'show-me.css .wo-shown-note': HAND,
   'review-ink.css .wo-hand-num': HAND,
   'review-ink.css .wo-hand-note': HAND,
   'review-ink.css .wo-hand-tally': HAND,

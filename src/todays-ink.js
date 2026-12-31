@@ -11,36 +11,17 @@
 (function (root) {
   'use strict';
 
-  var START_LABEL = 'Start of day';
   var parsed = { json: null, blocks: null };
 
-  /** Local midnight at the start of the day `now` falls in. */
-  function dayStart(now) {
-    var d = new Date(now);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  }
-
-  function isTodaysStart(s, start) {
-    return s.label === START_LABEL && s.timestamp >= start;
-  }
-
   /** The snapshot that holds the draft as it stood at `start`, or null. */
-  function baseline(snapshots, start) {
-    var list = snapshots || [];
+  function baseline(kept, start) {
+    var list = kept || [];
     var found = null;
     for (var i = 0; i < list.length; i += 1) {
-      if (isTodaysStart(list[i], start)) return list[i];
+      if (snapshots().isTodaysStart(list[i], start)) return list[i];
       if (list[i].timestamp < start) found = list[i];
     }
     return found;
-  }
-
-  /** True until today has a Start of day snapshot. */
-  function needsStartOfDay(snapshots, start) {
-    return !(snapshots || []).some(function (s) {
-      return isTodaysStart(s, start);
-    });
   }
 
   /** { [blockId]: true } for each block that is not in `before` or whose shown text differs. */
@@ -56,7 +37,7 @@
     return out;
   }
 
-  /** Snapshots' reader, found when first needed: this module loads before snapshots.js in the page. */
+  /** Snapshots, which loads before this module in the page. */
   function snapshots() {
     return root.WriteOnSnapshots || require('./snapshots.js');
   }
@@ -81,7 +62,7 @@
    * Today's ink as { [blockId]: true }, given { blocks, createdAt, snapshots, sessionTouched, now }.
    */
   function todaysInk(input) {
-    var start = dayStart(input.now);
+    var start = snapshots().dayStart(input.now);
     if (input.createdAt >= start) return allBlocks(input.blocks);
     var base = baseline(input.snapshots, start);
     var before = base && blocksOf(base);
@@ -100,10 +81,10 @@
   }
 
   var WriteOnTodaysInk = {
-    START_LABEL: START_LABEL,
-    dayStart: dayStart,
+    START_LABEL: snapshots().START_LABEL,
+    dayStart: snapshots().dayStart,
     baseline: baseline,
-    needsStartOfDay: needsStartOfDay,
+    needsStartOfDay: snapshots().needsStartOfDay,
     changedBlocks: changedBlocks,
     todaysInk: todaysInk,
     runs: runs

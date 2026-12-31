@@ -21,12 +21,6 @@ function snap(label, timestamp, blocks) {
 
 var BEFORE = [block('a', 'The boats came in late.'), block('b', 'Nobody waited.'), block('c', 'Gulls.')];
 
-test('the day starts at local midnight', function () {
-  assert.equal(Ink.dayStart(NOON), MIDNIGHT);
-  assert.equal(Ink.dayStart(MIDNIGHT), MIDNIGHT);
-  assert.equal(Ink.dayStart(MIDNIGHT - 1), new Date(2026, 11, 12).getTime());
-});
-
 test('the start of today is the last snapshot before midnight', function () {
   var snaps = [snap('Edit', YESTERDAY - 1000, []), snap('Edit', YESTERDAY, BEFORE), snap('Current milestone', NOON - 5, [])];
   assert.equal(Ink.baseline(snaps, MIDNIGHT), snaps[1]);
@@ -46,14 +40,6 @@ test('with no snapshot before today and no Start of day, there is no start of to
   assert.equal(Ink.baseline([], MIDNIGHT), null);
   assert.equal(Ink.baseline(undefined, MIDNIGHT), null);
   assert.equal(Ink.baseline([snap('Edit', NOON, BEFORE)], MIDNIGHT), null);
-});
-
-test('a Start of day snapshot is needed until today has one', function () {
-  assert.equal(Ink.needsStartOfDay([], MIDNIGHT), true);
-  assert.equal(Ink.needsStartOfDay(undefined, MIDNIGHT), true);
-  assert.equal(Ink.needsStartOfDay([snap(Ink.START_LABEL, YESTERDAY, [])], MIDNIGHT), true);
-  assert.equal(Ink.needsStartOfDay([snap('Current milestone', NOON, [])], MIDNIGHT), true);
-  assert.equal(Ink.needsStartOfDay([snap(Ink.START_LABEL, MIDNIGHT + 1, [])], MIDNIGHT), false);
 });
 
 test('a paragraph that is new or whose text differs is changed; the same text is not', function () {

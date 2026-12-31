@@ -20,7 +20,7 @@
   var OfflineTakes = root.WriteOnOfflineTakes;
   var Preflight = root.WriteOnPreflight;
   var Quotes = root.WriteOnQuotes;
-  var ReviewInk = root.WriteOnReviewInk;
+  var ShowPaths = root.WriteOnShowPaths;
   var Rhythm = root.WriteOnRhythm;
   var ShowWords = root.WriteOnShowWords;
   var Skim = root.WriteOnSkim;
@@ -73,7 +73,7 @@
      * "Show me" marks the words (slice U8, issue #21; logic in src/show-words.js). The owner's
      * decision of 13 December: B where the margin left of the text has room (a soft accent fill, a
      * hand-drawn circle round each occurrence, a bracket joining their lines and a note in Caveat),
-     * the bracket the review ink's wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
+     * the bracket a wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
      * A where it hasn't (the fill alone). An overlay: the text and what is stored are untouched. The
      * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
      * ------------------------------------------------------------------------*/
@@ -241,9 +241,9 @@
         count += p.found.length;
         rects.forEach(function (r) { svgRect(svg, r, 'wo-shown-fill'); });
         if (layout === 'A') return;
-        rects.forEach(function (r, i) { svgPath(svg, ReviewInk.circle(r, i + 1), 'wo-shown-circle'); });
+        rects.forEach(function (r, i) { svgPath(svg, ShowPaths.circle(r, i + 1), 'wo-shown-circle'); });
         var span = ShowWords.span(rects, Math.min(p.gutter, p.left) - 8);
-        svgPath(svg, ReviewInk.rule(span, span.left, p.seed), 'wo-shown-bracket');
+        svgPath(svg, ShowPaths.rule(span, span.left, p.seed), 'wo-shown-bracket');
         p.span = span;
       });
       if (layout !== 'B') return true;

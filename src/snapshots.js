@@ -16,6 +16,7 @@
 
   var RECENT = 30;
   var SESSION_LABEL = 'Start of session';
+  var START_LABEL = 'Start of day';
   var REVISION_LABEL = 'Revision pass';
   var NAME_MAX = 80;
   var DAMAGED = 'damaged';
@@ -32,6 +33,25 @@
     { days: 90, label: 'For three months' },
     { days: 365, label: 'For a year' }
   ];
+
+  /** Local midnight at the start of the day `now` falls in. */
+  function dayStart(now) {
+    var d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
+  /** A "Start of day" snapshot taken since `start`. */
+  function isTodaysStart(s, start) {
+    return s.label === START_LABEL && s.timestamp >= start;
+  }
+
+  /** True until today has a Start of day snapshot. */
+  function needsStartOfDay(snapshots, start) {
+    return !(snapshots || []).some(function (s) {
+      return isTodaysStart(s, start);
+    });
+  }
 
   function words(text) {
     return String(text == null ? '' : text).split(/\s+/).filter(Boolean);
@@ -290,6 +310,10 @@
   var WriteOnSnapshots = {
     RECENT: RECENT,
     SESSION_LABEL: SESSION_LABEL,
+    START_LABEL: START_LABEL,
+    dayStart: dayStart,
+    isTodaysStart: isTodaysStart,
+    needsStartOfDay: needsStartOfDay,
     KEEP_CHOICES: KEEP_CHOICES,
     LOCAL_LIMIT: LOCAL_LIMIT,
     wordDiff: wordDiff,

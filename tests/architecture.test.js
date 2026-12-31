@@ -72,6 +72,7 @@ var LOGIC_MODULES = {
   'src/skim.js': [],
   'src/review-ink.js': [],
   'src/show-words.js': [],
+  'src/show-paths.js': [],
   'src/rhythm.js': [],
   'src/readability.js': [],
   'src/repeats.js': [],
