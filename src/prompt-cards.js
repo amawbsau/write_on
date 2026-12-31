@@ -6,8 +6,8 @@
  * frameworks as scaffolds (Problem, Agitate, Solve; AIDA; Before, After, Bridge) to insert as
  * headed blocks; a headline workshop that rates the heading's takes; and a shrink ladder, the
  * piece again in 100, 50, 25 and 10 words. The cards and prompts are Write_On's own wording.
- * Thinking and strategy (issue #147, TS1) adds a fourth group, Plans (pre-mortem cards after Gary
- * Klein, a red team, and Rumelt's questions), and the strategy kernel as a scaffold. Marketing laws
+ * Thinking and strategy (issue #147, TS1) adds a fourth group, Plans (a red team and Rumelt's
+ * questions). Marketing laws
  * (issue #166, ML1) adds a fifth, Laws: Ries & Trout's 22 laws, each card the law's title, the app's
  * one line and its questions (src/marketing-laws.js), and a card drawn at random when stuck.
  * Pure: src/app.js shows them, only when the author opens them, and does what the author asks.
@@ -66,9 +66,6 @@
     },
     {
       id: 'plans', label: 'Plans', cards: [
-        card('It’s a year from now and this plan has failed. Write three reasons why. Which could you see coming now?', 'Klein, pre-mortem'),
-        card('It failed because of something outside your control. What was it, and what would you do today to soften it?', 'Klein, pre-mortem'),
-        card('It failed quietly: nobody noticed for six months. What would have told you sooner?', 'Klein, pre-mortem'),
         card('Red team: argue the strongest case against this plan, as a rival or a doubtful client would. Then answer it.', 'Red team'),
         card('Which assumption, if it is wrong, sinks the whole plan? How could you find out cheaply, before you commit?', 'Red team'),
         card('What is the obstacle? Name the hardest part of the problem in one sentence.', 'Rumelt'),
@@ -136,13 +133,6 @@
         { heading: 'Before', prompt: 'the reader’s world today, as they would tell it.' },
         { heading: 'After', prompt: 'their world once it is solved.' },
         { heading: 'Bridge', prompt: 'how they get from one to the other.' }
-      ]
-    },
-    {
-      id: 'kernel', label: 'Diagnosis · Policy · Actions', parts: [
-        { heading: 'Diagnosis', prompt: 'what is the challenge? Name the obstacle that matters most.' },
-        { heading: 'Guiding policy', prompt: 'the approach that deals with it, and what it rules out.' },
-        { heading: 'Coherent actions', prompt: 'the steps that carry out the policy and support each other.' }
       ]
     }
   ];

@@ -106,8 +106,9 @@ test('the Laws deck reads all 22 in one list: title, line, questions, exercise, 
   var ctx = open({});
   try {
     byId(ctx, 'labIdeasBtn').click();
+    ctx.doc.querySelector('[data-deck="laws"]').click();
     var all = byId(ctx, 'ideasAllLaws');
-    assert.equal(all.classList.contains('wo-hidden'), false, 'the Laws deck opens first for a marketing piece');
+    assert.equal(all.classList.contains('wo-hidden'), false);
     assert.equal(all.tagName, 'DETAILS');
     assert.equal(all.open, false, 'closed until asked for, so the card is what the panel shows');
     assert.equal(all.closest('[data-ideas-panel]').getAttribute('data-ideas-panel'), 'cards');

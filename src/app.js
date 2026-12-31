@@ -328,7 +328,6 @@
     popoverIds: function () { return POPOVER_IDS; },
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
     labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
-    draftKind: function (doc) { return labFindingsUi.draftKind(doc); },
     findBlockIndex: findBlockIndex
   };
 

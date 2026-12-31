@@ -14,7 +14,6 @@
   var FeedbackOnly = root.WriteOnFeedbackOnly;
   var Lab = root.WriteOnLab;
   var LabView = root.WriteOnLabView;
-  var PieceKinds = root.WriteOnPieceKinds;
   var ReadersReport = root.WriteOnReadersReport;
   var Readers = root.WriteOnReaders;
 
@@ -32,7 +31,6 @@
     var aiReady = app.aiReady;
     var aiTransport = app.aiTransport;
     var draftBrief = app.draftBrief;
-    var draftKind = app.draftKind;
     var el = app.el;
     var fetchAiReport = app.fetchAiReport;
     var ideaButton = app.ideaButton;
@@ -170,7 +168,7 @@
     }
 
     function aiReaderPrompts(kind, brief, paragraphs) {
-      var ctx = { brief: brief, paragraphs: paragraphs, plan: PieceKinds.planName(draftKind(activeDoc())) };
+      var ctx = { brief: brief, paragraphs: paragraphs };
       return kind === 'sceptic' ? AiOptions.scepticPrompts(ctx) : AiOptions.personaPrompts(ctx);
     }
 
