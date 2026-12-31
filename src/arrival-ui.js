@@ -266,13 +266,8 @@
       /** Write, for a visit that came to write, until the writer chooses a view: never stored. */
       view: function () { return visit.view || null; },
       viewChosen: function () { visit.view = null; },
-      /** The theme this visit is shown in, or null: the settings keep the writer's own. */
+      /** The theme this visit is shown in, or null: the settings keep the writer's own. The text's size stays theirs too: it is what they can read. */
       theme: function () { return visit.theme || null; },
-      /**
-       * The face and the marker the visit's theme brings (`shown` is the row drawn), or null: for the visit, unsaved.
-       * The text's size stays the writer's own: it is what they can read.
-       */
-      look: function (shown) { return visit.theme ? SettingsView.pairsFor(shown) : null; },
       /** Whether the session asked for is still offered or running: the first launch's line waits until it is over. */
       offering: function () { return Boolean(visit.session) && !over; },
       copyLink: copyLink,

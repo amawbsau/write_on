@@ -1672,37 +1672,24 @@ test('on a phone, the jargon and comparison cards and the glossary fit and read 
   }
 });
 
-/** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
+/** Each theme swatch's paper colour and size. */
 function appearanceLooks(page) {
   return page.evaluate(function () {
-    var swatches = Array.prototype.map.call(document.querySelectorAll('#settingTheme .wo-swatch'), function (s) {
+    return Array.prototype.map.call(document.querySelectorAll('#settingTheme .wo-swatch'), function (s) {
       var r = s.getBoundingClientRect();
       return { paper: getComputedStyle(s).backgroundColor + getComputedStyle(s).backgroundImage, width: r.width, height: r.height };
     });
-    var markers = Array.prototype.map.call(document.querySelectorAll('#settingHighlight .wo-marker-sample .wo-alt'), function (a) {
-      var cs = getComputedStyle(a);
-      var badge = getComputedStyle(a.querySelector('.wo-alt-badge')).display;
-      var dots = getComputedStyle(a.querySelector('.wo-alt-dots')).display;
-      return [cs.backgroundColor, cs.backgroundImage, cs.borderBottom, cs.padding, badge, dots].join(' | ');
-    });
-    return { swatches: swatches, markers: markers };
   });
 }
 
-test('Appearance shows five swatches, the device\'s in the two papers it goes between, and three markers that each look different', async function () {
+test('Appearance shows five swatches, the device\'s in the two papers it goes between', async function () {
   var s = await openApp();
   try {
     await clickById(s.page, 'settingsBtn');
     var looks = await appearanceLooks(s.page);
-    assert.equal(looks.swatches.length, 5);
-    looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
-    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 5, JSON.stringify(looks.swatches));
-    assert.equal(looks.markers.length, 3);
-    assert.equal(new Set(looks.markers).size, 3, JSON.stringify(looks.markers, null, 1));
-
-    await s.page.click('#settingHighlight input[value="superscript"]');
-    assert.equal(await s.page.evaluate(function () { return document.documentElement.getAttribute('data-hl'); }), 'superscript');
-    assert.deepEqual((await appearanceLooks(s.page)).markers, looks.markers, 'the page\'s marker does not change the examples');
+    assert.equal(looks.length, 5);
+    looks.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
+    assert.equal(new Set(looks.map(function (w) { return w.paper; })).size, 5, JSON.stringify(looks));
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -3427,15 +3414,14 @@ test('on a phone, the idea tools fit the screen, read in all four themes, and Es
 var LONG_TAKE = 'In order to actually keep your momentum going, it is important to note that you should really open **The Lab** to inspect winding sentences that wander past twenty-five or thirty-five words with extra filler words and passive phrasing that was written in haste.';
 
 /** Open the app in a theme with the one long paragraph, and choose its "Try a shorter take". */
-async function openShorterTake(theme, options, font) {
+async function openShorterTake(theme, options) {
   var context = await app.browser.newContext(options);
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  await page.addInitScript(function (a) {
-    var settings = a.font ? { theme: a.theme, font: a.font } : { theme: a.theme };
-    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify(settings));
-  }, { theme: theme, font: font || null });
+  await page.addInitScript(function (id) {
+    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: id }));
+  }, theme);
   await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await waitForBoot(page);
@@ -3750,37 +3736,32 @@ test('on a phone, the Lab\'s close button covers no other control, in every them
 
 // The takes' textareas in the page's own face (slice U7): Safari draws a textarea with no font of
 // the page's in its own. A rule matching every textarea with no weight at all, added first, is what
-// that default would be: a paragraph's take keeps the paragraph's face, never that, with the
-// default writing font and with Mono.
-test('a paragraph\'s takes are in the paragraph\'s own face, in every theme, with the default font and with Mono', async function () {
-  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
-  var fonts = [null, 'mono'];
-  for (var t = 0; t < themes.length; t += 1) {
-    for (var f = 0; f < fonts.length; f += 1) {
-      var where = themes[t] + (fonts[f] ? ', ' + fonts[f] : ', default font');
-      var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options, fonts[f]);
-      try {
-        var faces = await app.page.evaluate(function () {
-          var probe = document.createElement('style');
-          probe.textContent = ':where(textarea) { font-family: "Browser Default Stand-in"; }';
-          document.head.insertBefore(probe, document.head.firstChild);
-          var page = getComputedStyle(document.querySelector('.wo-block .wo-editable'));
-          return {
-            page: page.fontFamily,
-            takes: Array.prototype.map.call(document.querySelectorAll('#altOptionsList .wo-alt-option-textarea'), function (ta) {
-              return getComputedStyle(ta).fontFamily;
-            })
-          };
-        });
-        assert.equal(faces.takes.length, 2, where);
-        faces.takes.forEach(function (face) {
-          assert.equal(face, faces.page, where + ': a take in the paragraph\'s face');
-        });
-        if (fonts[f] === 'mono') assert.match(faces.page, /mono/i, where + ': the page is in a monospace face');
-        assert.deepEqual(app.errors, []);
-      } finally {
-        await app.context.close();
-      }
+// that default would be: a paragraph's take keeps the paragraph's face, never that, in each look's own.
+test('a paragraph\'s takes are in the paragraph\'s own face, in every theme', async function () {
+  var themes = { 'tock-light': /^Inter\b/, 'tock-dark': /^Inter\b/, 'gwilym-light': /^"?Alegreya Sans\b/, 'gwilym-dark': /^"?Alegreya Sans\b/ };
+  for (var where of Object.keys(themes)) {
+    var app = await openShorterTake(where, TAKE_SCREENS[0].options);
+    try {
+      var faces = await app.page.evaluate(function () {
+        var probe = document.createElement('style');
+        probe.textContent = ':where(textarea) { font-family: "Browser Default Stand-in"; }';
+        document.head.insertBefore(probe, document.head.firstChild);
+        var page = getComputedStyle(document.querySelector('.wo-block .wo-editable'));
+        return {
+          page: page.fontFamily,
+          takes: Array.prototype.map.call(document.querySelectorAll('#altOptionsList .wo-alt-option-textarea'), function (ta) {
+            return getComputedStyle(ta).fontFamily;
+          })
+        };
+      });
+      assert.equal(faces.takes.length, 2, where);
+      faces.takes.forEach(function (face) {
+        assert.equal(face, faces.page, where + ': a take in the paragraph\'s face');
+      });
+      assert.match(faces.page, themes[where], where + ': the page is in the look\'s own face');
+      assert.deepEqual(app.errors, []);
+    } finally {
+      await app.context.close();
     }
   }
 });

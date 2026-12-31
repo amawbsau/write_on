@@ -4,7 +4,7 @@
  * once, then bind(). It rests the bar while the text is typed in and brings it back (the mouse, a
  * pause, Esc, the palette, the focus moving into the bar, a tap outside the text); keeps room under
  * the line being written; draws the foot of a draft, with the ways to read it back, and the Lab's
- * "Back to writing"; sets the line's length; and puts the caret after a draft's last block when the
+ * "Back to writing"; and puts the caret after a draft's last block when the
  * empty page under it is clicked. The rules and the words are quiet-page.js.
  */
 (function (root) {
@@ -139,38 +139,16 @@
       app.typeAfterTheDraft();
     }
 
-    /* Settings (FW-06, FW-08) -------------------------------------------------------------------- */
-
-    /** The line's length on the page's root, for the stylesheet. */
-    function apply() {
-      html.setAttribute('data-measure', Quiet.options(state.settings).lineLength);
-    }
+    /* Settings (FW-06) --------------------------------------------------------------------------- */
 
     function syncSettingsFields() {
-      var o = Quiet.options(state.settings);
-      el('settingRestBar').checked = o.restBar;
-      el('settingLineLength').value = o.lineLength;
-    }
-
-    function fillLengths() {
-      Quiet.LENGTHS.forEach(function (id) {
-        var option = document.createElement('option');
-        option.value = id;
-        option.textContent = Quiet.LENGTH_LABELS[id];
-        el('settingLineLength').appendChild(option);
-      });
+      el('settingRestBar').checked = Quiet.restsBar(state.settings);
     }
 
     function bindSettings() {
-      fillLengths();
       el('settingRestBar').addEventListener('change', function (ev) {
         state.settings.restBar = Boolean(ev.target.checked);
         bar.wake();
-        app.saveSettings();
-      });
-      el('settingLineLength').addEventListener('change', function (ev) {
-        state.settings.lineLength = Quiet.options({ lineLength: ev.target.value }).lineLength;
-        apply();
         app.saveSettings();
       });
     }
@@ -206,7 +184,6 @@
 
     return {
       bind: bind,
-      apply: apply,
       syncSettingsFields: syncSettingsFields,
       renderFoot: renderFoot,
       wake: bar.wake,

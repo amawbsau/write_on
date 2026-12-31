@@ -1,6 +1,6 @@
 # A new writer starts in the check-in look, by the device's light or dark
 
-**Status: accepted, 31 December 2026 (stream #420, the cut, removal 18). The owner chose the two looks that stay on 29 December (`docs/pitches/the-cut/log.md`); where a new writer starts and where a cut theme's writers land were taken by default there. What Settings shows is decided by Claude and easy to undo. Amends [ADR 0036](0036-a-theme-is-one-row.md) and [ADR 0073](0073-the-cream-theme-and-inter.md).**
+**Status: accepted, 31 December 2026 (stream #420, the cut, removal 18). The owner chose the two looks that stay on 29 December (`docs/pitches/the-cut/log.md`); where a new writer starts and where a cut theme's writers land were taken by default there. What Settings shows is decided by Claude and easy to undo. Amends [ADR 0036](0036-a-theme-is-one-row.md) and [ADR 0073](0073-the-cream-theme-and-inter.md). Amended by the cut ([CUT.md](../CUT.md), removal 19): decisions 3 and 4 are over. Each look is drawn in its own typeface and marker, a stored `font` or `highlight` is read by nothing, and picking a theme writes neither; what a cut theme still gives way with is Midnight blue's 20 px.**
 
 Two looks stay, each light and dark: the check-in's (`tock-light`, `tock-dark`) and gwilym.blog's (`gwilym-light`, `gwilym-dark`). Warm paper was the look every writer started in and the colours the others were built over.
 

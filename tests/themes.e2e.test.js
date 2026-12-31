@@ -2,7 +2,8 @@
 
 // Stream #189, slice 4 (`themes`): what a theme brings comes from SettingsView.THEMES. In jsdom on
 // the built page: the page's root says whether the scheme is dark, the browser's colour is the
-// theme's paper, and changing theme brings the new theme's font, size and marker when they differ.
+// theme's paper, and changing theme brings the new theme's text size when it differs, its typeface and
+// marker being drawn and never stored.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -55,17 +56,17 @@ test('a theme no one knows draws as the check-in look, light on a light device',
 function pick(ctx, theme) {
   ctx.doc.querySelector('#settingTheme input[value="' + theme + '"]').click();
   var s = ctx.App.getState().settings;
-  return [root(ctx, 'data-scheme'), s.font, s.fontSize, s.highlight];
+  assert.deepEqual([s.font, s.highlight], ['serif', 'superscript'], 'as they were stored');
+  return [root(ctx, 'data-scheme'), root(ctx, 'data-font'), s.fontSize, root(ctx, 'data-hl')];
 }
 
-test('changing theme brings its font, size and marker only when they differ from the last theme\'s', async function () {
+test('changing theme brings its size only when it differs from the last theme\'s, and draws its typeface and marker', async function () {
   var ctx = appDom.open({ settings: { theme: 'tock-light', font: 'serif', fontSize: 23, highlight: 'superscript' } });
-  assert.deepEqual(pick(ctx, 'tock-dark'), ['dark', 'serif', 23, 'superscript'], 'cream to umber keeps the writer\'s choice');
+  assert.deepEqual(pick(ctx, 'tock-dark'), ['dark', 'sans', 23, 'squiggle'], 'cream to umber keeps the writer\'s size');
   assert.deepEqual(pick(ctx, 'gwilym-light'), ['light', 'alegreya', 21, 'dotted']);
   assert.deepEqual(pick(ctx, 'gwilym-dark'), ['dark', 'alegreya', 21, 'dotted']);
   assert.deepEqual(pick(ctx, 'tock-light'), ['light', 'sans', 19, 'squiggle']);
   assert.deepEqual(pick(ctx, 'tock-dark'), ['dark', 'sans', 19, 'squiggle']);
   assert.deepEqual(pick(ctx, 'system'), ['light', 'sans', 19, 'squiggle']);
-  assert.equal(root(ctx, 'data-font'), 'sans');
   await appDom.closeApp(ctx.dom);
 });

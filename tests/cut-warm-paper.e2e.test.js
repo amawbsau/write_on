@@ -97,8 +97,6 @@ test('a theme picked stays whatever the device does, and following the device ca
       assert.deepEqual(drawn(ctx), [g.shown, scheme, 'sans', 'squiggle']);
       assert.equal(browserColour(ctx), PAPERS[g.shown]);
       assert.deepEqual(ticked(ctx), [], 'so any theme can be picked');
-      ctx.doc.getElementById('settingsBtn').click();
-      assert.equal(ctx.doc.getElementById('settingFont').value, 'sans', 'Settings names the face drawn');
       ctx.turn(!dark);
       assert.equal(root(ctx, 'theme'), g.shown, 'the device never turns it');
       ctx.doc.getElementById('settingAudio').click(); // any other setting saves them all
@@ -107,21 +105,21 @@ test('a theme picked stays whatever the device does, and following the device ca
     });
   });
 
-  test('a typeface, size and marker chosen over a stored ' + g.id + ' are drawn, and outlive picking the look shown', async function () {
+  test('a text size chosen over a stored ' + g.id + ' is kept on picking the look shown; so are a typeface and marker, stored and not drawn', async function () {
     var own = { font: 'mono', fontSize: 23, highlight: 'dotted' };
     var ctx = await open(Object.assign({ theme: g.id }, own));
-    assert.deepEqual(drawn(ctx), [g.shown, scheme, 'mono', 'dotted']);
+    assert.deepEqual(drawn(ctx), [g.shown, scheme, 'sans', 'squiggle']);
     radio(ctx, g.shown).click();
     assert.deepEqual(look(stored(ctx)), Object.assign({ theme: g.shown }, own));
     await appDom.closeApp(ctx.dom);
   });
 
   OFFERED.forEach(function (id) {
-    test('picking ' + id + ' over a stored ' + g.id + ' stores it with its face, size and marker', async function () {
+    test('picking ' + id + ' over a stored ' + g.id + ' stores it with its size, and draws its face and marker', async function () {
       var ctx = await open(Object.assign({ theme: g.id }, HAD));
       radio(ctx, id).click();
       var pairs = View.pairsFor(id);
-      assert.deepEqual(look(stored(ctx)), Object.assign({ theme: id }, pairs));
+      assert.deepEqual(look(stored(ctx)), Object.assign({}, HAD, { theme: id, fontSize: pairs.fontSize }));
       assert.deepEqual([root(ctx, 'font'), root(ctx, 'hl')], [pairs.font, pairs.highlight]);
       assert.deepEqual(ticked(ctx), [id]);
       await appDom.closeApp(ctx.dom);
@@ -129,19 +127,9 @@ test('a theme picked stays whatever the device does, and following the device ca
   });
 });
 
-test('the serif face can still be chosen over a stored light, which settles the look it is drawn in', async function () {
-  var ctx = await open(Object.assign({ theme: 'light' }, HAD));
-  var select = ctx.doc.getElementById('settingFont');
-  select.value = 'serif';
-  select.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-  assert.deepEqual(drawn(ctx), ['tock-light', 'light', 'serif', 'squiggle']);
-  assert.deepEqual(look(stored(ctx)), { theme: 'tock-light', font: 'serif', fontSize: 19, highlight: 'squiggle' });
-  await appDom.closeApp(ctx.dom);
-});
-
 test('a stored system from before follows the device in the check-in look', async function () {
   var ctx = await open({ theme: 'system', font: 'mono' }, true);
-  assert.deepEqual(drawn(ctx), ['tock-dark', 'dark', 'mono', 'squiggle']);
+  assert.deepEqual(drawn(ctx), ['tock-dark', 'dark', 'sans', 'squiggle']);
   ctx.turn(false);
   assert.equal(root(ctx, 'theme'), 'tock-light');
   assert.deepEqual(ticked(ctx), ['system']);

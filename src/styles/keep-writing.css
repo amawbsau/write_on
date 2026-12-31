@@ -324,7 +324,7 @@
 
 .wo-starter-heading {
   margin: 0;
-  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-family: var(--wo-editor-font);
   font-size: calc(1.15rem + var(--wo-chrome-step));
   font-weight: 600;
 }
@@ -401,7 +401,7 @@
 }
 
 .wo-starter-topic {
-  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-family: var(--wo-editor-font);
   font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
   line-height: 1.4;
@@ -421,7 +421,7 @@
 
 .wo-starter-question {
   display: block;
-  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-family: var(--wo-editor-font);
   font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
 }
@@ -462,7 +462,7 @@
 
 .wo-starter-lead,
 .wo-starter-first {
-  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-family: var(--wo-editor-font);
 }
 
 /* What the starter would put on the page, read here among the Starter's own words: it follows them. */

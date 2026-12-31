@@ -2,7 +2,7 @@
 .wo-editor-blocks {
   font-family: var(--wo-editor-font);
   font-size: var(--wo-editor-size);
-  line-height: var(--wo-editor-lh, 1.72);
+  line-height: var(--wo-editor-lh);
   color: var(--wo-ink);
 }
 

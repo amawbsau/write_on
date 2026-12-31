@@ -15,8 +15,9 @@
   /** The settings a new writer starts with, in the order they are stored. */
   var DEFAULTS = deepFreeze({
     // The check-in look in the device's light or dark (ADR 0095). A copy stored before that has `light`
-    // and `serif` whether or not they were chosen, and is drawn as chosen (src/settings-view.js).
+    // whether or not it was chosen, and is drawn as chosen (src/settings-view.js).
     theme: 'system',
+    // The typeface and take marker once chosen, now each look's own (docs/CUT.md): kept as stored, read by nothing.
     font: 'sans',
     highlight: 'squiggle',
     chrome: 'full',
@@ -124,9 +125,9 @@
     typewriter: true,
     focusDim: 'paragraph',
     focusDimChosen: false,
-    // The quiet page (FW-06, FW-08, ADR 0068; src/quiet-page.js): the bar rests while typing until
-    // turned off; a line is medium (about 70 characters) until another length is chosen. This device only.
+    // The quiet page (FW-06, ADR 0068; src/quiet-page.js): the bar rests while typing until turned off. This device only.
     restBar: true,
+    // The line's length once chosen, now fixed (docs/CUT.md): kept as stored, read by nothing.
     lineLength: 'medium'
   });
 

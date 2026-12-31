@@ -446,7 +446,8 @@ test('another window\'s settings come in while Settings is open', async function
   openSettings(a);
   var record = recorder(a);
   openSettings(b);
-  choose(b, 'settingFont', 'mono');
+  byId(b, 'settingFontSize').value = '22';
+  fire(b, byId(b, 'settingFontSize'), 'input');
   b.doc.querySelector('input[name="settingTheme"][value="tock-dark"]').click();
   byId(b, 'settingPhraseWatchList').value = 'at this moment';
   fire(b, byId(b, 'settingPhraseWatchList'), 'change');
@@ -505,8 +506,8 @@ var FIELDS = ['apiKey', 'ghost.adminApiKey', 'linkedin.clientSecret', 'linkedin.
     assert.equal(ctx.state.settings.ghost.adminApiKey, 'SECRET-GHOST');
     fill(SECRETS.map(function (s) { return s + '-changed'; }));
     await none('changed');
-    byId(ctx, 'settingFont').value = 'mono';
-    fire(ctx, byId(ctx, 'settingFont'), 'change');
+    byId(ctx, 'settingFontSize').value = '22';
+    fire(ctx, byId(ctx, 'settingFontSize'), 'input');
     await none('another setting');
     fill(['', '', '', '']);
     await none('cleared');

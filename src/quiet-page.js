@@ -1,9 +1,9 @@
 /*
- * Write_On: the quiet page (focused writing review FW-06, FW-07, FW-08, FW-09, FW-16; docs/adr/0068).
+ * Write_On: the quiet page (focused writing review FW-06, FW-07, FW-09, FW-16; docs/adr/0068).
  * The rules of a page that keeps out of the way while it is written on: when the bar rests and
- * when it comes back, how long a line is, how much room is kept under the line being written,
- * and what the foot of a draft says once there is something to read back. Pure: the page listens,
- * measures, scrolls and draws (src/quiet-page-ui.js).
+ * when it comes back, how much room is kept under the line being written, and what the foot of a
+ * draft says once there is something to read back. Pure: the page listens, measures, scrolls and
+ * draws (src/quiet-page-ui.js).
  */
 (function (root) {
   'use strict';
@@ -16,10 +16,6 @@
   /** The foot of a draft speaks from this many words: a few sentences, something to read back. */
   var FOOT_FROM_WORDS = 40;
 
-  var LENGTHS = ['narrow', 'medium', 'wide'];
-  var LENGTH = 'medium';
-  var LENGTH_LABELS = { narrow: 'Narrow (about 62 characters)', medium: 'Medium (about 70)', wide: 'Wide (about 80)' };
-
   var FOOT = {
     name: 'Read it back',
     lead: 'Read it back:',
@@ -29,13 +25,9 @@
     back: 'Back to writing'
   };
 
-  /** The two settings, put right: the bar rests unless that is turned off; a line is medium unless chosen. */
-  function options(settings) {
-    var s = settings || {};
-    return {
-      restBar: s.restBar !== false,
-      lineLength: LENGTHS.indexOf(s.lineLength) === -1 ? LENGTH : s.lineLength
-    };
+  /** Whether the bar rests while typing: unless that is turned off. */
+  function restsBar(settings) {
+    return !settings || settings.restBar !== false;
   }
 
   /**
@@ -45,7 +37,7 @@
    */
   function restAfter(settings, focusMode) {
     if (focusMode) return 0;
-    return options(settings).restBar ? WriteOnQuietPage.REST_AFTER_MS : null;
+    return restsBar(settings) ? WriteOnQuietPage.REST_AFTER_MS : null;
   }
 
   /**
@@ -139,10 +131,8 @@
     WAKE_AFTER_MS: WAKE_AFTER_MS,
     ROOM: ROOM,
     FOOT_FROM_WORDS: FOOT_FROM_WORDS,
-    LENGTHS: LENGTHS,
-    LENGTH_LABELS: LENGTH_LABELS,
     FOOT: FOOT,
-    options: options,
+    restsBar: restsBar,
     restAfter: restAfter,
     rest: rest,
     roomScroll: roomScroll,
