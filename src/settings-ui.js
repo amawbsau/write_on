@@ -198,7 +198,6 @@
       app.quietUi.syncSettingsFields();
       el('settingSnapshotKeep').value = String(s.snapshotKeepDays);
       el('settingAiFeedbackOnly').checked = s.aiFeedbackOnly;
-      el('settingSkimView').checked = s.skimView;
     }
 
     /** The fields other parts draw, then the window's own two. */
@@ -312,9 +311,6 @@
       bindLookControls();
       keeps('settingAudio', 'change', 'audio', ticked);
       keeps('settingAiFeedbackOnly', 'change', 'aiFeedbackOnly', ticked);
-      el('settingSkimView').addEventListener('change', function (e) {
-        app.setSkimView(Boolean(e.target.checked));
-      });
       el('settingSnapshotKeep').addEventListener('change', function (e) {
         state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
         app.saveSettings();

@@ -111,7 +111,7 @@
     aiFeedbackOnly: false,
     // The cut switch that sent the lists to an AI provider (docs/CUT.md): kept as stored, read by nothing.
     aiSendShelves: false,
-    // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
+    // The cut Skim view's switch (docs/CUT.md): kept as stored, read by nothing.
     skimView: false,
     // The cut choice of Review's notes and their pen (docs/CUT.md): kept as stored, read by nothing.
     reviewNotes: 'tidy',

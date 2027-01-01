@@ -77,8 +77,3 @@ html[data-high-contrast="on"] select:focus-visible {
   outline: 2px solid var(--wo-ink);
   outline-offset: 2px;
 }
-
-.wo-skim-go:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 1px;
-}

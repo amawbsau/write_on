@@ -133,7 +133,7 @@
 
     /** A click on the empty page under the text types after it (FW-05: "+ Add paragraph" is gone). */
     function onPageClick(ev) {
-      if (UNDER_THE_TEXT.indexOf(ev.target.id) === -1 || html.classList.contains('wo-mode-skim')) return;
+      if (UNDER_THE_TEXT.indexOf(ev.target.id) === -1) return;
       var last = el('editorContainer').lastElementChild;
       if (last && ev.clientY < last.getBoundingClientRect().bottom) return;
       app.typeAfterTheDraft();

@@ -52,11 +52,11 @@ function working(page) { return page.evaluate(function () { return window.WriteO
 
 /** The draft in every view, its takes, its cells, Overflow, on paper, and exported. Gives what was exported. */
 async function goThrough(page) {
-  for (var view of ['write', 'edits', 'review', 'skim']) {
+  for (var view of ['write', 'edits', 'review']) {
     await page.evaluate(function (mode) { window.WriteOnApp.setViewMode(mode); }, view);
     var seen = await pictures(page);
     assert.deepEqual(seen.away, [], view);
-    assert.ok(view === 'skim' || seen.said > 25, view + ' says where they are (' + seen.said + ')');
+    assert.ok(seen.said > 25, view + ' says where they are (' + seen.said + ')');
   }
   await page.evaluate(function () { window.WriteOnApp.setViewMode('review'); });
   await page.evaluate(function () { document.querySelector('.wo-alt').click(); });

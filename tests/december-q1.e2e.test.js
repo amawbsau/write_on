@@ -108,11 +108,11 @@ test('OQ-03: a launch onto a finished draft opens no Lab: its page is for readin
   assert.equal(shown(ctx, 'labDrawer'), false);
 });
 
-test('wherever Review is entered outside focus mode the Lab opens: coming back from Skim to Review too', async function () {
-  var ctx = await launch({ viewMode: 'write', skimView: true });
+test('wherever Review is entered outside focus mode the Lab opens: coming back from Edits to Review too', async function () {
+  var ctx = await launch({ viewMode: 'write' });
   ctx.App.setViewMode('review', true);
   assert.equal(shown(ctx, 'labDrawer'), true, 'entered by the app, not only by the switch');
-  ctx.App.setViewMode('skim', true);
+  ctx.App.setViewMode('edits', true);
   assert.equal(shown(ctx, 'labDrawer'), false);
   ctx.App.setViewMode('review', true);
   assert.equal(shown(ctx, 'labDrawer'), true);

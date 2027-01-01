@@ -154,6 +154,7 @@ src/offline-takes.js
 src/open-fields-ui.js
 src/open-notes-ui.js
 src/open-notes.js
+src/opening-ending.js
 src/outline.js
 src/overflow-bin.js
 src/overflow-cards.js
@@ -192,7 +193,6 @@ src/shorter-take-ui.js
 src/show-paths.js
 src/show-words.js
 src/shown-images.js
-src/skim.js
 src/slips.js
 src/snapshots.js
 src/source-cards-ui.js

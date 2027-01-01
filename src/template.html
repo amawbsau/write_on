@@ -390,9 +390,6 @@
           <!-- OQ-17: the reference list a printed piece ends with, drawn when the page is printed (src/citation-ui.js); never on the screen -->
           <section id="printReferences" class="wo-print-references"></section>
 
-          <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
-          <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
-
           <!-- The starter (slice K6): three cards dealt on the page, only when asked -->
           <section id="starterDeal" class="wo-starter wo-hidden" aria-labelledby="starterHeading">
             <div class="wo-starter-head">
@@ -1390,11 +1387,6 @@
               <input id="settingMinimalChrome" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingMinimalChrome">Focus mode: hide the toolbar (Ctrl+Shift+M; Esc leaves)</label>
             </div>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingSkimView" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSkimViewNote" />
-              <label for="settingSkimView">Skim view in the view switch</label>
-            </div>
-            <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks for the point when the opening starts slowly, and for the next step when the ending is weak.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>

@@ -1,8 +1,8 @@
 /*
- * Write_On's Lab places that stand on their own (ADR 0037): Skim view, the switch for the draft's clear
- * writing checks, and the Lab Guide with the cut-by-cut trim walkthrough. A UI part: app.js
+ * Write_On's Lab places that stand on their own (ADR 0037): the switch for the draft's clear
+ * writing checks and the Lab Guide with the cut-by-cut trim walkthrough. A UI part: app.js
  * builds the app context and calls install(app) once; what these places draw and bind lives here, and
- * every rule they follow lives in their gated logic modules (skim.js, clear-writing.js, guides.js, lab.js).
+ * every rule they follow lives in their gated logic modules (clear-writing.js, guides.js, lab.js).
  */
 (function (root) {
   'use strict';
@@ -11,141 +11,28 @@
   var ClearWriting = root.WriteOnClearWriting;
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
-  var Skim = root.WriteOnSkim;
-  var ViewMode = root.WriteOnViewMode;
 
   /**
-   * The part, wired to the app context. Returns what app.js still calls: Skim view drawn and switched,
-   * the checks' switch drawn and wired, and the Lab Guide and the trim walkthrough.
+   * The part, wired to the app context. Returns what app.js still calls: the checks' switch drawn and
+   * wired, and the Lab Guide and the trim walkthrough.
    */
   function install(app) {
     var acceptTrimProposal = app.acceptTrimProposal;
     var activeDoc = app.activeDoc;
-    var currentViewMode = app.currentViewMode;
     var el = app.el;
-    var endingFound = app.endingFound;
     var focusAndPulseBlock = app.focusAndPulseBlock;
-    var pointFound = app.pointFound;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var renderPageBlocks = app.renderPageBlocks;
     var renderTrimProposals = app.renderTrimProposals;
-    var renderViewMode = app.renderViewMode;
-    var saveSettings = app.saveSettings;
     var saveToStorage = app.saveToStorage;
     var scheduleSave = app.scheduleSave;
-    var setViewMode = app.setViewMode;
     var showToast = app.showToast;
     var state = app.state;
     var updateBudgetAndSessionUi = app.updateBudgetAndSessionUi;
     var viewModeForLab = app.viewModeForLab;
     var wireIdeas = app.wireIdeas;
-
-    /* --------------------------------------------------------------------------
-     * Skim view (issue #42, CM5; src/skim.js): what a skimmer sees, in place of the page
-     * ------------------------------------------------------------------------*/
-
-    /** Skim's button in both switches while Skim view is on in Settings; none while it is off. */
-    function placeSkimButtons(on, mode) {
-      ['viewModeSwitch', 'mobileViewModeSwitch'].forEach(function (id) {
-        var group = el(id);
-        var btn = group.querySelector('[data-mode="' + ViewMode.SKIM + '"]');
-        if (!on && btn) group.removeChild(btn);
-        if (!on || btn) return;
-        btn = document.createElement('button');
-        btn.className = 'wo-mode-btn';
-        btn.type = 'button';
-        btn.setAttribute('role', 'radio');
-        btn.setAttribute('data-mode', ViewMode.SKIM);
-        btn.setAttribute('aria-checked', String(mode === ViewMode.SKIM));
-        btn.title = 'Skim: the title, headings, first sentences, bold text and the last line';
-        btn.textContent = ViewMode.label(ViewMode.SKIM);
-        btn.addEventListener('click', function () { setViewMode(ViewMode.SKIM); });
-        group.appendChild(btn);
-      });
-    }
-
-    /** Leave Skim view for the mode it was entered from, at a paragraph. */
-    function skimTo(blockId) {
-      setViewMode(state.skimFrom || 'write');
-      focusAndPulseBlock(blockId);
-    }
-
-    function skimLine(tag, className, text) {
-      var node = document.createElement(tag);
-      node.className = className;
-      node.textContent = text;
-      return node;
-    }
-
-    var SKIM_LABELS = { bold: 'Bold', last: 'Last line' };
-
-    /** The questions under a line of the skim: point first under a first sentence, the ending under the last line. */
-    function skimAsked(item, point) {
-      if (item.kind === 'first' && point.asked[item.blockId]) return point.asked[item.blockId];
-      var isLast = item.kind === 'last' || item.last;
-      return isLast ? point.ended[item.blockId] : null;
-    }
-
-    /** One line of the skim: a button that goes to its paragraph, with its questions under it. */
-    function skimItem(item, asked) {
-      var li = document.createElement('li');
-      li.className = 'wo-skim-item wo-skim-' + item.kind + (item.level ? ' wo-skim-level-' + item.level : '');
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-skim-go';
-      btn.setAttribute('data-block-id', item.blockId);
-      var label = SKIM_LABELS[item.kind] || (item.last ? SKIM_LABELS.last : '');
-      if (label) btn.appendChild(skimLine('span', 'wo-skim-label', label));
-      btn.appendChild(document.createTextNode(item.text));
-      btn.addEventListener('click', function () { skimTo(item.blockId); });
-      li.appendChild(btn);
-      if (asked) {
-        li.classList.add('is-asked');
-        asked.questions.forEach(function (q) { li.appendChild(skimLine('p', 'wo-skim-ask', q)); });
-      }
-      return li;
-    }
-
-    /** The checks' questions keyed by paragraph, only while the draft has them on. */
-    function skimPoint(doc) {
-      var point = { asked: {}, ended: {} };
-      if (!ClearWriting.isOn(doc.meta)) return point;
-      pointFound(doc).forEach(function (f) { point.asked[f.blockId] = f; });
-      endingFound(doc).forEach(function (f) { point.ended[f.blockId] = f; });
-      return point;
-    }
-
-    /** Draw Skim view from the open draft: the title, then the skim. */
-    function renderSkimView() {
-      var doc = activeDoc();
-      var box = el('skimView');
-      if (!doc || !box) return;
-      var skim = Skim.view(Core.resolveCleanBlocks(doc), { title: doc.title, plain: Core.stripMarkdownFormatting });
-      var point = skimPoint(doc);
-      box.innerHTML = '';
-      // The title once (U15): the page's heading when it says the title, else Skim's own line.
-      if (!Skim.titleInItems(skim)) box.appendChild(skimLine('h2', 'wo-skim-title', skim.title || 'Untitled'));
-      var list = document.createElement('ol');
-      list.className = 'wo-skim-list';
-      skim.items.forEach(function (item) { list.appendChild(skimItem(item, skimAsked(item, point))); });
-      box.appendChild(list);
-      if (!skim.items.length) box.appendChild(skimLine('p', 'wo-skim-empty', 'Nothing to skim yet: write a paragraph.'));
-    }
-
-    /** Redraw Skim view while it is shown, after the draft or its checks changed. */
-    function refreshSkimIfShown() {
-      if (currentViewMode() === ViewMode.SKIM) renderSkimView();
-    }
-
-    /** Settings' switch for Skim view: off takes Skim out of the switch, and leaves it if it is on. */
-    function setSkimView(on) {
-      if (!on && currentViewMode() === ViewMode.SKIM) setViewMode(state.skimFrom || 'review');
-      state.settings.skimView = on;
-      saveSettings();
-      renderViewMode(currentViewMode());
-    }
 
     /* --------------------------------------------------------------------------
      * The draft's clear writing checks (issue #42, CM1; src/clear-writing.js) and the idea tools' button
@@ -162,7 +49,6 @@
       ClearWriting.set(activeDoc().meta, el('labClearWritingToggle').checked);
       scheduleSave();
       refreshStatsAndLabIndicators();
-      refreshSkimIfShown();
     }
 
     function wireClearWriting() {
@@ -342,11 +228,7 @@
       keepCurrentWalkthroughCut: keepCurrentWalkthroughCut,
       ghostCurrentWalkthroughCut: ghostCurrentWalkthroughCut,
       makeAllWalkthroughCuts: makeAllWalkthroughCuts,
-      stopTrimWalkthrough: stopTrimWalkthrough,
-      placeSkimButtons: placeSkimButtons,
-      renderSkimView: renderSkimView,
-      refreshSkimIfShown: refreshSkimIfShown,
-      setSkimView: setSkimView
+      stopTrimWalkthrough: stopTrimWalkthrough
     };
   }
 

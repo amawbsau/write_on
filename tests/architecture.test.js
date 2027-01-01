@@ -69,7 +69,7 @@ var LOGIC_MODULES = {
   'src/marketing-checks.js': [],
   'src/marketing-laws.js': [],
   'src/prompt-cards.js': [],
-  'src/skim.js': [],
+  'src/opening-ending.js': [],
   'src/show-words.js': [],
   'src/show-paths.js': [],
   'src/rhythm.js': [],

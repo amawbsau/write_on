@@ -80,7 +80,7 @@ var SOURCE_SCRIPTS = [
   'marketing-checks.js',
   'marketing-laws.js',
   'prompt-cards.js',
-  'skim.js',
+  'opening-ending.js',
   'show-paths.js',
   'show-words.js',
   'rhythm.js',
@@ -209,7 +209,7 @@ var CSS_FILES = [
   'bars.css', 'figures.css', 'drawing.css', 'tables.css', 'citations.css',
   'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/tock.css',
   'lab-checks.css', 'side-notes.css', 'flow-marks.css', 'account.css', 'versions.css', 'read-aloud.css',
-  'outline.css', 'readers-report.css', 'skim.css', 'show-me.css',
+  'outline.css', 'readers-report.css', 'show-me.css',
   'ideas.css', 'laws.css', 'lab-beside-page.css',
   'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
 ];

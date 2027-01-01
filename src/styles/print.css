@@ -52,7 +52,7 @@
   }
 
   /* The app is one screen high and scrolls inside itself; paper is as long as the piece. The page
-     is shown from Source, Skim and the drawing place too. */
+     is shown from Source and the drawing place too. */
   html:not(.wo-print-codes),
   html:not(.wo-print-codes) body,
   html:not(.wo-print-codes) #appRoot,

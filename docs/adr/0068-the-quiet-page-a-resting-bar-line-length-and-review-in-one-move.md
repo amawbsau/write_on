@@ -6,6 +6,8 @@
 
 **Amended by the cut ([CUT.md](../CUT.md), removal 19):** the line length is no longer chosen. Every look is drawn at what was medium, 28.2 em (about 61 characters in Inter, 76 in Alegreya Sans); a stored `lineLength` is kept and read by nothing. Decisions 14 to 16 are the record of the choice.
 
+**Amended by the cut ([CUT.md](../CUT.md), removal 24):** Skim view is gone: what decision 23 says of it, and “leaving Skim” under the rejected options, are the record. A stored `viewMode` of `skim` is no mode, and the app opens in Write.
+
 ## Context
 
 While a draft was typed the nearest thing to the caret was a button and a line of five shortcuts (FW-05), the bar above kept 16 controls and three live numbers lit (FW-06), and past the first screen each new line was the last line of the window (FW-16). Focus mode took the bar away and put a notice, a count line and a dock back (FW-07). The text column held 76 to 82 characters a line (FW-08). When the last paragraph was done nothing led into reading it back: Review, the Lab and Read aloud were three doors (FW-09).

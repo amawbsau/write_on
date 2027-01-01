@@ -2,6 +2,8 @@
 
 **Status: accepted, 17 December 2026.** Builds on [ADR 0010](0010-markdown-formats-m2.md) and [ADR 0031](0031-markdown-from-elsewhere-escapes-and-standard-nesting.md). The owner's choice of 17 December 2026 (M3's ticked list): hard line breaks and headings 4 to 6, which M3 left to this slice.
 
+**Amended by the cut ([CUT.md](../CUT.md), removal 24):** Skim view is gone, so of the two that show heading levels below, only the Outline is left.
+
 ## Context
 
 A paragraph's wrapped lines were joined with a space. Shift+Enter in the editor let the browser insert a line break that the editor then dropped on save. Headings stopped at three levels, so `####` lines from other editors were read as words.
