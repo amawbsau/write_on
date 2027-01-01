@@ -4850,10 +4850,14 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   flex-wrap: wrap;
 }
 
-.wo-timelapse-controls input[type="range"] {
-  accent-color: var(--wo-accent);
-  width: 200px;
-  max-width: 100%;
+/* The snapshots: a row of its own, as wide as the bar, since a caption can be long. */
+.wo-timelapse-list {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  font-family: inherit;
+  text-overflow: ellipsis;
 }
 
 .wo-timelapse-unread {
@@ -7652,6 +7656,11 @@ html[data-pointer="touch"] .wo-gutter-btn {
   font-size: 16px;
 }
 
+/* The history's list too, which still grows with the text size. */
+html[data-pointer="touch"] .wo-timelapse-list {
+  font-size: calc(16px + var(--wo-chrome-step));
+}
+
 /* The Library's search too (stream #259, K1): named by its id, so no later rule for the field wins. */
 html[data-pointer="touch"] #draftsSearchInput {
   font-size: 16px;
@@ -7898,7 +7907,8 @@ html[data-pointer="touch"] #draftsSearchInput {
 :where(html[data-pointer="touch"]) .wo-tag-filter,
 :where(html[data-pointer="touch"]) .wo-tag-act,
 :where(html[data-pointer="touch"]) .wo-tag-input,
-:where(html[data-pointer="touch"]) .wo-draft-select { min-width: var(--wo-touch); min-height: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-draft-select,
+:where(html[data-pointer="touch"]) .wo-timelapse-list { min-width: var(--wo-touch); min-height: var(--wo-touch); }
 /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
  * a button in a crowded row would shrink until its one-line label spilled out of it. */
 :where(html[data-pointer="touch"]) .wo-btn { flex-shrink: 0; }
@@ -10140,7 +10150,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
             <button id="outlinePanelBtn" class="wo-menu-item" type="button" aria-controls="outlineDrawer" title="Paragraph notes: each paragraph's job, the questions worth asking and your one-line notes, beside the page"><span>Paragraph notes</span></button>
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud: hear the draft, sentence by sentence"><span>Read aloud</span><kbd></kbd></button>
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
-            <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
+            <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: this draft's history, to restore an earlier state"><span>Time-Lapse</span></button>
             <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25, 45 or 90 minutes"><span>Sprint…</span></button>
             <button id="menuStarter" class="wo-menu-item wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page"><span>Give me a starter…</span></button>
             <div class="wo-menu-divider"></div>
@@ -10477,14 +10487,11 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           </div>
         </div>
 
-        <!-- Draft Settlement Time-Lapse Scrubber -->
+        <!-- Time-Lapse: the draft's snapshots -->
         <div id="timelapseBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Draft time-lapse">
-          <div class="wo-walk-info">
-            <strong id="timelapseLabel">Snapshot</strong>
-          </div>
           <p id="timelapseUnread" class="wo-timelapse-unread wo-hidden" role="status"></p>
           <div class="wo-walk-actions wo-timelapse-controls">
-            <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
+            <select id="timelapseList" class="wo-mini-select wo-timelapse-list" aria-label="Snapshot to show"></select>
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this snapshot</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Back to now</button>
             <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
@@ -28076,7 +28083,7 @@ SOFTWARE.</pre>
     command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags' }),
     command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P' }),
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { words: 'read aloud listen speak caret spoken ear' }),
-    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
+    command('tools.timelapse', 'Actions', 'Time-Lapse: the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
     command('tools.revisionPass', 'Actions', 'Start a revision pass: name a snapshot', [], { run: 'revisionPass', words: 'time-lapse history snapshot compare before after milestone' }),
     command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
@@ -36533,7 +36540,7 @@ SOFTWARE.</pre>
     return Days.when(timestamp, now, 'moment');
   }
 
-  /** The scrubber's caption for the snapshot at `index` of `count`. */
+  /** The history list's caption for the snapshot at `index` of `count`. */
   function caption(snapshot, index, count, now) {
     var text = 'Snapshot ' + (index + 1) + '/' + count + ': ' + snapshot.label + ' (' + snapshot.words + 'w)';
     return typeof snapshot.timestamp === 'number' ? text + ', ' + when(snapshot.timestamp, now) : text;
@@ -55728,7 +55735,7 @@ SOFTWARE.</pre>
         if (!timelapseOn(doc)) return false;
         var archived = Snapshots.parse(raw);
         var older = Snapshots.readable(archived);
-        var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
+        var shown = onShow();
         // With those on show already: one of them may have moved to the archive since it was read.
         state.timelapseSnapshots = allSnapshotsOf(doc, Snapshots.merge(older, state.timelapseSnapshots));
         showTimelapseSnapshots(shown);
@@ -55741,22 +55748,34 @@ SOFTWARE.</pre>
       return true;
     }
 
-    /** Beside the scrubber, that there are older snapshots it doesn't show; '' for nothing to say. */
+    /** Beside the list, that there are older snapshots it doesn't hold; '' for nothing to say. */
     function sayUnread(message) {
       el('timelapseUnread').textContent = message;
       el('timelapseUnread').classList.toggle('wo-hidden', !message);
     }
 
-    /** The scrubber over every snapshot, on `shown` (or the newest). */
+    /** The snapshot on show; undefined when none is. */
+    function onShow() {
+      return state.timelapse ? state.timelapseSnapshots[state.timelapse.index] : undefined;
+    }
+
+    /**
+     * Every snapshot in the list, newest first, with `shown` (or the newest) on the page. One that
+     * has moved to the archive since it was chosen comes back as a copy, so it is found by its id.
+     */
     function showTimelapseSnapshots(shown) {
       var snaps = state.timelapseSnapshots;
-      var at = shown ? snaps.indexOf(shown) : -1;
-      var index = at === -1 ? snaps.length - 1 : at;
-      var range = el('timelapseRange');
-      range.min = '0';
-      range.max = String(Math.max(0, snaps.length - 1));
-      range.value = String(Math.max(0, index));
-      previewTimelapseAt(index);
+      var at = shown ? snaps.map(function (s) { return s.id; }).indexOf(shown.id) : -1;
+      var now = Date.now();
+      var list = el('timelapseList');
+      list.innerHTML = '';
+      for (var i = snaps.length - 1; i >= 0; i -= 1) {
+        var option = document.createElement('option');
+        option.value = String(i);
+        option.textContent = Snapshots.caption(snaps[i], i, snaps.length, now);
+        list.appendChild(option);
+      }
+      previewTimelapseAt(at === -1 ? snaps.length - 1 : at);
     }
 
     /** Whether the Time-Lapse bar is open on `doc`, the draft on the page. */
@@ -55772,10 +55791,9 @@ SOFTWARE.</pre>
       var idx = Math.max(0, Math.min(Number(index) || 0, snaps.length - 1));
       var snap = snaps[idx];
       var shown = Snapshots.blocksOf(snap);
+      if (shown) state.timelapse = { docId: doc.id, shown: shown, index: idx };
+      el('timelapseList').value = String(state.timelapse.index); // one that can't be read is not chosen
       if (!shown) return false;
-      state.timelapse = { docId: doc.id, shown: shown, index: idx };
-      el('timelapseRange').value = String(idx);
-      el('timelapseLabel').textContent = Snapshots.caption(snap, idx, snaps.length, Date.now());
       renderPageBlocks();
       if (state.timelapseCompare) renderTimelapseCompare();
       return true;
@@ -55864,7 +55882,7 @@ SOFTWARE.</pre>
       el('timelapseNameForm').classList.add('wo-hidden');
       saveToStorage();
       if (state.timelapse) {
-        var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
+        var shown = onShow();
         state.timelapseSnapshots = allSnapshotsOf(doc, state.timelapseSnapshots);
         showTimelapseSnapshots(shown);
       }
@@ -55900,7 +55918,7 @@ SOFTWARE.</pre>
 
     /** The Time-Lapse bar's controls. */
     function bind() {
-      el('timelapseRange').addEventListener('input', function (e) {
+      el('timelapseList').addEventListener('change', function (e) {
         previewTimelapseAt(Number(e.target.value));
       });
       el('timelapseRestoreBtn').addEventListener('click', restoreTimelapseState);
@@ -66967,7 +66985,7 @@ SOFTWARE.</pre>
 
   /* --------------------------------------------------------------------------
    * Target Budget, Minimal Chrome, Plain Mode, Spine View,
-   * Spoken-Ear Pass & Time-Lapse Scrubber
+   * Spoken-Ear Pass & Time-Lapse
    * ------------------------------------------------------------------------*/
 
   function setTargetWordBudget(words) {

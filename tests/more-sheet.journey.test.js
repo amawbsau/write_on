@@ -1,12 +1,12 @@
 'use strict';
 
-// The More sheet and the Time-Lapse slider, slice U6 of the UI slices (issue #21, owner's decision
+// The More sheet and the range inputs, slice U6 of the UI slices (issue #21, owner's decision
 // of 13 December 2026), in real Chromium. The sheet's entries are in full ink (--wo-ink), weight
 // 500, 16 px; its group titles stay small grey capitals (--wo-ink-soft) at 4.5:1 or better against
 // the sheet, with a --wo-border hairline above each title after the first. Midnight blue's own soft
 // ink is 4.12:1 on the sheet, so there the titles take the lighter soft ink Settings already uses
 // in that theme (L1), #958c96. Every range input on the
-// page, the Time-Lapse slider among them, takes the theme's accent, never the browser's blue.
+// page takes the theme's accent, never the browser's blue.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -146,7 +146,7 @@ test('the More sheet between 641 and 1099 px looks the same', async function () 
 });
 
 THEMES.forEach(function (theme) {
-  test('every range input, the Time-Lapse slider among them, takes the accent in ' + theme, async function () {
+  test('every range input takes the accent in ' + theme, async function () {
     var app = await openMore(theme, PHONE);
     try {
       var found = await app.page.evaluate(function () {
@@ -162,7 +162,7 @@ THEMES.forEach(function (theme) {
           })
         };
       });
-      assert.ok(found.ranges.some(function (r) { return r.id === 'timelapseRange'; }), 'the Time-Lapse slider is on the page');
+      assert.ok(found.ranges.some(function (r) { return r.id === 'settingFontSize'; }), 'Settings’ sliders are on the page');
       found.ranges.forEach(function (r) {
         assert.equal(r.accent, found.accent, theme + ': #' + r.id + ' takes --wo-accent');
       });

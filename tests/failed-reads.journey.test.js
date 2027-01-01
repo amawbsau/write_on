@@ -108,6 +108,6 @@ test('two tabs archive the same draft’s snapshots at once, and a failed read b
   assert.equal(await storedValue(a, ARCHIVE + id), before);
   await a.evaluate(function () { window.WriteOnApp.openTimelapse(); return window.WriteOnApp.getState().timelapseReady; });
   assert.ok(await a.isVisible('#timelapseUnread'));
-  assert.equal(await a.evaluate(function () { return document.getElementById('timelapseRange').max; }), '30', 'the 31 that stayed with the draft');
+  assert.equal(await a.evaluate(function () { return document.getElementById('timelapseList').options.length; }), 31, 'the 31 that stayed with the draft');
   await context.close();
 });

@@ -141,10 +141,14 @@
   flex-wrap: wrap;
 }
 
-.wo-timelapse-controls input[type="range"] {
-  accent-color: var(--wo-accent);
-  width: 200px;
-  max-width: 100%;
+/* The snapshots: a row of its own, as wide as the bar, since a caption can be long. */
+.wo-timelapse-list {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  font-family: inherit;
+  text-overflow: ellipsis;
 }
 
 .wo-timelapse-unread {

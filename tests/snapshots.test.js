@@ -87,7 +87,7 @@ test('a revision pass names its snapshot; the session and the pass have their la
   assert.equal(Snap.SESSION_LABEL, 'Start of session');
 });
 
-test('the scrubber names a snapshot with its place, label, words and when', function () {
+test('the history list names a snapshot with its place, label, words and when', function () {
   var s = { label: 'Start of session', words: 1234, timestamp: new Date(2026, 11, 13, 9, 5).getTime() };
   assert.equal(Snap.caption(s, 2, 40, NOW), 'Snapshot 3/40: Start of session (1234w), today at 09:05');
   var old = { label: 'Edit milestone', words: 5, timestamp: new Date(2026, 10, 2, 17, 30).getTime() };

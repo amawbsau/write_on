@@ -201,7 +201,7 @@
     return Days.when(timestamp, now, 'moment');
   }
 
-  /** The scrubber's caption for the snapshot at `index` of `count`. */
+  /** The history list's caption for the snapshot at `index` of `count`. */
   function caption(snapshot, index, count, now) {
     var text = 'Snapshot ' + (index + 1) + '/' + count + ': ' + snapshot.label + ' (' + snapshot.words + 'w)';
     return typeof snapshot.timestamp === 'number' ? text + ', ' + when(snapshot.timestamp, now) : text;

@@ -32,6 +32,11 @@ html[data-pointer="touch"] .wo-gutter-btn {
   font-size: 16px;
 }
 
+/* The history's list too, which still grows with the text size. */
+html[data-pointer="touch"] .wo-timelapse-list {
+  font-size: calc(16px + var(--wo-chrome-step));
+}
+
 /* The Library's search too (stream #259, K1): named by its id, so no later rule for the field wins. */
 html[data-pointer="touch"] #draftsSearchInput {
   font-size: 16px;
@@ -278,7 +283,8 @@ html[data-pointer="touch"] #draftsSearchInput {
 :where(html[data-pointer="touch"]) .wo-tag-filter,
 :where(html[data-pointer="touch"]) .wo-tag-act,
 :where(html[data-pointer="touch"]) .wo-tag-input,
-:where(html[data-pointer="touch"]) .wo-draft-select { min-width: var(--wo-touch); min-height: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-draft-select,
+:where(html[data-pointer="touch"]) .wo-timelapse-list { min-width: var(--wo-touch); min-height: var(--wo-touch); }
 /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
  * a button in a crowded row would shrink until its one-line label spilled out of it. */
 :where(html[data-pointer="touch"]) .wo-btn { flex-shrink: 0; }
