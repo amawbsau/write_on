@@ -1868,6 +1868,27 @@ sub {
   overflow-wrap: break-word;
 }
 
+/* A space hung past a full line takes the browser's caret out of the column with it: that one is made clear and this
+   one drawn where the next letter will go (src/hung-caret-ui.js). The text wraps as it did. */
+.wo-block .is-hung {
+  caret-color: transparent;
+}
+
+.wo-hung-caret {
+  position: absolute;
+  width: 1.5px;
+  pointer-events: none;
+  animation: wo-hung-blink 1.06s steps(1) infinite;
+}
+
+@keyframes wo-hung-blink {
+  50% { opacity: 0; }
+}
+
+@media print {
+  .wo-hung-caret { display: none; }
+}
+
 /* A heading block's text box sits in a heading of its level (ED-09): the heading takes the text's place in the row. */
 .wo-heading {
   flex: 1;
@@ -33436,6 +33457,13 @@ SOFTWARE.</pre>
     return best;
   }
 
+  /** Whether a press at (x, y) is past the words of these lines: beyond the last one's end, or under it. With no line, it is. */
+  function pastEnd(lines, x, y) {
+    var last = lines[lines.length - 1];
+    if (!last || y > last.bottom) return true;
+    return x > last.right && y >= last.top - (last.bottom - last.top) / 4;
+  }
+
   /** Where to land on a line: the goal column, kept within the line's text, at its middle. */
   function landing(line, goalX) {
     return {
@@ -33565,6 +33593,7 @@ SOFTWARE.</pre>
     nextTextBlock: nextTextBlock,
     groupLines: groupLines,
     lineIndex: lineIndex,
+    pastEnd: pastEnd,
     landing: landing,
     caretBox: caretBox,
     linesOf: linesOf,
@@ -33576,6 +33605,48 @@ SOFTWARE.</pre>
   root.WriteOnLineNav = WriteOnLineNav;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnLineNav;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's caret at a full line (stream #420). A space typed there hangs past the text's column (`pre-wrap`), and
+ * the browser's caret goes out with it, while the next letter will go to the line below. `break-spaces` would put
+ * the caret there, but it moves words in paragraphs at rest; so the page wraps as it did, and the caret is drawn
+ * where the letter will go (src/hung-caret-ui.js). This is the rule for where that is.
+ */
+(function (root) {
+  'use strict';
+
+  /** How far past the column a caret is before it counts: less is the rounding of a place. */
+  var SLACK = 0.5;
+
+  function startOfLine(column, align) {
+    if (align === 'center') return (column.left + column.right) / 2;
+    return align === 'right' || align === 'end' ? column.right - 2 : column.left;
+  }
+
+  /**
+   * Where to draw a caret that has gone past `column` (its text box's content: left, right, bottom), from the
+   * browser's caret (left, top, height) and the box's line height and alignment. Null while it is in the column.
+   * `room` is the height the box lacks for that line.
+   */
+  function spot(caret, column, lineHeight, align) {
+    if (caret.left <= column.right + SLACK) return null;
+    var top = caret.top + lineHeight;
+    return {
+      left: startOfLine(column, align),
+      top: top,
+      height: caret.height,
+      room: top + caret.height > column.bottom ? lineHeight : 0
+    };
+  }
+
+  var WriteOnHungCaret = { spot: spot };
+
+  root.WriteOnHungCaret = WriteOnHungCaret;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnHungCaret;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -50703,6 +50774,8 @@ SOFTWARE.</pre>
  * paste, drag or sweep meets a note that isn't seen, and every way of acting on words is left as it is.
  * A press shows them only once it is over, or the words would move under the pointer; a key that comes before then
  * shows them and, if it would have changed them, does nothing else.
+ * A press past the last word that shows, where a note out of sight comes after it, means the paragraph's end: the
+ * caret goes after the note, or what is typed would go in front of it.
  * A table's cells are one block here. The spaces beside a note are src/note-gaps.js's.
  * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
  */
@@ -50711,6 +50784,7 @@ SOFTWARE.</pre>
 
   var FlowMarks = root.WriteOnFlowMarks;
   var Gaps = root.WriteOnNoteGaps;
+  var LineNav = root.WriteOnLineNav;
   var Places = root.WriteOnWordPlaces;
 
   var TUCKED = 'is-tucked';
@@ -50730,6 +50804,28 @@ SOFTWARE.</pre>
 
   function wordsOf(note) { return FlowMarks.partsOf(note.textContent).words; }
 
+  /** The place a press is past the words of, in a block whose notes are out of sight; null for any other press. */
+  function pressedPast(ev) {
+    var target = ev.target;
+    var blockEl = target.closest ? target.closest(BLOCK) : null; // the document has no block round it
+    if (!blockEl || !blockEl.classList.contains(TUCKED) || target.closest('button')) return null;
+    var box = target.closest('.wo-editable, .wo-cell') || blockEl.querySelector('.wo-editable');
+    if (!box) return null;
+    var words = document.createRange();
+    words.selectNodeContents(box);
+    var lines = LineNav.groupLines(words.getClientRects ? words.getClientRects() : []);
+    return LineNav.pastEnd(lines, ev.clientX, ev.clientY) ? { blockEl: blockEl, box: box } : null;
+  }
+
+  /** The caret to the end of a place, when it is collapsed in it. */
+  function caretToEnd(box) {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed || !box.contains(sel.anchorNode)) return;
+    var end = document.createRange();
+    end.selectNodeContents(box);
+    sel.collapse(end.endContainer, end.endOffset);
+  }
+
   /** What the dot is, for a screen reader and the pointer: "2 notes to develop: find a reference; which standard?". */
   function labelFor(notes) {
     return (notes.length === 1 ? 'Note' : notes.length + ' notes') + ' to develop: ' + notes.map(wordsOf).join('; ');
@@ -50747,6 +50843,7 @@ SOFTWARE.</pre>
     var state = app.state;
     var atWork = []; // the ids of the blocks whose notes are in sight
     var pressing = false;
+    var past = null; // the place the press was past the words of
     var timer = 0;
 
     function page() { return app.el('editorContainer'); }
@@ -50857,6 +50954,15 @@ SOFTWARE.</pre>
       came.forEach(untuck); // the spaces stay as they are drawn: the caret may be in one
       here.filter(function (blockEl) { return !isAtWork(blockEl); }).forEach(tuck);
       syncStop();
+      app.hungCaretUi.follow(); // the words have moved, and no event says so
+      return came;
+    }
+
+    /** settle(), and after a press past the words of a block it shows, the caret goes to that place's end. */
+    function settlePress() {
+      var came = settle();
+      if (past && came.indexOf(past.blockEl) !== -1) caretToEnd(past.box);
+      past = null;
       return came;
     }
 
@@ -50900,7 +51006,8 @@ SOFTWARE.</pre>
 
     /* ---- A press ---- */
 
-    function onPress() {
+    function onPress(ev) {
+      past = pressedPast(ev);
       clearTimeout(timer);
       pressing = true;
     }
@@ -50916,7 +51023,7 @@ SOFTWARE.</pre>
       clearTimeout(timer);
       timer = setTimeout(function () {
         over();
-        settle();
+        settlePress();
       }, ms);
     }
 
@@ -50932,7 +51039,7 @@ SOFTWARE.</pre>
     function onAct(ev) {
       if (!pressing || A_KEY_ALONE.test(ev.key)) return; // Ctrl alone does nothing: the letter after it may cut
       over();
-      var came = settle();
+      var came = settlePress();
       if (!came.length || !reaches(ev, came)) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();
@@ -50960,6 +51067,97 @@ SOFTWARE.</pre>
   }
 
   root.WriteOnTuckedNotesUi = { install: install };
+})(globalThis);
+
+;
+/*
+ * Write_On's drawn caret at a full line (src/hung-caret.js, stream #420). While the caret is after a space that
+ * hangs past its paragraph's or cell's column, the browser's is made clear and one is drawn at the start of the
+ * next line, with room made for that line. Nothing in the text is touched, so the draft, the words' places, an
+ * input method's composition and paper are as they were.
+ * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var HungCaret = root.WriteOnHungCaret;
+  var Places = root.WriteOnWordPlaces;
+
+  var HUNG = 'is-hung';
+
+  function number(value) { return parseFloat(value) || 0; }
+
+  /** The browser's caret after a space in the place that has the focus, and that place; null anywhere else. */
+  function afterSpace() {
+    var sel = window.getSelection();
+    var range = sel.rangeCount && sel.isCollapsed ? sel.getRangeAt(0) : null;
+    var box = range && Places.placeOf(range.startContainer);
+    if (!box || box !== document.activeElement) return null;
+    if (!/ $/.test(Places.rangeOf(box, 0, range.startContainer, range.startOffset).toString())) return null;
+    var rect = range.getClientRects ? range.getClientRects()[0] : null;
+    return rect ? { box: box, rect: rect } : null;
+  }
+
+  /** The part of a box its words are in. */
+  function columnOf(box, look) {
+    var rect = box.getBoundingClientRect();
+    return {
+      left: rect.left + number(look.borderLeftWidth) + number(look.paddingLeft),
+      right: rect.right - number(look.borderRightWidth) - number(look.paddingRight),
+      bottom: rect.bottom - number(look.borderBottomWidth) - number(look.paddingBottom)
+    };
+  }
+
+  function install(app) {
+    var held = null; // { box, caret }: the place whose caret is drawn, and the one drawn
+
+    function clear() {
+      if (!held) return;
+      held.box.classList.remove(HUNG);
+      held.box.style.paddingBottom = '';
+      held.caret.remove();
+      held = null;
+    }
+
+    function draw(box, spot, look) {
+      var block = box.closest('.wo-block');
+      var from = block.getBoundingClientRect();
+      var caret = document.createElement('span');
+      caret.className = 'wo-hung-caret';
+      caret.setAttribute('aria-hidden', 'true');
+      caret.style.left = (spot.left - from.left - block.clientLeft) + 'px';
+      caret.style.top = (spot.top - from.top - block.clientTop) + 'px';
+      caret.style.height = spot.height + 'px';
+      caret.style.backgroundColor = look.caretColor && look.caretColor !== 'auto' ? look.caretColor : look.color;
+      if (spot.room) box.style.paddingBottom = (number(look.paddingBottom) + spot.room) + 'px';
+      box.classList.add(HUNG);
+      block.appendChild(caret);
+      held = { box: box, caret: caret };
+      if (caret.scrollIntoView) caret.scrollIntoView({ block: 'nearest' });
+    }
+
+    /** The caret, or the room the page has for it, may have changed. */
+    function follow() {
+      clear();
+      var at = afterSpace();
+      if (!at) return;
+      var look = window.getComputedStyle(at.box);
+      var lineHeight = number(look.lineHeight) || at.rect.height * 1.2; // `normal` is no number
+      var spot = HungCaret.spot(at.rect, columnOf(at.box, look), lineHeight, look.textAlign);
+      if (spot) draw(at.box, spot, look);
+    }
+
+    function bind() {
+      var page = app.el('editorContainer');
+      ['input', 'focusin', 'focusout'].forEach(function (type) { page.addEventListener(type, follow); });
+      document.addEventListener('selectionchange', follow);
+      window.addEventListener('resize', follow);
+    }
+
+    return { bind: bind, follow: follow };
+  }
+
+  root.WriteOnHungCaretUi = { install: install };
 })(globalThis);
 
 ;
@@ -68821,6 +69019,7 @@ SOFTWARE.</pre>
     focusHelpUi.bindFocusHelp();
     caretUi.bind();
     appContext.tuckedNotesUi.bind(); // after the toolbar's: what is chosen is known first
+    hungCaretUi.bind(); // after the notes': their words are in place first
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
@@ -69035,6 +69234,9 @@ SOFTWARE.</pre>
   // A note out of sight in Write, with its dot in the margin (src/tucked-notes-ui.js), and both marks' lists in the Lab (src/open-notes-ui.js).
   appContext.tuckedNotesUi = globalThis.WriteOnTuckedNotesUi.install(appContext);
   appContext.openNotesUi = globalThis.WriteOnOpenNotesUi.install(appContext);
+  // The caret drawn where the next letter will go, when a space hangs past a full line (src/hung-caret-ui.js).
+  var hungCaretUi = globalThis.WriteOnHungCaretUi.install(appContext);
+  appContext.hungCaretUi = hungCaretUi;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }
