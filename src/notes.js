@@ -11,6 +11,7 @@
   'use strict';
 
   var Formats = root.WriteOnFormats || require('./md-formats.js');
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var SPAN = /^\{\.(marginnote|newthought)\}/;
   var FENCE_OPEN = /^:::\s*\{\.fullwidth\}\s*$/;
   var NESTED_OPEN = /^:::\s*\S/;
@@ -32,7 +33,7 @@
 
   function readSideNote(str, i) {
     var close = closingBracket(str, i + 1);
-    if (close === -1) return null;
+    if (close === -1 || InlineRuns.endsRaised(str, i)) return null;
     return { token: { kind: 'note', style: 'side', text: str.slice(i + 2, close) }, end: close + 1 };
   }
 
@@ -211,14 +212,26 @@
     });
   }
 
-  function latexPreamble(kind, title, uses, escape) {
+  /**
+   * The words of the heading a title was taken from, its notes left out, when some are raised or lowered
+   * (ADR 0096): the title is then set from them, not from its plain letters. '' otherwise.
+   */
+  function markedTitle(heading) {
+    var words = split(heading).map(function (seg) {
+      if (seg.kind === 'note') return '';
+      return seg.kind === 'text' ? seg.value : seg.text;
+    }).join('');
+    return InlineRuns.hasScripts(words) ? words : '';
+  }
+
+  function latexPreamble(kind, title, uses) {
     var lines = ['\\documentclass{tufte-' + kind + '}', '\\usepackage[utf8]{inputenc}'];
     if (uses.math) lines.push('\\usepackage{amsmath,amssymb}');
     if (uses.strike) lines.push('\\usepackage[normalem]{ulem}');
     if (uses.graphics) lines.push('\\usepackage{graphicx}');
     if (uses.tables) lines.push('\\usepackage{booktabs}');
     lines.push('');
-    if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
+    if (title) lines.push('\\title{' + title + '}', '\\author{}', '\\date{}', '');
     lines.push('\\begin{document}');
     if (title) lines.push('\\maketitle');
     lines.push('');
@@ -253,6 +266,7 @@
     var bib = Latex().bibliography(doc, opts); // the Tufte classes load natbib themselves
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
+    var marked = title.start ? markedTitle(blocks[0].text) : '';
     blocks = blocks.slice(title.start);
     var words = function (t) { return Latex().formatLatexRuns(t, images, bib.known); };
     var run = function (t) { return latex(t, words, TUFTE); };
@@ -260,7 +274,8 @@
     var headings = HEADINGS[kind] || HEADINGS.handout;
     var uses = { math: usesMath(blocks, Core), strike: Latex().usesStrike(blocks), graphics: Object.keys(images).length > 0,
       tables: Latex().usesTables(blocks) };
-    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Latex().escapeLatex);
+    var titleTex = marked ? words(marked) : Latex().escapeLatex(title.text);
+    var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', titleTex, uses);
     var i = 0;
     while (i < blocks.length) {
       lines = lines.concat(fenceEdge(blocks, i, '\\begin{fullwidth}', '\\end{fullwidth}'));
@@ -306,6 +321,14 @@
     'label.margin-toggle:not(.sidenote-number){display:inline;cursor:pointer}',
     '.sidenote,.marginnote{display:none}',
     '.margin-toggle:checked+.sidenote,.margin-toggle:checked+.marginnote{display:block;float:left;clear:both;width:95%;margin:1rem 2.5%}}'
+  ].join('\n');
+
+  // Raised and lowered words (ADR 0096) with no height of their own, as the page draws them: the line they are
+  // in is as tall as any other. Only in a page that has one, so that any other draft's page is as it was.
+  var SCRIPT_CSS = [
+    'sup,sub{font-size:.7em;line-height:0}',
+    'sup{vertical-align:.5em}',
+    'sub{vertical-align:-.25em}'
   ].join('\n');
 
   function escapeHtml(text) {
@@ -357,7 +380,8 @@
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'text' });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
-    return { title: title.text, blocks: blocks.slice(title.start) };
+    var marked = title.start ? markedTitle(blocks[0].text) : '';
+    return { title: title.text, marked: marked, blocks: blocks.slice(title.start) };
   }
 
   /** The words of a line as HTML, pictures as the addresses in `imageUrlMap`: (text) → { html, containsMath }. */
@@ -390,7 +414,8 @@
     var runs = function (t) { return render(t).html; };
     var counter = { n: 0 };
     var inline = function (t, wide) { return htmlInline(t, runs, counter, wide); };
-    var body = parts.title ? ['<h1>' + escapeHtml(parts.title) + '</h1>'] : [];
+    var heading = parts.marked ? runs(parts.marked) : escapeHtml(parts.title);
+    var body = parts.title ? ['<h1>' + heading + '</h1>'] : [];
     htmlPieces(blocks, inline).forEach(function (piece) {
       body = body.concat(fenceEdge(blocks, piece.from, '<div class="fullwidth">', '</div>').filter(Boolean), piece.html);
     });
@@ -445,7 +470,7 @@
     var made = article(doc, Core, renderRuns);
     return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8" />\n' +
       '<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>' + escapeHtml(made.title || 'Untitled') +
-      '</title>\n<style>\n' + CSS + '\n</style>\n</head>\n<body>\n<article>\n' + made.html + '\n</article>\n</body>\n</html>\n';
+      '</title>\n<style>\n' + CSS + (/<su[bp]>/.test(made.html) ? '\n' + SCRIPT_CSS : '') + '\n</style>\n</head>\n<body>\n<article>\n' + made.html + '\n</article>\n</body>\n</html>\n';
   }
 
   /* Word ------------------------------------------------------------------- */
@@ -493,6 +518,7 @@
     UNDER_CODE_BLOCK: UNDER_WIDE_CODE,
     joinFenced: joinFenced,
     latex: latex,
+    markedTitle: markedTitle,
     tufteLatex: tufteLatex,
     article: article,
     plainHtml: plainHtml,

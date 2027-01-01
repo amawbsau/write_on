@@ -718,8 +718,8 @@
       if (!ctx) return null;
       var text = ctx.token.options[ctx.token.active] || ctx.token.options[0] || '';
       return {
-        targetText: text,
-        existingOptions: ctx.token.options.slice(),
+        targetText: Core.withoutMarks(text),
+        existingOptions: ctx.token.options.map(Core.withoutMarks),
         level: OfflineTakes.inferAlternativeLevel(text, 'inline'),
         blockType: ctx.block.type || 'p',
         surroundingText: OfflineTakes.buildAlternativeContext(app.activeDoc(), {

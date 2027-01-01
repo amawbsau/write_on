@@ -15,7 +15,7 @@ var signedIn = signedInHelper.signedIn;
 var accountReady = signedInHelper.accountReady;
 
 var OWNER = { width: 384, height: 685 }; // the owner's phone, in CSS px of page
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var WIDTHS = [320, 360, 384, 412, 640];
 var TEXT_SIZES = [15, 20, 23]; // the smallest, the owner's and the largest
 var BAR = ['draftsMenuBtn', 'mobileBarOverflowBtn', 'mobileBarLabBtn', 'mobileFormatBtn', 'mobileMoreBtn'];
@@ -27,7 +27,7 @@ async function open(size, options) {
   if (opts.script !== false) {
     await context.addInitScript(function (stored) {
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify(stored));
-    }, { theme: opts.theme || 'jason-midnight', fontSize: opts.fontSize || 20 });
+    }, { theme: opts.theme || 'tock-dark', fontSize: opts.fontSize || 20 });
   }
   var page = await context.newPage();
   var errors = [];

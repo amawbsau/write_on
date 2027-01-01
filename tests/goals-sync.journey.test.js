@@ -1,15 +1,24 @@
 'use strict';
 
-// Goals & habits follow the account, in Chromium against the real server (issue #23, W12a;
-// docs/adr/0017): a daily goal and the goal bar set on one device reach the account a moment later,
-// and another device, signed in with a recovery code, takes them: the goal bar shows there and
-// Settings › Goals & habits says they follow the account. Nothing leaves the app's origin.
+// The habit settings follow the account, in Chromium against the real server (issue #23, W12a;
+// docs/adr/0017): the nudge's pause and the sprint timer set on one device reach the account a moment
+// later, and another device, signed in with a recovery code, takes them: Settings › Habits there shows
+// them and says they follow the account. Nothing leaves the app's origin.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
 var app = hostedApp();
+
+// Every cut field, set to something other than its default.
+var CUT = { dailyGoal: 500, goalBar: true, goalConfetti: true, chainCalendar: true, chainRestDays: [6, 0, 3], chainFreezes: 2, chainBy: 'week', chainWeekDays: 3, milestones: true, weeklyRecap: true };
+
+function cutOf(goals) {
+  var out = {};
+  Object.keys(CUT).forEach(function (name) { out[name] = goals[name]; });
+  return out;
+}
 
 async function device(width) {
   var context = await app.browser.newContext({ viewport: { width: width || 1200, height: 900 } });
@@ -26,7 +35,7 @@ async function device(width) {
   return { context: context, page: page, seen: seen };
 }
 
-test('a goal set on one device shows on another signed in to the same account', async function () {
+test('a habit set on one device shows on another signed in to the same account', async function () {
   var laptop = await device();
   await laptop.page.goto(runInvite(app.env, [], function () {}).url);
   await laptop.page.waitForSelector('.wo-editable');
@@ -38,41 +47,63 @@ test('a goal set on one device shows on another signed in to the same account', 
   await laptop.page.click('#accountCodesDoneBtn');
   await laptop.page.click('#settingsTab-goals');
   assert.match(await laptop.page.textContent('#goalsAccountNote'), /follow your account/);
-  await laptop.page.fill('#settingDailyGoal', '300');
-  await laptop.page.press('#settingDailyGoal', 'Tab');
-  await laptop.page.check('#settingGoalBar');
-  // The goals reach the account a moment after they change (poll from Node: see "Learnt in W11").
+  // The account's record also holds the cut goal's, chain calendar's and recap's fields (docs/CUT.md), as an
+  // earlier page left them: the server keeps them through every later save.
+  var put = await laptop.page.evaluate(function (cut) {
+    return fetch('/api/settings/goals', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Write-On': '1' }, body: JSON.stringify({ goals: cut }) })
+      .then(function (r) { return r.status; });
+  }, CUT);
+  assert.equal(put, 200);
+  await laptop.page.reload();
+  await laptop.page.waitForSelector('.wo-editable');
+  await laptop.page.waitForFunction(function () { return window.WriteOnApp.getState().settings.chainBy === 'week'; });
+  await laptop.page.evaluate(function () { document.getElementById('settingsBtn').click(); });
+  await laptop.page.click('#settingsTab-goals');
+  await laptop.page.selectOption('#settingNudgeAfter', '120');
+  await laptop.page.check('#settingSprints');
+  // The settings reach the account a moment after they change (poll from Node: see "Learnt in W11").
   var kept = null;
-  for (var tries = 0; tries < 50 && !(kept && kept.goals && kept.goals.dailyGoal === 300 && kept.goals.goalBar); tries += 1) {
+  for (var tries = 0; tries < 50 && !(kept && kept.goals && kept.goals.nudgeAfter === 120 && kept.goals.sprints); tries += 1) {
     await laptop.page.waitForTimeout(100);
     kept = await laptop.page.evaluate(function () { return fetch('/api/settings/goals').then(function (r) { return r.json(); }); });
   }
-  assert.equal(kept.goals.dailyGoal, 300);
-  assert.equal(kept.goals.goalBar, true);
+  assert.equal(kept.goals.nudgeAfter, 120);
+  assert.equal(kept.goals.sprints, true);
+  assert.deepEqual(cutOf(kept.goals), CUT, 'a setting changed here leaves them');
 
-  // Another device, at a phone's width, signed in with a recovery code: no goal until it follows the account.
+  // Another device, at a phone's width, signed in with a recovery code: the defaults until it follows the account.
   var phone = await device(390);
   await phone.page.goto(app.origin + '/');
   await phone.page.waitForSelector('.wo-editable');
   await phone.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
-  assert.equal(await phone.page.evaluate(function () { return window.WriteOnApp.getState().settings.dailyGoal; }), 0);
-  assert.equal(await phone.page.isVisible('#goalBar'), false);
+  assert.equal(await phone.page.evaluate(function () { return window.WriteOnApp.getState().settings.nudgeAfter; }), 60);
   await phone.page.evaluate(function () { document.getElementById('settingsBtn').click(); });
   await phone.page.click('#settingsTab-account');
   await phone.page.click('.wo-account-recover summary');
   await phone.page.fill('#accountRecoveryCode', codes[0]);
   await phone.page.click('#accountRecoverBtn');
   await phone.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
-  await phone.page.waitForFunction(function () { return window.WriteOnApp.getState().settings.dailyGoal === 300; });
+  await phone.page.waitForFunction(function () { return window.WriteOnApp.getState().settings.nudgeAfter === 120; });
   await phone.page.click('#settingsBackBtn'); // on a phone Settings is its list, then one section (ED-12)
   await phone.page.click('#settingsTab-goals');
-  assert.equal(await phone.page.inputValue('#settingDailyGoal'), '300');
-  assert.equal(await phone.page.isChecked('#settingGoalBar'), true);
+  assert.equal(await phone.page.inputValue('#settingNudgeAfter'), '120');
+  assert.equal(await phone.page.isChecked('#settingSprints'), true);
   assert.match(await phone.page.textContent('#goalsAccountNote'), /follow your account/);
   var note = await phone.page.locator('#goalsAccountNote').boundingBox();
   assert.ok(note.x >= 0 && note.x + note.width <= 390, JSON.stringify(note));
   await phone.page.click('#closeSettingsBtn');
-  assert.equal(await phone.page.isVisible('#goalBar'), true, 'the goal bar shows on the other device');
+  assert.deepEqual(cutOf(await phone.page.evaluate(function () { return window.WriteOnApp.getState().settings; })), CUT);
+
+  // A setting changed there leaves them in the account too.
+  var sent = phone.page.waitForResponse(function (r) { return r.request().method() === 'PUT' && /\/api\/settings\/goals$/.test(r.url()); });
+  await phone.page.evaluate(function () {
+    var input = document.getElementById('settingNudgeAfter');
+    input.value = '30';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  var saved = await (await sent).json();
+  assert.equal(saved.goals.nudgeAfter, 30);
+  assert.deepEqual(cutOf(saved.goals), CUT);
 
   [laptop, phone].forEach(function (d) {
     assert.deepEqual(d.seen.problems, []);

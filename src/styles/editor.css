@@ -2,7 +2,7 @@
 .wo-editor-blocks {
   font-family: var(--wo-editor-font);
   font-size: var(--wo-editor-size);
-  line-height: var(--wo-editor-lh, 1.72);
+  line-height: var(--wo-editor-lh);
   color: var(--wo-ink);
 }
 
@@ -68,6 +68,22 @@
 .wo-editable s {
   text-decoration: line-through;
   text-decoration-thickness: 0.08em;
+}
+
+/* Raised and lowered words, m^2^ and H~2~O (ADR 0096), wherever they are drawn. A box of no height,
+   so the line they are in is as tall as any other; a sup with a class is a count or a note's number. */
+sup:not([class]),
+sub {
+  font-size: 0.7em;
+  line-height: 0;
+}
+
+sup:not([class]) {
+  vertical-align: 0.5em;
+}
+
+sub {
+  vertical-align: -0.25em;
 }
 
 .wo-block.is-ghosted .wo-editable {
@@ -361,9 +377,7 @@ html[data-pointer="touch"] #minPaletteKey {
   display: none;
 }
 
-/* Nor the takes' key list, or Midnight blue's "esc closes" ("return adds" stays: an iPad's
- * keyboard has Return), by touch (DR10, finding 8). */
-html[data-pointer="touch"] #altKeys,
-html[data-pointer="touch"] .wo-mid-hint-keys {
+/* Nor the takes' key list, by touch (DR10, finding 8). */
+html[data-pointer="touch"] #altKeys {
   display: none;
 }

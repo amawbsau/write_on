@@ -110,6 +110,8 @@ function look() {
   var state = window.WriteOnApp.getState();
   var page = document.getElementById('editorContainer');
   function at(node, offset) {
+    // The start of a paragraph and of its first words are one place: which of them Chromium names is chance.
+    while (node && node.nodeType === 1 && offset === 0 && node.firstChild && node.firstChild.nodeType === 3) node = node.firstChild;
     var out = [];
     for (; node && node !== page; node = node.parentNode) {
       if (!node.parentNode) return 'elsewhere';
@@ -165,9 +167,9 @@ test('typing, the keys, clicks, pastes and drops in a paragraph do what they did
       window.open = function () {};
       // Up and Down go by where letters are: a font the page carries, its widths not rounded (tests/caret.journey.test.js).
       var face = new CSSStyleSheet();
-      face.replaceSync("* { font-family: 'IBM Plex Mono' !important; text-rendering: geometricPrecision !important; }");
+      face.replaceSync("* { font-family: 'Inter' !important; text-rendering: geometricPrecision !important; }");
       document.adoptedStyleSheets = [face];
-      await Promise.all(Array.from(document.fonts).filter(function (f) { return /IBM Plex Mono/.test(f.family); }).map(function (f) { return f.load(); }));
+      await Promise.all(Array.from(document.fonts).filter(function (f) { return /Inter/.test(f.family); }).map(function (f) { return f.load(); }));
       await document.fonts.ready;
     });
     return { kind: kind, context: context, page: page, cdp: await context.newCDPSession(page) };

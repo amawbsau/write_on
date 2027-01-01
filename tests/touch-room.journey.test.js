@@ -1,7 +1,7 @@
 'use strict';
 
 // Room on touch (design review 2, DR9, issue #21; findings 3 and 4), in real Chromium at 390, 820 and
-// 1180 by touch and 1366 with a mouse, in light and Midnight blue. The page's tags are one quiet line
+// 1180 by touch and 1366 with a mouse, in the light theme. The page's tags are one quiet line
 // above the title that opens today's editor on a tap (Esc closes it back); a draft with no tags shows
 // nothing. By touch the Drafts list's chips, + New, + Folder, the shelf switch, the top bar's word
 // count, the gutter's takes badge and the takes popover's radios are drawn small (under 36 px tall)
@@ -13,7 +13,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'jason-midnight'];
+var THEMES = ['tock-light'];
 var SIZES = [
   { width: 390, height: 844, touch: true },
   { width: 820, height: 1180, touch: true },
@@ -171,7 +171,7 @@ test('by touch the controls are drawn small and keep 44 x 44 targets that never 
         ['#newDraftBtn', '#newFolderBtn', '.wo-drafts-list-tab', '.wo-tag-filter'], size.width <= 640);
       await page.tap('#closeDraftsBtn');
 
-      // Write mode (Midnight blue's own on a phone) hides the gutter, badge and all.
+      // Write mode hides the gutter, badge and all.
       var writeMode = await page.evaluate(function () { return document.documentElement.classList.contains('wo-mode-write'); });
       var page2 = writeMode ? ['.wo-page-tags-line'] : ['.wo-gutter-btn.has-badge', '.wo-page-tags-line'];
       if (size.width > 640) page2.push('.wo-stats-pill');

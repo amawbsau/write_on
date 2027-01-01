@@ -40,14 +40,14 @@ html:not([data-boot="started"]) .wo-boot {
 }
 .wo-boot p { margin: 0; max-width: 32em; }
 .wo-boot .wo-boot-late { font-size: calc(14px + var(--wo-chrome-step)); color: var(--wo-ink-soft); }
-/* The stored theme can't be read without the script: the note goes by the device, in Paper or in
- * Dark paper (tokens.css's values). Once the script has started the theme is the writer's own. */
+/* The stored theme can't be read without the script: the note goes by the device, in the
+ * check-in look a new writer starts in, light or dark (themes/tock.css's values). Once the script has started the theme is the writer's own. */
 @media (prefers-color-scheme: dark) {
   html:not([data-boot]) {
     color-scheme: dark;
-    --wo-bg: #161513;
-    --wo-ink: #ece8e1;
-    --wo-ink-soft: #aaa49b;
+    --wo-bg: #171512;
+    --wo-ink: #f3eee4;
+    --wo-ink-soft: #b5ac9e;
   }
 }
 /* A while in, the note says what to do if nothing changes (a script that never arrives, or is

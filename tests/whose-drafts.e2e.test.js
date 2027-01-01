@@ -210,7 +210,7 @@ test('shelves, goals, the writing log, folders, starters and connections go with
   s.dailyGoal = 700;
   s.ghost.siteUrl = 'https://ann.example';
   s.apiKey = 'session-only-ann';
-  el(ctx, 'settingGoalBar').click(); // a change of the writer's saves them all
+  el(ctx, 'settingSprints').click(); // a change of the writer's saves them all
   ctx.win.localStorage.setItem(KEYS.starters, JSON.stringify({ kept: [{ id: 'k1', kind: 'work', title: 'Ann’s starter' }] }));
   write(ctx, 'Ann wrote five words today.');
   await ctx.App.syncNow();
@@ -226,7 +226,7 @@ test('shelves, goals, the writing log, folders, starters and connections go with
   assert.deepEqual(at.server.of.Ben.writingLogs, {}, 'no words of Ann’s are counted');
   assert.deepEqual(stored(at, KEYS.starters).kept, []);
   s.customerWords = [{ text: 'Ben’s words', addedAt: 2 }];
-  el(ctx, 'settingGoalBar').click();
+  el(ctx, 'settingSprints').click();
   write(ctx, 'Ben wrote four words.');
   await ctx.App.syncNow();
   await signOut(ctx);
@@ -452,7 +452,7 @@ test('with no room to keep the other account’s lists apart, nothing of either 
   var ctx = await open(at);
   await signIn(ctx, 'Ann');
   ctx.state.settings.customerWords = [{ text: 'Ann’s words', addedAt: 1 }];
-  el(ctx, 'settingGoalBar').click();
+  el(ctx, 'settingSprints').click();
   write(ctx, 'Ann’s.');
   await ctx.App.syncNow();
   await signOut(ctx);

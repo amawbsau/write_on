@@ -2,9 +2,9 @@
  * Write_On Settings view
  * How the arrow keys move along Settings' section list (docs/reviews/2026-12-11-ui-slices.md,
  * slice 8): the section list is a set of tabs, and the arrows, Home and End move between them.
- * And what Appearance offers (slice 8b): the themes as swatches and the alternative markers as
- * examples, each named by how it looks. And which face Settings shows on a phone (ED-12, stream
- * #259): the list of sections, or one of them.
+ * And what Appearance offers (slice 8b): the themes as swatches, each named by how it looks, with
+ * the typeface, text size and take marker each is drawn with. And which face Settings shows on a
+ * phone (ED-12, stream #259): the list of sections, or one of them.
  */
 (function (root) {
   'use strict';
@@ -47,44 +47,47 @@
     return event === 'open' || event === 'back' ? 'list' : 'section';
   }
 
-  // The font, size and marker a theme brings when it is chosen (see pairsOnChange).
-  var PLAIN = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
-  var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
-  var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
+  // The typeface and marker each look is always drawn with, and the text size it brings when picked (sizeOnPick).
   var CREAM = { font: 'sans', fontSize: 19, highlight: 'squiggle' };
+  var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
 
   /**
-   * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
+   * The themes, in the order shown (after SYSTEM_THEME), the look a new writer starts in first: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
    * What each theme brings is said here once (stream #189): whether it is dark (the page's
-   * data-scheme, which the stylesheet's dark rules key on), its font pairing, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
-   * typed (slice 15f) and the short count and leave button on a phone (U18, U19).
+   * data-scheme, which the stylesheet's dark rules key on) and its font pairing.
    */
   var THEMES = [
-    { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f',
-      dark: false, pairs: PLAIN },
-    { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c',
-      dark: true, pairs: PLAIN },
-    { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf',
-      dark: true, pairs: MIDNIGHT, labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
-    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
-      dark: false, pairs: GWILYM },
-    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
-      dark: true, pairs: GWILYM },
     // The look of the owner's check-in and Tock (stream #309, ADR 0073): the swatch's accent is the
     // highlighter, since the theme's accent for controls is its ink.
     { id: 'tock-light', name: 'Light, cream with highlighter', paper: '#faf6ee', ink: '#1d1a16', accent: '#ffd75e',
       dark: false, pairs: CREAM },
     { id: 'tock-dark', name: 'Dark, umber with highlighter', paper: '#171512', ink: '#f3eee4', accent: '#ffd75e',
       dark: true, pairs: CREAM },
-    // The look of a Fizzy board (stream #309, T8; ADR 0073, amended), in the same marker.
-    { id: 'fizzy-light', name: 'Light, Fizzy white with blue', paper: '#ffffff', ink: '#17233c', accent: '#1c61d4',
-      dark: false, pairs: CREAM },
-    { id: 'fizzy-dark', name: 'Dark, Fizzy navy with blue', paper: '#0d181d', ink: '#f0f2f4', accent: '#72adfb',
-      dark: true, pairs: CREAM }
+    { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
+      dark: false, pairs: GWILYM },
+    { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
+      dark: true, pairs: GWILYM }
   ];
 
-  /** The theme with this id, or null (System and anything unknown). */
+  /**
+   * The themes no longer offered (the cut, ADR 0095). A stored one is left as stored until the writer
+   * picks a theme, and is drawn meanwhile as `shown`, the check-in look of its lightness. `fontSize` is
+   * the text size it brought where that is not the look's own: picking a theme takes it away again.
+   */
+  var GONE_THEMES = {
+    light: { shown: 'tock-light' },
+    dark: { shown: 'tock-dark' },
+    'jason-midnight': { shown: 'tock-dark', fontSize: 20 },
+    'fizzy-light': { shown: 'tock-light' },
+    'fizzy-dark': { shown: 'tock-dark' }
+  };
+
+  function isGone(id) {
+    return Object.prototype.hasOwnProperty.call(GONE_THEMES, id);
+  }
+
+  /** The theme with this id, or null (System, a gone theme and anything unknown). */
   function themeFor(id) {
     return THEMES.filter(function (t) { return t.id === id; })[0] || null;
   }
@@ -95,54 +98,51 @@
     return theme && theme.dark ? 'dark' : 'light';
   }
 
-  /** The font, size and marker a theme brings; System's (Warm or Dark paper) are the plain ones. */
+  /** The font, size and marker of the look an id is drawn in: a gone theme's stand-in, the check-in look for any unknown. */
   function pairsFor(id) {
     var theme = themeFor(resolveTheme(id, false));
-    return Object.assign({}, theme ? theme.pairs : PLAIN);
+    return Object.assign({}, theme ? theme.pairs : CREAM);
   }
 
-  /** What changing theme brings: the new theme's pairing when it differs from the old's, else null. */
-  function pairsOnChange(prevId, nextId) {
-    var was = pairsFor(prevId);
-    var next = pairsFor(nextId);
-    var same = Object.keys(next).every(function (k) { return was[k] === next[k]; });
-    return same ? null : next;
+  /**
+   * The text size once a theme is picked over the stored settings: the next look's when it differs from
+   * that of the look shown, or when it is still the one a gone theme brought; otherwise the writer's own.
+   */
+  function sizeOnPick(settings, nextId) {
+    var next = pairsFor(nextId).fontSize;
+    var brought = isGone(settings.theme) && settings.fontSize === GONE_THEMES[settings.theme].fontSize;
+    return brought || pairsFor(settings.theme).fontSize !== next ? next : settings.fontSize;
   }
 
-  /** The browser's colour (the theme-color meta) for a theme: its paper, Warm paper's for any other. */
+  /** The browser's colour (the theme-color meta) for a theme: its paper, the light check-in look's for any other. */
   function browserColour(id) {
     return (themeFor(id) || THEMES[0]).paper;
   }
 
-  /** Whether a theme has one of its own behaviours (labAsMenu, previewWhileTyping, compactOnPhone). */
-  function themeHas(id, flag) {
-    var theme = themeFor(id);
-    return Boolean(theme) && theme[flag] === true;
-  }
-
   /**
-   * "System" (slice 13): Warm paper while the system is light, Dark paper while it is dark. Only
-   * the desktop app offered it; a stored choice of it is still followed. Its swatch is the one
-   * paper with the other's ink.
+   * The check-in look by the device's light or dark: what a new writer starts with, offered first
+   * (ADR 0095). Its swatch is half the light paper and half the dark (`night`), its ink one that
+   * shows on both.
    */
-  var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
+  var SYSTEM_THEME = { id: 'system', name: 'Match the device, cream or umber', paper: '#faf6ee', night: '#171512', ink: '#8a8172', accent: '#ffd75e' };
 
-  /** Every theme id a writer may have stored: System, then the rows. */
+  /** Every theme id Settings offers, in its order: System, then the rows. */
   var THEME_IDS = [SYSTEM_THEME.id].concat(THEMES.map(function (t) { return t.id; }));
 
   /**
    * The ids that name a light and a dark row and follow the device between them: "System", and
-   * `tock` and `fizzy`, which a link asks for (ADR 0073) and which are never stored.
+   * `tock`, which a link asks for (ADR 0073) and which is never stored.
    */
-  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'], fizzy: ['fizzy-light', 'fizzy-dark'] };
+  var FOLLOWS = { system: ['tock-light', 'tock-dark'], tock: ['tock-light', 'tock-dark'] };
 
   /** Whether a theme id follows the device's light or dark. */
   function followsDevice(id) {
     return Object.prototype.hasOwnProperty.call(FOLLOWS, id);
   }
 
-  /** The theme the page shows for the one chosen: one that follows the device by its scheme, others as they are. */
+  /** The theme the page shows for the one chosen: a gone one's stand-in, one that follows the device by its scheme, others as they are. */
   function resolveTheme(id, prefersDark) {
+    if (isGone(id)) return resolveTheme(GONE_THEMES[id].shown, prefersDark);
     if (!followsDevice(id)) return id;
     return FOLLOWS[id][prefersDark ? 1 : 0];
   }
@@ -153,29 +153,6 @@
    */
   function eases(prev, next, page) {
     return Boolean(prev) && prev !== next && page.booted && !page.still;
-  }
-
-  /**
-   * The take markers, in the order shown: the stored id and the name. DR7 (issue #21, the owner's
-   * yes of 14 December 2026) kept three of seven.
-   */
-  var MARKERS = [
-    { id: 'squiggle', name: 'Squiggle and dots' },
-    { id: 'dotted', name: 'Dotted underline' },
-    { id: 'superscript', name: 'Small number only' }
-  ];
-
-  /**
-   * The markers no longer offered, each drawn as the nearest kept. A stored choice of one is left
-   * as stored until the writer picks another, so nothing is lost if they come back.
-   */
-  var RETIRED_MARKERS = { sketch: 'squiggle', pencil: 'squiggle', slip: 'dotted', underline: 'dotted' };
-
-  /** The marker the page draws for a stored choice: itself, its nearest, or '' for none. */
-  function markerDrawn(id) {
-    var kept = MARKERS.some(function (m) { return m.id === id; });
-    if (kept) return id;
-    return Object.prototype.hasOwnProperty.call(RETIRED_MARKERS, id) ? RETIRED_MARKERS[id] : '';
   }
 
   /**
@@ -196,15 +173,13 @@
     themeFor: themeFor,
     scheme: scheme,
     pairsFor: pairsFor,
-    pairsOnChange: pairsOnChange,
+    sizeOnPick: sizeOnPick,
     browserColour: browserColour,
-    themeHas: themeHas,
+    isGone: isGone,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     followsDevice: followsDevice,
     eases: eases,
-    MARKERS: MARKERS,
-    markerDrawn: markerDrawn,
     chromeStep: chromeStep
   };
 

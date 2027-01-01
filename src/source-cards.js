@@ -366,7 +366,7 @@
 
   /** Words as Markdown that shows them as they are. */
   function plainMarkdown(text) {
-    return text.replace(/\s+/g, ' ').replace(/([\\*_[\]<>$`~|])/g, '\\$1');
+    return text.replace(/\s+/g, ' ').replace(/([\\*_[\]<>$`~^|])/g, '\\$1');
   }
 
   /**
@@ -393,7 +393,7 @@
 
   /** Words as they are compared: no Markdown marks, one space between them, in lower case. */
   function compared(text) {
-    return String(text || '').replace(/[\\*_]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return String(text || '').replace(/[\\*_~^]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   }
 
   /** The cards in the essay, { id: true }: those whose opening words one of its quotations (their Markdown) holds. */

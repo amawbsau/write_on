@@ -1,7 +1,7 @@
 /*
  * Write_On's hosted-app server places (docs/adr/0006; slice 7e of the app split, stream #188): the server's
- * versions of the open draft (W5), AI keys kept on the server and the relay (W6), the AI choice and Goals &
- * habits that follow the account (W11, W12a) and the writing log added up across devices (W12b). A UI part
+ * versions of the open draft (W5), AI keys kept on the server and the relay (W6), the AI choice and Habits
+ * that follow the account (W11, W12a) and the writing log added up across devices (W12b). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app) once; the
  * rules live in src/history.js, src/ai-keys.js, src/ai-choice.js, src/goals-sync.js and src/log-sync.js.
  * Opened as a file, none of this shows and nothing is fetched.
@@ -392,7 +392,7 @@
 
     /* --------------------------------------------------------------------------
      * The hosted app: a part of the settings that follows the account, the AI choice (ADR 0016) and
-     * Goals & habits (ADR 0017) alike. Built once per part by followAccount from its module (of, same,
+     * Habits (ADR 0017) alike. Built once per part by followAccount from its module (of, same,
      * atSignIn, read, save) and the name of the field its answers carry. At sign-in the account's copy
      * is applied here (`apply`), or, when it has none, this device's is sent up; a change made here is
      * sent a moment later, and each send's promise is left at state[wait] for the journeys. A failure
@@ -497,12 +497,12 @@
     }
 
     /* --------------------------------------------------------------------------
-     * The hosted app: Goals & habits follow the account (issue #23, W12a; docs/adr/0017; logic in
-     * src/goals-sync.js). Signed in, Settings › Goals & habits is kept with the account and every
-     * device signed in to it follows it, the AI choice's way: at sign-in the account's goals are
+     * The hosted app: Habits follow the account (issue #23, W12a; docs/adr/0017; logic in
+     * src/goals-sync.js). Signed in, Settings › Habits is kept with the account and every
+     * device signed in to it follows it, the AI choice's way: at sign-in the account's record is
      * applied here (or, when it has none, this device's are sent up); a change made here is sent a
-     * moment later. Only the goals' fields leave the page; look and feel and every other setting stay
-     * here. A failure says so quietly and keeps this device's goals. Signed out or opened as a file,
+     * moment later. Only that record's fields leave the page; look and feel and every other setting stay
+     * here. A failure says so quietly and keeps this device's settings. Signed out or opened as a file,
      * nothing here runs and nothing is fetched.
      * ------------------------------------------------------------------------*/
 
@@ -514,7 +514,6 @@
       var text = GoalsSync.note(Boolean(account.hosted && account.user), goalsSync.note);
       el('goalsAccountNote').textContent = text;
       el('goalsAccountNote').classList.toggle('wo-hidden', !text);
-      el('settingDailyGoalNote').textContent = LogSync.goalNote(Boolean(account.hosted && account.user));
     }
 
     /** Follows sign-in and sign-out (from renderAccountButton): the account's goals are read, or forgotten. */
@@ -542,8 +541,8 @@
     /*
      * The hosted app: the writing log added up across devices (issue #23, W12b; docs/adr/0017; logic
      * in src/log-sync.js). In each sync pass, signed in, this device sends its own log (only when it
-     * changed) under a random device id kept here, then reads every device's; the goal bar, confetti,
-     * chain calendar, milestones and recap show them added up (shownLog). This device still writes
+     * changed) under a random device id kept here, then reads every device's, added up by shownLog
+     * (nothing on the page shows the total since the cut, docs/CUT.md). This device still writes
      * only its own log, so nothing is counted twice. A failure leaves the last logs read in place.
      * Signed out or opened as a file, nothing here runs.
      * ------------------------------------------------------------------------*/
@@ -573,9 +572,7 @@
     /** Signed out or another account: only this device's words are shown again. */
     function forgetOtherLogs() {
       logSync = { sent: null };
-      if (!state.otherLogs.length) return;
       state.otherLogs = [];
-      keepWriting.renderGoalBar();
     }
 
     function sendWritingLog(device, map) {
@@ -593,7 +590,6 @@
       state.otherLogs = LogSync.incoming(devices, device, map).map(function (d) {
         return Object.assign({}, d, { log: WritingLog.parse(JSON.stringify(d.log)) });
       });
-      keepWriting.renderGoalBar();
     }
 
     /** After the drafts and shelves: this device's log up, every device's down. The pass's status stays. */

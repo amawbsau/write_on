@@ -1,19 +1,12 @@
 /*
- * Write_On claims (clear writing and marketing, slice CM2, issue #42)
- * Claims that need proof: superlatives and absolutes ("the best", "the only", "guaranteed"),
- * figures with no source in their sentence ("0.3 ACH", "90%", "£1,200") and green claims
- * (environmental ones such as "zero carbon" or "no heating bills", and certification ones such
- * as "Passivhaus certified"). Each is asked as a question at the words; a green claim's card also
- * carries one line naming the CMA's Green Claims Code and ASA practice. The phrase lists' matcher
- * (WriteOnPhraseLists.find) does the matching, with this module's lists in its shape.
- *
- * A claim the author ticks as backed is asked no more in that draft: the draft keeps the ticked
- * claims' words in its own record (doc.meta.backedClaims), only those ticked, absent when none.
- * Things to verify (writing help item 11, issue #22, WH11): every number, date, name, quotation
- * and absolute in the draft, each listed once with the paragraphs it is in and a tick for
- * "checked", kept in the same record as the claims ticked as backed. Rules only, offline.
- *
- * Pure: src/app.js reads the draft and draws the cards and the list.
+ * Write_On claims and things to verify
+ * Things to verify (writing help item 11, issue #22, WH11): every number, date, name, quotation and
+ * absolute in the draft, each listed once with the paragraphs it is in and a tick for "checked". The
+ * draft keeps the ticked words in its own record (doc.meta.backedClaims), only those ticked, absent
+ * when none; it also holds the claims ticked as backed on the claim cards, cut since (docs/CUT.md).
+ * And whether a line makes a claim ("the best", "zero carbon"), for the headline workshop. Rules only,
+ * offline; the phrase lists' matcher (WriteOnPhraseLists.find) does the matching, with this module's
+ * lists in its shape. Pure: src/lab-findings-ui.js reads the draft and draws the list.
  */
 (function (root) {
   'use strict';
@@ -25,18 +18,14 @@
   var MAX_LENGTH = 80;
   var MAX_BACKED = 200;
 
-  /** One line on the cards of green claims: our own words, with no link out of the page. */
-  var GREEN_NOTE = 'The CMA’s Green Claims Code and ASA practice expect a green claim to be specific, ' +
-    'true over the whole life where that matters, and backed by evidence you could show.';
-
-  function quote(words) {
-    return '“' + words + '”';
+  /** The matcher's lists each word a question; nothing here is asked. */
+  function unasked() {
+    return '';
   }
 
   var LISTS = [
     {
-      id: 'absolute', label: 'Superlatives and absolutes', green: false,
-      ask: function (w) { return quote(w) + ': by what measure, against whom, and can you show it?'; },
+      id: 'absolute', ask: unasked,
       entries: [{
         source: 'write-on',
         phrases: 'the best|the very best|best-in-class|best in class|the finest|the only|the only one|first ever|' +
@@ -48,11 +37,7 @@
       }]
     },
     {
-      id: 'green', label: 'Environmental claims', green: true,
-      ask: function (w) {
-        return quote(w) + ': measured, modelled (in PHPP, say) or hoped for? ' +
-          'Does it count the whole life: materials and building as well as running?';
-      },
+      id: 'green', ask: unasked,
       entries: [{
         source: 'write-on',
         phrases: 'zero carbon|zero-carbon|net zero|net-zero|net zero carbon|net-zero carbon|carbon neutral|' +
@@ -65,10 +50,7 @@
       }]
     },
     {
-      id: 'certified', label: 'Certification claims', green: true,
-      ask: function (w) {
-        return quote(w) + ': certified, by whom and for which building? Or designed to the standard but not certified?';
-      },
+      id: 'certified', ask: unasked,
       entries: [{
         source: 'write-on',
         phrases: 'passivhaus certified|passivhaus-certified|certified passivhaus|passive house certified|' +
@@ -88,9 +70,6 @@
     '|\\b\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s?(?:%|per\\s?cent\\b|percent\\b' +
     '|kWh\\/m[²2]\\.?a\\b|kWh\\/m[²2]\\/y(?:ea)?r\\b|kWh\\b|MWh\\b|W\\/m[²2]K\\b|W\\/mK\\b' +
     '|ACH\\b|ach\\b|air changes\\b|m[³3]\\/h\\b|t\\s?CO2e?\\b|kg\\s?CO2e?(?:\\/m[²2])?|tonnes?\\b|°C|times\\b)', 'g');
-
-  /** Words that say where a figure in the same sentence comes from. */
-  var SOURCED = /\b(?:measured|tested|tests?|testing|monitored|monitoring|metered|modelled|modeled|PHPP|SAP|according to|sources?|survey|study|studies|report|data|certificate|verified|audited|EPC|calculated|predicted)\b|\[\d+\]|\(\d{4}\)/i;
 
   var folded = Phrase.fold;
 
@@ -115,34 +94,7 @@
     return backed(list).filter(function (b) { return b !== w; });
   }
 
-  /** The sentence of text around index: from after the last stop before it to the next stop. */
-  function sentenceAt(text, index) {
-    var start = 0;
-    var re = /[.!?]+(?:\s+|$)/g;
-    var m;
-    while ((m = re.exec(text)) !== null) {
-      var end = m.index + m[0].length;
-      if (end > index) return text.slice(start, end);
-      start = end;
-    }
-    return text.slice(start);
-  }
-
-  function figuresIn(para, text) {
-    var out = [];
-    var m;
-    FIGURE.lastIndex = 0;
-    while ((m = FIGURE.exec(text)) !== null) {
-      if (SOURCED.test(sentenceAt(text, m.index))) continue;
-      out.push({
-        kind: 'figure', green: false, blockId: para.id, index: m.index, words: m[0],
-        question: quote(m[0]) + ': where is it from: measured, modelled (in PHPP, say) or hoped for? Say so beside it.'
-      });
-    }
-    return out;
-  }
-
-  /** Every figure in text, sourced or not: { index, words }. Also read by src/marketing-checks.js (CM3). */
+  /** Every figure in text: { index, words }. */
   function figures(text) {
     var out = [];
     var m;
@@ -154,13 +106,6 @@
   var BY_ID = {};
   LISTS.forEach(function (l) { BY_ID[l.id] = l; });
 
-  function fromPhrase(p) {
-    var list = BY_ID[p.list];
-    var f = { kind: list.id, green: list.green, blockId: p.blockId, index: p.index, words: p.words, question: p.question };
-    if (list.green) f.note = GREEN_NOTE;
-    return f;
-  }
-
   function isLiteral(p, text) {
     return p.list === 'green' && LITERAL_GREEN.test(text.slice(p.index));
   }
@@ -169,35 +114,13 @@
     return others.some(function (o) { return f.index < o.index + o.words.length && o.index < f.index + f.words.length; });
   }
 
-  function claimsIn(para, blank, done) {
-    var text = blank(String(para.text));
-    var phrases = PhraseLists.find([{ id: para.id, text: text }], { lists: LISTS })
-      .filter(function (p) { return !isLiteral(p, text); })
-      .map(fromPhrase);
-    var figures = figuresIn(para, text).filter(function (f) { return !overlapsAny(f, phrases); });
-    return phrases.concat(figures)
-      .filter(function (f) { return !done[folded(f.words)]; })
-      .sort(function (a, b) { return a.index - b.index; });
-  }
-
   /**
-   * The claims in paragraphs ({ id, text }, plain text, in the page's order). options: unquote, a
-   * function that blanks quotations out of a paragraph's text; backed, the claims ticked as backed
-   * in this draft, not asked again. Each claim: { kind ('absolute', 'green', 'certified' or
-   * 'figure'), green, blockId, index, words (as written), question, and note on a green one }.
+   * Whether text makes a claim: a superlative or an absolute ("the best", "guaranteed"), an
+   * environmental claim or a certification. The headline workshop marks such a take.
    */
-  function find(paragraphs, options) {
-    var opts = options || {};
-    var blank = opts.unquote || function (t) { return t; };
-    var done = {};
-    backed(opts.backed).forEach(function (w) { done[w] = true; });
-    var out = [];
-    (paragraphs || []).forEach(function (para) {
-      out = out.concat(claimsIn(para, blank, done));
-    });
-    return out;
+  function boasts(text) {
+    return PhraseLists.find([{ id: '', text: text }], { lists: LISTS }).some(function (p) { return !isLiteral(p, text); });
   }
-
 
   /* --------------------------------------------------------------------------
    * Things to verify (writing help item 11)
@@ -362,39 +285,11 @@
     return list.checked + ' of ' + list.total + ' checked';
   }
 
-  /** Who or what vouches for a claim: a customer named or quoted, a measured result, a certificate or an award. */
-  var PROOF = [
-    /\b(?:clients?|customers?|testimonials?|reviews?|Mr|Mrs|Ms|Miss|Dr)\b/i,
-    /\b(?:measured|tested|air test|blower[- ]door|monitored|metered|recorded|results?)\b/i,
-    /\b(?:certified|certification|certificate|accredited|accreditation|awards?|awarded|Passivhaus Institute?|PHI|BREEAM|EnerPHit|RIBA|AECB|CEPH|TrustMark|MCS)\b/i,
-    /[“"][^”"]{12,}[”"]/
-  ];
-
-  /**
-   * Whether a paragraph names a customer, a measured result or a certification (issue #42, CM13,
-   * after Cialdini's social proof): a claim without one has its card ask who else says so.
-   */
-  function namesProof(text) {
-    return PROOF.some(function (re) { return re.test(String(text)); });
-  }
-
-  var SOCIAL_PROOF = 'Who else says so? Name a client, a measured result or a certificate: readers believe ' +
-    'people like them more than they believe you (Cialdini, social proof).';
-
-  /** What a claim's card asks of its paragraph (CM13): '' for one that names who vouches for it. */
-  function socialProofNote(text) {
-    return namesProof(text) ? '' : SOCIAL_PROOF;
-  }
-
   var WriteOnClaims = {
-    namesProof: namesProof,
-    socialProofNote: socialProofNote,
     LISTS: LISTS,
-    GREEN_NOTE: GREEN_NOTE,
     MAX_LENGTH: MAX_LENGTH,
     MAX_BACKED: MAX_BACKED,
-    find: find,
-    figures: figures,
+    boasts: boasts,
     backed: backed,
     withBacked: withBacked,
     withoutBacked: withoutBacked,

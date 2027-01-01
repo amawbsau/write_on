@@ -119,7 +119,7 @@ function page(ctx) {
     app: byId(ctx, 'appRoot').className,
     spell: byId(ctx, 'pageView').getAttribute('spellcheck'),
     words: Array.from(ctx.doc.querySelectorAll('#editorContainer .wo-editable'), function (n) { return n.innerHTML; }),
-    shown: ['goalBar', 'skimBar', 'startStarterBtn', 'chainCalendarBtn', 'sprintBtn'].map(function (id) {
+    shown: ['startStarterBtn', 'sprintBtn'].map(function (id) {
       return byId(ctx, id) ? byId(ctx, id).className : null;
     })
   };
@@ -407,7 +407,7 @@ function key(ctx, name, target) {
 
 function command(ctx, id) { ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === id; })[0]); }
 
-test('opened by a command, by a key and at a given setting', async function () {
+test('opened by a command and at the shortcuts', async function () {
   var ctx = await open({ width: 384 });
   var out = {};
   command(ctx, 'settings.open');
@@ -417,8 +417,6 @@ test('opened by a command, by a key and at a given setting', async function () {
   out.shortcuts = where(ctx);
   out.list = byId(ctx, 'shortcutsList').innerHTML;
   byId(ctx, 'closeSettingsBtn').click();
-  ctx.App.openGlossarySetting();
-  out.glossary = where(ctx);
   asKept('commands', out);
   await close(ctx);
 });
@@ -446,8 +444,9 @@ test('another window\'s settings come in while Settings is open', async function
   openSettings(a);
   var record = recorder(a);
   openSettings(b);
-  choose(b, 'settingFont', 'mono');
-  b.doc.querySelector('input[name="settingTheme"][value="dark"]').click();
+  byId(b, 'settingFontSize').value = '22';
+  fire(b, byId(b, 'settingFontSize'), 'input');
+  b.doc.querySelector('input[name="settingTheme"][value="tock-dark"]').click();
   byId(b, 'settingPhraseWatchList').value = 'at this moment';
   fire(b, byId(b, 'settingPhraseWatchList'), 'change');
   await pause(100);
@@ -505,8 +504,8 @@ var FIELDS = ['apiKey', 'ghost.adminApiKey', 'linkedin.clientSecret', 'linkedin.
     assert.equal(ctx.state.settings.ghost.adminApiKey, 'SECRET-GHOST');
     fill(SECRETS.map(function (s) { return s + '-changed'; }));
     await none('changed');
-    byId(ctx, 'settingFont').value = 'mono';
-    fire(ctx, byId(ctx, 'settingFont'), 'change');
+    byId(ctx, 'settingFontSize').value = '22';
+    fire(ctx, byId(ctx, 'settingFontSize'), 'input');
     await none('another setting');
     fill(['', '', '', '']);
     await none('cleared');

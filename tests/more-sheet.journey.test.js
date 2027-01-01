@@ -1,12 +1,12 @@
 'use strict';
 
-// The More sheet and the Time-Lapse slider, slice U6 of the UI slices (issue #21, owner's decision
+// The More sheet and the range inputs, slice U6 of the UI slices (issue #21, owner's decision
 // of 13 December 2026), in real Chromium. The sheet's entries are in full ink (--wo-ink), weight
 // 500, 16 px; its group titles stay small grey capitals (--wo-ink-soft) at 4.5:1 or better against
 // the sheet, with a --wo-border hairline above each title after the first. Midnight blue's own soft
 // ink is 4.12:1 on the sheet, so there the titles take the lighter soft ink Settings already uses
 // in that theme (L1), #958c96. Every range input on the
-// page, the Time-Lapse slider among them, takes the theme's accent, never the browser's blue.
+// page takes the theme's accent, never the browser's blue.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -15,8 +15,7 @@ var app = staticPage();
 
 var PHONE = { width: 390, height: 844 };
 var TABLET = { width: 820, height: 1180 };
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-var MIDNIGHT_TITLE_INK = 'rgb(149, 140, 150)'; // #958c96, Settings' soft ink in Midnight blue
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 
 
 
@@ -95,7 +94,7 @@ function lookAtSheet(page) {
 }
 
 function checkSheet(look, where, theme) {
-  var titleInk = theme === 'jason-midnight' ? MIDNIGHT_TITLE_INK : look.inkSoft;
+  var titleInk = look.inkSoft;
   assert.equal(look.columns, 2, where + ': the sheet keeps its two columns');
   assert.ok(look.entries.length >= 6, where + ': the entries show');
   look.entries.forEach(function (e) {
@@ -103,11 +102,12 @@ function checkSheet(look, where, theme) {
     assert.equal(e.weight, '500', where + ': ' + e.id + ' is weight 500');
     assert.equal(e.size, 16, where + ': ' + e.id + ' is 16 px');
   });
-  assert.equal(look.labels.length, 5, where + ': five group titles (Help since slice T1)');
+  assert.equal(look.labels.length, 4, where + ': four group titles (Help went with the tour)');
   look.labels.forEach(function (l) {
     assert.equal(l.color, titleInk, where + ': "' + l.text + '" is in the soft ink');
     assert.equal(l.transform, 'uppercase', where + ': "' + l.text + '" is in capitals');
-    assert.ok(l.size < 12, where + ': "' + l.text + '" stays small');
+    // The check-in look sets every section label at 12 px (ADR 0073), still well under the entries' 16.
+    assert.ok(/^tock-/.test(theme) ? l.size === 12 : l.size < 12, where + ': "' + l.text + '" stays small');
     assert.ok(l.contrast >= 4.5, where + ': "' + l.text + '" is ' + l.contrast.toFixed(2) + ':1 against the sheet');
     if (l.first) {
       assert.equal(l.borderWidth, 0, where + ': no hairline above the first title');
@@ -135,7 +135,7 @@ THEMES.forEach(function (theme) {
 });
 
 test('the More sheet between 641 and 1099 px looks the same', async function () {
-  for (var theme of ['light', 'jason-midnight']) {
+  for (var theme of ['tock-light']) {
     var app = await openMore(theme, TABLET);
     try {
       checkSheet(await lookAtSheet(app.page), theme + ' at 820 px', theme);
@@ -146,7 +146,7 @@ test('the More sheet between 641 and 1099 px looks the same', async function () 
 });
 
 THEMES.forEach(function (theme) {
-  test('every range input, the Time-Lapse slider among them, takes the accent in ' + theme, async function () {
+  test('every range input takes the accent in ' + theme, async function () {
     var app = await openMore(theme, PHONE);
     try {
       var found = await app.page.evaluate(function () {
@@ -162,7 +162,7 @@ THEMES.forEach(function (theme) {
           })
         };
       });
-      assert.ok(found.ranges.some(function (r) { return r.id === 'timelapseRange'; }), 'the Time-Lapse slider is on the page');
+      assert.ok(found.ranges.some(function (r) { return r.id === 'settingFontSize'; }), 'Settings’ sliders are on the page');
       found.ranges.forEach(function (r) {
         assert.equal(r.accent, found.accent, theme + ': #' + r.id + ' takes --wo-accent');
       });

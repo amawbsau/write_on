@@ -24,7 +24,7 @@
  *   attribution line. Words whose ordinary sense is usually fine, many of them the guide's own
  *   exceptions ("agenda, unless it's for a meeting", "key, unless it unlocks something"), are
  *   left out: a phrase list can't tell the senses apart. BUZZWORDS keeps more of them, the
- *   buzzwords (deliver, drive, leverage, robust), for the clear writing and marketing checks, which
+ *   buzzwords (deliver, drive, leverage, robust), for the clear writing checks, which
  *   the author turns on for a draft that wants them. Still left out there: agenda, focus, key, land,
  *   progress, advance, counter, combat, foster, promote, commit and strengthening, whose plain senses
  *   (a meeting's agenda, building land, strengthening a beam) are too common in a builder's copy;

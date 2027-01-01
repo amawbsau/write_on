@@ -42,6 +42,8 @@
 
 **Amended 14 December 2026 (the writing log added up across devices, by the same decision of the owner; slice W12b):** signed in, each device sends its own writing log (words per day and per draft, sprints, the day's goal) under a random device id (`GET` and `PUT /api/writing-log`, migration 7), sealed under the drafts keys, one row per person and device, in the export and deleted with the account; the page adds every device's up for the goal bar, confetti, chain calendar, milestones and recap, and writes only its own, so nothing is counted twice. [ADR 0017](0017-goals-follow-the-account.md), decisions 7 to 11, records how.
 
+**Amended 31 December 2026 (the cut, removal 21; [CUT.md](../CUT.md)):** the chain calendar, milestones and the weekly recap named in the two amendments above are gone from the page. What is stored and sent is unchanged.
+
 Write_On is an offline page, a desktop app and iPad builds; nothing it does today touches a server, and the built page loads nothing from the network (`CLAUDE.md`, "Boundaries"). The owner wants a hosted Write_On as well: a few people, invited, sign in with a passkey on the app's own domain and write in the browser, with every draft's history kept and their writing encrypted. It is independent of MUAM, so it can be split off on its own. The offline page, the desktop app and the iPad builds carry on exactly as they are.
 
 ## Decisions

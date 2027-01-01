@@ -5,7 +5,7 @@
 // room, A (fill alone) where it has not; a used-often finding marks every paragraph it is in and
 // still goes to the next each time; the Echo Radar's Show me marks both uses; findings that name
 // no words still pulse the paragraph; typing, a click and the next Show me clear the marks; the
-// text is untouched. Where the marks land, in all five themes, is held by the Chromium journey.
+// text is untouched. Where the marks land, in all four themes, is held by the Chromium journey.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -212,4 +212,14 @@ test('a Lab card\'s Show me toggles to Hide; the next Show me puts the first bac
   echo.click();
   assert.equal(echo.textContent, 'Hide');
   assert.equal(show.textContent, 'Show me', 'the first is back');
+});
+
+test('the bracket stands left of a bullet, handle or takes counter in the gutter', function () {
+  var ctx = open([OPENER], 300);
+  var part = ctx.doc.querySelector('.wo-block .wo-block-gutter > *');
+  part.getBoundingClientRect = function () { return { left: 250, top: 100, right: 274, bottom: 124, width: 24, height: 24 }; };
+  ctx.App.showLabFinding({ kind: 'opener', matches: ['You'], blockId: 'b0' });
+  var xs = box(ctx).querySelector('.wo-shown-bracket').getAttribute('d').match(/-?\d+(\.\d+)?/g)
+    .map(Number).filter(function (_, i) { return i % 2 === 0; });
+  assert.ok(Math.max.apply(null, xs) <= 242, 'left of the gutter’s 250, not of the text’s 300: ' + Math.max.apply(null, xs));
 });

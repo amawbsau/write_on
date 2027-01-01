@@ -83,38 +83,6 @@
         return 'Filler: ' + quoted(f.matches) + '. Cut ' + (f.matches.length > 1 ? 'them' : 'it') + ' and see if it reads better.';
       }
     },
-    claim: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
-    greenClaim: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
-    benefit: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return quoted(f.matches) + ': so what does that let them do or feel?'; }
-    },
-    jargon: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
-    compare: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) {
-        return quoted(f.matches) + ': compared with what? A typical home, the regulations, the Passivhaus limit, or what they have now?';
-      }
-    },
     vague: {
       rank: 2,
       remedy: REMEDIES.show,
@@ -237,13 +205,9 @@
     { id: 'consistency', legend: 'Consistency: where the draft disagrees with itself (spellings, numbers, quotes, dashes)' },
     { id: 'slips', legend: 'Likely slips: its or it’s, their or there, then or than, less or fewer, could of, a or an' },
     { id: 'phrases', legend: 'Phrase lists: wordy phrases, clichés, hedges, weasel attributions, redundancies, zombie nouns and your watch list' },
-    { id: 'claims', legend: 'Claims that need proof: superlatives, absolutes, figures with no source, and green claims' },
-    { id: 'benefits', legend: 'Feature or benefit: a spec or feature with no “so what” for the reader' },
-    { id: 'jargon', legend: 'Jargon: technical terms your reader may not know, each with a plain-English gloss' },
-    { id: 'compare', legend: 'Compared with what?: a figure with nothing to measure it against' },
-    { id: 'point', legend: 'Point first: an opening or a section that doesn’t lead with your one thing' },
+    { id: 'point', legend: 'Point first: an opening that starts slowly, before its point' },
     { id: 'vague', legend: 'Specific: vague words that want the number or the telling detail' },
-    { id: 'end', legend: 'A strong end: a weak last paragraph, or the brief’s call to action missing' },
+    { id: 'end', legend: 'A strong end: a weak last paragraph' },
     { id: 'buzzwords', legend: 'Buzzwords: GOV.UK’s words to avoid, with its plainer words' },
     { id: 'stick', legend: 'Concrete: a piece with no example, no number and no story to make it stick' },
     { id: 'opening', legend: 'A short opener: a first sentence long enough to stop the reader' },
@@ -309,21 +273,7 @@
     return { lens: 'phrases', kind: 'phrase', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
   }
 
-  function fromClaim(c) {
-    var f = { lens: 'claims', kind: c.green ? 'greenClaim' : 'claim', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
-    if (c.note) f.note = c.note;
-    return f;
-  }
-
-  function fromBenefit(b) {
-    return { lens: 'benefits', kind: 'benefit', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
-  }
-
-  function fromJargon(j) {
-    return { lens: 'jargon', kind: 'jargon', blockId: j.blockId, match: j.words, severity: 'info', question: j.question };
-  }
-
-  /** A point-first finding (WriteOnSkim.check, CM5): its questions on one line. */
+  /** A point-first finding (WriteOnOpeningEnding.check, CM5): its questions on one line. */
   function fromPoint(p) {
     return { lens: 'point', kind: 'point', blockId: p.blockId, match: p.words, severity: 'info', question: p.questions.join(' ') };
   }
@@ -333,7 +283,7 @@
     return { lens: 'vague', kind: 'vague', blockId: v.blockId, match: v.words, severity: 'info', question: v.question };
   }
 
-  /** The weak ending (WriteOnSkim.ending, CM6): its questions on one line. */
+  /** The weak ending (WriteOnOpeningEnding.ending, CM6): its questions on one line. */
   function fromEnding(e) {
     return { lens: 'end', kind: 'ending', blockId: e.blockId, match: e.words, severity: 'info', question: e.questions.join(' ') };
   }
@@ -349,22 +299,6 @@
 
   function fromOpening(o) {
     return { lens: 'opening', kind: 'firstSentence', blockId: o.blockId, match: o.words, severity: 'info', question: o.question, wordCount: o.wordCount };
-  }
-
-  function fromCompare(c) {
-    return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
-  }
-
-  /**
-   * The figures with nothing to compare them with, less those a claim card already asks about:
-   * that card asks "compared with what?" too, as a second question (issue #42, CM4).
-   */
-  function uncompared(compares, claims) {
-    return compares.filter(function (c) {
-      var claim = claims.filter(function (f) { return sameSpot(f, c); })[0];
-      if (claim) claim.question += ' And compared with what?';
-      return !claim;
-    });
   }
 
   function fromOpener(o) {
@@ -392,16 +326,10 @@
    * the Abstraction Thermometer's paragraphs with few concrete words and the consistency check's
    * clashes (WriteOnConsistency.clashes, one card each) and the likely slips (WriteOnSlips.slips,
    * one card a paragraph) and the phrase lists' (WriteOnPhraseLists.find, one card a paragraph,
-   * less any whose words the Lab, a style guide or a claim already flags) and the claims that need
-   * proof (WriteOnClaims.find, issue #42 CM2: one card a paragraph for the claims and one for the
-   * green claims, which carries their note) and the specs or features with no "so what"
-   * (WriteOnMarketingChecks.benefits, CM3: one card a paragraph) and the jargon (WriteOnJargon.find,
-   * CM4: one card a paragraph) and the figures with nothing to compare them with
-   * (WriteOnMarketingChecks.comparisons, CM4: one card a paragraph, less those a claim card asks
-   * about, whose question gains "compared with what?") and the point first findings
-   * (WriteOnSkim.check, CM5: one card a paragraph) and the vague words (WriteOnMarketingChecks.vague,
+   * less any whose words the Lab or a style guide already flags) and the point first finding
+   * (WriteOnOpeningEnding.check, issue #42 CM5: one card) and the vague words (WriteOnMarketingChecks.vague,
    * CM6: one card a paragraph; a phrase-list card on the same words gives way) and the weak ending
-   * (WriteOnSkim.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
+   * (WriteOnOpeningEnding.ending, CM6: one card) and GOV.UK's buzzwords (WriteOnMarketingChecks.buzzwords,
    * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
    * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the
    * rhythm view's repeated openers
@@ -421,21 +349,19 @@
       return !lab.some(function (f) { return sameSpot(f, s); });
     });
     var abstract = (lenses.abstract || []).filter(function (r) { return r.isAbstractHeavy; }).map(fromAbstract);
-    var claims = each(lenses, 'claims', fromClaim);
     var vague = each(lenses, 'vague', fromVague);
     var buzzwords = each(lenses, 'buzzwords', fromBuzzword);
-    var said = lab.concat(style, claims, vague, buzzwords);
+    var said = lab.concat(style, vague, buzzwords);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
     return lab.concat(style, each(lenses, 'echo', fromEcho), abstract, each(lenses, 'consistency', fromConsistency),
-      each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
-      each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
+      each(lenses, 'slips', fromSlip), phrases,
       each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), buzzwords, each(lenses, 'stick', fromStick),
       each(lenses, 'opening', fromOpening), each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
-  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
+  var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'count', 'blockIds', 'alsoIn'];
 
   function shownItem(f, kind, numbered) {
     var item = {

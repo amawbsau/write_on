@@ -622,7 +622,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 }
 
 .wo-readability-grid span {
-  /* The page's own ink: the muted inks fall below 4.5:1 on Midnight's tiles. */
+  /* The page's own ink: the muted inks can fall below 4.5:1 on the tiles. */
   color: var(--wo-ink);
 }
 

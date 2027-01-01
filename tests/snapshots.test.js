@@ -87,7 +87,7 @@ test('a revision pass names its snapshot; the session and the pass have their la
   assert.equal(Snap.SESSION_LABEL, 'Start of session');
 });
 
-test('the scrubber names a snapshot with its place, label, words and when', function () {
+test('the history list names a snapshot with its place, label, words and when', function () {
   var s = { label: 'Start of session', words: 1234, timestamp: new Date(2026, 11, 13, 9, 5).getTime() };
   assert.equal(Snap.caption(s, 2, 40, NOW), 'Snapshot 3/40: Start of session (1234w), today at 09:05');
   var old = { label: 'Edit milestone', words: 5, timestamp: new Date(2026, 10, 2, 17, 30).getTime() };
@@ -177,4 +177,26 @@ test('blocksOf gives a fresh copy each time, so a reader can\'t change the snaps
   var s = { blocksJson: JSON.stringify([block('a', 'Then.')]) };
   Snap.blocksOf(s)[0].variants[0] = 'Changed.';
   assert.equal(Snap.blocksOf(s)[0].variants[0], 'Then.');
+});
+
+var NOON = new Date(2026, 11, 13, 12, 0, 0).getTime();
+var MIDNIGHT = new Date(2026, 11, 13, 0, 0, 0).getTime();
+var YESTERDAY = new Date(2026, 11, 12, 18, 0, 0).getTime();
+
+function dated(label, timestamp) {
+  return { id: label + timestamp, label: label, timestamp: timestamp, words: 0, blocksJson: '[]' };
+}
+
+test('the day starts at local midnight', function () {
+  assert.equal(Snap.dayStart(NOON), MIDNIGHT);
+  assert.equal(Snap.dayStart(MIDNIGHT), MIDNIGHT);
+  assert.equal(Snap.dayStart(MIDNIGHT - 1), new Date(2026, 11, 12).getTime());
+});
+
+test('a Start of day snapshot is needed until today has one', function () {
+  assert.equal(Snap.needsStartOfDay([], MIDNIGHT), true);
+  assert.equal(Snap.needsStartOfDay(undefined, MIDNIGHT), true);
+  assert.equal(Snap.needsStartOfDay([dated(Snap.START_LABEL, YESTERDAY)], MIDNIGHT), true);
+  assert.equal(Snap.needsStartOfDay([dated('Current milestone', NOON)], MIDNIGHT), true);
+  assert.equal(Snap.needsStartOfDay([dated(Snap.START_LABEL, MIDNIGHT + 1)], MIDNIGHT), false);
 });

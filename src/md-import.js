@@ -11,7 +11,8 @@
 
   var FENCE = /^ {0,3}(`{3,}|~{3,})/;
   var FOOTNOTE_DEF = /^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/;
-  var LINK_DEF = /^ {0,3}\[([^\]^\n][^\]\n]*)\]:[ \t]*(<[^>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/;
+  // [? source]: tbd is a note to develop and what follows it (ADR 0097), not a link's address.
+  var LINK_DEF = /^ {0,3}\[(?![?=]\s)([^\]^\n][^\]\n]*)\]:[ \t]*(<[^>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/;
   var CONTINUED = /^(?: {4}|\t)/;
   var CODE_SPAN = /(`+)[\s\S]*?\1/g;
   var FOOTNOTE_REF = /\[\^([^\]\n]+)\]/g;

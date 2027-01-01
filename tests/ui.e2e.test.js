@@ -134,39 +134,23 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   assert.match(App.getLastExport().data, /\\documentclass\[11pt\]\{article\}/);
   assert.match(App.getLastExport().data, /Checking beta parsing\./);
 
-  // 9. Theme, Font & Highlight Settings (including gwilym.blog Marginalia) + AI Presets / Load Models + Multi-draft persistence
+  // 9. Theme settings, each with its typeface and marker (including gwilym.blog Marginalia) + AI Presets / Load Models + Multi-draft persistence
   doc.getElementById('settingsBtn').click();
 
-  // Switch to gwilym-light -> auto-pairs alegreya + dotted
+  // Switch to gwilym-light: drawn in alegreya, takes dotted
   doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
   assert.equal(doc.documentElement.getAttribute('data-theme'), 'gwilym-light');
   assert.equal(doc.documentElement.getAttribute('data-font'), 'alegreya');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'dotted');
 
-  // Switch to gwilym-dark, Source Sans 3, Inter + Mono, Squiggle, and Tufte Superscript Only
+  // Switch to gwilym-dark: the same typeface and marker
   doc.querySelector('#settingTheme input[value="gwilym-dark"]').click();
   assert.equal(doc.documentElement.getAttribute('data-theme'), 'gwilym-dark');
   assert.equal(doc.documentElement.getAttribute('data-font'), 'alegreya');
+  assert.equal(doc.documentElement.getAttribute('data-hl'), 'dotted');
 
-  doc.getElementById('settingFont').value = 'source-sans';
-  doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
-  assert.equal(doc.documentElement.getAttribute('data-font'), 'source-sans');
-
-  doc.getElementById('settingFont').value = 'inter-mono';
-  doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
-  assert.equal(doc.documentElement.getAttribute('data-font'), 'inter-mono');
-
-  doc.querySelector('#settingHighlight input[value="squiggle"]').click();
-  assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
-
-  doc.querySelector('#settingHighlight input[value="superscript"]').click();
-  assert.equal(doc.documentElement.getAttribute('data-hl'), 'superscript');
-
-  // Return to gwilym-light + alegreya + dotted to verify reload persistence
+  // Return to gwilym-light to verify reload persistence
   doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
-  doc.getElementById('settingFont').value = 'alegreya';
-  doc.getElementById('settingFont').dispatchEvent(new win.Event('change', { bubbles: true }));
-  doc.querySelector('#settingHighlight input[value="dotted"]').click();
 
   doc.getElementById('settingProvider').value = 'anthropic';
   doc.getElementById('settingProvider').dispatchEvent(new win.Event('change', { bubbles: true }));
@@ -222,13 +206,14 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   assert.equal(domReloaded.window.document.documentElement.getAttribute('data-hl'), 'dotted');
   domReloaded.window.close();
 
-  // Verify legacy highlight ('feathered') auto-migrates to 'dotted' on gwilym-light
+  // A legacy highlight ('feathered') is drawn as gwilym-light's own marker, and stays as stored
   var legacySnapshot = Object.assign({}, snapshot);
   var parsedSettings = JSON.parse(legacySnapshot.writeon_settings_v1);
   parsedSettings.highlight = 'feathered';
   legacySnapshot.writeon_settings_v1 = JSON.stringify(parsedSettings);
   var domMigrated = createDom(legacySnapshot);
   assert.equal(domMigrated.window.document.documentElement.getAttribute('data-hl'), 'dotted');
+  assert.equal(domMigrated.window.WriteOnApp.getState().settings.highlight, 'feathered');
   domMigrated.window.close();
 });
 
@@ -489,7 +474,7 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   var doc = win.document;
   var App = win.WriteOnApp;
 
-  // 1. Default highlight is Jason Squiggle + variation dots + word/dots nowrap guard
+  // 1. Default highlight is the squiggle + variation dots + word/dots nowrap guard
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
   assert.ok(doc.querySelectorAll('.wo-alt .wo-alt-dots .wo-alt-dot').length >= 4);
   var allAlts = doc.querySelectorAll('.wo-alt');
@@ -505,10 +490,10 @@ test('Squiggle default, Minimal Chrome + Plain Mode, hover a/an + Chords + Clear
   assert.equal(win.getComputedStyle(multiWordAlt.querySelector('.wo-alt-dots')).whiteSpace, 'nowrap');
   assert.equal(multiWordAlt.querySelector('.wo-alt-dots').textContent[0], '\u2060');
 
-  // Switch theme to jason-midnight
-  doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
-  assert.equal(doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
-  assert.equal(doc.documentElement.getAttribute('data-font'), 'mono');
+  // Switch theme to the cream theme's dark
+  doc.querySelector('#settingTheme input[value="tock-dark"]').click();
+  assert.equal(doc.documentElement.getAttribute('data-theme'), 'tock-dark');
+  assert.equal(doc.documentElement.getAttribute('data-font'), 'sans');
   assert.equal(doc.documentElement.getAttribute('data-hl'), 'squiggle');
 
   // 2. Focus mode (minimal chrome); the view modes from the registry
@@ -645,10 +630,6 @@ test('Style Guides Desk, Floating Lab Guide lenses, Walkthrough, Budget, Craft L
   assert.equal(App.getDoc().blocks[2].id, beforeMoveId);
   App.toggleSpineView(false);
 
-  doc.getElementById('craftTodaysInkToggle').click();
-  assert.equal(doc.documentElement.getAttribute('data-todays-ink'), 'on');
-  App.toggleTodaysInk(false);
-
   // 3. Floating Lab Guide (6 lenses) + Trim Walkthrough + Budget Cut-to-Fit
   App.openLabGuideOverlay(true);
   var fillerCheck = doc.querySelector('.js-lab-lens[value="filler"]');
@@ -733,8 +714,8 @@ test('iPad touch detection, toolbar placement, Magic Keyboard Option+[, single-t
   // 1. Touch detection & dynamic theme-color meta sync
   assert.equal(App.isTouchDevice(), true);
   assert.equal(doc.documentElement.getAttribute('data-pointer'), 'touch');
-  doc.querySelector('#settingTheme input[value="jason-midnight"]').click();
-  assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#070a1e');
+  doc.querySelector('#settingTheme input[value="gwilym-dark"]').click();
+  assert.equal(doc.getElementById('themeColorMeta').getAttribute('content'), '#161614');
 
   // 2. Selection toolbar places ABOVE the selection on touch (slice M1, the owner's phone: clear of the
   // selection handles below it; below only when there is no room), touchstart preserves selection, and More opens the menu
@@ -1084,7 +1065,7 @@ test('Bug 2 regression: dragging or Shift-selecting multiple bullet points suppo
   dom.window.close();
 });
 
-test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typography & Publish Studio modal', async function () {
+test('inline KaTeX math, inline images, Smart Typography & Publish Studio modal', async function () {
   var dom = createDom();
   var win = dom.window;
   var doc = win.document;
@@ -1101,20 +1082,6 @@ test('Continuous Todays Ink bracket, inline KaTeX math, inline images, Smart Typ
     Core.createBlock('p', ['Third paragraph continues.'])
   ];
   App.switchDraft(curDoc.id);
-
-  // 1. Continuous Today's Ink bar across contiguous blocks 1, 2, 3. A draft created today is all
-  // today's ink (slice U3), so this one is made older, with no snapshot before today: the blocks
-  // touched in this session stand in.
-  delete curDoc.createdAt;
-  var st = App.getState();
-  st.sessionTouchedBlocks[curDoc.blocks[1].id] = true;
-  st.sessionTouchedBlocks[curDoc.blocks[2].id] = true;
-  st.sessionTouchedBlocks[curDoc.blocks[3].id] = true;
-  App.toggleTodaysInk(true);
-  var domBlocks = doc.querySelectorAll('.wo-block');
-  assert.ok(domBlocks[1].classList.contains('is-ink-start') && !domBlocks[1].classList.contains('is-ink-end'));
-  assert.ok(domBlocks[2].classList.contains('is-ink-mid'));
-  assert.ok(domBlocks[3].classList.contains('is-ink-end') && !domBlocks[3].classList.contains('is-ink-start'));
 
   // 2. Smart Typography command formats quotes & dashes across draft
   App.formatDocumentTypography();

@@ -1,15 +1,15 @@
 'use strict';
 
 // The Lab drawer and its advice (src/lab-drawer-ui.js, ADR 0037), in jsdom: the guards the journeys for what
-// each place does when all is well (ai-options.e2e, the Lab journeys) do not reach. The AI options fold
-// stays quiet while one answer is awaited and clears its "feedback only" line once that is off; the Lab
+// each place does when all is well (ai-options.e2e, the Lab journeys) do not reach. The headline
+// takes ask for one answer at a time and clear their "feedback only" line once that is off; the Lab
 // drawer asks for its report when none is held.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 var byId = appDom.byId;
 
-var ON = { clearWriting: true, pieceKind: 'marketing', brief: { audience: 'homeowner', awareness: 'problem', problem: 'cold bedrooms', oneThing: 'comfort all year' } };
+var ON = { clearWriting: true };
 
 function draft() {
   var rows = [['h1', 'A warm terrace'], ['p', 'The terrace was cold and damp.'], ['p', 'After the retrofit it was the best house on the street.']];
@@ -44,16 +44,26 @@ test('the "feedback only" line on the headline takes goes once the setting is of
   }
 });
 
-test('a reader is not asked for while another answer is awaited, and none is asked for without a draft', async function () {
+test('no second answer is asked for while the takes asked for are awaited', async function () {
   var ctx = open();
   try {
-    var state = ctx.App.getState();
-    state.aiAsking = true;
-    assert.equal(await ctx.App.askAiReader('sceptic'), null);
-    assert.equal(byId(ctx, 'aiReadersStatus').textContent, '', 'it says nothing: the answer awaited is still coming');
-    state.aiAsking = false;
-    assert.equal(await ctx.App.askAiReader('sceptic'), null, 'with no provider set up, it says so');
-    assert.match(byId(ctx, 'aiReadersStatus').textContent, /Choose an AI provider/);
+    Object.assign(ctx.App.getState().settings, { provider: 'openai', apiKey: 'stand-in-not-a-key', model: 'gpt-test' });
+    var calls = 0;
+    var answer;
+    ctx.win.fetch = function () {
+      calls += 1;
+      return new Promise(function (resolve) { answer = resolve; });
+    };
+    ideasTab(ctx, 'headlines');
+    var first = ctx.App.askAiTakes();
+    await appDom.settle(ctx);
+    assert.equal(byId(ctx, 'ideasAiTakesBtn').disabled, true);
+    assert.equal(await ctx.App.askAiTakes(), null);
+    assert.equal(calls, 1);
+    var content = JSON.stringify({ takes: ['Warm at last'] });
+    answer({ ok: true, status: 200, text: async function () { return JSON.stringify({ choices: [{ message: { content: content } }] }); } });
+    assert.deepEqual(Array.from((await first).takes), ['Warm at last']);
+    assert.equal(byId(ctx, 'ideasAiTakesBtn').disabled, false);
   } finally {
     await appDom.closeApp(ctx.dom);
   }

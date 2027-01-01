@@ -4,7 +4,7 @@
  * once, then bind(). It rests the bar while the text is typed in and brings it back (the mouse, a
  * pause, Esc, the palette, the focus moving into the bar, a tap outside the text); keeps room under
  * the line being written; draws the foot of a draft, with the ways to read it back, and the Lab's
- * "Back to writing"; sets the line's length; and puts the caret after a draft's last block when the
+ * "Back to writing"; and puts the caret after a draft's last block when the
  * empty page under it is clicked. The rules and the words are quiet-page.js.
  */
 (function (root) {
@@ -27,6 +27,7 @@
     var html = document.documentElement;
     var mouse = null; // where the mouse last was: a move that goes nowhere is the page shifting under it
     var keepCaret = false; // the press that brought the resting bar back: its mousedown moves no focus
+    var tapped = false; // the last press was a finger's: the browser makes up one mouse move after it
     var onlyWakes = false; // that press, on a control the resting bar had faded: its click presses nothing
 
     /* The bar rests (FW-06, FW-07) --------------------------------------------------------------- */
@@ -52,7 +53,8 @@
     function onMouseMove(ev) {
       var moved = !mouse || mouse.x !== ev.screenX || mouse.y !== ev.screenY;
       mouse = { x: ev.screenX, y: ev.screenY };
-      if (moved) bar.wake();
+      if (moved && !tapped) bar.wake();
+      tapped = false;
     }
 
     function onKeydown(ev) {
@@ -64,6 +66,7 @@
      * the resting bar only brings it back, so it must not take the caret (and the keyboard) away.
      */
     function onPointerDown(ev) {
+      tapped = ev.pointerType === 'touch';
       keepCaret = bar.resting() && Boolean(ev.target.closest(CHROME));
       onlyWakes = keepCaret && !ev.target.closest(SHOWN_AT_REST);
       if (!inText(ev.target)) bar.wake();
@@ -130,44 +133,22 @@
 
     /** A click on the empty page under the text types after it (FW-05: "+ Add paragraph" is gone). */
     function onPageClick(ev) {
-      if (UNDER_THE_TEXT.indexOf(ev.target.id) === -1 || html.classList.contains('wo-mode-skim')) return;
+      if (UNDER_THE_TEXT.indexOf(ev.target.id) === -1) return;
       var last = el('editorContainer').lastElementChild;
       if (last && ev.clientY < last.getBoundingClientRect().bottom) return;
       app.typeAfterTheDraft();
     }
 
-    /* Settings (FW-06, FW-08) -------------------------------------------------------------------- */
-
-    /** The line's length on the page's root, for the stylesheet. */
-    function apply() {
-      html.setAttribute('data-measure', Quiet.options(state.settings).lineLength);
-    }
+    /* Settings (FW-06) --------------------------------------------------------------------------- */
 
     function syncSettingsFields() {
-      var o = Quiet.options(state.settings);
-      el('settingRestBar').checked = o.restBar;
-      el('settingLineLength').value = o.lineLength;
-    }
-
-    function fillLengths() {
-      Quiet.LENGTHS.forEach(function (id) {
-        var option = document.createElement('option');
-        option.value = id;
-        option.textContent = Quiet.LENGTH_LABELS[id];
-        el('settingLineLength').appendChild(option);
-      });
+      el('settingRestBar').checked = Quiet.restsBar(state.settings);
     }
 
     function bindSettings() {
-      fillLengths();
       el('settingRestBar').addEventListener('change', function (ev) {
         state.settings.restBar = Boolean(ev.target.checked);
         bar.wake();
-        app.saveSettings();
-      });
-      el('settingLineLength').addEventListener('change', function (ev) {
-        state.settings.lineLength = Quiet.options({ lineLength: ev.target.value }).lineLength;
-        apply();
         app.saveSettings();
       });
     }
@@ -203,7 +184,6 @@
 
     return {
       bind: bind,
-      apply: apply,
       syncSettingsFields: syncSettingsFields,
       renderFoot: renderFoot,
       wake: bar.wake,

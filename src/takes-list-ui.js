@@ -1,7 +1,7 @@
 /*
  * Write_On's takes list (ADR 0037; stream #188, app-split step 6 parts 9 and 10): drawing it,
- * choosing a take and editing one, "Write another take", the width the word holds, Return, the keys at the foot, the
- * page's preview of a take being typed. A UI part: app.js builds the app context and calls
+ * choosing a take and editing one, "Write another take", the width the word holds, Return, the keys at the foot.
+ * A UI part: app.js builds the app context and calls
  * install(app) once. Opening the popover, placing it and cycling its takes are takes-popover-ui.js;
  * what is done with the open take is takes-ui.js.
  */
@@ -37,7 +37,6 @@
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var scheduleSave = app.scheduleSave;
     var shownSentence = app.shownSentence;
-    var shownThemeHas = app.shownThemeHas;
     var shortcutLabel = app.shortcutLabel;
     var shorterTakeUi = app.shorterTakeUi;
     var showToast = app.showToast;
@@ -180,7 +179,7 @@
     function newTakeHolds(words) {
       var target = state.altTarget;
       var ctx = target && target.mode === 'inline' ? getAltTokenContext(target.blockId, target.altId) : null;
-      if (!ctx || !Alternatives.typedPreview(words)) return true;
+      if (!ctx || !Alternatives.typedTake(words)) return true;
       ctx.token.options.push(words);
       return Core.takeHolds(ctx.tokens, ctx.tokenIndex, ctx.token.options.length - 1, words);
     }
@@ -350,8 +349,8 @@
 
     /**
      * Return on the new take line adds it (slice U10). Done here, not left to the form: Safari's
-     * on-screen keyboard may send only a beforeinput, and in Midnight blue the form's buttons are
-     * hidden, so the browser's own submit on Return can't be counted on.
+     * on-screen keyboard may send only a beforeinput, so the browser's own submit on Return can't
+     * be counted on.
      */
     function returnAddsTake(ev) {
       if (!takeReturn(ev)) return;
@@ -488,76 +487,6 @@
       kbd.insertAdjacentHTML('beforeend', '<svg class="wo-key-return" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 2.5v4H2.5M5 4L2.5 6.5 5 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
       kbd.appendChild(document.createTextNode(key.slice(at + RETURN_KEY.length)));
       return kbd;
-    }
-
-    /*
-     * A take typed in the takes list's last row (slice 15f). In Midnight blue the page shows it as
-     * it's typed, as the reference does; only the page's look changes, and the take is added on
-     * Return as before. A word's take fills the word's label; a paragraph's take shows in a copy
-     * of the paragraph laid over it, so nothing the editor reads from the page is touched.
-     */
-    var takePreview = null; // { span, label, html } or { editable, node }
-
-    function previewShowsWhileTyping() {
-      return shownThemeHas('previewWhileTyping');
-    }
-
-    function clearTakePreview() {
-      var p = takePreview;
-      takePreview = null;
-      if (!p) return;
-      if (p.span) {
-        p.span.classList.remove('is-previewing');
-        p.label.innerHTML = p.html;
-        return;
-      }
-      p.editable.classList.remove('is-previewed');
-      if (p.node.parentNode) p.node.parentNode.removeChild(p.node);
-    }
-
-    function startWordPreview(blockEl, altId) {
-      var span = blockEl.querySelector('.wo-alt[data-alt-id="' + altId + '"]');
-      var label = span ? span.querySelector('.wo-alt-label') : null;
-      if (!label) return null;
-      span.classList.add('is-previewing');
-      return { span: span, label: label, html: label.innerHTML };
-    }
-
-    function startParagraphPreview(blockEl) {
-      var editable = blockEl.querySelector('.wo-editable');
-      if (!editable) return null;
-      var node = editable.cloneNode(false);
-      ['contenteditable', 'id', 'data-block-id', 'spellcheck', 'role', 'tabindex', 'aria-label', 'aria-multiline'].forEach(function (name) {
-        node.removeAttribute(name);
-      });
-      node.classList.add('wo-take-preview');
-      node.setAttribute('aria-hidden', 'true');
-      editable.classList.add('is-previewed');
-      editable.parentNode.insertBefore(node, editable.nextSibling);
-      return { editable: editable, node: node };
-    }
-
-    function startTakePreview(target) {
-      var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
-      if (!blockEl) return null;
-      return target.mode === 'inline' ? startWordPreview(blockEl, target.altId) : startParagraphPreview(blockEl);
-    }
-
-    /** The preview on the page, started afresh if a render has replaced the one there was. */
-    function livePreview() {
-      if (takePreview && !(takePreview.span || takePreview.editable).isConnected) clearTakePreview();
-      if (!takePreview) takePreview = startTakePreview(state.altTarget);
-      return takePreview;
-    }
-
-    function showTakePreview(typed) {
-      var text = previewShowsWhileTyping() && state.altTarget ? Alternatives.typedPreview(typed) : '';
-      if (!text) {
-        clearTakePreview();
-        return;
-      }
-      var preview = livePreview();
-      if (preview) (preview.label || preview.node).textContent = text;
     }
 
     /** The open takes and the one showing; null, with the popover closed, when what held them has gone. */
@@ -757,7 +686,6 @@
       altContext: altContext,
       bindTakeReturn: bindTakeReturn,
       blockTakeBody: blockTakeBody,
-      clearTakePreview: clearTakePreview,
       describeMoreItems: describeMoreItems,
       editTakeButton: editTakeButton,
       holdAltWidth: holdAltWidth,
@@ -770,7 +698,6 @@
       returnAddsTake: returnAddsTake,
       setAsideHeld: setAsideHeld,
       showOneTake: showOneTake,
-      showTakePreview: showTakePreview,
       updateAltOptionText: updateAltOptionText,
       writeAnotherVersion: writeAnotherVersion
     };

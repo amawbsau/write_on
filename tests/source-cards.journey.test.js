@@ -2,11 +2,10 @@
 
 // Source cards, slices C1 and C2 of stream #293 (docs/adr/0069), in real Chromium. At 1440 px with a mouse
 // and the keyboard: the panel beside the page, the tabs by the arrows with one Tab stop, a card
-// made by hand from the keyboard, Overflow still working in its tab, the dark theme and Midnight
-// blue read at 4.5:1 (Midnight's card actions only under the pointer or the keyboard), and print
+// made by hand from the keyboard, Overflow still working in its tab, the dark theme reads at 4.5:1, and print
 // leaves the panel out. At 390 px by touch: the panel through the phone's Overflow button, 44 px
 // targets, a card by hand, the tab remembered. C2 in both: a card added to the essay as a
-// quotation with its citation, one reference for two cards, "In the essay" (Midnight blue's own
+// quotation with its citation, one reference for two cards, "In the essay" (
 // line), "•••", and on the phone the panel closing and Undo. Rules and wiring: source-cards.e2e.test.js.
 var test = require('node:test');
 var lookSettled = require('./helpers/look-settled.js').lookSettled;
@@ -175,10 +174,10 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
       assert.equal(await page.locator('#sourcesPanel').isVisible(), shows);
     }
 
-    // The dark theme and Midnight blue, with the form open over the list.
+    // The dark theme, with the form open over the list.
     await page.click('#newSourceCardBtn');
     await page.mouse.move(400, 500);
-    for (var id of ['dark', 'jason-midnight']) {
+    for (var id of ['tock-dark']) {
       assert.equal(await theme(page, id), id);
       await page.waitForTimeout(350); // the theme's colours fade in
       var low = await page.evaluate(LOW_TEXTS, { root: '#overflowDrawer', onlyIn: null });
@@ -186,24 +185,7 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
     }
     await page.click('#sourceCardCancel');
     await page.mouse.move(400, 500);
-    assert.equal(await actionsOpacity(page), '0', 'Midnight blue: a card\'s actions wait');
-    await page.hover('.wo-source-card');
-    assert.equal(await actionsOpacity(page), '1', 'under the pointer');
-    assert.deepEqual(await page.evaluate(LOW_TEXTS, { root: '#overflowDrawer', onlyIn: '#sourceCardsList' }), []);
-    await page.mouse.move(400, 500);
-    await page.focus('.wo-source-card-actions button');
-    assert.equal(await actionsOpacity(page), '1', 'and with the keyboard on it');
-    var mid = await page.evaluate(function () {
-      var card = getComputedStyle(document.querySelector('.wo-source-card'));
-      return {
-        open: getComputedStyle(document.getElementById('sourcesTab')).boxShadow !== 'none',
-        other: getComputedStyle(document.getElementById('overflowTab')).boxShadow !== 'none',
-        box: card.borderTopWidth + ' ' + card.boxShadow,
-        width: document.getElementById('overflowDrawer').getBoundingClientRect().width
-      };
-    });
-    assert.deepEqual(mid, { open: true, other: false, box: '0px none', width: 280 }, 'Midnight blue: the open tab underlined, cards with no box, the panel 280 px');
-    // A card in the essay (C2): dimmed by its excerpt's colour, never by opacity; Midnight blue says so on a line of its own, always there.
+    // A card in the essay (C2): dimmed by its excerpt's colour, never by opacity.
     await page.mouse.move(400, 500);
     await page.evaluate(function () { document.activeElement.blur(); });
     var usedCard = await page.evaluate(function () {
@@ -212,14 +194,11 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
       var style = function (node) { return getComputedStyle(node); };
       return {
         muted: style(card.querySelector('.wo-source-card-text')).color === style(card.querySelector('.wo-source-card-line')).color,
-        opacity: [style(card).opacity, style(card.querySelector('.wo-source-card-text')).opacity, style(mark).opacity].join(' '),
-        ownLine: mark.getBoundingClientRect().top >= card.querySelector('.wo-source-card-line').getBoundingClientRect().bottom &&
-          mark.getBoundingClientRect().bottom <= card.querySelector('.wo-source-card-actions .wo-btn').getBoundingClientRect().top
+        opacity: [style(card).opacity, style(card.querySelector('.wo-source-card-text')).opacity, style(mark).opacity].join(' ')
       };
     });
-    assert.deepEqual(usedCard, { muted: true, opacity: '1 1 1', ownLine: true });
-    assert.equal(await theme(page, 'dark'), 'dark');
-    assert.equal(await actionsOpacity(page), '1', 'other themes always show them');
+    assert.deepEqual(usedCard, { muted: true, opacity: '1 1 1' });
+    assert.equal(await actionsOpacity(page), '1', 'a card\'s actions always show');
 
     await page.emulateMedia({ media: 'print' });
     assert.equal(await page.locator('#overflowDrawer').isVisible(), false, 'print leaves the panel out');
@@ -321,7 +300,7 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
   }
 });
 
-test('the bar keeps the title\'s room: no Sources button at 700 px, nor in Midnight blue under 1400 px; the tab is in Overflow\'s panel', async function () {
+test('the bar keeps the title\'s room: no Sources button at 700 px; the tab is in Overflow\'s panel', async function () {
   var s = await open({ width: 700, height: 900 }, false);
   var page = s.page;
   try {
@@ -336,15 +315,15 @@ test('the bar keeps the title\'s room: no Sources button at 700 px, nor in Midni
     assert.equal(await sideways(page), 0);
 
     // Where the bar changes (1100 and 1280 px) the title keeps 35 px or more over its least room (130 px),
-    // for a machine whose fonts are wider: Midnight blue, the widest face, has no Sources button until 1400 px.
+    // for a machine whose fonts are wider.
     var titleWidth = function () { return page.evaluate(function () { return document.getElementById('docTitleInput').getBoundingClientRect().width; }); };
     await page.evaluate(function () { window.WriteOnApp.setViewMode('review', true); });
-    for (var id of ['light', 'jason-midnight']) {
+    for (var id of ['tock-light']) {
       assert.equal(await theme(page, id), id);
       for (var width of [741, 1100, 1280, 1399, 1400]) {
         await page.setViewportSize({ width: width, height: 900 });
         var inBar = await page.locator('#sourcesToggleBtn').isVisible();
-        assert.equal(inBar, id === 'light' || width === 1400, id + ' at ' + width + ': Sources in the bar');
+        assert.equal(inBar, true, id + ' at ' + width + ': Sources in the bar');
         var room = await titleWidth();
         assert.ok(room >= 165, id + ' at ' + width + ': the title keeps room with a margin (' + room + ' px)');
       }

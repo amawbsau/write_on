@@ -82,7 +82,7 @@ async function open() {
 async function close(ctx) {
   await appDom.settle(ctx); // the pause's save starts
   await ctx.app.saveToStorage(); // and with it every save before this one is done
-  ctx.win.close();
+  await appDom.closeApp(ctx.dom);
 }
 
 function inPage(ctx, value) { return ctx.win.JSON.parse(JSON.stringify(value)); }

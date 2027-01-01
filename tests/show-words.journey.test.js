@@ -1,7 +1,7 @@
 'use strict';
 
 // "Show me" marks the repeated words (slice U8, issue #21), in real Chromium: from the Lab's own
-// card, B at desktop width in all five themes (each fill over its word, a circle round it, the
+// card, B at desktop width in all four themes (each fill over its word, a circle round it, the
 // bracket and the note in the margin left of the text, clear of it and on screen, in Caveat), A on
 // a phone and on an iPad with the Lab open, a used-often word marked across paragraphs, the marks
 // following a resize and gone after a few seconds. Which words and what clears them: jsdom
@@ -12,7 +12,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var OPENER = ['Writing rarely moves in a straight line. You test two openings and keep the stronger. You fade a doubtful line rather than cut it.',
   'Most drafts get better by small turns, a word here and a line there, until the piece says what it meant to say.'];
 var HARBOUR = ['The boats came in late to the harbour, and the tide was already turning against them.',
@@ -84,7 +84,8 @@ function lookAtMarks(page, words) {
     var box = document.getElementById('shownWords');
     var note = box.querySelector('.wo-shown-note');
     var fill = box.querySelector('.wo-shown-fill');
-    var page = getComputedStyle(document.getElementById('pageContainer')).backgroundColor;
+    // The margin the note stands in shows the body's paper; #pageContainer over it has no colour of its own.
+    var page = getComputedStyle(document.body).backgroundColor;
     return {
       layout: box.getAttribute('data-layout'),
       words: wordRects,
@@ -119,7 +120,7 @@ function assertFillsOnWords(m, where) {
   assert.ok(m.fillColour && !/none|rgba\(0, 0, 0, 0\)/.test(m.fillColour), where + 'the fill is coloured: ' + m.fillColour);
 }
 
-test('at desktop width, in all five themes, Show me on a repeated opener draws B: fills, circles, a bracket and a note in the margin', async function () {
+test('at desktop width, in all four themes, Show me on a repeated opener draws B: fills, circles, a bracket and a note in the margin', async function () {
   for (var t = 0; t < THEMES.length; t += 1) {
     var where = THEMES[t] + ': ';
     var s = await openDraft(THEMES[t], { width: 1280, height: 860 }, OPENER);
@@ -179,7 +180,7 @@ test('a note too wide for the margin is never drawn off the page: it fits, or th
 });
 
 test('a word used often is marked in each paragraph, B, and the marks follow a resize to A', async function () {
-  var s = await openDraft('light', { width: 1280, height: 860 }, HARBOUR);
+  var s = await openDraft('tock-light', { width: 1280, height: 860 }, HARBOUR);
   try {
     await showMe(s.page, '“harbour”');
     var m = await lookAtMarks(s.page, 'harbour');
@@ -200,7 +201,7 @@ test('a word used often is marked in each paragraph, B, and the marks follow a r
 });
 
 test('on a phone, Show me draws A, on screen, without scrolling the page sideways; the marks go after a few seconds', async function () {
-  var s = await openDraft('jason-midnight', { width: 390, height: 844 }, OPENER, { hasTouch: true, isMobile: true });
+  var s = await openDraft('tock-dark', { width: 390, height: 844 }, OPENER, { hasTouch: true, isMobile: true });
   try {
     await s.page.evaluate(function () {
       window.WriteOnApp.toggleLabDrawer(false);

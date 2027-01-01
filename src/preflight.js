@@ -1,14 +1,17 @@
 /*
  * Write_On check before export or publish (writing help, item 9, issue #22)
  * What is still open in a draft, each with its paragraph: a paragraph with more than one take,
- * inline alternatives still open, ghosted paragraphs and passages (they will be left out), TK, TODO
- * and XXX markers, empty headings and likely slips. It lists and asks; it never changes the draft,
- * and the author can always go on (the owner's decision of 13 December 2026: it never blocks).
+ * inline alternatives still open, ghosted paragraphs and passages (they will be left out), notes to develop
+ * (left out too, ADR 0097), TK, TODO and XXX markers, empty headings and likely slips. It lists and
+ * asks; it never changes the draft, and the author can always go on (the owner's decision of
+ * 13 December 2026: it never blocks).
  * Rules only. Pure: the draft's blocks in, with the app's own inline parser (WriteOnCore's
  * parseInlineTokens), its clean paragraphs and its likely slips (WriteOnSlips.slips); items out.
  */
 (function (root) {
   'use strict';
+
+  var OpenNotes = root.WriteOnOpenNotes || require('./open-notes.js');
 
   var MARKERS = /\b(TK|TODO|XXX)\b/g;
   var HEADING = /^h[1-6]$/;
@@ -70,11 +73,19 @@
     return map;
   }
 
-  /** A shown block's items: its edits, an empty heading, its markers and its slips. */
+  /** A block's notes to develop, as one item: how many, and where they are when they are all in one place that doesn't show as text. */
+  function developIn(blockId, notes, out) {
+    if (!notes) return;
+    var where = notes.every(function (n) { return n.where === notes[0].where; }) ? notes[0].where : '';
+    out.push({ kind: 'develop', blockId: blockId, count: notes.length, where: where });
+  }
+
+  /** A shown block's items: its edits, an empty heading, its notes to develop, its markers and its slips. */
   function shownItems(block, o, out) {
     if (o.tokens) editsIn(block, o.tokens, out);
     var plain = (o.clean[block.id] || [{ text: '' }])[0].text;
     if (HEADING.test(block.type) && !plain.trim()) out.push({ kind: 'heading', blockId: block.id });
+    developIn(block.id, o.develop[block.id], out);
     markersIn(block.id, plain, out);
     (o.slips[block.id] || []).forEach(function (s) {
       out.push({ kind: 'slip', blockId: block.id, words: s.words, question: s.question });
@@ -84,16 +95,18 @@
   /**
    * The open items in a draft. opts: { blocks (the draft's blocks, in the page's order), tokens
    * (the inline parser), clean ({ id, text } of the shown paragraphs, plain text), slips (the
-   * likely slips in them) }. Each item: { kind, blockId, and count, words or question }, in the
-   * page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes), heading, marker or slip.
+   * likely slips in them), develop (the notes to develop, WriteOnOpenNotes.notes: the clean text has
+   * none, so they are counted apart) }. Each item: { kind, blockId, and count, words or question }, in
+   * the page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes), heading, develop, marker or slip.
    */
   function find(opts) {
     var o = opts || {};
-    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []) };
+    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []), develop: byBlock(o.develop || []) };
     var out = [];
     (o.blocks || []).forEach(function (block) {
-      if (block.ghosted) out.push({ kind: 'ghosted', blockId: block.id });
-      else shownItems(block, given, out);
+      if (!block.ghosted) return shownItems(block, given, out);
+      out.push({ kind: 'ghosted', blockId: block.id });
+      developIn(block.id, given.develop[block.id], out);
     });
     return out;
   }
@@ -109,6 +122,7 @@
     ghosts: function (i) { return plural(i.count, 'ghosted passage', 'ghosted passages') + ', left out'; },
     heading: function () { return 'an empty heading'; },
     notes: function (i) { return i.count === 1 ? 'an empty note' : i.count + ' empty notes'; },
+    develop: function (i) { return plural(i.count, 'note', 'notes') + ' to develop' + (i.where ? ', ' + OpenNotes.whereLabel(i.where) : ''); },
     marker: function (i) { return '“' + i.words + '” still in the text' + (i.count > 1 ? ', ' + i.count + ' times' : ''); },
     slip: function (i) { return i.question; }
   };
@@ -132,7 +146,8 @@
   function summary(items) {
     var n = items.length;
     if (!n) return 'Nothing is still open in this draft.';
-    return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
+    var notes = items.reduce(function (sum, i) { return i.kind === 'develop' ? sum + i.count : sum; }, 0);
+    return plural(n, 'thing is', 'things are') + ' still open in this draft.' + (notes ? ' Notes still to develop: ' + notes + '.' : '');
   }
 
   var WriteOnPreflight = {

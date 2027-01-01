@@ -64,16 +64,14 @@ var LOGIC_MODULES = {
   'src/slips.js': [],
   'src/phrase-lists.js': [],
   'src/watch-list.js': [],
-  'src/brief.js': [],
+  'src/clear-writing.js': [],
   'src/claims.js': [],
-  'src/readers.js': [],
   'src/marketing-checks.js': [],
-  'src/jargon.js': [],
   'src/marketing-laws.js': [],
   'src/prompt-cards.js': [],
-  'src/skim.js': [],
-  'src/review-ink.js': [],
+  'src/opening-ending.js': [],
   'src/show-words.js': [],
+  'src/show-paths.js': [],
   'src/rhythm.js': [],
   'src/readability.js': [],
   'src/repeats.js': [],
@@ -92,16 +90,16 @@ var LOGIC_MODULES = {
   'src/links.js': [],
   'src/md-formats.js': [],
   'src/emphasis.js': [],
+  'src/flow-marks.js': [],
+  'src/note-gaps.js': [], // the page's nodes are passed in
+  'src/open-notes.js': [],
   'src/md-import.js': [],
   'src/md-sections.js': [],
   'src/view-mode.js': [],
   'src/writing-log.js': [],
-  'src/writing-chain.js': [],
   'src/sprints.js': [],
-  'src/milestones.js': [],
   'src/left-off.js': [],
   'src/starting.js': [],
-  'src/todays-ink.js': [],
   'src/starter.js': [],
   'src/account-holds.js': [], // what the account holds, in words (HE-06); the names of keys only
   'src/account.js': [], // fetch and the browser's passkeys are passed in (the hosted app's sign-in, ADR 0006)
@@ -124,8 +122,6 @@ var LOGIC_MODULES = {
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
   'src/storage-words.js': [],
   'src/drawings.js': [],
-  'src/tour.js': [],
-  'src/tutorial.js': [],
   'src/full-screen.js': [],
   'src/boot.js': [], // the document and the window are passed in (the page before its script, stream #21)
   'src/typing-pause.js': [], // setTimeout and clearTimeout are passed in (ED-03)

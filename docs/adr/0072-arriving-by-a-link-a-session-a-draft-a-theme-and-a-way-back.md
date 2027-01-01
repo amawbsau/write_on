@@ -8,6 +8,8 @@
 
 **Amended a fourth time the same day (slice T6): decision 44 is replaced by decision 45**, and "the first word answers it" no longer holds: that the tour's line is owed is kept in the settings on the device ([ADR 0067](0067-starting-a-blank-page-first-where-you-left-off-and-write-first.md), decisions 20 to 28), so it is offered at a later ordinary opening too, and the mark in the tab's history entry is gone. The owner's decision: yes to offering it again, and a stored flag for that is accepted.
 
+**Amended by the cut ([CUT.md](../CUT.md), removal 20):** the tour is gone. "The tour's line" below is the first launch's line, "New here? Open the sample draft": held back for a session and offered after it as decisions 40 to 45 say, and ended by a sign-in that brings drafts (decision 49).
+
 ## Context
 
 The owner's weekly check-in has a button, "Write for 90 minutes". It opens Write_On at
@@ -33,7 +35,7 @@ Until now the page read nothing from its address but an invitation in the hash (
 4. **Four parameters in the query: `session`, `draft`, `theme`, `back`.** The address is data from outside. One pure, gated module reads it and gives back only what passed its check; a member that did not pass is absent, and the page then behaves as if it had not been asked.
 5. **`session`** is one of `Sprints.LENGTHS` written plainly (`90`; not `090`, `90.0`, `+90`).
 6. **`draft`** has the shape of a draft's id (letters, digits, `_`, `-`, up to 64).
-7. **`theme`** is on `Arrival.THEMES`, letter for letter. The list holds one word, `tock`: the check-in's look (ADR 0073), which is light or dark by the device and is never a stored choice. Since 28 December (T8, ADR 0073) it holds a second, `fizzy`, read the same way. Being a real theme is not enough: only a theme named there can be asked for by a link, and neither side of `tock` can be asked for by its own id.
+7. **`theme`** is on `Arrival.THEMES`, letter for letter. The list holds one word, `tock`: the check-in's look (ADR 0073), which is light or dark by the device and is never a stored choice. Since 28 December (T8, ADR 0073) it held a second, `fizzy`, read the same way; the cut took it (removal 17), and a link that asks for it is now shown in the writer's own look. Being a real theme is not enough: only a theme named there can be asked for by a link, and neither side of `tock` can be asked for by its own id.
 8. **`back`** is an address of at most 2,048 characters that begins `https://`, has no space, control character or backslash, parses with `URL`, is `https:`, carries no name or password, and is not this page's own origin. It is kept as the parsed address and its host, the host as it is sent (so a look-alike name shows as its `xn--` form).
 9. **A key given twice is not believed** (the others still are); keys are ours letter for letter (`Session` is not); a value is decoded once (an address encoded twice is not an address); a query of more than 4,096 characters is not read at all.
 10. **Ours leave the address once read** (`history.replaceState`), before the first draw: the path, every other parameter as it was written and the hash stay. A reload opens Write_On as usual. This is done even when a value was refused or the query was too long to read. The invitation's own tidying (`pathname + search`, later, once the server has answered) then finds a query already without ours, and ours kept its hash: neither undoes the other.

@@ -1,8 +1,8 @@
 'use strict';
 
-// Keep writing, slices K1 to K6 (issue #26), in real Chromium: the 2 px goal bar's layout and colour in
-// each theme, the confetti shower appearing once when the goal is reached, and none when the
-// system asks for reduced motion; the chain calendar's layout, colours and focus. The log and the settings' wiring are in
+// Keep writing, slices K3 to K6 (issue #26), in real Chromium: sprints, the nudge, where you left off
+// and the starter; and, since the daily goal's bar and confetti were cut (docs/CUT.md), that a writer
+// who had them on opens a page like anyone's. The log and the settings' wiring are in
 // tests/writing-log.e2e.test.js (jsdom).
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -12,7 +12,7 @@ var app = staticPage();
 
 var DESKTOP = { width: 1280, height: 860 };
 var PHONE = { width: 390, height: 844 };
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var MIDDAY = new Date(2026, 5, 10, 12, 0, 0); // a Wednesday, mid-month: far from any day, week, month or year's end
 
 
@@ -55,235 +55,52 @@ async function write(page, text) {
   await saved(page);
 }
 
-function barBox(page) {
-  return page.evaluate(function () {
-    var bar = document.getElementById('goalBar');
-    var fill = document.getElementById('goalBarFill');
-    var b = bar.getBoundingClientRect();
-    var f = fill.getBoundingClientRect();
-    var probe = document.createElement('span');
-    probe.style.color = 'var(--wo-accent)';
-    document.body.appendChild(probe);
-    var accent = getComputedStyle(probe).color;
-    probe.remove();
-    var topbar = document.querySelector('.wo-topbar').getBoundingClientRect();
+/** Where the page's top row, its text and its first paragraph lie, and anything drawn across the top. */
+function top(page) {
+  return page.evaluate(async function () {
+    await document.fonts.ready; // the row's widths are its text's
+    function box(selector) {
+      var r = document.querySelector(selector).getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+    }
+    var edge = document.elementFromPoint(Math.round(window.innerWidth / 2), 0);
     return {
-      display: getComputedStyle(bar).display,
-      top: b.top, left: b.left, width: b.width, height: b.height,
-      fillWidth: f.width, fill: getComputedStyle(fill).backgroundColor, accent: accent,
-      zBar: Number(getComputedStyle(bar).zIndex), topbarTop: topbar.top,
-      innerWidth: window.innerWidth
+      topbar: box('.wo-topbar'), title: box('#docTitleInput'), text: box('.wo-block .wo-editable'),
+      edge: edge && (edge.id || edge.className), body: getComputedStyle(document.body).paddingTop,
+      gone: document.querySelectorAll('#goalBar, #goalConfetti, [class*="wo-goal"], [class*="wo-confetti"]').length,
+      scrolls: document.documentElement.scrollWidth > window.innerWidth
     };
   });
 }
 
-THEMES.forEach(function (theme) {
-  test('in ' + theme + ', the goal bar is 2 px across the very top, in the theme\'s accent, and fills with the words', async function () {
-    var app = await openWith({ theme: theme, dailyGoal: 8, goalBar: true });
-    await page_waitForFill(app.page, 0);
-    var empty = await barBox(app.page);
-    assert.notEqual(empty.display, 'none');
-    assert.equal(empty.top, 0);
-    assert.equal(empty.left, 0);
-    assert.equal(empty.height, 2);
-    assert.equal(empty.width, empty.innerWidth, 'across the whole page');
-    assert.equal(empty.fillWidth, 0);
-    assert.equal(empty.topbarTop, 0, 'it lies over the page and moves nothing');
+function counted(page, words) {
+  return page.waitForFunction(function (n) { return new RegExp('(^|\\D)' + n + ' words').test(document.getElementById('statsPillBtn').textContent); }, words);
+}
 
-    await write(app.page, 'one two three four');
-    await page_waitForFill(app.page, 0.5);
-    var half = await barBox(app.page);
-    assert.ok(Math.abs(half.fillWidth - half.width / 2) <= 1, 'half the goal, half the bar: ' + half.fillWidth);
-    assert.equal(half.fill, half.accent, 'theme-coloured');
-    assert.ok(half.zBar >= 10000, 'above the chrome');
-    assert.deepEqual(app.errors, []);
-    await app.context.close();
+var HAD_GOAL = { dailyGoal: 3, goalBar: true, goalConfetti: true };
+var SCREENS = [['a desktop', { viewport: DESKTOP }], ['an iPad', { viewport: { width: 820, height: 1180 }, hasTouch: true }], ['a phone', { viewport: PHONE, hasTouch: true }]];
+
+SCREENS.forEach(function (screen) {
+  test('on ' + screen[0] + ', a writer who had the goal bar and confetti on has no gap at the top, in every theme and in focus mode', async function () {
+    for (var theme of THEMES) {
+      for (var chrome of ['full', 'minimal']) {
+        var where = theme + ', ' + chrome;
+        var had = await openWith(Object.assign({ theme: theme, chrome: chrome }, HAD_GOAL), screen[1]);
+        var never = await openWith({ theme: theme, chrome: chrome }, screen[1]);
+        await write(had.page, 'one two three four five');
+        await write(never.page, 'one two three four five');
+        for (var page of [had.page, never.page]) await counted(page, 5); // the count's digits set the row's widths
+        var seen = await top(had.page);
+        assert.deepEqual(seen, await top(never.page), where);
+        assert.equal(seen.gone, 0, where);
+        assert.equal(seen.body, '0px', where);
+        assert.equal(seen.scrolls, false, where);
+        assert.deepEqual(had.errors, []);
+        await had.context.close();
+        await never.context.close();
+      }
+    }
   });
-});
-
-/** Wait for the fill's width to settle at a share of the bar (it eases). */
-function page_waitForFill(page, share) {
-  return page.waitForFunction(function (s) {
-    var bar = document.getElementById('goalBar').getBoundingClientRect().width;
-    var fill = document.getElementById('goalBarFill').getBoundingClientRect().width;
-    return Math.abs(fill - bar * s) <= 1;
-  }, share);
-}
-
-test('on a phone, the bar fits the screen', async function () {
-  var app = await openWith({ dailyGoal: 4, goalBar: true }, { viewport: PHONE });
-  await write(app.page, 'one two three four five');
-  await page_waitForFill(app.page, 1);
-  var box = await barBox(app.page);
-  assert.equal(box.width, PHONE.width);
-  assert.ok(Math.abs(box.fillWidth - PHONE.width) <= 1, 'full, and no wider than the screen');
-  var scrollWidth = await app.page.evaluate(function () { return document.documentElement.scrollWidth; });
-  assert.ok(scrollWidth <= PHONE.width);
-  await app.context.close();
-});
-
-test('without the bar switched on, or without a goal, there is no bar', async function () {
-  var app = await openWith({ dailyGoal: 4, goalBar: false });
-  assert.equal((await barBox(app.page)).display, 'none');
-  await app.context.close();
-  var noGoal = await openWith({ dailyGoal: 0, goalBar: true });
-  assert.equal((await barBox(noGoal.page)).display, 'none');
-  await noGoal.context.close();
-});
-
-test('the goal reached, confetti falls over the page once, then clears; not again that day', async function () {
-  var app = await openWith({ dailyGoal: 3, goalBar: true, goalConfetti: true });
-  await write(app.page, 'one two');
-  assert.equal(await app.page.$('#goalConfetti'), null, 'not before the goal');
-
-  await write(app.page, ' three');
-  var shower = await app.page.evaluate(function () {
-    var s = document.getElementById('goalConfetti');
-    if (!s) return null;
-    var r = s.getBoundingClientRect();
-    var pieces = s.querySelectorAll('.wo-confetti-piece');
-    return {
-      width: r.width, height: r.height, pieces: pieces.length,
-      running: pieces[0].getAnimations().length,
-      pointer: getComputedStyle(s).pointerEvents
-    };
-  });
-  assert.ok(shower, 'the shower appears');
-  assert.equal(shower.width, DESKTOP.width);
-  assert.equal(shower.height, DESKTOP.height);
-  assert.ok(shower.pieces > 20);
-  assert.ok(shower.running > 0, 'the pieces fall');
-  assert.equal(shower.pointer, 'none', 'the page can still be clicked and typed in');
-
-  await app.page.waitForSelector('#goalConfetti', { state: 'detached', timeout: 5000 });
-  await write(app.page, ' four five six');
-  await app.page.waitForTimeout(300);
-  assert.equal(await app.page.$('#goalConfetti'), null, 'once a day');
-
-  await app.page.reload();
-  await app.page.waitForSelector('.wo-editable');
-  await app.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
-  await saved(app.page);
-  await write(app.page, 'seven eight');
-  assert.equal(await app.page.$('#goalConfetti'), null, 'not again after a reload either');
-  assert.deepEqual(app.errors, []);
-  await app.context.close();
-});
-
-test('with reduced motion asked for, the goal is reached without confetti or the bar easing', async function () {
-  var app = await openWith({ dailyGoal: 2, goalBar: true, goalConfetti: true }, { reducedMotion: 'reduce' });
-  await write(app.page, 'one two three');
-  await app.page.waitForTimeout(300);
-  assert.equal(await app.page.$('#goalConfetti'), null);
-  var state = await app.page.evaluate(function () {
-    var fill = document.getElementById('goalBarFill');
-    return { duration: parseFloat(getComputedStyle(fill).transitionDuration), celebrated: window.WriteOnApp.getWritingLog().celebrated };
-  });
-  assert.ok(state.duration < 0.001, 'no easing');
-  assert.ok(state.celebrated, 'the day is marked');
-  await app.context.close();
-});
-
-// Slice K2: the chain calendar.
-
-/** Today and the day before, as YYYY-MM-DD, local. */
-function localKey(daysBack) {
-  var d = new Date();
-  d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - daysBack, 12);
-  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-
-function chainLog() {
-  var log = { days: {}, celebrated: '' };
-  log.days[localKey(0)] = { words: 600, drafts: {}, goal: 500 };
-  log.days[localKey(1)] = { words: 40, drafts: {}, goal: 500 };
-  return log;
-}
-
-function calendarBox(page) {
-  return page.evaluate(function (keys) {
-    var modal = document.querySelector('#chainModal .wo-modal').getBoundingClientRect();
-    var grid = document.getElementById('chainGrid').getBoundingClientRect();
-    var goal = document.querySelector('[data-day="' + keys[0] + '"]');
-    var wrote = document.querySelector('[data-day="' + keys[1] + '"]');
-    var probe = document.createElement('span');
-    probe.style.color = 'var(--wo-accent)';
-    document.body.appendChild(probe);
-    var accent = getComputedStyle(probe).color;
-    probe.remove();
-    var cells = Array.prototype.map.call(document.querySelectorAll('#chainGrid tbody tr:first-child .wo-chain-day'), function (c) {
-      return c.getBoundingClientRect();
-    });
-    return {
-      modal: { left: modal.left, right: modal.right, top: modal.top, bottom: modal.bottom },
-      grid: { left: grid.left, right: grid.right },
-      cells: cells.map(function (r) { return { left: r.left, top: r.top, width: r.width, height: r.height }; }),
-      goalBg: getComputedStyle(goal).backgroundColor,
-      wroteBg: getComputedStyle(wrote).backgroundColor,
-      accent: accent,
-      focus: document.activeElement.id,
-      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
-      scrollWidth: document.documentElement.scrollWidth
-    };
-  }, [localKey(0), localKey(1)]);
-}
-
-async function openCalendar(page) {
-  await page.click('#statsPillBtn');
-  await page.click('#chainCalendarBtn');
-  await page.waitForSelector('#chainModal:not(.wo-hidden)');
-}
-
-THEMES.forEach(function (theme) {
-  test('in ' + theme + ', the chain calendar shows a month in a row of seven, goal days in the accent, writing days lighter', async function () {
-    var app = await openWith({ theme: theme, dailyGoal: 500, chainCalendar: true }, { log: chainLog() });
-    await openCalendar(app.page);
-    var box = await calendarBox(app.page);
-    assert.equal(box.focus, 'chainHeading', 'focus moves into the calendar');
-    assert.equal(box.cells.length, 7);
-    box.cells.forEach(function (c, i) {
-      assert.equal(c.top, box.cells[0].top, 'one row');
-      assert.ok(c.width >= 24 && c.height >= 24, 'a day big enough to see');
-      if (i) assert.ok(c.left > box.cells[i - 1].left, 'Monday to Sunday, left to right');
-    });
-    assert.equal(box.goalBg, box.accent, 'the goal met: a full mark in the accent');
-    assert.notEqual(box.wroteBg, box.goalBg, 'some writing: a lighter mark');
-    assert.notEqual(box.wroteBg, 'rgba(0, 0, 0, 0)');
-    await app.page.keyboard.press('Escape');
-    await app.page.waitForSelector('#chainModal.wo-hidden', { state: 'attached' });
-    assert.equal(await app.page.evaluate(function () { return document.activeElement.id; }), 'statsPillBtn', 'focus goes back to the word count');
-    assert.deepEqual(app.errors, []);
-    await app.context.close();
-  });
-});
-
-test('on a phone, the chain calendar fits the screen', async function () {
-  var app = await openWith({ dailyGoal: 500, chainCalendar: true }, { viewport: PHONE, log: chainLog() });
-  await app.page.evaluate(function () { document.getElementById('chainCalendarBtn').click(); });
-  await app.page.waitForSelector('#chainModal:not(.wo-hidden)');
-  var box = await calendarBox(app.page);
-  assert.ok(box.modal.left >= 0 && box.modal.right <= PHONE.width, 'within the screen: ' + JSON.stringify(box.modal));
-  assert.ok(box.grid.right <= box.modal.right);
-  assert.ok(box.cells[6].left + box.cells[6].width <= PHONE.width, 'Sunday is on the screen');
-  assert.ok(box.scrollWidth <= PHONE.width, 'no sideways scroll');
-  await app.context.close();
-});
-
-test('the chain calendar is off until turned on: not in the count popover or the Tools menu', async function () {
-  var app = await openWith({ dailyGoal: 500 });
-  await app.page.click('#statsPillBtn');
-  assert.equal(await app.page.isVisible('#chainCalendarBtn'), false);
-  await app.page.click('#toolsMenuBtn');
-  assert.equal(await app.page.isVisible('#menuChainCalendar'), false);
-  await app.context.close();
-  var on = await openWith({ chainCalendar: true });
-  await on.page.click('#toolsMenuBtn');
-  await on.page.click('#menuChainCalendar');
-  await on.page.waitForSelector('#chainModal:not(.wo-hidden)');
-  await on.page.click('#closeChainBtn');
-  assert.equal(await on.page.evaluate(function () { return document.activeElement.id; }), 'toolsMenuBtn');
-  await on.context.close();
 });
 
 // Slice K3: sprints and the keep-going nudge.
@@ -296,7 +113,7 @@ function sprintBox(page) {
     var fill = document.getElementById('sprintBarFill');
     var b = bar.getBoundingClientRect();
     var probe = document.createElement('span');
-    probe.style.color = 'var(--wo-accent)';
+    probe.style.color = 'var(--wo-tock-amber, var(--wo-accent))'; // the check-in look's bars are amber: its accent is ink (ADR 0073)
     document.body.appendChild(probe);
     var accent = getComputedStyle(probe).color;
     probe.remove();
@@ -418,96 +235,6 @@ test('with reduced motion asked for, the nudge and the sprint bar do not move: n
   assert.ok(parseFloat(dim.transition) < 0.001, 'no fading');
   var fillTransition = await app.page.evaluate(function () { return getComputedStyle(document.getElementById('sprintBarFill')).transitionDuration; });
   assert.ok(parseFloat(fillTransition) < 0.001, 'no easing');
-  await app.context.close();
-});
-
-// Slice K4: milestones in the calendar, and the weekly recap.
-
-/** The day `days` after the Monday `weeks` weeks before this week's, as YYYY-MM-DD, local. */
-function weekKey(weeks, days) {
-  var d = new Date();
-  d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) - weeks * 7 + days, 12);
-  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-}
-
-function recapLog() {
-  var log = { days: {}, celebrated: '' };
-  log.days[weekKey(1, 1)] = { words: 1200, drafts: { a: 1200 }, goal: 0, sprints: [{ minutes: 25, words: 400, endedAt: 1 }] };
-  return log;
-}
-
-function recapBox(page) {
-  return page.evaluate(function () {
-    var card = document.getElementById('recapCard');
-    var r = card.getBoundingClientRect();
-    var style = getComputedStyle(card);
-    return {
-      display: style.display, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
-      animation: style.animationDuration, border: style.borderTopColor, bg: style.backgroundColor,
-      bodyBg: getComputedStyle(document.body).backgroundColor, ink: style.color,
-      lines: document.querySelectorAll('#recapLines li').length,
-      focus: document.activeElement ? document.activeElement.id : '',
-      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
-      scrollWidth: document.documentElement.scrollWidth
-    };
-  });
-}
-
-THEMES.forEach(function (theme) {
-  test('in ' + theme + ', the weekly recap is one card in the corner, over the page, and the dismiss button puts it away', async function () {
-    var app = await openWith({ theme: theme, weeklyRecap: true }, { log: recapLog() });
-    var box = await recapBox(app.page);
-    assert.notEqual(box.display, 'none');
-    assert.equal(box.lines, 4);
-    assert.ok(box.right <= box.innerWidth && box.bottom <= box.innerHeight, 'on the screen: ' + JSON.stringify(box));
-    assert.notEqual(box.ink, box.bg, 'its text shows against it');
-    assert.notEqual(box.focus, 'recapDismissBtn', 'it does not take the focus');
-    await app.page.click('#recapDismissBtn');
-    assert.equal(await app.page.isVisible('#recapCard'), false);
-    assert.deepEqual(app.errors, []);
-    await app.context.close();
-  });
-});
-
-test('on a phone, the recap fits the screen; Esc from inside puts it away', async function () {
-  var app = await openWith({ weeklyRecap: true }, { log: recapLog(), viewport: PHONE });
-  var box = await recapBox(app.page);
-  assert.ok(box.left >= 0 && box.right <= PHONE.width, 'within the screen: ' + JSON.stringify(box));
-  assert.ok(box.scrollWidth <= PHONE.width, 'no sideways scroll');
-  await app.page.focus('#recapDismissBtn');
-  await app.page.keyboard.press('Escape');
-  assert.equal(await app.page.isVisible('#recapCard'), false);
-  await app.context.close();
-});
-
-test('the recap fades in, and with reduced motion asked for it simply appears', async function () {
-  var moving = await openWith({ weeklyRecap: true }, { log: recapLog() });
-  assert.ok(parseFloat((await recapBox(moving.page)).animation) > 0.1, 'a short fade');
-  await moving.context.close();
-  var still = await openWith({ weeklyRecap: true }, { log: recapLog(), reducedMotion: 'reduce' });
-  assert.ok(parseFloat((await recapBox(still.page)).animation) < 0.001, 'no fade');
-  await still.context.close();
-});
-
-test('a milestone is a small dot at the corner of its day in the calendar', async function () {
-  var log = { days: {}, celebrated: '' };
-  for (var n = 7; n >= 1; n -= 1) log.days[localKey(n)] = { words: 200, drafts: {}, goal: 0 };
-  var app = await openWith({ chainCalendar: true, chainRestDays: [], chainFreezes: 0, milestones: true }, { log: log });
-  await openCalendar(app.page);
-  var dot = await app.page.evaluate(function (key) {
-    var day = document.querySelector('[data-day="' + key + '"]');
-    if (!day) return null;
-    var after = getComputedStyle(day, '::after');
-    return { content: after.content, width: after.width, bg: after.backgroundColor, label: day.getAttribute('aria-label') };
-  }, localKey(1));
-  if (dot) { // yesterday may sit in last month's page of the calendar
-    assert.notEqual(dot.content, 'none');
-    assert.equal(dot.width, '7px');
-    assert.notEqual(dot.bg, 'rgba(0, 0, 0, 0)');
-    assert.match(dot.label, /Milestone: a 7-day chain/);
-  }
-  assert.equal(await app.page.isVisible('#chainMilestoneLegend'), true);
   await app.context.close();
 });
 
@@ -811,7 +538,7 @@ async function withAiKey(page) {
   });
 }
 
-['light', 'jason-midnight'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('in ' + theme + ', with a key set, a fourth card asks AI in the ink colour; its three come in with the first focused', async function () {
     var app = await openWith({ theme: theme, starter: true });
     await withAiKey(app.page);

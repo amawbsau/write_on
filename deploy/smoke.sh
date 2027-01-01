@@ -150,6 +150,10 @@ done
 answer=$(compile_pdf < "$here/../server/test/fixtures/latex/tufte-handout.tex")
 [ "$answer" = "200 %PDF-" ] || { echo "smoke: the Tufte handout didn't compile: $answer" >&2; compose logs pdf >&2; exit 1; }
 echo "smoke: a Tufte handout compiled to a PDF in the pdf container"
+# Raised and lowered words (docs/adr/0096): the image's TeX has \textsuperscript and \textsubscript.
+answer=$(compile_pdf < "$here/../server/test/fixtures/latex/raised-lowered.tex")
+[ "$answer" = "200 %PDF-" ] || { echo "smoke: raised and lowered words didn't compile: $answer" >&2; compose logs pdf >&2; exit 1; }
+echo "smoke: raised and lowered words compiled"
 # A zip export with a PNG and a JPEG (server/test/helpers/zip.js makes it, here on the runner).
 node -e "
   var fs = require('node:fs'); var path = require('node:path'); var fx = process.argv[1];

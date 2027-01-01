@@ -26,7 +26,7 @@ var WORDS = ['the', 'boat', 'came', 'late', 'Harbour', 'and', 'gulls', 'waited',
   'seen', 'really', 'o', 'a', 'I', 'naïve', 'café', '🌊', '👩‍🚒', '🇮🇪', 'שלום', 'עולם', 'مرحبا', 'بالعالم', '漢字', 'x<y', 'a&b', '1,000', 'e.g.'];
 var PUNCT = ['.', '.', '.', '!', '?', ',', ';', ':', ' —', '…', ''];
 var PICTURE = 'data:image/png;base64,iVBORw0KGgo=';
-var LENSES = ['lab', 'style', 'echo', 'abstract', 'consistency', 'slips', 'phrases', 'claims', 'not-a-lens'];
+var LENSES = ['lab', 'style', 'echo', 'abstract', 'consistency', 'slips', 'phrases', 'vague', 'not-a-lens'];
 var BLOCK_TYPES = ['p', 'p', 'p', 'p', 'p', 'p', 'quote', 'quote', 'h1', 'h2', 'h3', 'ul', 'ol', 'code', 'hr'];
 
 function words(r, most) {

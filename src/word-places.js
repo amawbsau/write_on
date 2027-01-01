@@ -6,6 +6,9 @@
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns;
+  var FlowMarks = root.WriteOnFlowMarks;
+
   var Core = root.WriteOnCore;
   var Drops = root.WriteOnDrops;
 
@@ -80,9 +83,9 @@
     return grown;
   }
 
-  /** Whether the words hold more than words: a take, a note, a link, a picture. */
+  /** Whether the words hold more than words: a take, a note, a link, a picture, a note to develop, a term. */
   function holdsPieces(range) {
-    return Boolean(range.cloneContents().querySelector(PIECES + ', a'));
+    return Boolean(range.cloneContents().querySelector(PIECES + ', a, .wo-develop, .wo-term'));
   }
 
   /** Whether the words hold a take, ghosted words or a note: another app is then given the HTML of what shows (shownHtml). */
@@ -104,6 +107,66 @@
     if (done) return;
     field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
     field.dispatchEvent(new doc.defaultView.InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+  }
+
+  /* ---- Raised and lowered words as plain text ---- */
+
+  // A sup with a class is a count or a note's number.
+  var MARKS = 'sup:not([class]), sub';
+
+  function marksIn(box, range) {
+    return Array.from(box.querySelectorAll(MARKS)).filter(function (mark) { return range.intersectsNode(mark); });
+  }
+
+  /** The range with each raised or lowered word it takes part of taken whole, so its mark goes with it. */
+  function withMarks(box, range) {
+    var grown = range.cloneRange();
+    marksIn(box, range).forEach(function (mark) {
+      if (mark.contains(grown.startContainer)) grown.setStartBefore(mark);
+      if (mark.contains(grown.endContainer)) grown.setEndAfter(mark);
+    });
+    return grown;
+  }
+
+  function textNodes(element) {
+    var walker = element.ownerDocument.createTreeWalker(element, 4); // NodeFilter.SHOW_TEXT
+    var out = [];
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) out.push(node);
+    return out;
+  }
+
+  /** Write a raised or lowered word's digits and signs as characters, noting what was there; a word with any other letter is left. */
+  function writeCharacters(mark, was) {
+    var script = mark.tagName.toLowerCase();
+    if (InlineRuns.charactersFor(script, letters(mark.textContent)) === null) return;
+    textNodes(mark).forEach(function (node) {
+      was.push([node, node.data]);
+      // One character for one, so a place in the words stays the place it was.
+      node.data = Array.from(node.data, function (ch) { return InlineRuns.charactersFor(script, ch) || ch; }).join('');
+    });
+  }
+
+  /**
+   * `read()` while the raised and lowered digits and signs the range takes are written as characters (m², CO₂),
+   * as plain text takes them (ADR 0096). The page and the range are left as they were.
+   */
+  function asCharacters(box, range, read) {
+    var ends = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+    var put = function () {
+      range.setStart(ends[0], ends[1]);
+      range.setEnd(ends[2], ends[3]);
+      var selection = box.ownerDocument.defaultView.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    };
+    var was = [];
+    marksIn(box, range).forEach(function (mark) { writeCharacters(mark, was); });
+    if (!was.length) return read();
+    put(); // writing in a text puts a range's end in it back at its start
+    var out = read();
+    was.forEach(function (one) { one[0].data = one[1]; });
+    put();
+    return out;
   }
 
   /* ---- A selection as HTML for other apps ---- */
@@ -140,8 +203,47 @@
     return copy;
   }
 
+  /* A note to develop never leaves the app with the words round it, nor a term's brackets (ADR 0097). */
+
+  /** The words of a selection as another app is given them, from `words`, what the browser says they are, and `md`, their Markdown. A note chosen by itself is given as it is. */
+  function givenWords(words, md) {
+    if (Core.withoutMarks(md) === md) return words;
+    var given = Core.withoutMarks(words);
+    return given.trim() ? given : words;
+  }
+
+  /** The words in a text node of code are as they are; of any other, its notes are each GONE and its terms words. */
+  function markGone(node) {
+    if (!node.parentElement || node.parentElement.closest('code')) return;
+    var at = 0;
+    var text = node.data;
+    var out = InlineRuns.notesIn(text).reduce(function (before, note) {
+      var part = text.slice(at, note.start) + FlowMarks.GONE;
+      at = note.end;
+      return before + part;
+    }, '') + text.slice(at);
+    node.data = InlineRuns.withoutTerms(out);
+  }
+
+  /** What was copied for another app without its notes and its terms' brackets, or as it is when there was nothing else. */
+  function withoutMarks(line) {
+    var copy = line.cloneNode(true);
+    var nodes = textNodes(copy);
+    nodes.forEach(markGone);
+    var text = nodes.map(function (node) { return node.data; }).join('');
+    var spaces = FlowMarks.spacesWith(text);
+    var from = 0;
+    nodes.forEach(function (node) {
+      var words = node.data;
+      node.data = words.split('').filter(function (ch, i) { return ch !== FlowMarks.GONE && spaces.indexOf(from + i) === -1; }).join('');
+      from += words.length;
+    });
+    return copy.textContent.trim() || copy.querySelector('img, math') ? copy : line;
+  }
+
   function copyOf(node, range, parentStyle) {
     if (node.nodeType === 3) return textIn(node, range);
+    if (node.classList && node.classList.contains('wo-term-mark')) return null;
     var style = node.nodeType === 1 ? styleOf(node, parentStyle) : null;
     if (!style || outOfSight(node, style)) return null;
     var copy = bare(node, style, parentStyle);
@@ -159,7 +261,7 @@
     var line = box.ownerDocument.createElement('span');
     line.setAttribute('style', copy.getAttribute('style') || '');
     line.append.apply(line, Array.from(copy.childNodes));
-    return line.outerHTML;
+    return (FlowMarks.mayHold(line.textContent) ? withoutMarks(line) : line).outerHTML;
   }
 
   /** The words some HTML shows, on one line. Read apart from the page, so nothing in it loads or runs. */
@@ -168,6 +270,9 @@
   }
 
   root.WriteOnWordPlaces = {
+    asCharacters: asCharacters,
+    givenWords: givenWords,
+    withMarks: withMarks,
     holdsPieces: holdsPieces,
     holdsMoreThanShows: holdsMoreThanShows,
     isCell: isCell,
@@ -183,6 +288,7 @@
     shownHtml: shownHtml,
     takenBy: takenBy,
     takesMarkdown: takesMarkdown,
+    textNodes: textNodes,
     typeInField: typeInField,
     wordsInHtml: wordsInHtml
   };

@@ -14,8 +14,11 @@
 
   /** The settings a new writer starts with, in the order they are stored. */
   var DEFAULTS = deepFreeze({
-    theme: 'light',
-    font: 'serif',
+    // The check-in look in the device's light or dark (ADR 0095). A copy stored before that has `light`
+    // whether or not it was chosen, and is drawn as chosen (src/settings-view.js).
+    theme: 'system',
+    // The typeface and take marker once chosen, now each look's own (docs/CUT.md): kept as stored, read by nothing.
+    font: 'sans',
     highlight: 'squiggle',
     chrome: 'full',
     // The desktop app's, which was cut: no control sets it, and a stored value is carried untouched.
@@ -54,7 +57,8 @@
     dailyGoal: 0,
     goalBar: false,
     goalConfetti: false,
-    // The chain calendar (slice K2): off until turned on; rest days Saturday and Sunday.
+    // The chain calendar's, cut (docs/CUT.md), as are milestones and the weekly recap below: kept as
+    // stored and read by nothing. They stay in the account's goals (src/goals-sync.js).
     chainCalendar: false,
     chainRestDays: [0, 6],
     chainFreezes: 1,
@@ -64,7 +68,6 @@
     sprints: false,
     nudge: false,
     nudgeAfter: 60,
-    // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
     milestones: false,
     weeklyRecap: false,
     // Where you left off (slice K5): on until turned off (FW-02, ADR 0067); `leftOffChosen` once the
@@ -84,7 +87,7 @@
     phraseWatchList: [],
     phraseNeverCheck: [],
     phraseListsOff: [],
-    // The jargon translator's glossary (issue #42, CM4): the author's own terms and glosses.
+    // The author's own terms and glosses, for the jargon check (issue #42, CM4), which is cut: carried, read by nothing (docs/CUT.md).
     jargonGlossary: [],
     // The proof shelf, customer words and swipe file (issue #42, CM10): their screens are cut, so
     // they are only carried and synced (src/synced-lists.js, docs/CUT.md).
@@ -108,9 +111,9 @@
     aiFeedbackOnly: false,
     // The cut switch that sent the lists to an AI provider (docs/CUT.md): kept as stored, read by nothing.
     aiSendShelves: false,
-    // Skim view (issue #42, CM5): not in the view switch until turned on (the owner's decision).
+    // The cut Skim view's switch (docs/CUT.md): kept as stored, read by nothing.
     skimView: false,
-    // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
+    // The cut choice of Review's notes and their pen (docs/CUT.md): kept as stored, read by nothing.
     reviewNotes: 'tidy',
     reviewPen: 'red',
     // Backups (EN-01, ADR 0049; src/backups.js): when the drafts were last backed up, the days since on
@@ -122,9 +125,9 @@
     typewriter: true,
     focusDim: 'paragraph',
     focusDimChosen: false,
-    // The quiet page (FW-06, FW-08, ADR 0068; src/quiet-page.js): the bar rests while typing until
-    // turned off; a line is medium (about 70 characters) until another length is chosen. This device only.
+    // The quiet page (FW-06, ADR 0068; src/quiet-page.js): the bar rests while typing until turned off. This device only.
     restBar: true,
+    // The line's length once chosen, now fixed (docs/CUT.md): kept as stored, read by nothing.
     lineLength: 'medium'
   });
 
@@ -198,6 +201,7 @@
     next.ghost = group(base.ghost, loaded.ghost);
     next.linkedin = group(base.linkedin, loaded.linkedin);
     if (!Array.isArray(loaded.linkedinContacts)) next.linkedinContacts = base.linkedinContacts;
+    if (!Array.isArray(loaded.jargonGlossary)) next.jargonGlossary = base.jargonGlossary;
     return tidy(next);
   }
 

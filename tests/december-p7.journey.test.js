@@ -18,7 +18,7 @@ var SEED = '# Roads and the council\n\n' +
 async function open(viewport, touch, size) {
   var context = await app.browser.newContext({ viewport: viewport, hasTouch: touch, isMobile: touch });
   await context.addInitScript(function (s) {
-    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: 'light', viewMode: 'review', fontSize: s }));
+    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: 'tock-light', viewMode: 'review', fontSize: s }));
   }, size || 19);
   var page = await context.newPage();
   var errors = [];

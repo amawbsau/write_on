@@ -185,7 +185,7 @@ async function visitPlaces(page, look) {
   await esc();
 }
 
-['light', 'jason-midnight'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('ED-10: at 390 px by touch in ' + theme + ', no control is under 24 px in any place', async function () {
     var s = await open(theme, PHONE, true);
     try {
@@ -205,7 +205,7 @@ async function visitPlaces(page, look) {
 });
 
 test('ED-10: at 390 px by touch the rows the review lists are 44 px tall, in the type they had', async function () {
-  var s = await open('light', PHONE, true);
+  var s = await open('tock-light', PHONE, true);
   try {
     var page = s.page;
     function tall(found, where, least) {
@@ -227,11 +227,11 @@ test('ED-10: at 390 px by touch the rows the review lists are 44 px tall, in the
     await page.tap('#closeDraftsBtn');
 
     await page.tap('#mobileBarLabBtn');
-    await page.waitForSelector('#labDrawer:not(.wo-hidden) .wo-btn-quiet');
+    await page.waitForSelector('#labDrawer:not(.wo-hidden) #labFindingsList .wo-btn-quiet');
     var lab = await drawn(page, '#labDrawer .wo-btn-quiet');
     tall(lab, 'the Lab\'s actions', 3);
     assert.ok(lab.some(function (f) { return f.name === 'Ignore'; }), 'Ignore among them');
-    var labType = await page.evaluate(function () { return getComputedStyle(document.querySelector('#labDrawer .wo-btn-quiet')).fontSize; });
+    var labType = await page.evaluate(function () { return getComputedStyle(document.querySelector('#labFindingsList .wo-btn-quiet')).fontSize; });
     await page.tap('#mobileBarLabBtn');
 
     await page.tap('#mobileBarOverflowBtn');
@@ -290,10 +290,9 @@ function barLook(page) {
 }
 
 var TABLET_CASES = [
-  { width: 641, height: 900, touch: true, theme: 'light' },
-  { width: 768, height: 1024, touch: true, theme: 'light' },
-  { width: 768, height: 1024, touch: true, theme: 'jason-midnight' },
-  { width: 820, height: 1180, touch: false, theme: 'light' },
+  { width: 641, height: 900, touch: true, theme: 'tock-light' },
+  { width: 768, height: 1024, touch: true, theme: 'tock-light' },
+  { width: 820, height: 1180, touch: false, theme: 'tock-light' },
   { width: 1099, height: 800, touch: true, theme: 'gwilym-dark' }
 ];
 
@@ -371,7 +370,7 @@ TABLET_CASES.forEach(function (c) {
 });
 
 test('ED-11: at 1100 px the bar is as it was (File, Settings and Focus mode in it), and a phone\'s More has Focus mode too', async function () {
-  var wide = await open('light', { width: 1100, height: 800 }, false);
+  var wide = await open('tock-light', { width: 1100, height: 800 }, false);
   try {
     var look = await barLook(wide.page);
     ['labToggleBtn', 'overflowToggleBtn', 'sourceToggleBtn', 'chromeToggleBtn', 'settingsBtn', 'fileMenuBtn', 'toolsMenuBtn'].forEach(function (id) {
@@ -380,7 +379,7 @@ test('ED-11: at 1100 px the bar is as it was (File, Settings and Focus mode in i
   } finally {
     await wide.context.close();
   }
-  var phone = await open('light', PHONE, true);
+  var phone = await open('tock-light', PHONE, true);
   try {
     await phone.page.tap('#mobileMoreBtn');
     await phone.page.tap('#mobileFocusBtn');
@@ -418,7 +417,7 @@ function settingsLook(page) {
   });
 }
 
-['light', 'jason-midnight'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('ED-12: at 390 px in ' + theme + ' Settings is a list of all its sections; a tap opens one, Back returns', async function () {
     var s = await open(theme, PHONE, true);
     try {
@@ -429,7 +428,7 @@ function settingsLook(page) {
       var list = await settingsLook(page);
       assert.equal(list.face, 'list');
       assert.deepEqual(list.rows.map(function (r) { return r.text; }),
-        ['Appearance', 'Writing', 'Goals & habits', 'Checks', 'Suggestions & AI', 'Shortcuts', 'Library & backup'], 'all seven, in order');
+        ['Appearance', 'Writing', 'Habits', 'Checks', 'Suggestions & AI', 'Shortcuts', 'Library & backup'], 'all seven, in order');
       list.rows.forEach(function (r, i) {
         assert.ok(r.height >= 44, r.text + ' is a ' + r.height + ' px row');
         assert.ok(r.left >= list.modal.left && r.right <= list.modal.right + 0.5, r.text + ' is whole, not cut off');
@@ -471,7 +470,7 @@ function settingsLook(page) {
 });
 
 test('ED-12: turned from a phone\'s width to a tablet\'s with the list showing, Settings shows the section beside it', async function () {
-  var s = await open('light', PHONE, true);
+  var s = await open('tock-light', PHONE, true);
   try {
     var page = s.page;
     await page.tap('#mobileMoreBtn');

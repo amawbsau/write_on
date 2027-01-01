@@ -1,9 +1,8 @@
 'use strict';
 
-// The Lab's tools (src/lab-tools-ui.js, ADR 0037), in jsdom: the guards of the idea tools and Review ink
-// that the journeys for what each place does when all is well (prompt-cards.e2e, review-ink.e2e)
-// do not reach. A scaffold with the caret nowhere goes in at the end; Review ink skips a note whose
-// paragraph has left the page and draws the rest.
+// The Lab's tools (src/lab-tools-ui.js, ADR 0037), in jsdom: the guard of the idea tools that
+// the journeys for what each place does when all is well (prompt-cards.e2e) do not reach: a scaffold
+// with the caret nowhere goes in at the end.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -22,8 +21,8 @@ function draft() {
   };
 }
 
-function open(settings) {
-  return appDom.open({ drafts: { activeDocId: 'doc-a', docs: [draft()] }, settings: settings });
+function open() {
+  return appDom.open({ drafts: { activeDocId: 'doc-a', docs: [draft()] } });
 }
 
 test('a scaffold goes in at the end of the draft when no paragraph is active', async function () {
@@ -39,26 +38,6 @@ test('a scaffold goes in at the end of the draft when no paragraph is active', a
     assert.equal(blocks[0].id, 'b0');
     assert.equal(blocks[1].id, 'b1', 'the draft stays where it was');
     assert.match(blocks[2].variants[0], /^Before: /);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('Review ink skips a note whose paragraph is not on the page, and still draws the others', async function () {
-  var ctx = open({ viewMode: 'review' });
-  try {
-    var select = byId(ctx, 'settingReviewNotes');
-    select.value = 'hand';
-    select.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-    var before = byId(ctx, 'handInk').querySelectorAll('.wo-hand-note').length;
-    assert.ok(before > 0);
-    var editable = ctx.doc.querySelector('.wo-block[data-block-id="b0"] .wo-editable');
-    editable.parentNode.removeChild(editable);
-    select.value = 'tidy';
-    select.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-    select.value = 'hand';
-    select.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-    assert.ok(byId(ctx, 'handInk').querySelectorAll('.wo-hand-note').length <= before, 'no note is drawn for the missing paragraph');
   } finally {
     await appDom.closeApp(ctx.dom);
   }

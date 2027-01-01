@@ -3,7 +3,7 @@
 // K3 of stream #259 (the owner's answers of 27 December 2026), in Chromium against the real server. An
 // invitation link is pasted into a tab that already shows the app, and is read with no reload (fq-41). The
 // Account tab lists what the account holds, and Sync now sends what is waiting (HE-06). And every button
-// that can't be pressed looks it, in all nine themes (fq-41). The published pages' part of this journey
+// that can't be pressed looks it, in all six themes (fq-41). The published pages' part of this journey
 // was cut with the pages (docs/CUT.md). jsdom and the stand-in server: december-k3.e2e.test.js.
 var path = require('node:path');
 var test = require('node:test');
@@ -14,7 +14,7 @@ var runInvite = require('../server/invite.js').run;
 
 var app = hostedApp();
 var SHOTS = process.env.WRITE_ON_SHOTS || '';
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 function shot(page, name) {
   return SHOTS ? page.screenshot({ path: path.join(SHOTS, name) }) : null;
 }

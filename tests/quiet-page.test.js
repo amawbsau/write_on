@@ -116,13 +116,11 @@ test('outside focus mode the bar rests unless Settings turned it off', function 
   assert.equal(Quiet.restAfter({ restBar: false }, false), null);
 });
 
-test('the settings, put right: the bar rests and a line is medium until chosen otherwise', function () {
-  assert.deepEqual(Quiet.options(undefined), { restBar: true, lineLength: 'medium' });
-  assert.deepEqual(Quiet.options({ restBar: 'no', lineLength: 'vast' }), { restBar: true, lineLength: 'medium' });
-  assert.deepEqual(Quiet.options({ restBar: false, lineLength: 'narrow' }), { restBar: false, lineLength: 'narrow' });
-  assert.deepEqual(Quiet.options({ lineLength: 'wide' }), { restBar: true, lineLength: 'wide' });
-  assert.deepEqual(Quiet.LENGTHS, ['narrow', 'medium', 'wide']);
-  Quiet.LENGTHS.forEach(function (id) { assert.ok(Quiet.LENGTH_LABELS[id]); });
+test('the setting, put right: the bar rests until turned off', function () {
+  assert.equal(Quiet.restsBar(undefined), true);
+  assert.equal(Quiet.restsBar({}), true);
+  assert.equal(Quiet.restsBar({ restBar: 'no' }), true);
+  assert.equal(Quiet.restsBar({ restBar: false }), false);
 });
 
 function measure(over) {

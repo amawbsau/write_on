@@ -2,7 +2,7 @@
 
 // F3 of stream #259 (the focused writing review's Starting cards, the owner's choices; ADR 0067),
 // in jsdom. FW-01 A: a first launch opens an empty draft in Write with the caret in its title, the
-// sample kept in the Library, and the tour and the sample offered in one line that goes at the
+// sample kept in the Library and offered in one line that goes at the
 // first word typed. FW-02 A: "Where you left off" is on until the writer turns it off. FW-03 A:
 // + New and choosing a draft close the Library on every width; closing it by ×, Esc or its button
 // puts the caret back. FW-04 A: Write is where every theme starts, and a chosen view is kept.
@@ -122,23 +122,22 @@ function rowFor(ctx, title) {
 
 test('a first launch opens an empty draft, the caret in its title, in Write; the sample waits in the Library (FW-01)', async function () {
   var ctx = await firstLaunch();
-  assert.deepEqual(titles(ctx), ['', 'Settling Into the Right Words']);
+  assert.deepEqual(titles(ctx), ['', 'Leave the Bread Alone']);
   assert.equal(ctx.App.getDoc().title, '');
   assert.deepEqual(Array.from(ctx.App.getDoc().blocks, function (b) { return b.type; }), ['h1', 'p']);
   assert.deepEqual(caret(ctx), [0, 0], 'the caret is in the title, with no click');
   assert.equal(ctx.App.getViewMode(), 'write');
   assert.equal(ctx.doc.documentElement.classList.contains('wo-mode-write'), true);
-  assert.equal(shown(ctx, 'tourCard'), false, 'the tour is offered, not started');
   assert.equal('viewMode' in storedSettings(ctx), false, 'no view was chosen, so none is stored');
   await appDom.closeApp(ctx.dom);
 });
 
-test('the first launch offers the tour and the sample in one line, named for a screen reader (FW-01)', async function () {
+test('the first launch offers the sample in one line, named for a screen reader (FW-01)', async function () {
   var ctx = await firstLaunch();
   var line = $(ctx, 'startOffer');
   assert.equal(shown(ctx, 'startOffer'), true);
   $(ctx, 'startOfferSampleNarrow').remove(); // the phone's two words for the same button
-  assert.equal(line.textContent.replace(/\s+/g, ' ').trim(), 'New here? Take the tour · Open the sample draft ×');
+  assert.equal(line.textContent.replace(/\s+/g, ' ').trim(), 'New here? Open the sample draft ×');
   assert.equal($(ctx, 'startOfferSampleBtn').getAttribute('aria-label'), 'Open the sample draft');
   assert.equal(line.getAttribute('role'), 'group');
   assert.equal(line.getAttribute('aria-label'), 'New to drafti.ng');
@@ -184,26 +183,11 @@ test('the line\'s × puts it away and the caret back in the title (FW-01)', asyn
   await appDom.closeApp(cold.dom);
 });
 
-test('"Take the tour" starts the tour from the line, and Done ends it back in the title (FW-01)', async function () {
-  var ctx = await firstLaunch();
-  $(ctx, 'startOfferTourBtn').focus();
-  click(ctx, 'startOfferTourBtn');
-  assert.equal(shown(ctx, 'startOffer'), false);
-  assert.equal(shown(ctx, 'tourCard'), true);
-  assert.equal($(ctx, 'tourTitle').textContent, 'Your draft');
-  assert.equal($(ctx, 'tourCount').textContent, '1 of 8');
-  assert.equal(ctx.doc.activeElement.id, 'tourTitle');
-  click(ctx, 'tourSkipBtn');
-  assert.equal(shown(ctx, 'tourCard'), false);
-  assert.deepEqual(caret(ctx), [0, 0], 'the tour ends where the caret was');
-  await appDom.closeApp(ctx.dom);
-});
-
 test('"Open the sample draft" opens the sample, the caret at the start of its text; a sample since deleted opens nothing (FW-01)', async function () {
   var ctx = await firstLaunch();
   click(ctx, 'startOfferSampleBtn');
   assert.equal(shown(ctx, 'startOffer'), false);
-  assert.equal(ctx.App.getDoc().title, 'Settling Into the Right Words');
+  assert.equal(ctx.App.getDoc().title, 'Leave the Bread Alone');
   assert.deepEqual(caret(ctx), [1, 0]);
   assert.equal(ctx.App.getViewMode(), 'write', 'the view is the writer\'s to choose');
   await appDom.closeApp(ctx.dom);
@@ -238,7 +222,7 @@ test('the first launch is saved, so the next one is a return to the empty draft;
   await appDom.closeApp(ctx.dom);
   var again = await firstLaunch({ storage: { [appDom.KEYS.docs]: stored } });
   assert.equal(shown(again, 'startOffer'), false);
-  assert.deepEqual(titles(again), ['', 'Settling Into the Right Words']);
+  assert.deepEqual(titles(again), ['', 'Leave the Bread Alone']);
   await appDom.closeApp(again.dom);
 });
 
@@ -444,7 +428,7 @@ test('Esc on a menu that opened over the page puts the caret back; with the focu
 // FW-04 -----------------------------------------------------------------------------------------
 
 test('Write is where every theme starts, on a first launch and for a writer who never chose a view (FW-04)', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var i = 0; i < themes.length; i += 1) {
     var ctx = await returning({ theme: themes[i] });
     assert.equal(ctx.App.getViewMode(), 'write', themes[i]);
@@ -455,7 +439,7 @@ test('Write is where every theme starts, on a first launch and for a writer who 
 });
 
 test('a writer who chose a view keeps it, in any theme (FW-04)', async function () {
-  var review = await returning({ theme: 'jason-midnight', viewMode: 'review' });
+  var review = await returning({ theme: 'gwilym-dark', viewMode: 'review' });
   assert.equal(review.App.getViewMode(), 'review');
   await appDom.closeApp(review.dom);
 

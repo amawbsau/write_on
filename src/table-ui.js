@@ -69,9 +69,9 @@
       return map;
     }
 
-    /** A cell's words as they will read: its takes settled, its Markdown as an export renders it. */
+    /** A cell's words as they will read: its takes settled, its Markdown as an export renders it; its notes to develop and terms marked, as no export has them. */
     function shownHtml(source) {
-      return Publish.renderScreenRuns(Core.citationsAsText(Core.resolveInlineClean(source), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
+      return Publish.renderScreenRuns(Core.citationsAsText(Core.resolveInlineClean(source, { keepMarks: true }), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
     }
 
     /** A cell's Markdown in the draft, or '' once its table has gone or changed shape. */

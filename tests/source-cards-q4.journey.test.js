@@ -92,15 +92,6 @@ test('at 1440: a card in the essay goes in again from "•••", with the care
     assert.match(await page.evaluate(function () { return window.WriteOnApp.getDoc().meta.references; }), /solnit2000/, 'the reference stays for the first');
     assert.equal(await page.locator('.wo-source-card-used').innerText(), '\u2713 In the essay');
 
-    // Midnight blue's 280 px panel holds the longer choice too.
-    await page.evaluate(function () { document.querySelector('#settingTheme input[value="jason-midnight"]').click(); });
-    await page.waitForTimeout(350);
-    await page.locator('.wo-source-card').hover();
-    await page.locator('.wo-source-card-more > button').click();
-    panel = await page.locator('#overflowDrawer').boundingBox();
-    at = await again.boundingBox();
-    assert.ok(at.x >= panel.x && at.x + at.width <= panel.x + panel.width + 0.5, 'inside Midnight blue\'s panel');
-    assert.equal(await sideways(page), 0);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -311,7 +302,7 @@ test('at 390 by touch: the bar\'s button is named for the tab last open and open
     var themes = await page.evaluate(function () {
       return Array.prototype.map.call(document.querySelectorAll('#settingTheme input'), function (n) { return n.value; });
     });
-    assert.ok(themes.length >= 4 && themes.indexOf('jason-midnight') !== -1, themes.join(' '));
+    assert.ok(themes.length >= 4, themes.join(' '));
     var names = ['Sources', 'Overflow'];
     for (var n = 0; n < names.length; n += 1) {
       for (var i = 0; i < themes.length; i += 1) {

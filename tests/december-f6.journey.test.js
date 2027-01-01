@@ -13,7 +13,7 @@
 //
 // Q2 (OQ-06 A) finished it: the places F6 left and those made since are walked the same way
 // (laterPlaces, and the recap and the arrival line at the end), and every walk is made in the plain
-// light theme, the cream theme and Midnight blue. tests/text-size.test.js holds the stylesheets to
+// light theme and the cream theme. tests/text-size.test.js holds the stylesheets to
 // it; tests/helpers/text-size.js measures. F6_DEBUG=1 says what each place had; F6_ONLY=<part of a
 // name> walks only those of the later places; WRITE_ON_SHOTS=<folder> keeps pictures at 19 and 23 px.
 var test = require('node:test');
@@ -155,9 +155,9 @@ function run(page, id) {
 
 /**
  * The places F6 left (its decision 9) and those made since, which Q2 reached (OQ-06 A): the Lab
- * guide and the walkthrough bars, Time-Lapse, the Outline, the calendar, the Starter, the tour's
- * cards, the find bar, citations, the Sources tab with a card and its form, the finished page's
- * line, the selection toolbar, Ideas and the skim. The weekly recap and the arrival line are
+ * guide and the walkthrough bars, Time-Lapse, the Outline, the calendar, the Starter,
+ * the find bar, citations, the Sources tab with a card and its form, the finished page's
+ * line, the selection toolbar, and Ideas. The weekly recap and the arrival line are
  * there from the launch, so they have tests of their own below; versions, the Readwise picker and
  * Connections need the server (tests/history.journey.test.js, tests/readwise.journey.test.js);
  * the Board needs its bundle (tests/board.journey.test.js).
@@ -186,10 +186,6 @@ function laterPlaces(page, press, touch) {
     { name: 'the Outline', sel: '#outlineDrawer', open: async function () {
       await run(page, 'tools.outlinePanel');
       await show(page, 'outlineDrawer');
-    } },
-    { name: 'the calendar', sel: '#chainModal .wo-modal', open: async function () {
-      await page.evaluate(function () { document.getElementById('chainCalendarBtn').click(); });
-      await show(page, 'chainModal');
     } },
     { name: 'the find bar', sel: '#findBar', open: async function () {
       await run(page, 'edit.replace');
@@ -236,14 +232,6 @@ function laterPlaces(page, press, touch) {
       await para.selectText();
       await show(page, 'selectionToolbar');
     } },
-    { name: 'the skim', sel: '#skimView', open: async function () {
-      await page.evaluate(function () {
-        var App = window.WriteOnApp;
-        App.getDoc().meta = Object.assign(App.getDoc().meta || {}, { clearWriting: true, brief: { oneThing: 'The slow walk is worth its eleven minutes.' } }); // so the skim has words of its own
-        App.setViewMode('skim');
-      });
-      await page.waitForSelector('#skimView .wo-skim-one');
-    }, close: function () { return page.evaluate(function () { window.WriteOnApp.setViewMode('write', true); }); } },
     { name: 'the Starter', sel: '#starterDeal', keep: true, open: async function () {
       await page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
       await clickId(page, 'starterBtn');
@@ -253,10 +241,6 @@ function laterPlaces(page, press, touch) {
       await page.evaluate(function () { document.querySelector('#starterCards .wo-starter-card').click(); });
       await page.waitForSelector('#starterDetail:not(.wo-hidden)');
     } },
-    { name: 'the tour', sel: '#tourCard', open: async function () {
-      await run(page, 'help.tour');
-      await show(page, 'tourCard');
-    }, more: 'tourNextBtn' },
     { name: 'the finished page\'s line', sel: '#finishedNote', open: async function () {
       await page.evaluate(function () {
         var App = window.WriteOnApp;
@@ -282,7 +266,7 @@ function laterPlaces(page, press, touch) {
       await page.evaluate(function (id) { document.getElementById(id).click(); }, 'ideasTab' + tab);
     } };
   });
-  places.splice.apply(places, [places.length - 5, 0].concat(ideas)); // before the skim, the Starter, the tour and the finished line, which leave the draft
+  places.splice.apply(places, [places.length - 3, 0].concat(ideas)); // before the Starter and the finished line, which leave the draft
   if (touch) places.unshift({ name: 'the phone\'s bar', sel: '#mobileBar', open: function () { return show(page, 'mobileBar'); } });
   return places.filter(function (p) { return !process.env.F6_ONLY || p.name.indexOf(process.env.F6_ONLY) !== -1; });
 }
@@ -310,21 +294,15 @@ async function walk(page, places, touch) {
     await places[i].open();
     wrong = wrong.concat(await wrongWith(page, places[i].name, places[i].sel, touch));
     await shot(page, places[i]);
-    // A place of several cards (the tour): each card in turn, while it has a next.
-    for (var card = 2; places[i].more && card < 30 && await page.isEnabled('#' + places[i].more) && await page.isVisible('#' + places[i].more); card += 1) {
-      await page.evaluate(function (id) { document.getElementById(id).click(); }, places[i].more);
-      if (!await page.isVisible(places[i].sel)) break;
-      wrong = wrong.concat(await wrongWith(page, places[i].name + ', card ' + card, places[i].sel, touch));
-    }
     if (places[i].close) await places[i].close();
     if (!places[i].keep) await closeAll(page);
   }
   return wrong;
 }
 
-// In the plain light theme, the cream theme (rounder corners, Inter) and Midnight blue (the widest
-// face, with sizes of its own): Q2.
-var THEMES = ['light', 'tock-light', 'jason-midnight'];
+// In the plain light theme, the cream theme (rounder corners,
+// Inter): Q2.
+var THEMES = ['gwilym-light', 'tock-light'];
 
 THEMES.forEach(function (theme) {
   test('in ' + theme + ', wide, with a mouse: every menu, popover, dialog and drawer takes the step, and holds at the largest text', async function () {
@@ -408,10 +386,10 @@ THEMES.forEach(function (theme) {
 });
 
 // Q2 (OQ-06 A): the places F6 left and those made since, in the plain light theme, the cream theme
-// (rounder corners, Inter) and Midnight blue (the widest face, with sizes of its own).
+// (rounder corners, Inter).
 THEMES.forEach(function (theme) {
   test('in ' + theme + ', wide: the places F6 left take the step and hold at the largest text', async function () {
-    var s = await open({ width: 1440, height: 900 }, false, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true, skimView: true });
+    var s = await open({ width: 1440, height: 900 }, false, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true });
     try {
       await seed(s.page);
       assert.deepEqual(await walk(s.page, laterPlaces(s.page, null, false), false), []);
@@ -422,7 +400,7 @@ THEMES.forEach(function (theme) {
   });
 
   test('in ' + theme + ', on a phone by touch: the places F6 left take the step, and nothing is smaller to press', async function () {
-    var s = await open({ width: 390, height: 844 }, true, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true, skimView: true });
+    var s = await open({ width: 390, height: 844 }, true, { theme: theme, viewMode: 'write', writeFirstTold: true, starter: true });
     try {
       await seed(s.page);
       assert.deepEqual(await walk(s.page, laterPlaces(s.page, null, true), true), []);
@@ -433,22 +411,16 @@ THEMES.forEach(function (theme) {
   });
 });
 
-// The two places that are there from the launch: the weekly recap's card and the line a link arrives with.
+// The place that is there from the launch: the line a link arrives with.
 THEMES.forEach(function (theme) {
   [{ width: 1440, height: 900, touch: false }, { width: 390, height: 844, touch: true }].forEach(function (v) {
-    test('in ' + theme + ' at ' + v.width + ' px: the weekly recap and the arrival line take the step and hold', async function () {
+    test('in ' + theme + ' at ' + v.width + ' px: the arrival line takes the step and holds', async function () {
       var context = await app.browser.newContext({ viewport: { width: v.width, height: v.height }, hasTouch: v.touch, isMobile: v.touch });
       await context.addInitScript(function (name) {
         if (localStorage.getItem('writeon_settings_v1')) return;
-        var now = new Date();
-        var lastWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - 6, 12);
-        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-        var log = { days: {}, celebrated: '' };
-        log.days[lastWeek.getFullYear() + '-' + pad(lastWeek.getMonth() + 1) + '-' + pad(lastWeek.getDate())] = { words: 1200, drafts: { a: 1200 }, goal: 0, sprints: [{ minutes: 25, words: 400, endedAt: 1 }] };
         var d = { id: 'd1', title: 'Kept', blocks: [{ id: 'b0', type: 'h1', variants: ['Kept'], activeVariant: 0 }, { id: 'b1', type: 'p', variants: ['A line kept from before.'], activeVariant: 0 }] };
         localStorage.setItem('writeon_docs_v1', JSON.stringify({ activeDocId: 'd1', docs: [d] }));
-        localStorage.setItem('writeon_log_v1', JSON.stringify(log));
-        localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: name, viewMode: 'write', writeFirstTold: true, weeklyRecap: true }));
+        localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: name, viewMode: 'write', writeFirstTold: true }));
       }, theme);
       var page = await context.newPage();
       page.setDefaultTimeout(10000);
@@ -460,9 +432,6 @@ THEMES.forEach(function (theme) {
         await show(page, 'arrivalOffer');
         var wrong = await wrongWith(page, 'the arrival line', '#arrivalOffer', v.touch);
         await shot(page, { name: 'the arrival line' });
-        await page.waitForSelector('#recapCard:not(.wo-hidden)');
-        wrong = wrong.concat(await wrongWith(page, 'the weekly recap', '#recapCard', v.touch));
-        await shot(page, { name: 'the weekly recap' });
         assert.deepEqual(wrong, []);
         assert.deepEqual(errors, []);
       } finally {

@@ -24,7 +24,7 @@ async function storedAfterBoot(storage) {
 
 test('a fresh page stores the defaults, with no credential', async function () {
   var stored = JSON.parse(await storedAfterBoot());
-  assert.equal(stored.theme, 'light');
+  assert.equal(stored.theme, 'system');
   assert.equal(stored.ghostOpacity, 58);
   assert.equal(stored.apiKey, '');
   assert.equal(stored.ghost.adminApiKey, '');

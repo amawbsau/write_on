@@ -77,18 +77,3 @@ html[data-high-contrast="on"] select:focus-visible {
   outline: 2px solid var(--wo-ink);
   outline-offset: 2px;
 }
-
-.wo-skim-go:focus-visible {
-  outline: 2px solid var(--wo-accent);
-  outline-offset: 1px;
-}
-
-.wo-hand-note:focus-visible {
-  outline: 2px solid var(--wo-pen);
-  outline-offset: 2px;
-}
-
-/* Focus goes to the heading on each step; a focused heading draws no outline (as DR6 settles). */
-.wo-tour-title:focus {
-  outline: none;
-}

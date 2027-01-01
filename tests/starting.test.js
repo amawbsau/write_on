@@ -97,7 +97,8 @@ test('the mark is this device\'s: it is in the settings record and not among the
 });
 
 test('the line\'s words are the owner\'s', function () {
-  assert.equal([Starting.OFFER.lead, Starting.OFFER.tour, '·', Starting.OFFER.sample].join(' '), 'New here? Take the tour · Open the sample draft');
+  assert.equal([Starting.OFFER.lead, Starting.OFFER.sample].join(' '), 'New here? Open the sample draft');
+  assert.equal('tour' in Starting.OFFER, false);
   assert.equal(Starting.OFFER.sampleShort, 'Sample draft', 'on a phone, as its mock-up drew');
 });
 

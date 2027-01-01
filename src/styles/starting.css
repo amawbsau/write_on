@@ -1,4 +1,4 @@
-/* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample,
+/* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the sample,
    offered at the foot of the window. It goes at the first word typed. */
 .wo-start-offer {
   position: fixed;

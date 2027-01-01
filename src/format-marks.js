@@ -15,7 +15,7 @@
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
 
-  var PLAIN = { kind: '', chosen: true, bold: false, italic: false, struck: false, link: null, thought: null, code: null };
+  var PLAIN = { kind: '', chosen: true, bold: false, italic: false, struck: false, script: '', link: null, thought: null, code: null };
 
   /* A paragraph's Markdown read into leaves, all of them chosen, as the page shows it. */
 
@@ -26,10 +26,15 @@
     return run.hardBreak ? { kind: 'break', md: '\\\n' } : undefined;
   }
 
-  function leavesOfRun(run, style) {
-    var own = Object.assign({}, style, {
-      bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike)
+  /** The leaf's style with the run's looks added. */
+  function lookedAt(run, style) {
+    return Object.assign({}, style, {
+      bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike), script: run.script || style.script
     });
+  }
+
+  function leavesOfRun(run, style) {
+    var own = lookedAt(run, style);
     var whole = wholeOf(run);
     if (whole) return [Object.assign(own, whole)];
     if (run.link) return leavesOfRuns(run.text, Object.assign(own, { link: { id: run, href: run.href, bold: own.bold, italic: own.italic } }));
@@ -37,8 +42,17 @@
     return [Object.assign(own, { kind: run.escaped ? 'mark' : '', text: run.text })];
   }
 
+  /** A note to develop, or a term with its brackets, as the letters they are typed in, which the page has too. */
+  function leavesOfMark(run, style) {
+    var own = lookedAt(run, style);
+    if (run.develop) return [Object.assign(own, { text: run.develop })];
+    return [Object.assign({}, own, { text: run.term.open })].concat(leavesOfRuns(run.text, own), Object.assign({}, own, { text: ']' }));
+  }
+
   function leavesOfRuns(md, style) {
-    return InlineRuns.parseInlineRuns(md).reduce(function (out, run) { return out.concat(leavesOfRun(run, style)); }, []);
+    return InlineRuns.whole(InlineRuns.parseInlineRuns(md)).reduce(function (out, run) {
+      return out.concat(run.develop || run.term ? leavesOfMark(run, style) : leavesOfRun(run, style));
+    }, []);
   }
 
   function read(md) {
@@ -56,7 +70,7 @@
 
   function looksOf(leaf) {
     var looks = takesLooks(leaf) ? [leaf.bold, leaf.italic] : [];
-    return '|' + looks.concat(leaf.struck, leaf.kind === 'code', Boolean(leaf.thought)).map(Number).join('') + (leaf.link ? leaf.link.href : '');
+    return '|' + looks.concat(leaf.struck, leaf.kind === 'code', Boolean(leaf.thought)).map(Number).join('') + (leaf.script || '') + (leaf.link ? leaf.link.href : '');
   }
 
   function shown(leaves) {
@@ -71,9 +85,9 @@
   /** Whether two texts read alike: the same words and pieces, in the same looks. */
   function sameLooks(a, b) { return shown(read(a)) === shown(read(b)); }
 
-  /** The text as leaves like `leaf`, each star, tilde and backtick (or each of `marks`) one of its own, written as itself. */
+  /** The text as leaves like `leaf`, each star, tilde, caret and backtick (or each of `marks`) one of its own, written as itself. */
   function marksApart(leaf, text, marks) {
-    var at = marks || /([*~`])/;
+    var at = marks || /([*~^`])/;
     return text.split(at).filter(Boolean).map(function (part) {
       return Object.assign({}, leaf, { text: part, kind: at.test(part) ? 'mark' : '' });
     });

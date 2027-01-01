@@ -98,7 +98,7 @@
     /** Whether two elements that touch are one run: the same format, the same address. */
     function alike(one, other) {
       if (!one || !other || one.nodeType !== 1 || one.tagName !== other.tagName) return false;
-      return /^(?:STRONG|EM|S|CODE)$/.test(one.tagName) || (one.tagName === 'A' && one.getAttribute('data-href') === other.getAttribute('data-href'));
+      return /^(?:STRONG|EM|S|CODE|SUP|SUB)$/.test(one.tagName) || (one.tagName === 'A' && one.getAttribute('data-href') === other.getAttribute('data-href'));
     }
 
     /** What `from` holds, after what `into` holds; a run the two were cut from is one again, and so is one inside it. */
@@ -170,7 +170,7 @@
 
     /** Whether nothing that shows is before the caret. */
     function beginsBlock(parts) {
-      return !(parts.kept ? Core.resolveInlineClean(parts.beforeMd, { keepNotes: true }) : parts.beforeMd).trim();
+      return !(parts.kept ? Core.resolveInlineClean(parts.beforeMd, { keepNotes: true, keepMarks: true }) : parts.beforeMd).trim();
     }
 
     /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */

@@ -54,8 +54,7 @@
     }
 
     /**
-     * Fold the Lab to f's card: only on a phone, with the Lab open (a card in the review ink's notes
-     * folds nothing). The focus goes to Next. False when it does not fold.
+     * Fold the Lab to f's card: only on a phone, with the Lab open. The focus goes to Next. False when it does not fold.
      */
     function fold(f) {
       if (!state.labOpen || !app.phoneWidth()) return false;

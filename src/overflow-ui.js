@@ -39,7 +39,6 @@
     var phoneWidth = app.phoneWidth;
     var onlyPanelWhenNarrow = app.onlyPanelWhenNarrow;
     var syncOpenDrawersLayout = app.syncOpenDrawersLayout;
-    var renderHandInk = app.renderHandInk;
 
     /** Overflow's tab of the panel it shares with Sources (src/source-cards-ui.js, ADR 0069). */
     function toggleOverflowDrawer(force) {
@@ -51,26 +50,14 @@
       state.overflowOpen = open;
       if (state.overflowOpen) onlyPanelWhenNarrow('overflow');
       el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
-      if (!state.overflowOpen) setOverflowExtras(false);
       syncOpenDrawersLayout();
       if (state.overflowOpen) renderOverflowDrawer();
-      renderHandInk();
     }
 
-    /*
-     * Overflow's stash box and scratch notes (slice 15f). Midnight blue's Overflow shows only the
-     * cards, as the reference's does; "notes" on its hint line and the palette bring the two up,
-     * until Overflow closes. Other themes always show them; the command takes you there.
-     */
-    function setOverflowExtras(open) {
-      el('overflowDrawer').classList.toggle('is-extras-open', open);
-      el('overflowExtrasBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-    }
-
-    function openOverflowExtras(open) {
+    /** Overflow with the caret in its note box: the palette's "new card and scratch notes". */
+    function openOverflowExtras() {
       if (!state.overflowOpen) toggleOverflowDrawer(true);
-      setOverflowExtras(open);
-      if (open) el('overflowInput').focus();
+      el('overflowInput').focus();
     }
 
     /**
@@ -83,7 +70,7 @@
       var shown = blk.type === 'code' ? parts : parts.asShown();
       var before = parts.beforeMd === hiddenQuoteMark(editable) ? '' : parts.beforeMd;
       var after = parts.afterMd === withQuoteClosing(editable, '') ? '' : parts.afterMd;
-      var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true }) : before + after;
+      var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true, keepMarks: true }) : before + after;
       if (!stays.trim()) return { kept: blk, left: null };
       var kept = OverflowCards.part(blk, shown.selectedMd.trim() ? shown.selectedMd : fallback);
       if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
@@ -283,7 +270,7 @@
           ev.dataTransfer.effectAllowed = 'move';
           try {
             ev.dataTransfer.setData('text/wo-overflow-id', card.id);
-            ev.dataTransfer.setData('text/plain', OverflowCards.shown(card.text));
+            ev.dataTransfer.setData('text/plain', OverflowCards.given(card.text));
           } catch (_) {
             // ignore
           }
@@ -370,7 +357,7 @@
       actions.appendChild(useBtn);
       actions.appendChild(overflowCardButton('Edit', edit));
       actions.appendChild(overflowCardButton('Copy', function () {
-        copyToClipboard(OverflowCards.shown(card.text), 'Copied Overflow card');
+        copyToClipboard(OverflowCards.given(card.text), 'Copied Overflow card');
       }));
       // Delete at the right end of the row, apart from Copy (ED-02 B).
       var deleteBtn = deletedCardButton('Delete', 'Delete this card', function () {
@@ -452,9 +439,6 @@
 
     function bind() {
       // Overflow form & scratchpad
-      el('overflowExtrasBtn').addEventListener('click', function () {
-        openOverflowExtras(!el('overflowDrawer').classList.contains('is-extras-open'));
-      });
       el('overflowAddForm').addEventListener('submit', function (ev) {
         ev.preventDefault();
         addOverflowNoteFromInput();

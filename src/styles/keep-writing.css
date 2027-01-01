@@ -1,65 +1,4 @@
-/* Keep writing (issue #26): today's words against the goal, a 2 px bar across the top of the page. */
-.wo-setting-row input.wo-input-goal {
-  width: 110px;
-}
-
-.wo-goal-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  z-index: var(--wo-z-top);
-  pointer-events: none;
-}
-
-.wo-goal-bar-fill {
-  height: 100%;
-  width: 0;
-  background: var(--wo-accent);
-  transition: width 0.4s ease;
-}
-
-/* The goal reached: a short shower over the page, in the theme's colours. Never with reduced motion. */
-.wo-confetti {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  z-index: var(--wo-z-confetti);
-}
-
-.wo-confetti-piece {
-  position: absolute;
-  top: -16px;
-  width: 7px;
-  height: 11px;
-  border-radius: 1.5px;
-  opacity: 0;
-  animation-name: wo-confetti-fall;
-  animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
-  animation-fill-mode: both;
-}
-
-.wo-confetti-tone-0 { background: var(--wo-accent); }
-.wo-confetti-tone-1 { background: var(--wo-ink); }
-.wo-confetti-tone-2 { background: var(--wo-accent-hover); }
-.wo-confetti-tone-3 { background: var(--wo-ink-muted); }
-
-@keyframes wo-confetti-fall {
-  0% { opacity: 1; transform: translate(0, 0) rotate(0turn); }
-  85% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--wo-drift, 0px), 105vh) rotate(var(--wo-spin, 1turn)); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wo-confetti {
-    display: none;
-  }
-}
-
-/* The chain calendar (slice K2): a month of days, a full mark for the goal met, a light one for any
-   writing, rest days dashed and freeze days ringed, all in the theme's colours. */
+/* Checks: a group of ticks, and a short list. */
 .wo-setting-fieldset {
   margin: 4px 0;
   padding: 6px 0;
@@ -72,186 +11,8 @@
   font-weight: 500;
 }
 
-.wo-chain-rest-days {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.wo-chain-rest-day {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: calc(13px + var(--wo-chrome-step));
-}
-
 .wo-setting-row select.wo-select-short {
   width: 110px;
-}
-
-.wo-chain-modal {
-  width: 420px;
-}
-
-.wo-chain-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.wo-chain-month {
-  margin: 0;
-  font-size: calc(15px + var(--wo-chrome-step));
-  font-weight: 600;
-}
-
-.wo-chain-grid {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-.wo-chain-grid th {
-  padding: 4px 0;
-  font-size: calc(11.5px + var(--wo-chrome-step));
-  font-weight: 500;
-  color: var(--wo-ink-muted);
-}
-
-.wo-chain-grid td {
-  padding: 3px 0;
-  text-align: center;
-}
-
-.wo-chain-day,
-.wo-chain-swatch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  max-width: 100%;
-  border: 1.5px solid transparent;
-  border-radius: 50%;
-  font-size: calc(13px + var(--wo-chrome-step));
-  color: var(--wo-ink);
-  box-sizing: border-box;
-}
-
-.wo-chain-swatch {
-  width: 14px;
-  height: 14px;
-  margin-right: 6px;
-  vertical-align: -2px;
-}
-
-.wo-chain-outside {
-  opacity: 0.4;
-}
-
-.wo-chain-rest {
-  border-style: dashed;
-  border-color: var(--wo-border-strong);
-}
-
-.wo-chain-wrote {
-  background: color-mix(in srgb, var(--wo-accent) 22%, transparent);
-}
-
-.wo-chain-goal {
-  background: var(--wo-accent);
-  color: var(--wo-bg);
-  font-weight: 600;
-}
-
-.wo-chain-frozen {
-  border-style: solid;
-  border-color: var(--wo-accent);
-}
-
-.wo-chain-today {
-  outline: 2px solid var(--wo-ink);
-  outline-offset: 1px;
-}
-
-.wo-chain-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: calc(12.5px + var(--wo-chrome-step));
-  color: var(--wo-ink-muted);
-}
-
-/* Milestones (slice K4): a quiet dot at the corner of a day in the chain calendar. */
-.wo-chain-milestone {
-  position: relative;
-}
-
-.wo-chain-milestone::after {
-  content: '';
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--wo-ink);
-  box-shadow: 0 0 0 1.5px var(--wo-bg);
-}
-
-/* The weekly recap (slice K4): one card at the bottom corner, over the page and under dialogs; it fades
-   in, and with reduced motion the rule below takes the fade away. */
-.wo-recap-card {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: var(--wo-z-callout);
-  width: 300px;
-  max-width: calc(100vw - 32px);
-  box-sizing: border-box;
-  padding: 12px 14px 14px;
-  border: 1px solid var(--wo-border);
-  border-radius: var(--wo-radius-card);
-  background: var(--wo-bg);
-  color: var(--wo-ink);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
-  animation: wo-recap-in 0.4s ease-out;
-}
-
-@keyframes wo-recap-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-
-.wo-recap-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.wo-recap-head h2 {
-  margin: 0;
-  font-size: calc(15px + var(--wo-chrome-step));
-  font-weight: 600;
-}
-
-.wo-recap-week {
-  margin: 2px 0 8px;
-  font-size: calc(12.5px + var(--wo-chrome-step));
-  color: var(--wo-ink-muted);
-}
-
-.wo-recap-lines {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: calc(13.5px + var(--wo-chrome-step));
-  line-height: 1.6;
 }
 
 /* Sprints (slice K3): a slim bar along the bottom of the page, in the theme's accent, while one runs. */
@@ -324,7 +85,7 @@
 
 .wo-starter-heading {
   margin: 0;
-  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-family: var(--wo-editor-font);
   font-size: calc(1.15rem + var(--wo-chrome-step));
   font-weight: 600;
 }
@@ -401,7 +162,7 @@
 }
 
 .wo-starter-topic {
-  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-family: var(--wo-editor-font);
   font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
   line-height: 1.4;
@@ -421,7 +182,7 @@
 
 .wo-starter-question {
   display: block;
-  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-family: var(--wo-editor-font);
   font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
 }
@@ -462,7 +223,7 @@
 
 .wo-starter-lead,
 .wo-starter-first {
-  font-family: var(--wo-editor-font, var(--wo-font-serif));
+  font-family: var(--wo-editor-font);
 }
 
 /* What the starter would put on the page, read here among the Starter's own words: it follows them. */

@@ -24,9 +24,6 @@
   var DEVICE = /^[a-z0-9]{16}$/;
   var LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-  var NOTE = 'Words written today, in any draft: what you add counts, and cutting never takes words back off.';
-  var HERE = NOTE + ' Kept on this device only.';
-  var ADDED_UP = NOTE + ' Signed in, the words you write are added up across every device you sign in on.';
 
   /** This device's id: the one kept here, or a new one from 16 random bytes. Nothing personal. */
   function deviceId(stored, bytes) {
@@ -151,11 +148,6 @@
     return api.put(ROUTE, { device: device, log: log }).then(function (r) { return answer(r, 'log'); });
   }
 
-  /** The daily goal's note: signed in on the hosted app, today's words are added up across devices. */
-  function goalNote(signedIn) {
-    return signedIn ? ADDED_UP : HERE;
-  }
-
   var WriteOnLogSync = {
     DEVICE_KEY: DEVICE_KEY,
     deviceId: deviceId,
@@ -164,8 +156,7 @@
     incoming: incoming,
     merge: merge,
     read: read,
-    save: save,
-    goalNote: goalNote
+    save: save
   };
 
   root.WriteOnLogSync = WriteOnLogSync;

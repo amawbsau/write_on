@@ -10,6 +10,7 @@
   'use strict';
 
   var Core = root.WriteOnCore || require('./core.js');
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
   var Links = root.WriteOnLinks || require('./links.js');
   var Shown = root.WriteOnShownImages || require('./shown-images.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
@@ -327,11 +328,19 @@
     return renderHtmlRuns(text, Object.assign({}, opts, { onScreen: true }));
   }
 
+  /** A note to develop or a term in a table's cell on the app's own screen, as a paragraph draws them (ADR 0097). */
+  function markOnScreen(r, o) {
+    var words = r.develop ? '<span class="wo-develop">' + escapeHtml(r.develop) + '</span>' :
+      '<span class="wo-term"><span class="wo-term-mark">' + escapeHtml(r.term.open) + '</span>' + renderHtmlRuns(r.text, o).html + '<span class="wo-term-mark">]</span></span>';
+    return r.strike ? '<s>' + htmlStyled(r, words) + '</s>' : htmlStyled(r, words);
+  }
+
   function renderHtmlRuns(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
     var parseRuns = o.parseInlineRuns;
     var runs = parseRuns ? parseRuns(text) : [{ text: String(text || '') }];
+    if (o.onScreen) runs = InlineRuns.whole(runs);
     var containsMath = false;
 
     var html = runs
@@ -346,20 +355,28 @@
           return renderLatex(r.text, Boolean(r.display));
         }
         if (r.hardBreak) return '<br />';
+        if (o.onScreen && (r.develop || r.term)) return markOnScreen(r, o);
         var content = r.link ? htmlLink(r, o) : escapeHtml(r.text);
-        return r.strike ? '<s>' + htmlStyled(r, content) + '</s>' : htmlStyled(r, content);
+        var words = htmlStyled(r, content);
+        if (r.script) words = '<' + r.script + '>' + words + '</' + r.script + '>';
+        return r.strike ? '<s>' + words + '</s>' : words;
       })
       .join('');
 
     return { html: html, containsMath: containsMath };
   }
 
+  /** A line's runs for a post, which takes no markup: raised and lowered digits and signs as characters (ADR 0096). */
+  function linkedinRuns(md) {
+    return InlineRuns.asCharacters(Core.parseInlineRuns(md));
+  }
+
   /** A table in a LinkedIn post, which has none (ADR 0053): a row a line, its cells parted by a bar. */
   function linkedinTable(b) {
     return Tables.text(Tables.parse(b.text), function (cell) {
-      return Core.parseInlineRuns(cell).map(function (r) {
+      return linkedinRuns(cell).map(function (r) {
         if (r.image) return '';
-        return r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '';
+        return r.link ? linkedinLinkText(InlineRuns.plainCharacters(r.text), r.href) : r.text || '';
       }).join('').trim();
     });
   }
@@ -400,7 +417,7 @@
         lines.push({ text: LINKEDIN_WHOLE[b.type](b) });
         continue;
       }
-      var runs = Core.parseInlineRuns(b.text);
+      var runs = linkedinRuns(b.text);
       var textParts = [];
       runs.forEach(function (r) {
         if (r.image) {
@@ -412,7 +429,7 @@
           textParts.push(r.text.trim());
           return;
         }
-        textParts.push(r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '');
+        textParts.push(r.link ? linkedinLinkText(InlineRuns.plainCharacters(r.text), r.href) : r.text || '');
       });
       var cleanText = Core.joinPieces(textParts, function (a, b) { return a + b; }).trim();
       if (!cleanText) continue;

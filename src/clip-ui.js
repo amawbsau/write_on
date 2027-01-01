@@ -37,6 +37,7 @@
      * paragraph and what is left of it.
      */
     var kept = null;
+    var flat = ''; // the last words copied, as the browser itself writes them
     var plain = false; // the last key pressed was that of a plain paste
 
     /* ---- The clipboard ---- */
@@ -109,15 +110,22 @@
       return Boolean(piece) && !Clips.same(range.toString(), (piece.querySelector('.wo-alt-label, .wo-note-body') || piece).textContent);
     }
 
-    /** The words of a range copied from a paragraph: whole pieces, but a word out of a take is a word. */
+    /**
+     * The words of a range copied from a paragraph: whole pieces, but a word out of a take is a word. Where
+     * `clip` writes raised or lowered words as characters, their marks are kept wherever it was copied from, so
+     * that pasting it back writes the marks, not the characters.
+     */
     function keepWords(box, range, clip) {
       kept = null;
       if (!isPlain(box) && !app.finishUi.holds() && !partOfPiece(box, range)) keepTaken(box, Places.takenBy(box, range), clip);
+      if (kept || clip === flat) return;
+      var words = app.serializeDomNodes(Places.withMarks(box, range).cloneContents(), true);
+      keep(clip, [words], { words: words, more: false, flat: flat });
     }
 
     function keepTaken(box, taken, clip) {
       var words = app.splitEditable(box, taken, true).selectedMd;
-      keep(clip, [words], { words: words, more: Places.holdsPieces(taken) });
+      keep(clip, [words], { words: words, more: Places.holdsPieces(taken), flat: flat });
     }
 
     /** The words of a range leave their paragraph, whole pieces with them, as one undo step; the caret stays there. */
@@ -155,11 +163,11 @@
     }
 
     /**
-     * Where the words hold a take, ghosted words or a note, the clipboard is given what shows of them here.
-     * The HTML given; null when the browser copies.
+     * Where the words hold a take, ghosted words or a note, or raised or lowered words the plain text writes as
+     * characters, the clipboard is given what shows of them here. The HTML given; null when the browser copies.
      */
     function giveShown(ev, at, clip) {
-      if (!ev.clipboardData || !Places.holdsMoreThanShows(Places.takenBy(at.box, at.range))) return null;
+      if (!ev.clipboardData || !(clip !== flat || Places.holdsMoreThanShows(Places.takenBy(at.box, at.range)))) return null;
       var html = Places.shownHtml(at.box, at.range);
       ev.preventDefault();
       ev.clipboardData.setData('text/plain', clip);
@@ -184,14 +192,20 @@
       if (kept) Object.assign(kept, { html: true, given: given });
     }
 
-    /** The selected words just as the browser would write them: it gives a picture's description before it. */
+    /**
+     * The selected words as the browser would write them (it gives a picture's description before it), but
+     * raised and lowered digits and signs as characters (ADR 0096) and no notes to develop, nor terms' brackets
+     * (ADR 0097), but in a cell or code, which show what is typed. `flat` is left as the browser's own.
+     */
     function selectedWords(at) {
       var said = Array.from(at.box.querySelectorAll('img[alt]')).filter(function (img) { return at.range.intersectsNode(img); }).map(function (img) {
         return img.parentNode.insertBefore(document.createTextNode(img.alt), img);
       });
-      var words = window.getSelection().toString();
+      var read = function () { return Clips.plainWords(window.getSelection().toString()); };
+      flat = read();
+      var words = Places.asCharacters(at.box, at.range, read);
       said.forEach(function (node) { node.remove(); });
-      return Clips.plainWords(words);
+      return isPlain(at.box) ? words : Places.givenWords(words, app.serializeDomNodes(at.range.cloneContents()));
     }
 
     function onCopy(ev) {
@@ -355,7 +369,7 @@
       if (!over && !range) return false;
       if (!over && Places.isCode(box)) {
         sayWordsOnly();
-        return app.pasteInCode(blockOf(box), box, range, clip);
+        return app.pasteInCode(blockOf(box), box, range, kept.flat || clip); // code takes no marks
       }
       bringPictures();
       if (over) return app.pasteOverBlocks(over, clip, newBlocks());

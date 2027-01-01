@@ -10,7 +10,6 @@
   var AiProviders = root.WriteOnAiProviders;
   var Azure = root.WriteOnAzureOpenAI;
   var Commands = root.WriteOnCommands;
-  var ReviewInk = root.WriteOnReviewInk;
   var Settings = root.WriteOnSettings;
   var SettingsView = root.WriteOnSettingsView;
   var Snapshots = root.WriteOnSnapshots;
@@ -84,20 +83,6 @@
       var tab = list.querySelector('[aria-selected="true"]');
       if (!tab || list.scrollWidth <= list.clientWidth) return;
       list.scrollLeft = SettingsView.scrollToShow(list.scrollLeft, list.clientWidth, tab.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft, tab.offsetWidth);
-    }
-
-    /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
-    function showSettingsFor(control) {
-      var panel = control.closest('[role="tabpanel"]');
-      showSettingsSection(el(panel.getAttribute('aria-labelledby')));
-    }
-
-    /** Settings, open at Checks with the glossary field focused. */
-    function openGlossarySetting() {
-      syncSettingsModalFields();
-      app.modal.open('settingsModal', document.activeElement);
-      showSettingsFor(el('settingJargonGlossary'));
-      el('settingJargonGlossary').focus();
     }
 
     function bindSections() {
@@ -196,7 +181,6 @@
     function syncLookFields() {
       var s = state.settings;
       var opacity = String(s.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
-      el('settingFont').value = s.font;
       el('settingFontSize').value = String(s.fontSize || 19);
       el('settingFontSizeVal').textContent = String(s.fontSize || 19);
       el('settingAudio').checked = Boolean(s.audio);
@@ -214,9 +198,6 @@
       app.quietUi.syncSettingsFields();
       el('settingSnapshotKeep').value = String(s.snapshotKeepDays);
       el('settingAiFeedbackOnly').checked = s.aiFeedbackOnly;
-      el('settingSkimView').checked = s.skimView;
-      el('settingReviewNotes').value = s.reviewNotes;
-      el('settingReviewPen').value = s.reviewPen;
     }
 
     /** The fields other parts draw, then the window's own two. */
@@ -269,15 +250,9 @@
     }
 
     function changeTheme(e) {
-      var prevTheme = state.settings.theme;
-      var nextTheme = e.target.value;
-      // The new theme's font, size and marker, when they differ from the last theme's (THEMES' pairs).
-      var pairs = SettingsView.pairsOnChange(prevTheme, nextTheme);
-      state.settings.theme = nextTheme;
-      if (pairs) {
-        Object.assign(state.settings, pairs);
-        syncSettingsModalFields();
-      }
+      state.settings.fontSize = SettingsView.sizeOnPick(state.settings, e.target.value);
+      state.settings.theme = e.target.value;
+      syncSettingsModalFields();
       app.saveSettings();
     }
 
@@ -312,7 +287,6 @@
       });
     }
 
-    function value(node) { return node.value; }
     function trimmedValue(node) { return node.value.trim(); }
     function ticked(node) { return node.checked; }
 
@@ -321,8 +295,6 @@
       keepsTicked('settingHighContrast', 'highContrast');
       listen('settingGhostOpacity', 'input', changeGhostOpacity);
       listen('forgetCredentialsBtn', 'click', forgetCredentials);
-      keeps('settingFont', 'change', 'font', value);
-      keeps('settingHighlight', 'change', 'highlight', value);
       el('settingFontSize').addEventListener('input', function (e) {
         state.settings.fontSize = Number(e.target.value) || 19;
         el('settingFontSizeVal').textContent = String(state.settings.fontSize);
@@ -339,15 +311,6 @@
       bindLookControls();
       keeps('settingAudio', 'change', 'audio', ticked);
       keeps('settingAiFeedbackOnly', 'change', 'aiFeedbackOnly', ticked);
-      el('settingSkimView').addEventListener('change', function (e) {
-        app.setSkimView(Boolean(e.target.checked));
-      });
-      el('settingReviewNotes').addEventListener('change', function (e) {
-        app.setReviewNotes(ReviewInk.style(e.target.value), state.settings.reviewPen);
-      });
-      el('settingReviewPen').addEventListener('change', function (e) {
-        app.setReviewNotes(state.settings.reviewNotes, ReviewInk.pen(e.target.value));
-      });
       el('settingSnapshotKeep').addEventListener('change', function (e) {
         state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
         app.saveSettings();
@@ -485,7 +448,6 @@
       bindRest: bindRest,
       bindSections: bindSections,
       escapeSettingsSection: escapeSettingsSection,
-      openGlossarySetting: openGlossarySetting,
       renderShortcutsList: renderShortcutsList,
       showSettingsFace: showSettingsFace,
       showSettingsSection: showSettingsSection,

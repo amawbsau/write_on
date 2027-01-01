@@ -1,0 +1,128 @@
+/* A note to develop, [? find a reference], and a term, [= thermal bridge], in the flow (ADR 0097).
+   The note stays in its place, in quieter ink, its brackets with it: they tell it from ghosted words,
+   which are fainter and have none. The term's words stand on a double line, which nothing else on the
+   page has: a take's is dotted or a squiggle, a citation's one thin line, a misspelt word's dotted and
+   a grammar mark's dashed. Its brackets show only while the caret is in the paragraph. */
+.wo-develop {
+  color: var(--wo-ink-muted);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.wo-term {
+  text-decoration: underline double var(--wo-ink-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.wo-term-mark {
+  display: none;
+  color: var(--wo-ink-muted);
+}
+
+.wo-editable:focus .wo-term-mark {
+  display: inline;
+}
+
+/* Write is the text alone: a term is its words, and a note is out of sight, with the space that went with
+   it, while the writer is elsewhere (is-tucked, src/tucked-notes-ui.js). A paragraph that is only a note
+   keeps its line, so there is somewhere to press. A side note that is only one goes whole, its number too. */
+html.wo-mode-write .wo-term {
+  text-decoration: none;
+}
+
+html.wo-mode-write .is-tucked :is(.wo-develop, .wo-develop-gap, .wo-note.is-only-develop) {
+  display: none;
+}
+
+.is-tucked .wo-editable {
+  min-height: calc(var(--wo-editor-lh) * 1em);
+}
+
+/* The dot: a filled one in a ring, in the accent, out where the gutter's handle is in the other views. No
+   other mark on the page is both: a list's bullets are in the text's own column and ink, a take's dots are
+   plain and small and never in Write. By any pointer it is a 44 px target, and keeps clear of the words. */
+.wo-tucked-dot {
+  --wo-first-line: calc(var(--wo-editor-lh) * 1em);
+  position: absolute;
+  z-index: 1;
+  left: -48px;
+  top: calc(var(--wo-first-line) / 2 - 22px);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 0 12px 0 0;
+  border: 0;
+  border-radius: var(--wo-radius);
+  background: none;
+  color: var(--wo-accent-ink, var(--wo-accent));
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wo-tucked-mark {
+  flex: none;
+  box-sizing: content-box;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+  outline: 1px solid currentcolor;
+  outline-color: color-mix(in srgb, currentcolor 50%, transparent);
+  outline-offset: 2px;
+}
+
+.wo-tucked-count {
+  font: 600 calc(11px + var(--wo-chrome-step))/1 var(--wo-font-sans);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-tucked-dot:hover .wo-tucked-mark {
+    outline-color: currentcolor;
+  }
+}
+
+/* The dot is level with the first line, which in a heading or a table is not the page's. */
+.wo-block[data-type="h1"] > .wo-tucked-dot { --wo-first-line: 2.1em; }
+.wo-block[data-type="h2"] > .wo-tucked-dot { --wo-first-line: 1.72em; }
+.wo-block[data-type="h3"] > .wo-tucked-dot { --wo-first-line: 1.55em; }
+.wo-block[data-type="table"] > .wo-tucked-dot { --wo-first-line: calc(26px + 1.32em); }
+
+/* A note the Lab's Show me has brought into view, lit for a few seconds as a new ghost is. */
+.wo-develop.is-shown {
+  background: var(--wo-accent-wash);
+  box-shadow: 0 0 0 2px var(--wo-accent-wash), 0 0 0 3px var(--wo-accent);
+  border-radius: 3px;
+}
+
+/* The Lab's lists: a note's words, where it is, and Show me. */
+.wo-open-note {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: calc(12px + var(--wo-chrome-step));
+  color: var(--wo-ink);
+}
+
+.wo-open-note-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wo-open-note-place {
+  color: var(--wo-ink-muted);
+  white-space: normal;
+}
+
+.wo-open-note .wo-btn {
+  flex: none;
+}
+
+#labDevelopOverflow:empty {
+  display: none;
+}

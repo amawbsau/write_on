@@ -8,6 +8,8 @@
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+
   /** Words that start with a vowel letter but a consonant sound: a unit, a European, a one-off. */
   var CONSONANT_SOUND = /^(?:one|once|eu|ewe|unic|unif|union|uniq|unis|unit|univ|unil|unan|uran|ure[a-z]|urin|uro|usa|use|usu|usur|uten|uter|util|utop|ubiq|uku)/i;
   /** Words that start with an h that isn't sounded: an hour, an honest man. */
@@ -55,7 +57,7 @@
 
   /** A take's words with their formatting marks taken off: **orange** → orange. */
   function plainTake(take) {
-    return String(take == null ? '' : take).replace(/[*_~`]+/g, '').trim();
+    return InlineRuns.withoutScripts(InlineRuns.wordsOnly(take == null ? '' : take)).replace(/[*_~`]+/g, '').trim();
   }
 
   /**

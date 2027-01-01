@@ -1,8 +1,9 @@
 'use strict';
 
-// Goals & habits (issue #23, W12a; docs/adr/0017): the page's Settings › Goals & habits (the daily
-// goal, goal bar, confetti, chain calendar and its rest days, freezes and how it counts, sprints,
-// the nudge and its pause, milestones, the weekly recap, where you left off, the starter), kept
+// The habit settings (issue #23, W12a; docs/adr/0017): the page's Settings › Habits (sprints, the
+// nudge and its pause, the starter), where you left off, and the fields of the daily goal, its bar
+// and confetti, the chain calendar, milestones and the weekly recap, cut from the page and kept as
+// stored (docs/CUT.md), kept
 // per person so every device they sign in on follows them. One record, the last save winning, as
 // the AI choice (ai-choice.js). Not secret, but it shows how someone writes, so it is sealed at rest
 // (encryption.js) under the drafts keys and bound to its owner, as the shelves are (shelves.js).
@@ -31,7 +32,7 @@ function isRestDays(value) {
     value.every(function (day, i) { return value.indexOf(day) === i; });
 }
 
-// Each field's check, as the page's normalisers keep it (src/writing-log.js, writing-chain.js, sprints.js).
+// Each field's check, as the page's normalisers keep it (src/writing-log.js, sprints.js; the cut chain's as it kept them).
 var CHECKS = {
   dailyGoal: within(0, MAX_GOAL),
   chainRestDays: isRestDays,

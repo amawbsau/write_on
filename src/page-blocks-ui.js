@@ -321,8 +321,8 @@
       }
       app.markCaretBlock(state.activeBlockId);
       app.pageKeysUi.afterRender();
+      app.tuckedNotesUi.follow();
       app.renderDraftsList();
-      app.refreshSkimIfShown();
     }
 
     function renderPageBlocks() {
@@ -391,6 +391,7 @@
       renderBlockCadenceRail(blockEl, block);
       redrawMarks(blockEl, block);
       app.pageKeysUi.afterBlock(blockEl);
+      app.tuckedNotesUi.afterBlock(blockEl);
       app.refreshStatsAndLabIndicators();
       app.syncAltTargetDomIdsForBlock(blockId);
     }

@@ -46,8 +46,8 @@
    * what is joined to the words beside it once it is no longer a take.
    */
   function markedWords(words) {
-    var inside = /[^*~][*~]+$/.test(words) && !/[*~]$/.test(Core.stripMarkdownFormatting(words));
-    return [words + MARK].concat(inside ? words.replace(/[*~]+$/, MARK + '$&') : []);
+    var inside = /[^*~^][*~^]+$/.test(words) && !/[*~^]$/.test(Core.stripMarkdownFormatting(words));
+    return [words + MARK].concat(inside ? words.replace(/[*~^]+$/, MARK + '$&') : []);
   }
 
   /** A take or ghosted words as a note, when a paragraph is only drawn to be counted: a piece all the same, and one that uses up no id. */

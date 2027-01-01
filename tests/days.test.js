@@ -29,12 +29,6 @@ test('addDays moves by calendar days across a month and a year, keeping noon', f
   assert.equal(Days.addDays(local(2026, 6, 1, 3), 0).getHours(), 12);
 });
 
-test('monday is the Monday of the week a date is in; a Sunday belongs to the week before it', function () {
-  assert.equal(Days.dayKey(Days.monday(local(2026, 12, 20))), '2026-12-14'); // Sunday
-  assert.equal(Days.dayKey(Days.monday(local(2026, 12, 14))), '2026-12-14'); // Monday
-  assert.equal(Days.dayKey(Days.monday(local(2026, 12, 17))), '2026-12-14'); // Thursday
-});
-
 test('the month tables are the app’s own wording, not the platform’s', function () {
   assert.equal(Days.MONTHS.length, 12);
   assert.equal(Days.MONTHS[8], 'September');

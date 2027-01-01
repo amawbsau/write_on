@@ -2,7 +2,7 @@
 
 // Syncing drafts in real Chromium against a running server (docs/adr/0006, W4b): one person on
 // two devices (two browsers, a passkey on the laptop and a recovery code on the phone). A draft
-// written on the laptop, with its brief, reaches the phone, and so do the shelves' kept words (CM12);
+// written on the laptop, with a brief and readers stored before those were cut, reaches the phone, and so do the shelves' kept words (CM12);
 // the phone's edit and kept words reach the laptop;
 // edited on both before either syncs, both versions are kept as drafts on both devices; a draft
 // deleted on one goes from the server, and a device that still has it sends it again as new. Nothing is asked of any other origin, and the console stays
@@ -43,7 +43,7 @@ function syncNow(d) {
 function drafts(d) {
   return d.page.evaluate(function () {
     return window.WriteOnApp.getState().docs.map(function (doc) {
-      return { id: doc.id, title: doc.title, text: doc.blocks.map(function (b) { return b.variants[b.activeVariant || 0]; }).join('\n'), brief: doc.meta.brief || null };
+      return { id: doc.id, title: doc.title, text: doc.blocks.map(function (b) { return b.variants[b.activeVariant || 0]; }).join('\n'), brief: doc.meta.brief || null, readers: doc.meta.readers || null, checks: doc.meta.clearWriting === true };
     });
   });
 }
@@ -105,7 +105,7 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
   // Written on the laptop, with a brief.
   await laptop.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
   await laptop.page.keyboard.type('Notes from the laptop.');
-  await laptop.page.evaluate(function () { window.WriteOnApp.getDoc().meta.brief = { audience: 'Editors' }; });
+  await laptop.page.evaluate(function () { Object.assign(window.WriteOnApp.getDoc().meta, { brief: { audience: 'Editors', later: 1 }, readers: [{ role: 'audits', who: 'Ann' }] }); });
   await laptop.page.waitForTimeout(400);
   await keepWords(laptop, 'cold in the back bedroom');
   assert.equal(await syncNow(laptop), 'ok');
@@ -122,7 +122,10 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
   assert.equal(await syncNow(phone), 'ok');
   var onPhone = find(await drafts(phone), /Notes from the laptop\./);
   assert.equal(onPhone.length, 1, JSON.stringify(await drafts(phone)));
-  assert.deepEqual(onPhone[0].brief, { audience: 'Editors' });
+  var left = { brief: { audience: 'Editors', later: 1 }, readers: [{ role: 'audits', who: 'Ann' }] };
+  function cut(d) { return { brief: d.brief, readers: d.readers }; }
+  assert.deepEqual(cut(onPhone[0]), left);
+  assert.equal(onPhone[0].checks, false);
 
   // The shelves travel too (CM12): the laptop's kept words are on the phone, the phone's reach the laptop.
   assert.deepEqual(await shelf(phone, 'customerWords'), ['cold in the back bedroom']);
@@ -139,12 +142,18 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
   assert.deepEqual((await shelf(laptop, 'problemLog')).map(function (p) { return p.text; }), ['overheating in the loft room']);
   assert.deepEqual(await shelf(laptop, 'positioning'), [{ kind: 'avoid', text: 'eco' }]);
 
-  // The phone's edit reaches the laptop, into the open draft.
-  await phone.page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, onPhone[0].id);
+  // The phone's edit reaches the laptop, into the open draft, with the clear writing checks turned on there; the brief as it was.
+  await phone.page.evaluate(function (id) {
+    window.WriteOnApp.switchDraft(id);
+    document.getElementById('labClearWritingToggle').click();
+  }, onPhone[0].id);
   await typeAtEnd(phone, ' And from the phone.');
   assert.equal(await syncNow(phone), 'ok');
   assert.equal(await syncNow(laptop), 'ok');
   await laptop.page.waitForFunction(function () { return /And from the phone\./.test(document.getElementById('editorContainer').textContent); });
+  var back = find(await drafts(laptop), /And from the phone\./)[0];
+  assert.deepEqual(cut(back), left);
+  assert.equal(back.checks, true);
 
   // Both edit before either syncs: both versions are kept, on both devices.
   await typeAtEnd(laptop, ' Laptop again.');
@@ -157,6 +166,7 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
     var list = await drafts(d);
     assert.equal(find(list, /Laptop again\./).length, 1, JSON.stringify(list));
     assert.equal(find(list, /Phone again\./).length, 1, JSON.stringify(list));
+    find(list, /again\./).forEach(function (x) { assert.deepEqual(cut(x), left, 'both copies have what was stored'); });
   }
   assert.match(await laptop.page.textContent('#toastContainer'), /both kept/);
 
@@ -164,6 +174,7 @@ test('one person on two devices: drafts, their brief and the shelves travel, bot
   await openAt(laptop, app.origin + '/');
   assert.equal(await syncNow(laptop), 'ok');
   assert.equal(find(await drafts(laptop), /again\./).length, 2);
+  find(await drafts(laptop), /again\./).forEach(function (x) { assert.deepEqual([cut(x), x.checks], [left, true]); });
 
   // Deleted for good on the laptop, it goes from the server: the phone keeps its own copy, as a new draft.
   var gone = find(await drafts(laptop), /Laptop again\./)[0];

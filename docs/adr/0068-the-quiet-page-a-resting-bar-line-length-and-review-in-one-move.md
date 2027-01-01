@@ -4,6 +4,10 @@
 
 **Amended 25 December 2026 (slice Q1 of stream #259; the owner's answers "OQ-03: B" and "OQ-08: A"):** decision 20's "a launch into a stored Review opens no Lab" is replaced. The rule is now one: **wherever Review is entered outside focus mode, the Lab opens; focus mode is the page alone, whatever the view** (`ViewMode.opensLab`, asked by `setViewMode`, so the switch, the commands, the foot of the draft, the "Showing Write" note's Review and coming back from Skim all follow it). A launch into a stored Review opens the Lab beside the page, with the caret where the writer left off. One exception, decided here: at a launch on a phone (640 px and below) the Lab, which covers the page there, is not opened; the marks show and the Lab is one tap away in the bar. Choosing Review by hand on a phone opens it, as before (decision 24). A launch onto a finished draft opens nothing: its page shows as Write does (ADR 0065). The Lab's × still closes the Lab and leaves Review on; Review chosen again from the switch opens a Lab that was closed.
 
+**Amended by the cut ([CUT.md](../CUT.md), removal 19):** the line length is no longer chosen. Every look is drawn at what was medium, 28.2 em (about 61 characters in Inter, 76 in Alegreya Sans); a stored `lineLength` is kept and read by nothing. Decisions 14 to 16 are the record of the choice.
+
+**Amended by the cut ([CUT.md](../CUT.md), removal 24):** Skim view is gone: what decision 23 says of it, and “leaving Skim” under the rejected options, are the record. A stored `viewMode` of `skim` is no mode, and the app opens in Write.
+
 ## Context
 
 While a draft was typed the nearest thing to the caret was a button and a line of five shortcuts (FW-05), the bar above kept 16 controls and three live numbers lit (FW-06), and past the first screen each new line was the last line of the window (FW-16). Focus mode took the bar away and put a notice, a count line and a dock back (FW-07). The text column held 76 to 82 characters a line (FW-08). When the last paragraph was done nothing led into reading it back: Review, the Lab and Read aloud were three doors (FW-09).
@@ -14,7 +18,7 @@ Three things were already there to build on: `src/typing-pause.js` (ADR 0049) ho
 
 ### Nothing under the line being written (FW-05)
 
-1. **The hint line and "+ Add paragraph" are off the page.** The shortcuts stay on the selection toolbar, in the palette and in the tutorial draft.
+1. **The hint line and "+ Add paragraph" are off the page.** The shortcuts stay on the selection toolbar, in the palette and in Settings (the tutorial draft, which had them too, went with the cut, removal 20).
 2. **There is still somewhere to type after a draft's last block.** A draft always has a paragraph (deleting the last one leaves an empty one), Enter makes the next, and Enter in a table's last row or in a code block's last empty line leaves it, as before. Two things replace the button: a click or tap on the empty page under the text puts the caret at the end of the last block, or in a new paragraph when the draft ends in a rule, a table, a code block or a figure (`QuietPage.needsParagraphAfter`); and Down at the end of the last paragraph, when only rules follow it, makes that paragraph. Both are undone by Undo.
 
 ### The bar rests while you type (FW-06)
@@ -38,7 +42,7 @@ Three things were already there to build on: `src/typing-pause.js` (ADR 0049) ho
 
 14. **"Line length" in Settings › Appearance: narrow, medium, wide; `lineLength` in the settings record, medium unless chosen.** The text column is set in ems of the page's text, so the measure follows the text size: medium 28.2 em (536 px at 19 px, about 70 characters of Charter), narrow 25.2 em (about 62). (The review's "about 33 em" is the same 535 px counted in 16 px ems.) Wide is the sheet as it was, 740 px, about 80 at the usual size. One attribute on the root, `data-measure`.
 15. **Every writer starts on medium**, those updating included: the owner chose the proposal of FW-08 A as the default, and a line length was never stored before, so there is nothing to tell apart. Wide is one choice away.
-16. **In Midnight blue the column is counted in characters, and 65 stays its medium.** Its own measure is already inside "about 70" and is the theme's design; narrow is 62 characters there and wide is 80. So the default changes nothing in Midnight blue.
+16. **In Midnight blue the column is counted in characters, and 65 stays its medium.** Its own measure is already inside "about 70" and is the theme's design; narrow is 62 characters there and wide is 80. So the default changes nothing in Midnight blue. *(Midnight blue was removed by the cut, removal 16: [CUT.md](../CUT.md).)*
 17. **Print keeps its own measure** (F5, `src/styles/print.css`): the rules are for the screen only.
 
 ### Room under the line (FW-16)

@@ -163,8 +163,6 @@ test('signed out, the save status\'s popout says the draft is on this device onl
   await openAt(visitor, app.origin + '/');
   var page = visitor.page;
   assert.equal(await page.locator('.wo-topbar button:not(.wo-save-tip-action)', { hasText: /sign in|account/i }).count(), 0, 'no account control in the top bar: the offer is inside the save status\'s popout');
-  await page.keyboard.press('Escape'); // the first-run tour, if it is up
-  await page.evaluate(function () { var t = document.getElementById('tourSkipBtn'); if (t && t.offsetParent) t.click(); });
 
   // By pointer: the nib's popout holds the line, and the pointer can cross to its button.
   await page.hover('#saveNib');

@@ -1,12 +1,10 @@
 /*
- * Write_On's AI-key options (issue #42, CM11)
- * With an AI key set, the draft's clear writing and marketing checks on, and only when the author
- * asks each time: more headline takes, a sceptic's objections, and a persona reader's report from
- * the brief's audience. Only the draft and its brief are sent: none of
- * the synced lists goes to a provider (the cut, removal 11; docs/CUT.md). It follows "AI gives feedback only" (writing help item 13): while
- * that is on, no headline takes are proposed, and the sceptic and the persona never bring wording
- * whatever the setting (their answers are read as a reader's report is, src/readers-report.js).
- * Pure: prompts out, answers in; src/app.js sends them (Core.requestAiText) and shows the results.
+ * Write_On's AI headline takes (issue #42, CM11)
+ * With an AI key set, the draft's clear writing checks on, and only when the author asks each time:
+ * more takes on a heading. Only the heading's takes and the draft are sent: none of the synced lists,
+ * nor a brief stored before it was cut (docs/CUT.md). It follows "AI gives feedback only" (writing help
+ * item 13): while that is on, no takes are proposed. Pure: prompts out, answers in;
+ * src/lab-drawer-ui.js sends them (Core.requestAiText) and shows the results.
  */
 (function (root) {
   'use strict';
@@ -14,45 +12,15 @@
   var MAX_TAKES = 5;
   var MAX_TAKE_CHARS = 200;
 
-  var NO_WORDING = 'You give feedback only: questions and observations. Never write replacement wording, rewrites, new sentences or titles for the author.';
-  var SHAPE = 'Return ONLY a JSON object: {"saying":"...","comments":[{"quote":"exact phrase from the draft","comment":"..."}]}.';
-  var QUOTES = 'Give at most five comments, each quoting a short phrase copied exactly, word for word, from the draft.';
-
   function text(value) {
     return typeof value === 'string' ? value.trim() : '';
-  }
-
-  var BRIEF_LINES = [
-    ['For', 'audienceLabel'], ['They', 'awarenessLabel'], ['Their problem, in their words', 'problem'],
-    ['The one thing to say', 'oneThing'], ['Proof', 'proof'], ['Call to action', 'callToAction'], ['Tone', 'tone']
-  ];
-
-  /** The brief's filled fields, one per line, for a prompt; '' when it says nothing. */
-  function briefText(brief) {
-    var b = brief || {};
-    return BRIEF_LINES.filter(function (row) { return text(b[row[1]]); })
-      .map(function (row) { return row[0] + ': ' + text(b[row[1]]); }).join('\n');
-  }
-
-  /** Who the persona reader is: the brief's audience, or '' when it names none. */
-  function persona(brief) {
-    return text(brief && brief.audienceLabel);
   }
 
   function draftText(paragraphs) {
     return (paragraphs || []).map(function (p) { return p.text; }).join('\n\n');
   }
 
-  function userPrompt(ctx, extra) {
-    var parts = [];
-    var brief = briefText(ctx.brief);
-    if (brief) parts.push('The brief:\n' + brief);
-    if (extra) parts.push(extra);
-    parts.push('The draft:\n\n"""\n' + draftText(ctx.paragraphs) + '\n"""');
-    return parts.join('\n\n');
-  }
-
-  /** The headline prompt: the heading's takes so far, the brief and the draft. */
+  /** The headline prompt: the heading's takes so far and the draft. */
   function headlinePrompts(ctx) {
     var takes = (ctx.takes || []).map(function (t) { return '- ' + t; }).join('\n');
     return {
@@ -62,40 +30,7 @@
         'Make no claim the draft does not support.',
         'Return ONLY a JSON object: {"takes":["..."]}.'
       ].join(' '),
-      user: userPrompt(ctx, 'The heading’s takes so far:\n' + takes)
-    };
-  }
-
-  /** The sceptic's prompt. */
-  function scepticPrompts(ctx) {
-    var who = persona(ctx.brief);
-    return {
-      system: [
-        'You are a sceptical reader of a draft in drafti.ng' + (who ? ', reading as: ' + who : '') + '.',
-        NO_WORDING,
-        'First say, in one or two sentences, what would stop you believing or acting on this piece.',
-        'Then raise your objections where a doubtful reader would push back: a claim without proof, a risk not admitted, a cost not answered.',
-        QUOTES,
-        SHAPE
-      ].filter(Boolean).join(' '),
-      user: userPrompt(ctx)
-    };
-  }
-
-  /** The persona reader's prompt. */
-  function personaPrompts(ctx) {
-    var b = ctx.brief || {};
-    var aware = text(b.awarenessLabel);
-    return {
-      system: [
-        'You are reading a draft in drafti.ng as this reader: ' + persona(b) + (aware ? ' (' + aware + ')' : '') + '.',
-        NO_WORDING,
-        'First say, in one or two sentences and in that reader’s voice, what you take from the piece and whether it is for you.',
-        'Then comment where that reader would stop: lost, unconvinced, interested or ready to act.',
-        QUOTES,
-        SHAPE
-      ].filter(Boolean).join(' '),
-      user: userPrompt(ctx)
+      user: 'The heading’s takes so far:\n' + takes + '\n\nThe draft:\n\n"""\n' + draftText(ctx.paragraphs) + '\n"""'
     };
   }
 
@@ -155,27 +90,11 @@
     return plural(res.takes.length, 'new take') + ' from your AI: add the ones you like';
   }
 
-  var LABELS = { sceptic: 'Sceptic’s objections', persona: 'Persona reader' };
-
-  /** The toast line after a sceptic's or persona's report (a pinned report, src/readers-report.js). */
-  function reportNote(kind, report) {
-    if (!report) return 'The AI sent no report: try again';
-    var parts = [LABELS[kind] + ': ' + plural(report.comments.length, 'comment')];
-    if (report.unfound) parts.push(report.unfound + ' left out: their words aren’t in this draft');
-    if (report.wordingCut) parts.push(plural(report.wordingCut, 'suggested wording') + ' cut');
-    return parts.join('. ');
-  }
-
   var WriteOnAiOptions = {
     MAX_TAKES: MAX_TAKES,
-    briefText: briefText,
-    persona: persona,
     headlinePrompts: headlinePrompts,
-    scepticPrompts: scepticPrompts,
-    personaPrompts: personaPrompts,
     headlines: headlines,
-    headlinesNote: headlinesNote,
-    reportNote: reportNote
+    headlinesNote: headlinesNote
   };
 
   root.WriteOnAiOptions = WriteOnAiOptions;

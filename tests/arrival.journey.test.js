@@ -59,7 +59,7 @@ async function arrive(person, fragment) {
 }
 
 /**
- * The opening has settled: `data-booted` says the page is drawn, but what a launch owes and offers (the tour's line,
+ * The opening has settled: `data-booted` says the page is drawn, but what a launch owes and offers (the first launch's line,
  * `startOwed` in the settings) is decided and stored only once the recovery copy has been read (ADR 0002), a moment
  * later. Anything read before this may be read too soon, "nothing is offered" as much as "it is owed".
  */
@@ -217,7 +217,7 @@ WIDTHS.forEach(function (width) {
 
 /* T5: the sprint timer on for the visit, and the first launch's line after the session. ----------- */
 
-/** The foot of the window after a session: the sprint's result, the way back, the tour's line, and what the tab keeps. */
+/** The foot of the window after a session: the sprint's result, the way back, the first launch's line, and what the tab keeps. */
 function foot(page) {
   return page.evaluate(function () {
     function box(node) { return node && node.checkVisibility() ? node.getBoundingClientRect() : null; }
@@ -227,7 +227,7 @@ function foot(page) {
     }
     function apart(a, b) { return !a || !b || a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left; }
     var back = box(document.getElementById('arrivalOffer'));
-    var tour = box(document.getElementById('startOffer'));
+    var start = box(document.getElementById('startOffer'));
     var note = box(document.getElementById('leftOffNote'));
     var bar = box(document.getElementById('mobileBar'));
     var floor = bar ? bar.top : window.innerHeight;
@@ -236,12 +236,12 @@ function foot(page) {
     var kept = JSON.parse(localStorage.getItem('writeon_settings_v1'));
     return {
       back: back && words('arrivalOffer'),
-      tour: tour && words('startOffer'),
-      tourTop: tour && Math.round(tour.top),
+      start: start && words('startOffer'),
+      startTop: start && Math.round(start.top),
       result: result ? result.text : null,
-      backFirst: Boolean(back && tour) && back.bottom <= tour.top,
-      apart: apart(back, tour) && apart(tour, result && result.box) && apart(back, result && result.box) && apart(note, tour) && apart(note, back),
-      inWindow: [back, tour].every(function (b) { return !b || (b.left >= 0 && b.right <= window.innerWidth && b.bottom <= floor && b.height < 60); }),
+      backFirst: Boolean(back && start) && back.bottom <= start.top,
+      apart: apart(back, start) && apart(start, result && result.box) && apart(back, result && result.box) && apart(note, start) && apart(note, back),
+      inWindow: [back, start].every(function (b) { return !b || (b.left >= 0 && b.right <= window.innerWidth && b.bottom <= floor && b.height < 60); }),
       sideways: document.documentElement.scrollWidth > window.innerWidth,
       note: Boolean(note),
       owed: kept.startOwed.left, // the openings the line may still be offered at, stored on this device (T6)
@@ -255,14 +255,14 @@ function foot(page) {
 }
 
 WIDTHS.forEach(function (width) {
-  test(width.name + ': T5, a first launch with #session=90: the timer is on for the visit and never stored; the tour\'s line comes after the session, under the way back, and is owed across a reload', async function () {
+  test(width.name + ': T5, a first launch with #session=90: the timer is on for the visit and never stored; the first launch\'s line comes after the session, under the way back, and is owed across a reload', async function () {
     var person = await kit.watched(app.browser, app.origin, { context: width.context }); // nothing stored: a first launch
     await person.context.clock.install();
     var page = person.page;
     await arrive(person, '#session=90&back=' + encodeURIComponent(BACK));
     var at = await foot(page);
     assert.equal(at.back, '90 minutes · Start · Back to checkin.example ×');
-    assert.equal(at.tour, null, 'the tour\'s line waits for the session to be over');
+    assert.equal(at.start, null, 'the first launch\'s line waits for the session to be over');
     assert.equal(at.owed, 3, 'and this device keeps that it is owed: held back, it has used up no opening');
     assert.equal(at.inHistory, null, 'nothing is kept in the tab\'s history entry');
     assert.deepEqual([at.ways, at.storedSwitch, at.visitNote], [true, false, true], 'the sprint\'s ways in are there before it starts; the switch stored is the writer\'s, off; Settings says why');
@@ -274,16 +274,16 @@ WIDTHS.forEach(function (width) {
     assert.equal(at.sprint, null, 'ninety minutes on, the sprint is over');
     assert.match(String(at.result), /^90-minute sprint: \d+ words?\.$/);
     assert.equal(at.back, 'Back to checkin.example ×');
-    assert.match(String(at.tour), /^New here\? Take the tour · .*[Ss]ample draft.* ×$/);
-    assert.ok(at.backFirst, 'the way back first, the tour\'s line under it');
+    assert.match(String(at.start), /^New here\? .*[Ss]ample draft.* ×$/);
+    assert.ok(at.backFirst, 'the way back first, the first launch\'s line under it');
     assert.ok(at.apart && at.inWindow && !at.sideways, JSON.stringify(at));
     assert.deepEqual([at.ways, at.storedSwitch], [true, false], 'the timer is still on: a second sprint can be started');
-    var top = at.tourTop;
+    var top = at.startTop;
 
     await page.keyboard.type('o');
     at = await foot(page);
     assert.equal(at.back, null, 'the way back goes at the next key');
-    assert.ok(at.tour && at.tourTop === top, 'the tour\'s line stays where it was, until it is answered');
+    assert.ok(at.start && at.startTop === top, 'the first launch\'s line stays where it was, until it is answered');
 
     // A reload: the parameters are long gone, so this is an ordinary opening, and the line is still owed (the stored mark, T6).
     await page.clock.fastForward(1000);
@@ -292,28 +292,28 @@ WIDTHS.forEach(function (width) {
     await page.waitForSelector('#startOffer:not(.wo-hidden)');
     at = await foot(page);
     assert.deepEqual([at.back, at.ways, at.storedSwitch, at.visitNote], [null, false, false, false], 'the writer\'s own switch, off: no sprint timer');
-    assert.ok(at.tour && at.owed && at.apart && at.inWindow, JSON.stringify(at));
+    assert.ok(at.start && at.owed && at.apart && at.inWindow, JSON.stringify(at));
 
     // A link followed in this tab (T4's reload) while the line shows: held for that session, and offered when it is declined.
     await arrive(person, '#session=25');
     await page.waitForSelector('#arrivalOffer:not(.wo-hidden)');
     at = await foot(page);
-    assert.deepEqual([at.back, at.tour, at.owed, at.ways], ['25 minutes · Start ×', null, 1, true]);
+    assert.deepEqual([at.back, at.start, at.owed, at.ways], ['25 minutes · Start ×', null, 1, true]);
     await page.locator('#arrivalCloseBtn').click();
     at = await foot(page);
-    assert.ok(at.back === null && at.tour && at.ways, 'declined: the line is back, and the timer stays on for the visit');
+    assert.ok(at.back === null && at.start && at.ways, 'declined: the line is back, and the timer stays on for the visit');
     assert.ok(at.apart && at.inWindow && !at.sideways, JSON.stringify(at));
 
     // Closed with ×: not asked again, in this page or after a reload.
     await page.locator('#startOfferCloseBtn').click();
     at = await foot(page);
-    assert.deepEqual([at.tour, at.owed], [null, 0]);
+    assert.deepEqual([at.start, at.owed], [null, 0]);
     await page.clock.fastForward(1000);
     await page.reload();
     await settled(page);
     await page.clock.fastForward(500);
     at = await foot(page);
-    assert.deepEqual([at.tour, at.owed, at.back], [null, 0, null]);
+    assert.deepEqual([at.start, at.owed, at.back], [null, 0, null]);
     assert.deepEqual(person.seen.problems, []);
     await person.context.close();
   });
@@ -336,44 +336,44 @@ function savedWith(page, words) {
 }
 
 WIDTHS.forEach(function (width) {
-  test(width.name + ': T6, a first launch by a session link, the window closed mid-session: the tour\'s line is offered at later ordinary openings, three in all, and never after ×', async function () {
+  test(width.name + ': T6, a first launch by a session link, the window closed mid-session: the first launch\'s line is offered at later ordinary openings, three in all, and never after ×', async function () {
     var person = await kit.watched(app.browser, app.origin, { context: width.context }); // nothing stored: a first launch
     await arrive(person, '#session=90&back=' + encodeURIComponent(BACK));
     await person.page.keyboard.type('Sprint words');
     var at = await foot(person.page);
-    assert.deepEqual([at.sprint, at.tour, at.owed], [90, null, 3], 'the session runs; the line is owed and has not been shown');
+    assert.deepEqual([at.sprint, at.start, at.owed], [90, null, 3], 'the session runs; the line is owed and has not been shown');
     await savedWith(person.page, 'Sprint words');
 
     // The window closed mid-session; another day, an ordinary opening: the line, as a first launch offers it.
     person = await laterOpening(person, width);
     await person.page.waitForSelector('#startOffer:not(.wo-hidden)');
     at = await foot(person.page);
-    assert.match(String(at.tour), /^New here\? Take the tour · .*[Ss]ample draft.* ×$/);
+    assert.match(String(at.start), /^New here\? .*[Ss]ample draft.* ×$/);
     assert.deepEqual([at.back, at.sprint, at.ways, at.owed], [null, null, false, 2], 'no session, the writer\'s own switch, one opening used');
     assert.ok(at.apart && at.inWindow && !at.sideways, JSON.stringify(at));
     await person.page.locator('#editorContainer .wo-block .wo-editable').nth(1).click();
     await person.page.keyboard.type('More.');
     at = await foot(person.page);
-    assert.deepEqual([at.tour, at.owed], [null, 2], 'it goes at the first word, which is no answer');
+    assert.deepEqual([at.start, at.owed], [null, 2], 'it goes at the first word, which is no answer');
     await savedWith(person.page, 'More.');
 
     // A third opening, by a link: held for the session, and there when it is declined. That was the last of three.
     person = await laterOpening(person, width, '#session=25');
     await person.page.waitForSelector('#arrivalOffer:not(.wo-hidden)');
     at = await foot(person.page);
-    assert.deepEqual([at.back, at.tour, at.owed], ['25 minutes · Start ×', null, 2]);
+    assert.deepEqual([at.back, at.start, at.owed], ['25 minutes · Start ×', null, 2]);
     await person.page.locator('#arrivalCloseBtn').click();
     at = await foot(person.page);
-    assert.ok(at.tour && at.owed === 1 && at.apart && at.inWindow && !at.sideways, JSON.stringify(at));
+    assert.ok(at.start && at.owed === 1 && at.apart && at.inWindow && !at.sideways, JSON.stringify(at));
 
     person = await laterOpening(person, width);
     await person.page.waitForSelector('#startOffer:not(.wo-hidden)');
     at = await foot(person.page);
-    assert.ok(at.tour && at.owed === 0 && at.apart && at.inWindow, 'offered a third time, and nothing more is kept: ' + JSON.stringify(at));
+    assert.ok(at.start && at.owed === 0 && at.apart && at.inWindow, 'offered a third time, and nothing more is kept: ' + JSON.stringify(at));
 
     person = await laterOpening(person, width);
     at = await foot(person.page);
-    assert.deepEqual([at.tour, at.owed], [null, 0], 'three openings without an answer: it is not asked again');
+    assert.deepEqual([at.start, at.owed], [null, 0], 'three openings without an answer: it is not asked again');
     assert.deepEqual(person.seen.problems, []);
     await person.context.close();
   });
@@ -389,7 +389,7 @@ WIDTHS.forEach(function (width) {
     await person.page.locator('#startOfferCloseBtn').click();
     assert.deepEqual((await foot(person.page)).owed, 0);
     person = await laterOpening(person, width);
-    assert.equal((await foot(person.page)).tour, null);
+    assert.equal((await foot(person.page)).start, null);
     assert.equal(serverLog.filter(function (l) { return /startOwed/.test(l); }).length, 0, 'the server is told nothing of it');
     assert.deepEqual(person.seen.problems, []);
     await person.context.close();

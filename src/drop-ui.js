@@ -87,10 +87,15 @@
       return { box: box, range: range.cloneRange(), text: range.toString() };
     }
 
-    /** Another app is given what shows of the words, as Copy gives it (ADR 0089). */
+    /** Another app is given what shows of the words, as Copy gives it (ADR 0089), and no notes to develop (ADR 0097). */
     function giveShown(ev) {
-      if (!ev.dataTransfer || !dragged.box || !Places.holdsMoreThanShows(takenBy(dragged.box, dragged.range))) return;
+      if (!ev.dataTransfer || !dragged.box || isCell(dragged.box) || isCode(dragged.box)) return;
+      var given = Places.givenWords(dragged.clip, app.serializeDomNodes(dragged.range.cloneContents()));
+      if (given === dragged.clip && !Places.holdsMoreThanShows(takenBy(dragged.box, dragged.range))) return;
       ev.dataTransfer.setData('text/html', Places.shownHtml(dragged.box, dragged.range));
+      if (given === dragged.clip) return;
+      ev.dataTransfer.setData('text/plain', given);
+      dragged.clip = given;
     }
 
     function onDragStart(ev) {

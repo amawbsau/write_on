@@ -17,7 +17,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 var app = staticPage();
 
 var OWNER = { width: 384, height: 685 }; // the owner's phone, in CSS px of page
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 var WIDTHS = [360, 384, 412];
 var DAY = 24 * 3600 * 1000;
 // Room the search keeps beyond its placeholder, in every theme and size: another machine's or a
@@ -52,7 +52,7 @@ async function open(size, options) {
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  var settings = { theme: opts.theme || 'light', fontSize: opts.fontSize || 20 };
+  var settings = { theme: opts.theme || 'tock-light', fontSize: opts.fontSize || 20 };
   if (opts.due) settings.backup = { at: Date.now() - 12 * DAY, changedDays: daysBefore(7), nudgedOn: today() };
   await page.addInitScript(function (stored) {
     if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify(stored));
@@ -188,7 +188,7 @@ function overlap(a, b) {
   return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 }
 
-['jason-midnight', 'light'].forEach(function (theme) {
+['tock-light'].forEach(function (theme) {
   test('the count, ' + theme + ' at 384 × 685 with fourteen drafts: ' + ROWS_FLOOR + ' rows or more are wholly in view', async function () {
     var s = await open(OWNER, { theme: theme });
     try {
@@ -206,7 +206,7 @@ function overlap(a, b) {
 });
 
 test('A: Back up, Restore and the last backup are behind "•••"; Esc and a tap outside close it', async function () {
-  var s = await open(OWNER, { theme: 'jason-midnight' });
+  var s = await open(OWNER, { theme: 'tock-dark' });
   try {
     await openLibrary(s);
     var shut = await library(s.page);
@@ -257,7 +257,7 @@ test('A: Back up, Restore and the last backup are behind "•••"; Esc and a 
 });
 
 test('A, adjustment 1: when a backup is due "•••" carries a dot and says so, and the menu shows the nudge', async function () {
-  var s = await open(OWNER, { theme: 'light', due: true });
+  var s = await open(OWNER, { theme: 'tock-light', due: true });
   try {
     await openLibrary(s);
     var lib = await library(s.page);
@@ -277,7 +277,7 @@ test('A, adjustment 1: when a backup is due "•••" carries a dot and says s
     await s.context.close();
   }
 
-  var calm = await open(OWNER, { theme: 'light' });
+  var calm = await open(OWNER, { theme: 'tock-light' });
   try {
     await openLibrary(calm);
     var none = await calm.page.evaluate(function () { return getComputedStyle(document.getElementById('libraryMoreBtn'), '::after').content; });
@@ -312,7 +312,6 @@ THEMES.forEach(function (theme) {
             for (var b2 = a + 1; b2 < row.length; b2 += 1) assert.ok(!overlap(row[a].target, row[b2].target), where + ': the targets of ' + names[a] + ' and ' + names[b2] + ' don\'t overlap');
           }
           assert.ok(lib.searchSize >= 16, where + ': the search is ' + lib.searchSize + ' px, so iOS does not zoom when it takes the focus');
-          if (theme === 'jason-midnight') assert.ok(lib.search.left - lib.ink.right >= 8, where + ': room between "Library" and the search (' + (lib.search.left - lib.ink.right).toFixed(1) + ' px)');
           assert.equal(lib.placeholder, 'Search…', where);
           assert.ok(lib.placeholderRoom >= SEARCH_SPARE && lib.search.width >= 64, where + ': the search (' + lib.search.width + ' px) has room for its word, ' + lib.placeholderRoom.toFixed(1) + ' px to spare');
           assert.equal(lib.newName, '+ New', where + ': + New keeps its name');
@@ -352,7 +351,8 @@ test('C: a row is its title and one line; a long title wraps and is not clipped;
     var plain = lib.rows[5];
     assert.deepEqual(plain.words.length, 2, 'a plain row shows two things: ' + JSON.stringify(plain.words));
     assert.equal(plain.words[0], 'Notes on thermal mass');
-    assert.match(plain.words[1], /^\d+ words · \d+ \w{3}$/, 'words and the day, without the time of day');
+    // A day of another year says its year (ADR 0042).
+    assert.match(plain.words[1], /^\d+ words · \d+ \w{3}( \d{4})?$/, 'words and the day, without the time of day');
     lib.rows.forEach(function (r) {
       assert.ok(r.height >= 44, '"' + r.title + '" is ' + r.height + ' px to tap');
       assert.equal(r.titleClipped, false, '"' + r.title + '" is not clipped');
@@ -445,7 +445,7 @@ test('folders on a phone: + Folder\'s form opens under the head, and a folder\'s
 });
 
 test('a narrow window with a mouse has the same Library, and "•••" opens by a click', async function () {
-  var s = await open({ width: 600, height: 700 }, { theme: 'light', touch: false, fontSize: 19 });
+  var s = await open({ width: 600, height: 700 }, { theme: 'tock-light', touch: false, fontSize: 19 });
   try {
     await openLibrary(s);
     var lib = await library(s.page);
@@ -467,7 +467,7 @@ test('a narrow window with a mouse has the same Library, and "•••" opens b
 
 [{ width: 820, height: 1180, touch: true }, { width: 1366, height: 900, touch: false }].forEach(function (size) {
   test('wider than a phone (' + size.width + ' px) the Library is as it was: the foot, three-line rows', async function () {
-    var s = await open(size, { theme: 'light', touch: size.touch, fontSize: 19 });
+    var s = await open(size, { theme: 'tock-light', touch: size.touch, fontSize: 19 });
     try {
       await openLibrary(s);
       var lib = await library(s.page);

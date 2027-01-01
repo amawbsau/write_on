@@ -42,8 +42,7 @@
 .wo-finished-page #mobileLabBtn,
 .wo-finished-page #mobileOverflowBtn,
 .wo-finished-page #minLabBtn,
-.wo-finished-page #minOverflowBtn,
-.wo-finished-page #minMarksBtn {
+.wo-finished-page #minOverflowBtn {
   display: none;
 }
 

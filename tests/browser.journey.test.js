@@ -391,8 +391,8 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
 // theme; in the dark themes it is muted, as the bar's icons are, at no more than 5:1. On a phone it
 // gave way to the title, as the wordmark did, until U12 made it the save status: now it stays.
 [DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
-  test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all five themes', async function () {
-    var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+  test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all six themes', async function () {
+    var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
     for (var t = 0; t < themes.length; t += 1) {
       var context = await app.browser.newContext({ viewport: viewport });
       var page = await context.newPage();
@@ -989,7 +989,7 @@ function settingsGeometry(page) {
     try {
       await clickById(s.page, 'settingsBtn');
       var g = await settingsGeometry(s.page);
-      assert.equal(g.tabs.length, 7, 'Writing, Goals & habits and Checks among them (DR6)');
+      assert.equal(g.tabs.length, 7, 'Writing, Habits and Checks among them (DR6)');
       g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
       if (viewport === PHONE) {
         // A list of rows, every one whole and in sight (ED-12 A, stream #259, replacing DR12's sideways row): each is opened below.
@@ -1051,11 +1051,13 @@ test('on a phone, the watch list fits Settings and is kept across a reload', asy
   }
 });
 
-// Clear writing and marketing, CM1 (issue #42): the brief card fits a phone in every theme, its
-// text is readable on its own background, Esc returns focus to the Lab's Brief button, and the
-// brief and the draft's switch are kept across a reload.
-test('on a phone, the brief card fits the screen in all five themes, and is kept across a reload', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+// Clear writing (issue #42, CM1 to CM3; the brief and the marketing checks are cut, docs/CUT.md): the
+// draft's switch with Ideas… beside it, a check's card, a card's note and the notes of Settings › Checks
+// fit a phone and are readable in every theme; and the switch is kept across a reload, a brief stored
+// before the cut as it was.
+test('on a phone, the clear writing switch, its cards and Settings › Checks fit and read well in all four themes, and the switch is kept', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
+  var brief = { audience: 'own', audienceOwn: 'Self-builders', oneThing: 'Warm rooms for little heating', later: 1 };
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1068,197 +1070,62 @@ test('on a phone, the brief card fits the screen in all five themes, and is kept
       await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
+      await addParagraph(page, 'You will find many homes. You will find that the system is excellent and considerably better. You will find that we are here to help.');
+      await page.evaluate(function (b) { window.WriteOnApp.getDoc().meta.brief = b; }, brief);
       await clickById(page, 'labToggleBtn');
-      await page.click('#labBriefBtn');
-      await page.selectOption('#briefAudience', 'own');
-      await page.fill('#briefAudienceOwn', 'Self-builders');
-      await page.fill('#briefOneThing', 'Warm rooms for little heating');
-      await page.check('#briefChecksToggle');
-      var look = await page.evaluate(function () {
+      await page.check('#labClearWritingToggle');
+      await page.evaluate(function () { document.getElementById('craftCadenceToggle').click(); });
+      await page.waitForSelector('#labFindingsList [data-lens="vague"]');
+      await page.waitForSelector('#labFindingsList [data-lens="rhythm"] .wo-card-note');
+      var measure = function (ids) {
         function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
         function lum(c) {
           return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
             .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
         }
         function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        var modal = document.querySelector('#briefModal .wo-modal');
-        var box = modal.getBoundingClientRect();
-        var fields = Array.prototype.filter.call(modal.querySelectorAll('[data-brief], #briefChecksToggle'), function (f) {
-          return f.checkVisibility();
-        });
-        var outside = fields.filter(function (f) {
-          var r = f.getBoundingClientRect();
-          return !(r.width > 0 && r.left >= box.left && r.right <= box.right && r.right <= window.innerWidth);
-        }).map(function (f) { return f.id; });
-        var label = getComputedStyle(document.querySelector('label[for="briefOneThing"]')).color;
-        var field = getComputedStyle(document.getElementById('briefOneThing'));
+        function background(node) {
+          for (var n = node; n; n = n.parentElement) {
+            var bg = getComputedStyle(n).backgroundColor;
+            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
+          }
+          return 'rgb(255, 255, 255)';
+        }
+        function fits(node) {
+          var r = node.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
+        }
+        var nodes = ids.map(function (sel) { return document.querySelector(sel); });
         return {
-          inside: box.left >= 0 && box.right <= window.innerWidth,
-          outside: outside,
-          fields: fields.length,
+          outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.className; }),
           pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          labelContrast: contrast(label, getComputedStyle(modal).backgroundColor),
-          fieldContrast: contrast(field.color, field.backgroundColor)
+          contrasts: nodes.map(function (n) { return { id: n.id || n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
         };
-      });
-      assert.ok(look.inside, themes[t] + ': the card is inside the screen');
-      assert.deepEqual(look.outside, [], themes[t] + ': every field is inside the card');
-      assert.equal(look.fields, 9, themes[t] + ': the switch and all eight fields show');
-      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-      assert.ok(look.labelContrast >= 4.5, themes[t] + ': labels are readable: ' + look.labelContrast.toFixed(2));
-      assert.ok(look.fieldContrast >= 4.5, themes[t] + ': typed text is readable: ' + look.fieldContrast.toFixed(2));
-
-      await page.keyboard.press('Escape');
-      assert.equal(await visible(page, 'briefModal'), false, themes[t] + ': Esc closes the card');
-      assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'labBriefBtn', themes[t] + ': focus returns to Brief');
+      };
+      var cards = await page.evaluate(measure, [
+        '#labClearWriting label', '#labIdeasBtn', '#labFindingsList [data-lens="vague"] .wo-card-text',
+        '#labFindingsList [data-lens="vague"] button', '#labFindingsList [data-lens="rhythm"] .wo-card-note'
+      ]);
+      assert.match(await page.textContent('#labFindingsList [data-lens="vague"] .wo-card-text'), /“excellent”.*how much, how many, or what exactly\?/);
       await page.waitForTimeout(300);
       await reload(page);
+      await clickById(page, 'labToggleBtn');
       var kept = await page.evaluate(function () {
         var meta = window.WriteOnApp.getDoc().meta;
-        return { brief: meta.brief.audienceOwn + ' / ' + meta.brief.oneThing, on: meta.clearWriting };
+        return { brief: meta.brief, on: meta.clearWriting, shown: document.getElementById('labClearWritingToggle').checked };
       });
-      assert.deepEqual(kept, { brief: 'Self-builders / Warm rooms for little heating', on: true }, themes[t] + ': kept across a reload');
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-// Clear writing and marketing, CM2 (issue #42): with the checks on, a Passivhaus claim's card
-// and its green note fit a phone and are readable in every theme; a tick moves the claim to the
-// Lab's "Backed in this draft" list, which fits too, and the tick is kept across a reload.
-test('on a phone, the claim cards and the backed list fit and read well in all five themes, and a tick is kept', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await addParagraph(page, 'Our net zero carbon homes are Passivhaus certified, with an airtightness of 0.3 ACH and no heating bills.');
-      await clickById(page, 'labToggleBtn');
-      await page.check('#labClearWritingToggle');
-      await page.waitForSelector('#labFindingsList [data-lens="claims"] .wo-card-note');
-      await page.click('#labFindingsList [data-lens="claims"] button:has-text("Backed: “net zero carbon”")');
-      await page.waitForSelector('#labBackedClaims:not(.wo-hidden)');
-      var look = await page.evaluate(function () {
-        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-        function lum(c) {
-          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-        }
-        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        function background(node) {
-          for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-          }
-          return 'rgb(255, 255, 255)';
-        }
-        function fits(node) {
-          var r = node.getBoundingClientRect();
-          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
-        }
-        var card = document.querySelector('#labFindingsList [data-lens="claims"] .wo-card-note').closest('.wo-finding-card');
-        var note = card.querySelector('.wo-card-note');
-        var question = card.querySelector('.wo-card-text');
-        var backed = document.getElementById('labBackedClaims');
-        var parts = [card, note].concat(Array.prototype.slice.call(card.querySelectorAll('button')), [backed],
-          Array.prototype.slice.call(backed.querySelectorAll('button')));
-        return {
-          outside: parts.filter(function (n) { return !fits(n); }).map(function (n) { return n.className || n.id; }),
-          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          noteContrast: contrast(getComputedStyle(note).color, background(note)),
-          questionContrast: contrast(getComputedStyle(question).color, background(question)),
-          backedText: backed.textContent,
-          asked: question.textContent
-        };
+      assert.deepEqual(kept, { brief: brief, on: true, shown: true }, themes[t] + ': kept across a reload');
+      await clickById(page, 'closeLabBtn');
+      await clickById(page, 'settingsBtn');
+      await clickById(page, 'settingsTab-checks');
+      var checks = await page.evaluate(measure, ['label[for="settingPhraseWatchList"]', '#settingPhraseWatchList', '#settingPhraseNeverCheck', '#settingPhraseNote']);
+      [cards, checks].forEach(function (look) {
+        assert.deepEqual(look.outside, [], themes[t] + ': inside the screen');
+        assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
+        look.contrasts.forEach(function (c) {
+          assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
+        });
       });
-      assert.deepEqual(look.outside, [], themes[t] + ': the card, its note, its ticks and the backed list are inside the screen');
-      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-      assert.ok(look.noteContrast >= 4.5, themes[t] + ': the green note is readable: ' + look.noteContrast.toFixed(2));
-      assert.ok(look.questionContrast >= 4.5, themes[t] + ': the questions are readable: ' + look.questionContrast.toFixed(2));
-      assert.match(look.backedText, /net zero carbon/);
-      assert.doesNotMatch(look.asked, /“net zero carbon”/, themes[t] + ': a backed claim is asked no more');
-      await page.waitForTimeout(300);
-      await reload(page);
-      var kept = await page.evaluate(function () { return window.WriteOnApp.getDoc().meta.backedClaims; });
-      assert.deepEqual(kept, ['net zero carbon'], themes[t] + ': the tick is kept across a reload');
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-// Clear writing and marketing, CM3 (issue #42): with the checks on, a Passivhaus spec line with
-// no "so what" is a benefit card, and the Lab's Marketing meter (you vs we) fits a phone and its
-// text is readable in every theme.
-test('on a phone, the benefit card and the you-vs-we meter fit and read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await addParagraph(page, 'We fit MVHR with 90% heat recovery and triple glazing, U-value 0.8 W/m²K, in our homes.');
-      await clickById(page, 'labToggleBtn');
-      await page.check('#labClearWritingToggle');
-      await page.waitForSelector('#labFindingsList [data-lens="benefits"]');
-      await page.waitForSelector('#labMarketing:not(.wo-hidden)');
-      var look = await page.evaluate(function () {
-        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-        function lum(c) {
-          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-        }
-        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        function background(node) {
-          for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-          }
-          return 'rgb(255, 255, 255)';
-        }
-        function fits(node) {
-          var r = node.getBoundingClientRect();
-          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
-        }
-        var card = document.querySelector('#labFindingsList [data-lens="benefits"]');
-        var question = card.querySelector('.wo-card-text');
-        var marketing = document.getElementById('labMarketing');
-        var texts = ['labMarketingTitle', 'labYouWeLabel', 'labYouWeCounts', 'labYouWeText'].map(function (id) { return document.getElementById(id); });
-        var parts = [card, marketing, document.getElementById('labYouWe')].concat(texts);
-        return {
-          outside: parts.filter(function (n) { return !fits(n); }).map(function (n) { return n.className || n.id; }),
-          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          contrasts: texts.map(function (n) { return { id: n.id, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
-            .concat([{ id: 'question', ratio: contrast(getComputedStyle(question).color, background(question)) }]),
-          asked: question.textContent,
-          counts: document.getElementById('labYouWeCounts').textContent
-        };
-      });
-      assert.deepEqual(look.outside, [], themes[t] + ': the card and the meter are inside the screen');
-      assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-      look.contrasts.forEach(function (c) {
-        assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
-      });
-      assert.match(look.asked, /“MVHR”: so what does that let them do or feel\?/);
-      assert.match(look.counts, /^you \d+ · we [1-9]\d*$/);
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -1269,8 +1136,8 @@ test('on a phone, the benefit card and the you-vs-we meter fit and read well in 
 // Writing help, item 3 (issue #22): on a phone, the rhythm view's bars sit beside each paragraph
 // inside the screen, the text beside them keeps its room, and the Lab's rhythm line, its key and a
 // repeated-opener card fit and read well in every theme.
-test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm line and opener card read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm line and opener card read well in all four themes', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1365,8 +1232,8 @@ test('on a phone, the rhythm bars fit beside the text, and the Lab’s rhythm li
 
 // Writing help, item 6 (issue #22): on a phone, a "Used often" card fits inside the screen and
 // its text and buttons read well in every theme; Show me goes to a paragraph the word is in.
-test('on a phone, a used-often card fits and reads well in all five themes, and Show me goes to the word', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, a used-often card fits and reads well in all four themes, and Show me goes to the word', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1394,7 +1261,7 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
         }
         function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
         // What is behind a node: its own and its ancestors' backgrounds down to the first opaque
-        // one, each see-through layer laid over the one under it (Midnight's accent wash is 14 %).
+        // one, each see-through layer laid over the one under it (an accent wash is see-through).
         function background(node) {
           var layers = [];
           for (var n = node; n; n = n.parentElement) {
@@ -1457,8 +1324,8 @@ test('on a phone, a used-often card fits and reads well in all five themes, and 
 
 // Writing help, item 9 (issue #22): on a phone, the check before export
 // Studio fit the screen and read well in every theme, and the author can always go on.
-test('on a phone, the check before an export fits and reads well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the check before an export fits and reads well in all four themes', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   function look(page, rootId) {
     return page.evaluate(function (id) {
       function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
@@ -1526,8 +1393,8 @@ test('on a phone, the check before an export fits and reads well in all five the
 
 // Writing help, item 5 (issue #22): on a phone, the readability gauge in the word-count popover fits
 // the screen and reads well in every theme, and a hard paragraph's button takes you to it.
-test('on a phone, the readability gauge fits and reads well in all five themes, and goes to a hard paragraph', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the readability gauge fits and reads well in all four themes, and goes to a hard paragraph', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -1599,110 +1466,24 @@ test('on a phone, the readability gauge fits and reads well in all five themes, 
   }
 });
 
-// Clear writing and marketing, CM4 (issue #42): with the checks on, a jargon card and a "compared
-// with what?" card fit a phone and read well in every theme, and "Edit the gloss" opens the
-// glossary in Settings, focused, where its label, field and note fit and read well too.
-test('on a phone, the jargon and comparison cards and the glossary fit and read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await addParagraph(page, 'Every home has MVHR and was tested to 0.3 ACH by an independent tester.');
-      await clickById(page, 'labToggleBtn');
-      await page.check('#labClearWritingToggle');
-      await page.waitForSelector('#labFindingsList [data-lens="jargon"]');
-      await page.waitForSelector('#labFindingsList [data-lens="compare"]');
-      var measure = function (ids) {
-        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-        function lum(c) {
-          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-        }
-        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        function background(node) {
-          for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-          }
-          return 'rgb(255, 255, 255)';
-        }
-        function fits(node) {
-          var r = node.getBoundingClientRect();
-          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
-        }
-        var nodes = ids.map(function (sel) { return document.querySelector(sel); });
-        return {
-          outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.className; }),
-          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          contrasts: nodes.map(function (n) { return { id: n.id || n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; }),
-          focused: document.activeElement && document.activeElement.id
-        };
-      };
-      var cardsLook = await page.evaluate(measure, [
-        '#labFindingsList [data-lens="jargon"] .wo-card-text',
-        '#labFindingsList [data-lens="compare"] .wo-card-text'
-      ]);
-      var asked = await page.textContent('#labFindingsList [data-lens="jargon"] .wo-card-text');
-      assert.match(asked, /“MVHR”: will your reader know it\? In plain English: Mechanical ventilation with heat recovery/);
-      await page.click('#labFindingsList [data-lens="jargon"] button:has-text("Edit the gloss of “MVHR”")');
-      await page.waitForSelector('#settingsModal:not(.wo-hidden) #settingJargonGlossary');
-      var glossaryLook = await page.evaluate(measure, ['label[for="settingJargonGlossary"]', '#settingJargonGlossary', '#settingJargonNote']);
-      [cardsLook, glossaryLook].forEach(function (look) {
-        assert.deepEqual(look.outside, [], themes[t] + ': inside the screen');
-        assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-        look.contrasts.forEach(function (c) {
-          assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
-        });
-      });
-      assert.equal(glossaryLook.focused, 'settingJargonGlossary', themes[t] + ': the glossary has the focus');
-      assert.match(await page.inputValue('#settingJargonGlossary'), /^MVHR = Mechanical ventilation with heat recovery/);
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-/** Each theme swatch's paper colour, and how each marker example's alternative is drawn. */
+/** Each theme swatch's paper colour and size. */
 function appearanceLooks(page) {
   return page.evaluate(function () {
-    var swatches = Array.prototype.map.call(document.querySelectorAll('#settingTheme .wo-swatch'), function (s) {
+    return Array.prototype.map.call(document.querySelectorAll('#settingTheme .wo-swatch'), function (s) {
       var r = s.getBoundingClientRect();
-      return { paper: getComputedStyle(s).backgroundColor, width: r.width, height: r.height };
+      return { paper: getComputedStyle(s).backgroundColor + getComputedStyle(s).backgroundImage, width: r.width, height: r.height };
     });
-    var markers = Array.prototype.map.call(document.querySelectorAll('#settingHighlight .wo-marker-sample .wo-alt'), function (a) {
-      var cs = getComputedStyle(a);
-      var badge = getComputedStyle(a.querySelector('.wo-alt-badge')).display;
-      var dots = getComputedStyle(a.querySelector('.wo-alt-dots')).display;
-      return [cs.backgroundColor, cs.backgroundImage, cs.borderBottom, cs.padding, badge, dots].join(' | ');
-    });
-    return { swatches: swatches, markers: markers };
   });
 }
 
-test('Appearance shows nine swatches in nine colours and three markers that each look different', async function () {
+test('Appearance shows five swatches, the device\'s in the two papers it goes between', async function () {
   var s = await openApp();
   try {
     await clickById(s.page, 'settingsBtn');
     var looks = await appearanceLooks(s.page);
-    assert.equal(looks.swatches.length, 9);
-    looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
-    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 9, JSON.stringify(looks.swatches));
-    assert.equal(looks.markers.length, 3);
-    assert.equal(new Set(looks.markers).size, 3, JSON.stringify(looks.markers, null, 1));
-
-    await s.page.click('#settingHighlight input[value="superscript"]');
-    assert.equal(await s.page.evaluate(function () { return document.documentElement.getAttribute('data-hl'); }), 'superscript');
-    assert.deepEqual((await appearanceLooks(s.page)).markers, looks.markers, 'the page\'s marker does not change the examples');
+    assert.equal(looks.length, 5);
+    looks.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
+    assert.equal(new Set(looks.map(function (w) { return w.paper; })).size, 5, JSON.stringify(looks));
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -1980,7 +1761,7 @@ var MORE_ITEMS = [
   ['mobileSettingsBtn', function () { return document.getElementById('settingsModal').checkVisibility(); }]
 ];
 
-test('on a phone, More opens a sheet in five groups (Help since T1) above the bottom bar', async function () {
+test('on a phone, More opens a sheet in four groups above the bottom bar', async function () {
   var s = await openApp(PHONE);
   try {
     await s.page.click('#mobileMoreBtn');
@@ -1996,11 +1777,11 @@ test('on a phone, More opens a sheet in five groups (Help since T1) above the bo
       }).map(function (b) { return b.id || b.getAttribute('data-mode'); });
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, barTop: bar.top, vw: window.innerWidth, groups: groups, items: items };
     });
-    assert.deepEqual(sheet.groups, ['View', 'Read & review', 'Insert', 'File', 'Help'], 'the view modes\' switch first (slice 15f)');
+    assert.deepEqual(sheet.groups, ['View', 'Read & review', 'Insert', 'File'], 'the view modes\' switch first (slice 15f)');
     assert.ok(sheet.left >= 0 && sheet.right <= sheet.vw && sheet.top >= 0, 'the sheet fits the screen: ' + JSON.stringify(sheet));
     assert.ok(sheet.bottom <= sheet.barTop, 'the sheet sits above the bottom bar: ' + JSON.stringify(sheet));
     assert.deepEqual(sheet.items, ['write', 'edits', 'review', 'mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileEarBtn',
-      'mobileTimelapseBtn', 'mobileFocusBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobileTourBtn', 'mobileTutorialBtn'],
+      'mobileTimelapseBtn', 'mobileFocusBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn'],
     'Overflow and Lab are in the bar, not in More');
     assert.deepEqual(s.errors, []);
   } finally {
@@ -2113,18 +1894,17 @@ test('on a phone, by touch, Overflow takes a typed note, edits a card in place, 
   }
 });
 
-// U2, from the orchestrating session's answer (13 December): the owner writes in Midnight blue on
-// the phone, so "Write a note…" shows at the top of Overflow there too, painted and clear of the ×;
-// "· notes" still brings up only the margin notes.
+// U2, from the orchestrating session's answer (13 December): "Write a note…" shows at the top of
+// Overflow on the phone and the desktop, painted and clear of the ×, above the cards.
 [{ name: 'a phone, by touch', opts: { viewport: PHONE, hasTouch: true, isMobile: true } },
   { name: 'a desktop', opts: { viewport: DESKTOP } }].forEach(function (where) {
-  test('in Midnight blue on ' + where.name + ', Overflow shows "Write a note…" above the cards, and · notes still brings the margin notes', async function () {
+  test('on ' + where.name + ', Overflow shows "Write a note…" above the cards', async function () {
     var context = await app.browser.newContext(where.opts);
     var page = await context.newPage();
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
     await page.addInitScript(function () {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: 'jason-midnight' }));
+      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: 'tock-dark' }));
     });
     try {
       await page.goto(app.baseUrl);
@@ -2150,17 +1930,13 @@ test('on a phone, by touch, Overflow takes a typed note, edits a card in place, 
       assert.equal(box.placeholder, 'Write a note…');
       assert.ok(box.bottom <= box.cardTop, 'it sits above the cards: ' + JSON.stringify(box));
       assert.ok(box.left >= 0 && box.right <= box.vw, 'within the screen');
-      assert.equal(box.notesShown, false, 'the margin notes wait for · notes');
+      assert.equal(box.notesShown, true, 'the scratch notes show too');
 
       await page.click('#overflowInput');
-      await page.keyboard.type('Typed in Midnight blue');
+      await page.keyboard.type('Typed into Overflow');
       await page.keyboard.press('Enter');
-      assert.equal(await page.textContent('#overflowList .wo-card .wo-card-text'), 'Typed in Midnight blue');
+      assert.equal(await page.textContent('#overflowList .wo-card .wo-card-text'), 'Typed into Overflow');
 
-      await page.click('#overflowExtrasBtn');
-      assert.equal(await page.evaluate(function () {
-        return document.getElementById('overflowScratchpad').checkVisibility();
-      }), true, '· notes brings the margin notes');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -2390,7 +2166,7 @@ test('Shift+Down extends to the start of the next line, and from the last line i
 
 // Slice 16: the three view modes, each one's look in two themes. Write is the text only, Edits
 // the author's own changes, Review everything; the top bar's switch shows the mode on.
-['light', 'dark'].forEach(function (theme) {
+['tock-light', 'tock-dark'].forEach(function (theme) {
   test('the view modes in ' + theme + ': Write the text only, Edits your changes, Review everything', async function () {
     var s = await openApp();
     try {
@@ -2447,7 +2223,7 @@ test('Shift+Down extends to the start of the next line, and from the last line i
 // top bar has no room for the switch beside the title, so More shows there too, its sheet holding
 // only the View row, opened under the button.
 var VIEW_BAND = [1099, 1100, 1180, 1279, 1280];
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var THEMES = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
 
 /** The view switches a person can see now: the top bar's and More's row. */
 function shownSwitches(page) {
@@ -2550,7 +2326,7 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
 });
 
 [1100, 1180, 1279].forEach(function (width) {
-  test('at ' + width + ' px More fits the top bar in all five themes without crowding the title', async function () {
+  test('at ' + width + ' px More fits the top bar in all six themes without crowding the title', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
       var context = await app.browser.newContext({ viewport: { width: width, height: 820 } });
       var page = await context.newPage();
@@ -2586,10 +2362,10 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
 
 // Writing help, item 14 (issue #22): Tufte side notes. On a wide screen a side note's and a margin
 // note's words sit in the right margin, outside the page, beside their line, without a sideways
-// scroll; on a phone they sit inline in the paragraph, inside the page. In all five themes the
+// scroll; on a phone they sit inline in the paragraph, inside the page. In all four themes the
 // note text and its number read at 4.5:1 or better.
-test('side and margin notes sit in the margin on a wide screen and inline on a phone, readable in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('side and margin notes sit in the margin on a wide screen and inline on a phone, readable in all four themes', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   var screens = [{ name: 'wide', viewport: { width: 1440, height: 900 } }, { name: 'phone', viewport: PHONE }];
   for (var t = 0; t < themes.length; t += 1) {
     for (var v = 0; v < screens.length; v += 1) {
@@ -2680,11 +2456,11 @@ test('side and margin notes sit in the margin on a wide screen and inline on a p
 });
 
 // L1 (issue #21, from #42's CM5 notes): Settings' small notes, statuses, subheads and keys used
-// --wo-ink-muted, which falls short of 4.5:1 in Midnight blue. Every word Settings shows, in
-// every section, is readable on its own background in all five themes. The marker samples are
+// --wo-ink-muted, which can fall short of 4.5:1. Every word Settings shows, in
+// every section, is readable on its own background in all six themes. The marker samples are
 // left out: they are aria-hidden and copy the page's own marks.
-test('in all five themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+test('in all six themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: { width: 1280, height: 900 } });
     var page = await context.newPage();
@@ -2699,7 +2475,7 @@ test('in all five themes, every text in every section of Settings has a contrast
       await waitForBoot(page);
       await clickById(page, 'settingsBtn');
       var tabs = await page.$$eval('#settingsSections [role="tab"]:not(.wo-hidden)', function (ns) { return ns.map(function (n) { return n.id; }); });
-      assert.ok(tabs.length >= 7, themes[t] + ': every section is visited, Goals & habits and Checks too (DR6)');
+      assert.ok(tabs.length >= 7, themes[t] + ': every section is visited, Habits and Checks too (DR6)');
       var low = [];
       var measured = 0;
       for (var i = 0; i < tabs.length; i += 1) {
@@ -2841,7 +2617,7 @@ test('typing a long paragraph on a phone with the keyboard open keeps the caret 
     var s = await openApp({ width: width, height: 700 });
     try {
       await s.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
-      var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+      var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
       for (var t = 0; t < themes.length; t += 1) {
         var r = await s.page.evaluate(function (theme) {
           document.documentElement.setAttribute('data-theme', theme);
@@ -2911,7 +2687,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
 // passage; it has no side bar; it is indented from both sides (less on a phone); its large
 // opening mark is in the accent colour, inside the column. Measured in every theme.
 [['desktop', DESKTOP, 20], ['phone', PHONE, 8]].forEach(function (place) {
-  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its faint pair of marks, in all five themes', async function () {
+  test('on a ' + place[0] + ', a quote is in full ink, italic, indented both sides, with its faint pair of marks, in all six themes', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
       var context = await app.browser.newContext({ viewport: place[1] });
       var page = await context.newPage();
@@ -2984,9 +2760,7 @@ test('on a desktop the save status is the nib, its popout says where the draft i
         assert.match(look.closing, /^"”"/, name + ': and the closing mark');
         assert.equal(look.closingPosition, 'static', name + ': after the last word, in the column');
         assert.equal(look.closingColor, look.markColor, name + ': in the same colour');
-        // In Midnight blue the owner asked for them stronger, to read clearly on the navy (16 December 2026).
-        var faint = THEMES[t] === 'jason-midnight' ? '0.6' : '0.35';
-        assert.equal(look.opacity, faint + ' ' + faint, name + ': both faint');
+        assert.equal(look.opacity, '0.35 0.35', name + ': both faint');
         assert.equal(look.copied, 'A quotation, long enough to run onto a second line on a phone or a desk.', name + ': the mark is not in the text');
         assert.ok(look.textContrast >= 4.5, name + ': the text reads at 4.5:1: ' + look.textContrast.toFixed(2));
         assert.ok(look.fits, name + ': nothing is wider than the screen');
@@ -2998,365 +2772,10 @@ test('on a desktop the save status is the nib, its popout says where the draft i
   });
 });
 
-// Clear writing and marketing, CM5 (issue #42): Skim view, turned on in Settings, fits a phone and
-// reads well in every theme, its questions included; its lines take the keyboard with a focus
-// ring; and Settings' switch and note for it fit and read well too.
-test('on a phone, Skim view and its Settings switch fit and read well in all five themes', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await clickById(page, 'settingsBtn');
-      await clickById(page, 'settingsTab-appearance'); // on a phone Settings opens on its list of sections (ED-12)
-      await page.waitForSelector('#settingsModal:not(.wo-hidden) #settingSkimView');
-      var measure = function (ids) {
-        function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-        function lum(c) {
-          return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-            .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-        }
-        function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-        function background(node) {
-          for (var n = node; n; n = n.parentElement) {
-            var bg = getComputedStyle(n).backgroundColor;
-            if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-          }
-          return 'rgb(255, 255, 255)';
-        }
-        function fits(node) {
-          var r = node.getBoundingClientRect();
-          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth;
-        }
-        var nodes = ids.map(function (sel) { return document.querySelector(sel); });
-        return {
-          outside: nodes.filter(function (n) { return !fits(n); }).map(function (n) { return n.id || n.className; }),
-          pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-          contrasts: nodes.map(function (n) { return { id: n.id || n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
-        };
-      };
-      var settingsLook = await page.evaluate(measure, ['label[for="settingSkimView"]', '#settingSkimViewNote']);
-      await page.click('label[for="settingSkimView"]');
-      await page.keyboard.press('Escape'); // on a phone: back to the list of sections (OQ-20 B)
-      await page.keyboard.press('Escape');
-      await page.evaluate(function () {
-        var App = window.WriteOnApp;
-        var draft = window.WriteOnCore.parseWorkingMarkdown(
-          'The Joneses bought their 1930s semi in 2015. Ten years on, it is warm for a fraction of the **bills**.\n\n' +
-          '## The team\n\nOur directors met at university in 1998, and have built forty-two low-energy homes across the north of England since then. They like cycling.\n',
-          { title: 'A Passivhaus retrofit in Leeds, ten years on' });
-        draft.meta = { clearWriting: true, brief: { oneThing: 'A Passivhaus retrofit keeps the house warm for a fraction of the heating bills.' } };
-        App.getState().docs.unshift(draft);
-        App.switchDraft(draft.id);
-        App.setViewMode('skim');
-      });
-      await page.waitForSelector('#skimView .wo-skim-ask');
-      assert.equal(await page.isVisible('#editorContainer'), false, themes[t] + ': the page gives way to the skim');
-      var skimLook = await page.evaluate(measure, [
-        '#skimView .wo-skim-title', '#skimView .wo-skim-one', '#skimView .wo-skim-first .wo-skim-go',
-        '#skimView .wo-skim-label', '#skimView .wo-skim-ask', '#skimView .wo-skim-heading .wo-skim-go'
-      ]);
-      [settingsLook, skimLook].forEach(function (look) {
-        assert.deepEqual(look.outside, [], themes[t] + ': inside the screen');
-        assert.ok(look.pageFits, themes[t] + ': nothing is wider than the screen');
-        look.contrasts.forEach(function (c) {
-          assert.ok(c.ratio >= 4.5, themes[t] + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
-        });
-      });
-      await page.focus('#skimView .wo-skim-first .wo-skim-go');
-      await page.keyboard.press('Tab');
-      var ring = await page.evaluate(function () {
-        var a = document.activeElement;
-        return { inSkim: Boolean(a.closest('#skimView')), outline: getComputedStyle(a).outlineStyle };
-      });
-      assert.ok(ring.inSkim, themes[t] + ': Tab moves along the skim');
-      assert.notEqual(ring.outline, 'none', themes[t] + ': with a focus ring');
-      await page.keyboard.press('Enter');
-      await page.waitForSelector('#editorContainer .wo-block.is-pulse');
-      var from = 'review'; // the journeys' kit starts in Review in every theme (tests/helpers/sample-first.js)
-      assert.equal(await page.evaluate(function () { return window.WriteOnApp.getViewMode(); }), from, themes[t] + ': back on the page, in the mode it came from');
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-// The owner's decision (issue #42): at 1100 to 1279 px Skim is in the More sheet's View row, as
-// the top bar is full there; from 1280 px it sits in the top bar's switch beside the others.
-test('Skim is in the More sheet’s View row from 1100 to 1279 px and in the top bar from 1280 px', async function () {
-  var opened = await openApp({ width: 1200, height: 800 });
-  try {
-    var page = opened.page;
-    await page.evaluate(function () {
-      var box = document.getElementById('settingSkimView');
-      box.checked = true;
-      box.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    assert.equal(await page.isVisible('#viewModeSwitch [data-mode="skim"]'), false, 'not in the full top bar');
-    await clickById(page, 'mobileMoreBtn');
-    await page.waitForSelector('#mobileViewModeSwitch [data-mode="skim"]', { state: 'visible' });
-    await page.click('#mobileViewModeSwitch [data-mode="skim"]');
-    assert.equal(await page.evaluate(function () { return window.WriteOnApp.getViewMode(); }), 'skim');
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.waitForSelector('#viewModeSwitch [data-mode="skim"][aria-checked="true"]', { state: 'visible' });
-    assert.deepEqual(opened.errors, []);
-  } finally {
-    await opened.context.close();
-  }
-});
-
-// Margin notes, by hand (issue #42, CM7): the ink in the margin beside a wide page, at the foot of
-// a phone's, readable on each theme's paper, and a note reached by Tab opens its tidy card.
-var HAND_DRAFT = [
-  'We have built the best heating system in the north, and it is very quiet.',
-  'Many families have moved in since. Learn more.'
-];
-
-async function openHandDraft(page, theme) {
-  await page.evaluate(function (args) {
-    var App = window.WriteOnApp;
-    var draft = window.WriteOnCore.parseWorkingMarkdown(args.text.join('\n\n') + '\n', { title: 'Launch page' });
-    draft.meta = { clearWriting: true };
-    App.getState().docs.unshift(draft);
-    App.switchDraft(draft.id);
-    App.setViewMode('review');
-    var select = document.getElementById('settingReviewNotes');
-    select.value = 'hand';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  }, { text: HAND_DRAFT, theme: theme });
-  await page.waitForSelector('#handInk .wo-hand-note');
-}
-
-test('beside a wide page, the notes stack down the margin, clear of the text and of each other, with an arrow each', async function () {
-  var opened = await openApp({ width: 1600, height: 900 });
-  try {
-    var page = opened.page;
-    await openHandDraft(page, 'light');
-    var look = await page.evaluate(function () {
-      var text = document.getElementById('editorContainer').getBoundingClientRect();
-      var notes = Array.prototype.map.call(document.querySelectorAll('#handInk .wo-hand-note'), function (n) { return n.getBoundingClientRect(); });
-      var overlaps = notes.some(function (a, i) {
-        return notes.some(function (b, j) { return i < j && a.bottom > b.top && b.bottom > a.top; });
-      });
-      return {
-        inMargin: document.getElementById('handInk').classList.contains('is-margin'),
-        clearOfText: notes.every(function (r) { return r.left > text.right; }),
-        onScreen: notes.every(function (r) { return r.right <= window.innerWidth; }),
-        overlaps: overlaps,
-        arrows: document.querySelectorAll('#handInk .wo-hand-arrow').length,
-        marks: document.querySelectorAll('#handInk .wo-hand-mark').length,
-        count: notes.length,
-        pageFits: document.documentElement.scrollWidth <= window.innerWidth
-      };
-    });
-    assert.ok(look.inMargin, 'in the margin');
-    assert.ok(look.clearOfText, 'clear of the text');
-    assert.ok(look.onScreen, 'on the screen');
-    assert.equal(look.overlaps, false, 'none over another');
-    assert.equal(look.arrows, look.count, 'an arrow a note');
-    assert.ok(look.marks >= look.count, 'a mark a note');
-    assert.ok(look.pageFits);
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('#handInk .wo-hand-note').count(), 0, 'Esc hides the ink');
-    await page.click('#handInk .wo-hand-show');
-    await page.waitForSelector('#handInk .wo-hand-note');
-    assert.deepEqual(opened.errors, []);
-  } finally {
-    await opened.context.close();
-  }
-});
-
-test('on a phone, the notes sit at the page’s foot, readable in all five themes, and Tab and Enter open a tidy card', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-  var pens = ['red', 'blue', 'pencil'];
-  for (var t = 0; t < themes.length; t += 1) {
-    var context = await app.browser.newContext({ viewport: PHONE });
-    var page = await context.newPage();
-    var errors = [];
-    page.on('pageerror', function (err) { errors.push(err.message); });
-    await page.addInitScript(function (theme) {
-      if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
-    }, themes[t]);
-    try {
-      await page.goto(app.baseUrl);
-      await page.waitForSelector('.wo-editable');
-      await waitForBoot(page);
-      await openHandDraft(page, themes[t]);
-      for (var p = 0; p < pens.length; p += 1) {
-        var look = await page.evaluate(function (pen) {
-          var select = document.getElementById('settingReviewPen');
-          select.value = pen;
-          select.dispatchEvent(new Event('change', { bubbles: true }));
-          function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
-          function lum(c) {
-            return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
-              .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
-          }
-          function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-          function background(node) {
-            for (var n = node; n; n = n.parentElement) {
-              var bg = getComputedStyle(n).backgroundColor;
-              if (bg && bg !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(bg)) return bg;
-            }
-            return 'rgb(255, 255, 255)';
-          }
-          var nodes = ['#handInk .wo-hand-q', '#handInk .wo-hand-tag', '#handInk .wo-hand-tally span'].map(function (s) { return document.querySelector(s); });
-          return {
-            inMargin: document.getElementById('handInk').classList.contains('is-margin'),
-            outside: nodes.filter(function (n) { var r = n.getBoundingClientRect(); return !(r.width > 0 && r.left >= 0 && r.right <= window.innerWidth); }).length,
-            pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-            numbers: document.querySelectorAll('#handInk .wo-hand-num').length,
-            contrasts: nodes.map(function (n) { return { id: n.className, ratio: contrast(getComputedStyle(n).color, background(n)) }; })
-          };
-        }, pens[p]);
-        var where = themes[t] + ', ' + pens[p];
-        assert.equal(look.inMargin, false, where + ': at the foot');
-        assert.equal(look.outside, 0, where + ': inside the screen');
-        assert.ok(look.pageFits, where + ': nothing wider than the screen');
-        assert.ok(look.numbers > 0, where + ': a number by each mark');
-        look.contrasts.forEach(function (c) {
-          assert.ok(c.ratio >= 4.5, where + ': ' + c.id + ' is readable: ' + c.ratio.toFixed(2));
-        });
-      }
-      await page.focus('#handInk .wo-hand-note');
-      await page.keyboard.press('Tab');
-      var ring = await page.evaluate(function () {
-        var a = document.activeElement;
-        return { isNote: a.classList.contains('wo-hand-note'), outline: getComputedStyle(a).outlineStyle };
-      });
-      assert.ok(ring.isNote, themes[t] + ': Tab moves along the notes');
-      assert.notEqual(ring.outline, 'none', themes[t] + ': with a focus ring');
-      await page.keyboard.press('Enter');
-      await page.waitForSelector('#handInk .wo-hand-card .wo-finding-card');
-      assert.deepEqual(errors, []);
-    } finally {
-      await context.close();
-    }
-  }
-});
-
-// Margin notes, by hand, the owner's fixes (issue #42, CM7b, 15 December 2026): on a draft with a
-// bulleted list, a paragraph with takes (3/4) and more than ten notes, no paragraph's bracket
-// touches a bullet, the handle or the takes counter (4A), and each number's figures, as inked,
-// sit inside their oval with 3 px clear (5A).
-var HAND_FIX_DRAFT = [
-  'We have built the best heating system in the north, and it is very quiet.',
-  '- Many families have moved in since, and the whole development, which was designed and built over a number of years by a highly experienced team working closely with the council, the housing association and the residents themselves, is now significantly warmer than it was before.',
-  '- It is guaranteed to cut bills.',
-  ':::alt [3]\nOur team is excellent.\n---\nOur team is the best.\n---\nOur team is excellent and many of our clients say so, and we are the only zero carbon firm around here that has worked for so many years with the council and the housing association on homes with significantly lower bills.\n---\nOur team is great.\n:::',
-  'Many homes are eco and sustainable, with no heating bills. Learn more.'
-];
-
-test('by hand, no bracket touches a bullet, handle or takes counter, and each number sits in its oval with 3 px clear', async function () {
-  var opened = await openApp({ width: 1600, height: 1000 });
-  try {
-    var page = opened.page;
-    await page.evaluate(function (text) {
-      var App = window.WriteOnApp;
-      var draft = window.WriteOnCore.parseWorkingMarkdown(text.join('\n\n') + '\n', { title: 'Launch page' });
-      draft.meta = { clearWriting: true };
-      App.getState().docs.unshift(draft);
-      App.switchDraft(draft.id);
-      App.setViewMode('review');
-      var select = document.getElementById('settingReviewNotes');
-      select.value = 'hand';
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }, HAND_FIX_DRAFT);
-    await page.waitForSelector('#handInk .wo-hand-note');
-    await page.evaluate(function () { return document.fonts.ready; });
-    await page.evaluate(function () { window.dispatchEvent(new Event('resize')); });
-    await page.waitForTimeout(100);
-    var look = await page.evaluate(function () {
-      function box(r) { return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }
-      var blocks = Array.prototype.map.call(document.querySelectorAll('#editorContainer .wo-block'), function (b) {
-        return {
-          text: box(b.querySelector('.wo-editable').getBoundingClientRect()),
-          parts: Array.prototype.map.call(b.querySelectorAll('.wo-block-gutter > *, .wo-list-marker'), function (p) {
-            return { name: p.className + ' ' + p.textContent, rect: box(p.getBoundingClientRect()) };
-          }).filter(function (p) { return p.rect.right > p.rect.left; })
-        };
-      });
-      var rules = Array.prototype.map.call(document.querySelectorAll('#handInk .wo-hand-mark'), function (m) {
-        return box(m.getBoundingClientRect());
-      }).filter(function (r) { return r.right - r.left < 12 && r.bottom - r.top > 12; });
-      // Each number in its own frame: the notes unrotated, the figures' ink from the font's own metrics.
-      Array.prototype.forEach.call(document.querySelectorAll('#handInk .wo-hand-note'), function (n) { n.style.transform = 'none'; });
-      var ctx = document.createElement('canvas').getContext('2d');
-      var numbers = Array.prototype.map.call(document.querySelectorAll('#handInk .wo-hand-n'), function (n) {
-        var figures = n.querySelector('.wo-hand-figures');
-        var cs = getComputedStyle(figures);
-        ctx.font = cs.fontSize + ' ' + cs.fontFamily;
-        var m = ctx.measureText(figures.textContent);
-        var probe = document.createElement('span');
-        probe.style.cssText = 'display:inline-block;width:0;height:0';
-        figures.appendChild(probe);
-        var baseline = probe.getBoundingClientRect().bottom;
-        figures.removeChild(probe);
-        var start = figures.getBoundingClientRect().left;
-        var ink = { left: start - m.actualBoundingBoxLeft, right: start + m.actualBoundingBoxRight, top: baseline - m.actualBoundingBoxAscent, bottom: baseline + m.actualBoundingBoxDescent };
-        var path = n.querySelector('.wo-hand-oval');
-        var ctm = path.getScreenCTM();
-        var length = path.getTotalLength();
-        var pts = [];
-        for (var i = 0; i < 120; i += 1) {
-          var p = new DOMPoint(path.getPointAtLength(length * i / 120).x, path.getPointAtLength(length * i / 120).y).matrixTransform(ctm);
-          pts.push(p);
-        }
-        var clear = Math.min.apply(null, pts.map(function (p) {
-          return Math.hypot(Math.max(ink.left - p.x, 0, p.x - ink.right), Math.max(ink.top - p.y, 0, p.y - ink.bottom));
-        }));
-        var cx = (ink.left + ink.right) / 2;
-        var cy = (ink.top + ink.bottom) / 2;
-        var crossings = pts.filter(function (p, i) {
-          var q = pts[(i + 1) % pts.length];
-          return (p.y > cy) !== (q.y > cy) && cx < p.x + (cy - p.y) * (q.x - p.x) / (q.y - p.y);
-        }).length;
-        return { n: figures.textContent, clear: clear, inside: crossings % 2 === 1, font: cs.fontFamily };
-      });
-      return { blocks: blocks, rules: rules, numbers: numbers };
-    });
-    assert.ok(look.numbers.length >= 11, 'eleven notes or more: ' + look.numbers.length);
-    assert.match(look.numbers[0].font, /Caveat/);
-    look.numbers.forEach(function (n) {
-      assert.ok(n.inside, 'number ' + n.n + ' is inside its oval');
-      assert.ok(n.clear >= 3, 'number ' + n.n + ' clears its oval by 3 px: ' + n.clear.toFixed(2));
-    });
-    var bulleted = look.blocks.filter(function (b) { return b.parts.some(function (p) { return /wo-list-marker/.test(p.name); }); });
-    var takes = look.blocks.filter(function (b) { return b.parts.some(function (p) { return /3\/4/.test(p.name); }); });
-    assert.equal(bulleted.length, 2, 'two bullets');
-    assert.equal(takes.length, 1, 'a paragraph at its third take of four');
-    function ruled(b) {
-      return look.rules.filter(function (r) { return r.bottom > b.text.top && r.top < b.text.bottom; });
-    }
-    assert.ok(ruled(bulleted[0]).length >= 1, 'the long list item is bracketed');
-    assert.ok(ruled(takes[0]).length >= 1, 'the long take is bracketed');
-    look.blocks.forEach(function (b, i) {
-      ruled(b).forEach(function (r) {
-        b.parts.forEach(function (p) {
-          assert.ok(r.right <= p.rect.left - 6, 'block ' + i + ': the bracket (right ' + r.right.toFixed(1) + ') is clear of ' + p.name + ' (left ' + p.rect.left.toFixed(1) + ')');
-        });
-        assert.ok(r.right < b.text.left, 'block ' + i + ': left of the text');
-      });
-    });
-    assert.deepEqual(opened.errors, []);
-  } finally {
-    await opened.context.close();
-  }
-});
-
-/* Idea tools (issue #42, CM9): the dialog fits a phone, its small text reads in all five themes,
+/* Idea tools (issue #42, CM9): the dialog fits a phone, its small text reads in all four themes,
    focus goes in to its heading and back to Ideas… on Esc. */
-test('on a phone, the idea tools fit the screen, read in all five themes, and Esc hands focus back to Ideas…', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+test('on a phone, the idea tools fit the screen, read in all four themes, and Esc hands focus back to Ideas…', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
     var page = await context.newPage();
@@ -3428,22 +2847,20 @@ test('on a phone, the idea tools fit the screen, read in all five themes, and Es
   }
 });
 
-// Slice U7 (issue #21), reported from an iPad in Midnight blue at 1180 px: "Try a shorter take" on
-// a long sentence with formatting in it opens the paragraph's takes, each a textarea that grows to
-// its lines. Midnight's take rows were a fixed 31.75 px, so the two takes' textareas stood centred
-// on rows a line and a half apart: the copies were drawn over each other and over the tabs.
+// Slice U7 (issue #21), reported from an iPad at 1180 px: "Try a shorter take" on a long sentence
+// with formatting in it opens the paragraph's takes, each a textarea that grows to its lines; no
+// copy may be drawn over another or over the tabs.
 var LONG_TAKE = 'In order to actually keep your momentum going, it is important to note that you should really open **The Lab** to inspect winding sentences that wander past twenty-five or thirty-five words with extra filler words and passive phrasing that was written in haste.';
 
 /** Open the app in a theme with the one long paragraph, and choose its "Try a shorter take". */
-async function openShorterTake(theme, options, font) {
+async function openShorterTake(theme, options) {
   var context = await app.browser.newContext(options);
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
-  await page.addInitScript(function (a) {
-    var settings = a.font ? { theme: a.theme, font: a.font } : { theme: a.theme };
-    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify(settings));
-  }, { theme: theme, font: font || null });
+  await page.addInitScript(function (id) {
+    if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: id }));
+  }, theme);
   await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await waitForBoot(page);
@@ -3480,6 +2897,7 @@ function settled(page) {
 /** Where the takes sit: each row, its textarea and its lines, and the scope tabs above them. */
 function takesGeometry(page) {
   return page.evaluate(function () {
+    document.getElementById('altOptionsList').scrollTop = 0; // Inter's longer takes scroll on a phone: read from the first
     function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }; }
     var tabs = document.querySelector('#altPopover .wo-alt-scope-tabs');
     var tabsShown = tabs && getComputedStyle(tabs).display !== 'none';
@@ -3498,10 +2916,6 @@ function takesGeometry(page) {
       tabsBottom: tabsShown ? box(tabs).bottom : null,
       popover: box(document.getElementById('altPopover')),
       close: box(document.getElementById('altCloseBtn')),
-      hint: (function () {
-        var h = document.querySelector('#altPopover .wo-mid-hint');
-        return h && getComputedStyle(h).display !== 'none' ? box(h) : null;
-      })(),
       rows: rows,
       pageFits: document.documentElement.scrollWidth <= window.innerWidth
     };
@@ -3516,7 +2930,7 @@ var TAKE_SCREENS = [
 ];
 
 test('a paragraph\'s shorter take shows each take once, whole and in its row, in every theme, on a desktop, an iPad and a phone', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     for (var s = 0; s < TAKE_SCREENS.length; s += 1) {
       var where = themes[t] + ' ' + TAKE_SCREENS[s].name;
@@ -3532,12 +2946,8 @@ test('a paragraph\'s shorter take shows each take once, whole and in its row, in
           assert.ok(r.chars / r.lines >= 24, name + ': wraps at a readable width, ' + Math.round(r.chars / r.lines) + ' characters a line');
           if (g.tabsBottom !== null) assert.ok(r.row.top >= g.tabsBottom - 0.5, name + ': below the Word, Sentence, Paragraph tabs');
           if (i > 0) assert.ok(r.row.top >= g.rows[i - 1].row.bottom - 0.5, name + ': below the take before it, not drawn over it');
-          // Midnight shows nothing between two takes until one is focused or pointed at: no blank
-          // line is kept for its hidden remove button.
-          if (i > 0 && themes[t] === 'jason-midnight') assert.ok(r.area.top - g.rows[i - 1].area.bottom <= 16, name + ': no blank space above it, ' + Math.round(r.area.top - g.rows[i - 1].area.bottom) + ' px');
           var covered = g.close.bottom > r.area.top + 0.5 && g.close.top < r.area.bottom - 0.5 && g.close.right > r.area.left + 0.5 && g.close.left < r.area.right - 0.5;
           assert.ok(!covered, name + ': the panel\'s × is not over the take ' + JSON.stringify(g.close));
-          if (g.hint) assert.ok(g.hint.top >= r.row.bottom - 0.5 || g.hint.bottom <= r.row.top + 0.5, name + ': the keys\' hint is not over the take ' + JSON.stringify(g.hint));
         });
         assert.ok(g.pageFits, where + ': nothing is wider than the screen');
         var remove = await app.page.evaluate(function () {
@@ -3559,9 +2969,9 @@ test('a paragraph\'s shorter take shows each take once, whole and in its row, in
 // Slice U7, Safari: a button with no colour of the page's own is drawn in the browser's (white on
 // Safari's dark themes, where Chromium showed the theme's ink). A rule that matches every button
 // with no weight at all, added first, is what the browser's own default would be: no button may
-// keep it. The colours chosen on purpose stay: the ink on the accent buttons, Midnight blue's muted top bar.
+// keep it. The colours chosen on purpose stay: the ink on the accent buttons.
 test('every button takes its text colour from the theme, in every theme, keeping the accent and the top bar\'s own', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
     try {
@@ -3607,12 +3017,8 @@ test('every button takes its text colour from the theme, in every theme, keeping
       assert.deepEqual(look.unset, [], theme + ': buttons left to the browser\'s own text colour');
       assert.equal(look.inDrawer, look.ink, theme + ': a plain button in a drawer is in the theme\'s ink');
       assert.equal(look.inPopover, look.ink, theme + ': a plain button in a popover is in the theme\'s ink');
-      // Slice DR8: the theme's own ink on the accent (white in light and Gwilym light, the paper in the dark themes).
+      // Slice DR8: the theme's own ink on the accent (white in Gwilym light, the paper in the dark themes).
       assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === look.onAccent; }), theme + ': accent buttons in the ink on the accent, ' + look.onAccent + ': ' + look.accent.join(', '));
-      if (theme === 'jason-midnight') {
-        // Slice U11a: the top bar's quiet buttons in the lighter muted ink, about 6:1 (File reads as Tools).
-        assert.ok(look.topbar.length > 0 && look.topbar.every(function (c) { return c === 'rgb(149, 140, 150)'; }), theme + ': the top bar\'s buttons keep one muted ink: ' + look.topbar.join(', '));
-      }
       assert.deepEqual(app.errors, []);
     } finally {
       await app.context.close();
@@ -3620,12 +3026,11 @@ test('every button takes its text colour from the theme, in every theme, keeping
   }
 });
 
-// The owner's choice D (issue #21, 13 December): in Midnight blue, buttons in the drawers and
-// popovers are the body ink; an outline button sits on the accent wash with no outline, a ghost
-// button on nothing. The accent buttons keep theirs, the keyboard's focus ring stays, and the
-// other themes keep their outlined buttons.
-test('Midnight blue: drawer and popover buttons are ink on the accent wash, readable, with the focus ring', async function () {
-  var themes = ['jason-midnight', 'light', 'dark', 'gwilym-light', 'gwilym-dark'];
+// The owner's choice D (issue #21, 13 December): buttons in the drawers and popovers: an outline
+// button keeps the sheet and its outline, the accent buttons keep theirs and the keyboard's focus
+// ring stays.
+test('drawer and popover buttons keep their outline and the accent ink, with the focus ring', async function () {
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
     try {
@@ -3685,25 +3090,11 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
       });
       var theme = themes[t];
       assert.ok(look.outline.length >= 3 && look.ghost.length > 0, theme + ': the Lab\'s and a popover\'s buttons were found');
-      if (theme === 'jason-midnight') {
-        look.outline.forEach(function (b) {
-          assert.equal(b.color, look.ink, theme + ': an outline button\'s words in the ink');
-          assert.equal(b.background, look.wash, theme + ': on the accent wash');
-          assert.equal(b.border, 'rgba(0, 0, 0, 0)', theme + ': with no outline');
-          assert.ok(b.ratio >= 4.5, theme + ': readable on the wash: ' + b.ratio.toFixed(2));
-        });
-        look.ghost.forEach(function (b) {
-          assert.equal(b.color, look.ink, theme + ': a ghost button\'s words in the ink');
-          assert.equal(b.background, 'rgba(0, 0, 0, 0)', theme + ': on nothing');
-          assert.ok(b.ratio >= 4.5, theme + ': readable: ' + b.ratio.toFixed(2));
-        });
-      } else {
-        look.outline.forEach(function (b) {
-          assert.equal(b.background, look.sheet, theme + ': outline buttons keep the sheet behind them');
-          assert.notEqual(b.border, 'rgba(0, 0, 0, 0)', theme + ': and their outline');
-        });
-      }
-      // Slice DR8: the theme's own ink on the accent (white in light and Gwilym light, the paper in the dark themes).
+      look.outline.forEach(function (b) {
+        assert.equal(b.background, look.sheet, theme + ': outline buttons keep the sheet behind them');
+        assert.notEqual(b.border, 'rgba(0, 0, 0, 0)', theme + ': and their outline');
+      });
+      // Slice DR8: the theme's own ink on the accent (white in Gwilym light, the paper in the dark themes).
       assert.ok(look.accent.length > 0 && look.accent.every(function (c) { return c === look.onAccent; }), theme + ': accent buttons in the ink on the accent, ' + look.onAccent + ': ' + look.accent.join(', '));
       assert.equal(look.ring, 'solid 2px', theme + ': the keyboard\'s focus ring shows');
       assert.deepEqual(app.errors, []);
@@ -3717,7 +3108,7 @@ test('Midnight blue: drawer and popover buttons are ink on the accent wash, read
 // blue's 280 px sidebar. A count stays on one line, inside its tile, in every theme and on a phone,
 // even a long one such as "12 of 140".
 test('the Lab\'s counts each stay on one line inside their tile, in every theme, on a desktop and a phone', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   var screens = [TAKE_SCREENS[0], TAKE_SCREENS[2]];
   for (var t = 0; t < themes.length; t += 1) {
     for (var s = 0; s < screens.length; s += 1) {
@@ -3757,9 +3148,9 @@ test('the Lab\'s counts each stay on one line inside their tile, in every theme,
 });
 
 // The Lab's × on a phone (slice U7): Midnight blue put it 56 px down, for the sidebar under focus
-// mode's icons, where on a phone it lay over the Brief… button. It covers no other control.
+// mode's icons, where on a phone it lay over a button of the Lab's header. It covers no other control.
 test('on a phone, the Lab\'s close button covers no other control, in every theme', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+  var themes = ['tock-light', 'tock-dark', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[2].options);
     try {
@@ -3784,37 +3175,32 @@ test('on a phone, the Lab\'s close button covers no other control, in every them
 
 // The takes' textareas in the page's own face (slice U7): Safari draws a textarea with no font of
 // the page's in its own. A rule matching every textarea with no weight at all, added first, is what
-// that default would be: a paragraph's take keeps the paragraph's face, never that, with the
-// default writing font and with Mono.
-test('a paragraph\'s takes are in the paragraph\'s own face, in every theme, with the default font and with Mono', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-  var fonts = [null, 'mono'];
-  for (var t = 0; t < themes.length; t += 1) {
-    for (var f = 0; f < fonts.length; f += 1) {
-      var where = themes[t] + (fonts[f] ? ', ' + fonts[f] : ', default font');
-      var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options, fonts[f]);
-      try {
-        var faces = await app.page.evaluate(function () {
-          var probe = document.createElement('style');
-          probe.textContent = ':where(textarea) { font-family: "Browser Default Stand-in"; }';
-          document.head.insertBefore(probe, document.head.firstChild);
-          var page = getComputedStyle(document.querySelector('.wo-block .wo-editable'));
-          return {
-            page: page.fontFamily,
-            takes: Array.prototype.map.call(document.querySelectorAll('#altOptionsList .wo-alt-option-textarea'), function (ta) {
-              return getComputedStyle(ta).fontFamily;
-            })
-          };
-        });
-        assert.equal(faces.takes.length, 2, where);
-        faces.takes.forEach(function (face) {
-          assert.equal(face, faces.page, where + ': a take in the paragraph\'s face');
-        });
-        if (fonts[f] === 'mono') assert.match(faces.page, /mono/i, where + ': the page is in a monospace face');
-        assert.deepEqual(app.errors, []);
-      } finally {
-        await app.context.close();
-      }
+// that default would be: a paragraph's take keeps the paragraph's face, never that, in each look's own.
+test('a paragraph\'s takes are in the paragraph\'s own face, in every theme', async function () {
+  var themes = { 'tock-light': /^Inter\b/, 'tock-dark': /^Inter\b/, 'gwilym-light': /^"?Alegreya Sans\b/, 'gwilym-dark': /^"?Alegreya Sans\b/ };
+  for (var where of Object.keys(themes)) {
+    var app = await openShorterTake(where, TAKE_SCREENS[0].options);
+    try {
+      var faces = await app.page.evaluate(function () {
+        var probe = document.createElement('style');
+        probe.textContent = ':where(textarea) { font-family: "Browser Default Stand-in"; }';
+        document.head.insertBefore(probe, document.head.firstChild);
+        var page = getComputedStyle(document.querySelector('.wo-block .wo-editable'));
+        return {
+          page: page.fontFamily,
+          takes: Array.prototype.map.call(document.querySelectorAll('#altOptionsList .wo-alt-option-textarea'), function (ta) {
+            return getComputedStyle(ta).fontFamily;
+          })
+        };
+      });
+      assert.equal(faces.takes.length, 2, where);
+      faces.takes.forEach(function (face) {
+        assert.equal(face, faces.page, where + ': a take in the paragraph\'s face');
+      });
+      assert.match(faces.page, themes[where], where + ': the page is in the look\'s own face');
+      assert.deepEqual(app.errors, []);
+    } finally {
+      await app.context.close();
     }
   }
 });

@@ -87,14 +87,6 @@ function puts(server) {
   return server.calls.filter(function (c) { return c.key === 'PUT /api/shelves'; });
 }
 
-function cards(ctx, lens) {
-  return Array.from(byId(ctx, 'labFindingsList').querySelectorAll('[data-lens="' + lens + '"]'));
-}
-
-function buttons(card) {
-  return Array.from(card.querySelectorAll('button'), function (b) { return b.textContent; });
-}
-
 test('nothing of the shelves is in the app, though all of them are full', async function () {
   var ctx = open(mine());
   try {
@@ -108,37 +100,6 @@ test('nothing of the shelves is in the app, though all of them are full', async 
     Array.from(page.querySelectorAll('script, style')).forEach(function (n) { n.remove(); });
     assert.doesNotMatch(page.textContent, /proof shelf|customer words|swipe file/i);
     assert.doesNotMatch(page.textContent, MARK);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('claim and feature cards keep their question and actions, with no offer; a claim with no proof still asks who else says so', async function () {
-  var ctx = open(mine());
-  try {
-    ctx.App.toggleLabDrawer(true);
-    var claim = cards(ctx, 'claims')[0];
-    var feature = cards(ctx, 'benefits')[0];
-    assert.equal(ctx.doc.querySelector('.wo-shelf-offer'), null);
-    assert.match(claim.querySelector('.wo-social-proof').textContent, /^Who else says so\? Name a client, a measured result or a certificate.*\(Cialdini, social proof\)\.$/);
-    assert.equal(feature.querySelector('.wo-social-proof'), null);
-    assert.ok(buttons(claim).indexOf('Ignore') !== -1, buttons(claim).join(' | '));
-    assert.ok(buttons(claim).some(function (b) { return /Backed/.test(b); }), buttons(claim).join(' | '));
-    assert.ok(buttons(feature).indexOf('Ignore') !== -1);
-    assert.equal(buttons(claim).concat(buttons(feature)).filter(function (b) { return /shelf|words…|Add after/i.test(b); }).length, 0);
-  } finally {
-    await appDom.closeApp(ctx.dom);
-  }
-});
-
-test('a claim that names who vouches for it is not asked', async function () {
-  var named = draft();
-  named.blocks[0].variants = ['Certified by the Passivhaus Institute, we are the best retrofit designers in Wales.'];
-  var ctx = open({}, null, [named]);
-  try {
-    ctx.App.toggleLabDrawer(true);
-    assert.equal(cards(ctx, 'claims').length, 1);
-    assert.equal(ctx.doc.querySelector('.wo-social-proof'), null);
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -198,7 +159,7 @@ test('a device with nothing on it takes the account’s lists and saves nothing 
   }
 });
 
-test('the sceptic and the persona reader send the draft and its brief, and nothing from the lists, though the old switch is stored on', async function () {
+test('the reader’s report and the headline takes send the draft and nothing from the lists, though the old switch is stored on', async function () {
   var ctx = open(Object.assign({ aiSendShelves: true }, mine()));
   try {
     var asked = [];
@@ -206,16 +167,16 @@ test('the sceptic and the persona reader send the draft and its brief, and nothi
     Object.assign(s, { provider: 'openai', apiKey: 'stand-in-not-a-key', model: 'gpt-test' });
     ctx.win.fetch = async function (url, init) {
       asked.push(init.body);
-      var reply = JSON.stringify({ saying: 'Hm.', comments: [] });
+      var reply = JSON.stringify({ saying: 'Hm.', comments: [], takes: [] });
       return { ok: true, status: 200, text: async function () { return JSON.stringify({ choices: [{ message: { content: reply } }] }); } };
     };
+    ctx.App.getDoc().blocks.unshift({ id: 'h', type: 'h1', variants: ['Warm homes'], activeVariant: 0 });
     ctx.App.toggleLabDrawer(true);
-    await ctx.App.askAiReader('sceptic');
-    await ctx.App.askAiReader('persona');
+    await ctx.App.askReadersReport();
+    await ctx.App.askAiTakes();
     assert.equal(asked.length, 2);
     asked.forEach(function (body) {
       assert.match(body, /best retrofit designers in Wales/);
-      assert.match(body, /Their problem, in their words: cold bedrooms/);
       assert.doesNotMatch(body, /PROOF-ON-THE-SHELF|proof-on-the-shelf|WORDS-OF-THE-READER|cold feet|SWIPED-LINE|PROBLEM-IN-THE-LOG|CARD-WORD|LAW-NOTE|proof shelf|own words are given/);
     });
   } finally {

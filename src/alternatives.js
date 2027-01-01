@@ -7,6 +7,8 @@
 (function (root) {
   'use strict';
 
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+
   var GAP = 10; // between the word and the popover: room for the pointer
   var MARGIN = 12; // kept clear at the viewport's edges
   var ARROW_INSET = 20; // the pointer keeps clear of the popover's rounded corners
@@ -107,9 +109,12 @@
   /** A link's or a new thought's Markdown: group 1 is its words. */
   var WORDS_IN = /\[((?:\\.|[^\]\\\n[])+)\](?:\([^()\s]+\)|\{\.newthought\})/g;
 
+  /** A take without the marks of its formats. */
+  function unmarked(take) { return InlineRuns.withoutScripts(InlineRuns.wordsOnly(take)).replace(/\*\*|__|~~|[*`]/g, ''); }
+
   /** A take as plain words, clipped to the Keep button's length at a space. */
   function clipTake(take) {
-    var text = String(take == null ? '' : take).replace(WORDS_IN, '$1').replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
+    var text = unmarked(String(take == null ? '' : take).replace(WORDS_IN, '$1')).replace(/\s+/g, ' ').trim();
     if (text.length <= KEEP_CHARS) return text;
     var cut = text.slice(0, KEEP_CHARS);
     var space = cut.lastIndexOf(' ');
@@ -217,11 +222,10 @@
   }
 
   /**
-   * What the page previews while a take is typed in the takes list's last row (slice 15f): the
-   * words with their spaces folded, or nothing for a blank row or "??", which asks for suggestions
-   * as the row's Return does.
+   * The words of a take typed in the takes list's last row, their spaces folded; nothing for a blank
+   * row or "??", which asks for suggestions as the row's Return does.
    */
-  function typedPreview(typed) {
+  function typedTake(typed) {
     var text = String(typed == null ? '' : typed).replace(/\s+/g, ' ').trim();
     if (text === '??' || text.indexOf('?? ') === 0) return '';
     return text;
@@ -283,7 +287,7 @@
 
   /** A shorter take's row: "as written · 27 words", "yours · 16 words · showing". */
   function shorterLabel(index, take, isShowing) {
-    var count = words(String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '')).length;
+    var count = words(unmarked(take == null ? '' : take)).length;
     return (index === 0 ? 'as written' : 'yours') + ' · ' + count + (count === 1 ? ' word' : ' words') + (isShowing ? ' · showing' : '');
   }
 
@@ -340,7 +344,7 @@
     chordNote: chordNote,
     linkedPlace: linkedPlace,
     asideNote: asideNote,
-    typedPreview: typedPreview,
+    typedTake: typedTake,
     canSuggest: canSuggest,
     isReturn: isReturn,
     heldEnter: heldEnter

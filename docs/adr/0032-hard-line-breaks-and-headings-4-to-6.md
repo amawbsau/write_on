@@ -2,6 +2,8 @@
 
 **Status: accepted, 17 December 2026.** Builds on [ADR 0010](0010-markdown-formats-m2.md) and [ADR 0031](0031-markdown-from-elsewhere-escapes-and-standard-nesting.md). The owner's choice of 17 December 2026 (M3's ticked list): hard line breaks and headings 4 to 6, which M3 left to this slice.
 
+**Amended by the cut ([CUT.md](../CUT.md), removal 24):** Skim view is gone, so of the two that show heading levels below, only the Outline is left.
+
 ## Context
 
 A paragraph's wrapped lines were joined with a space. Shift+Enter in the editor let the browser insert a line break that the editor then dropped on save. Headings stopped at three levels, so `####` lines from other editors were read as words.
@@ -14,7 +16,7 @@ A paragraph's wrapped lines were joined with a space. Shift+Enter in the editor 
 4. **In the exports:** HTML (the page, Ghost and published pages) uses `<br />`; Word `<w:br/>`; LaTeX `\\` and a newline; LinkedIn a newline; the clean `.md` keeps the backslash.
 5. **Headings 4 to 6** are block types `h4`–`h6`, written with four to six `#`s. Seven or more `#`s are words, as in CommonMark.
    - They're typed as `#### ` and so on, and are on the paragraph menu and the right-click menu. The touch selection toolbar keeps H1–H3, as the owner set it.
-   - On the page they're at text size, each quieter than the one above, in embedded faces: H4 bold, H5 italic, H6 regular in the softer ink. In Midnight blue they're in the heading ink, H5 italic.
+   - On the page they're at text size, each quieter than the one above, in embedded faces: H4 bold, H5 italic, H6 regular in the softer ink. In Midnight blue they're in the heading ink, H5 italic. *(Midnight blue was removed by the cut, removal 16: [CUT.md](../CUT.md).)*
    - In the exports: Word's Heading 4–6 styles; LaTeX `\paragraph*` and `\subparagraph*` (Tufte: one level down each); HTML `<h4>`–`<h6>`. Published pages' sanitiser allows them.
    - The Outline and Skim show their levels. They count as headings for structure, prompts and the echo check.
 6. **Spaced rules.** `- - -`, `* * *` and `_ _ _` (three or more, spaces between) are rules, not bullet items.

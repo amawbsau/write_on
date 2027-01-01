@@ -462,7 +462,7 @@ test('on the page a drawing has no background of its own, in the theme chosen an
   assert.doesNotMatch(light.svg, /<rect x="0" y="0" width="300"/, 'the white rectangle is not shown');
   assert.doesNotMatch(light.svg, /filter=/);
 
-  await pickTheme(ctx, 'jason-midnight');
+  await pickTheme(ctx, 'gwilym-dark');
   var dark = figureOf(ctx, id);
   assert.equal(dark.ground, 'paper');
   assert.match(dark.svg, /<use href="#image-f1" filter="invert\(100%\)/, 'at once, with no render asked for: its picture is turned back for the dark page');
@@ -491,14 +491,14 @@ test('a drawing whose canvas was given a colour keeps it on the page; a photo is
   assert.match(figureOf(ctx, 'd1').svg, /fill="#ffec99"/);
   var photo = ctx.doc.querySelector('.wo-inline-image[data-img-id="p1"]');
   assert.equal(photo.hasAttribute('data-drawing'), false);
-  await pickTheme(ctx, 'dark');
+  await pickTheme(ctx, 'tock-dark');
   assert.match(figureOf(ctx, 'd1').svg, /fill="#ffec99"/, 'still its own colour, for the page to show as the dark canvas does');
   assert.equal(photo.querySelector('img').src, piece.meta.images.p1.dataUri);
 });
 
 test('the canvas is told nothing new: it opens in the page\'s scheme and on the stored drawing', async function () {
   var ctx = await open();
-  await pickTheme(ctx, 'dark');
+  await pickTheme(ctx, 'tock-dark');
   await drawFigure(ctx, '', drawnSvg('#ffffff'));
   assert.equal(ctx.canvas.opens[0].theme, 'dark');
   byId(ctx, 'imgEditDrawingBtn').click();

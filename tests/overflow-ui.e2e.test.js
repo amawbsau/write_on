@@ -62,22 +62,14 @@ function drag(ctx, target, type, transfer) {
 
 function block(ctx, i) { return ctx.doc.querySelector('.wo-block[data-block-id="b' + i + '"]'); }
 
-test('the bar and the close button open and close Overflow, and closing puts its extras away', async function () {
+test('the bar and the close button open and close Overflow', async function () {
   await withApp({}, async function (ctx) {
     assert.ok(!open(ctx));
     click(ctx, 'overflowToggleBtn');
     assert.ok(open(ctx));
     assert.ok(ctx.App.getState().overflowOpen);
-    click(ctx, 'overflowExtrasBtn');
-    assert.ok(node(ctx, 'overflowDrawer').classList.contains('is-extras-open'));
-    assert.equal(ctx.doc.activeElement, node(ctx, 'overflowInput'));
-    click(ctx, 'overflowExtrasBtn');
-    assert.equal(node(ctx, 'overflowExtrasBtn').getAttribute('aria-expanded'), 'false');
-    click(ctx, 'overflowExtrasBtn');
     click(ctx, 'closeOverflowBtn');
     assert.ok(!open(ctx));
-    assert.ok(!node(ctx, 'overflowDrawer').classList.contains('is-extras-open'));
-    assert.equal(node(ctx, 'overflowExtrasBtn').getAttribute('aria-expanded'), 'false');
     click(ctx, 'minOverflowBtn');
     assert.ok(open(ctx));
     click(ctx, 'overflowToggleBtn');
@@ -85,11 +77,10 @@ test('the bar and the close button open and close Overflow, and closing puts its
   });
 });
 
-test('the command for scratch notes opens a closed Overflow at its extras', async function () {
+test('the command for scratch notes opens a closed Overflow at its note box', async function () {
   await withApp({}, async function (ctx) {
     ctx.App.runCommand({ run: 'overflowExtras' });
     assert.ok(open(ctx));
-    assert.ok(node(ctx, 'overflowDrawer').classList.contains('is-extras-open'));
     assert.equal(ctx.doc.activeElement, node(ctx, 'overflowInput'));
     ctx.App.runCommand({ controls: ['overflowToggleBtn'] });
     assert.ok(!open(ctx));

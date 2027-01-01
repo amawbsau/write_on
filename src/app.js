@@ -25,11 +25,11 @@
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
   var Settings = globalThis.WriteOnSettings;
+  var GoalsSync = globalThis.WriteOnGoalsSync;
   var LabView = globalThis.WriteOnLabView;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
-  var Brief = globalThis.WriteOnBrief;
-  var Jargon = globalThis.WriteOnJargon;
+  var ClearWriting = globalThis.WriteOnClearWriting;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
@@ -40,16 +40,12 @@
   var FocusView = globalThis.WriteOnFocusView;
   var FocusLoop = globalThis.WriteOnFocusLoop;
   var ViewMode = globalThis.WriteOnViewMode;
-  var ReviewInk = globalThis.WriteOnReviewInk;
   var WritingLog = globalThis.WriteOnWritingLog;
-  var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
   var LogSync = globalThis.WriteOnLogSync;
-  var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
-  var Tour = globalThis.WriteOnTour;
   var Starting = globalThis.WriteOnStarting;
   var Whose = globalThis.WriteOnWhose;
   var TypingPause = globalThis.WriteOnTypingPause;
@@ -57,7 +53,6 @@
   var Backups = globalThis.WriteOnBackups;
   var Typewriter = globalThis.WriteOnTypewriter;
   var QuietPage = globalThis.WriteOnQuietPage;
-  var Tutorial = globalThis.WriteOnTutorial;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
@@ -79,14 +74,10 @@
     otherLogs: [],
     // The sprint running (src/sprints.js), or null; and the last one's result, shown in its dialog.
     sprint: null,
-    // Review ink (issue #42, CM7): the note whose tidy card is open, and whether Esc hid the ink.
-    handCard: null,
-    handInkHidden: false,
     sprintResult: '',
     // This session, for focus mode's quiet line: when it began, and each draft's words when first shown.
     focusSession: { startedAt: Date.now(), startWords: {} },
     spineView: false,
-    todaysInk: false,
     craftCadence: false,
     craftAbstract: false,
     craftEcho: true,
@@ -139,8 +130,6 @@
     labIgnored: {}, // the Lab's findings set aside this session, by key (not stored)
     readerReport: null, // the last reader's report, { docId, saying, comments } (not stored)
     readerAsking: false,
-    aiReaders: null, // the last sceptic's or persona's report, { docId, kind, saying, comments } (not stored)
-    aiAsking: false,
     trimProposals: [],
     activeBlockId: null,
     hoveredAlt: null, // { blockId, altId }
@@ -248,7 +237,6 @@
     // The writing log: this device's, read and written again; and the one shown, with other devices' added.
     log: { load: loadWritingLog, save: saveWritingLog, shown: shownLog },
     noteDraftEdit: noteDraftEdit,
-    setChainOptions: setChainOptions,
     // Where each draft's place is kept.
     placeKey: STORAGE_PLACE_KEY,
     // What opening, saving and exporting (src/export-ui.js) use of app.js: a file's names and the outline's notes.
@@ -303,7 +291,6 @@
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
     forgetPlace: function (id) { keepWriting.forgetPlace(id); },
-    refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here; the rest from hosted-ui.js.
     hosted: {
       renderPdf: function () { renderPdfForAccount(); settingsUi.renderShortcutsList(); }
@@ -311,23 +298,15 @@
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     normalizeGoalSettings: normalizeGoalSettings,
     // What the drawing place (src/drawing-ui.js) uses of app.js: a draft's images.
-    // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
-    // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
+    // What the Lab's other places (src/lab-places-ui.js: the clear writing switch, the Lab Guide and
+    // the trim walkthrough) still use of app.js: the view mode, the draft's checks, and the cards they redraw.
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
-    pointFound: function (doc, oneThing) { return labFindingsUi.pointFound(doc, oneThing); },
-    draftBrief: function (doc) { return labFindingsUi.draftBrief(doc); },
-    endingFound: function (doc, callToAction) { return labFindingsUi.endingFound(doc, callToAction); },
-    renderBackedClaims: function (meta, on) { return labFindingsUi.renderBackedClaims(meta, on); },
-    renderAiReaders: function () { return labDrawerUi.renderAiReaders(); },
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    renderBriefReaders: function () { briefReadersUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
-    // What the Lab's tools (src/lab-tools-ui.js: the idea tools and Review ink) still use of app.js.
-    popoverIds: function () { return POPOVER_IDS; },
+    // What the Lab's tools (src/lab-tools-ui.js: the idea tools) still use of app.js.
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
-    labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
     findBlockIndex: findBlockIndex
   };
 
@@ -484,7 +463,6 @@
   var lookUi = globalThis.WriteOnLookUi.install(appContext);
   var viewModesUi = globalThis.WriteOnViewModesUi.install(appContext);
   var applySettingsToDom = lookUi.applySettingsToDom;
-  var shownThemeHas = lookUi.shownThemeHas;
   var syncOpenDrawersLayout = lookUi.syncOpenDrawersLayout;
   var syncFaviconForColorScheme = lookUi.syncFaviconForColorScheme;
   var toggleFullScreen = lookUi.toggleFullScreen;
@@ -496,10 +474,8 @@
   var openLabOnReview = viewModesUi.openLabOnReview;
   var viewModeForLab = viewModesUi.viewModeForLab;
   var toggleSpineView = viewModesUi.toggleSpineView;
-  var toggleTodaysInk = viewModesUi.toggleTodaysInk;
   Object.assign(appContext, {
     applySettingsToDom: applySettingsToDom,
-    shownThemeHas: shownThemeHas,
     shownTheme: lookUi.shownTheme,
     currentViewMode: currentViewMode,
     renderViewMode: renderViewMode,
@@ -511,7 +487,6 @@
     keepFocusTimeTicking: keepFocusTimeTicking,
     restoreFloatingMenusToTopbar: restoreFloatingMenusToTopbar,
     holdWritingLine: holdWritingLine,
-    syncFocusCountTitle: syncFocusCountTitle,
     shortcutLabel: shortcutLabel,
     phoneWidth: phoneWidth,
     toggleLabDrawer: toggleLabDrawer,
@@ -541,8 +516,6 @@
     syncPhraseSettingsFields: syncPhraseSettingsFields,
     openModalId: function () { return activeModalContext && activeModalContext.id; },
     toggleMinimalChrome: toggleMinimalChrome,
-    setSkimView: function (on) { setSkimView(on); },
-    setReviewNotes: function (notes, pen) { setReviewNotes(notes, pen); },
     applySnapshotLimit: function () { applySnapshotLimit(); },
     formatDocumentTypography: function () { formatDocumentTypography(); }
   });
@@ -564,7 +537,6 @@
   var recordHistorySnapshot = timelapseUi.recordHistorySnapshot;
   var markSessionActivity = timelapseUi.markSessionActivity;
   var ensureStartOfDay = timelapseUi.ensureStartOfDay;
-  var todaysInkBlocks = timelapseUi.todaysInkBlocks;
   var warnOnce = timelapseUi.warnOnce;
   var checkStorageSpace = timelapseUi.checkStorageSpace;
   var applySnapshotLimit = timelapseUi.applySnapshotLimit;
@@ -622,7 +594,7 @@
 
   // Boot state for the recovery copy (src/recovery-ui.js, docs/adr/0002-boot-from-the-newer-stored-copy.md).
   var bootLocalDocsRaw = null;
-  // A first run (FW-01, ADR 0067): this boot made the drafts, so the tour and the sample are offered.
+  // A first run (FW-01, ADR 0067): this boot made the drafts, so the sample is offered.
   var firstRun = { made: false, sampleId: null };
   // The journeys written on the sample draft open on it, in Review, with nothing offered (tests/helpers/sample-first.js).
   var sampleFirst = typeof window !== 'undefined' && window.__WRITE_ON_SAMPLE_FIRST__ === true;
@@ -889,43 +861,31 @@
     state.settings.phraseWatchList = WatchList.stored(state.settings.phraseWatchList);
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
-    state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
     Object.assign(state.settings, SyncedLists.stored(state.settings));
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
     state.settings.draftFoldersClosed = Folders.stored(state.settings.draftFoldersClosed);
     state.settings.aiFeedbackOnly = FeedbackOnly.isOn(state.settings);
-    state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
-    state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
     state.settings.backup = Backups.stored(state.settings.backup);
     Object.assign(state.settings, Typewriter.options(state.settings));
     Object.assign(state.settings, QuietPage.options(state.settings));
   }
 
-  /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
+  /** Settings › Habits, normalised: from storage, or from the account (W12a). */
   function normalizeGoalSettings() {
-    state.settings.dailyGoal = WritingLog.normalizeGoal(state.settings.dailyGoal);
-    ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'starter'].forEach(function (name) {
+    ['sprints', 'nudge', 'leftOff', 'starter'].forEach(function (name) {
       state.settings[name] = state.settings[name] === true;
     });
     // Where you left off is on until the writer turns it off (FW-02): an `off` nobody chose is the old default.
     state.settings.leftOffChosen = state.settings.leftOffChosen === true;
     state.settings.leftOff = Starting.leftOff(state.settings);
-    setChainOptions(WritingChain.options(state.settings));
+    GoalsSync.mend(state.settings, Settings.defaults()); // the cut fields, carried as stored
     state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
   }
 
   function phraseListIds() {
     return PhraseLists.LISTS.map(function (l) { return l.id; });
-  }
-
-  /** The chain's settings, normalised (src/writing-chain.js), into the app's. */
-  function setChainOptions(opts) {
-    state.settings.chainRestDays = opts.restDays;
-    state.settings.chainFreezes = opts.freezes;
-    state.settings.chainBy = opts.by;
-    state.settings.chainWeekDays = opts.weekDays;
   }
 
   function loadFromStorage() {
@@ -976,20 +936,14 @@
     return state.otherLogs.length ? LogSync.merge(log, state.otherLogs) : log;
   }
 
-  /** Add the words just written to today, then move the bar and, once a day, celebrate the goal. */
+  /** Add the words just written to today. */
   function logWordsWritten(docId, words) {
-    var now = new Date();
     loadWritingLog(); // another window may have written since
-    var next = WritingLog.record(state.writingLog, docId, words, now, state.settings.dailyGoal);
+    var next = WritingLog.record(state.writingLog, docId, words, new Date());
     if (next === state.writingLog) return;
     if (state.sprint) state.sprint = Sprints.addWords(state.sprint, words);
     state.writingLog = next;
-    if (state.settings.goalConfetti && WritingLog.dueCelebration(shownLog(next), state.settings.dailyGoal, now)) {
-      state.writingLog = WritingLog.celebrate(next, now);
-      keepWriting.showConfetti();
-    }
     saveWritingLog();
-    keepWriting.renderGoalBar();
   }
 
   // Files in and out (src/export-ui.js): open and save the working .md, the check before an export, every
@@ -1021,8 +975,8 @@
     download: triggerBrowserDownload // the recovery codes as a file (src/account-ui.js, HE-05)
   });
 
-  // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, the chain calendar,
-  // sprints and the nudge, milestones and the weekly recap, and where you left off.
+  // The Keep-writing place (src/keep-writing-ui.js): sprints, the nudge and where
+  // you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
 
   // A draft's file (src/file-ui.js): open and save where the browser can write a file, a
@@ -1055,9 +1009,7 @@
   var consistencyClashes = labUi.consistencyClashes;
   var likelySlips = labUi.likelySlips;
   var listedPhrases = labUi.listedPhrases;
-  var claimsFound = labUi.claimsFound;
   var isHeading = labUi.isHeading;
-  var benefitsFound = labUi.benefitsFound;
   var usedOftenFound = labUi.usedOftenFound;
   var showLabFinding = labUi.showLabFinding;
   var readerItem = labUi.readerItem;
@@ -1066,20 +1018,15 @@
   var reportToast = labUi.reportToast;
   var askReadersReport = labUi.askReadersReport;
 
-  // The Lab's other places (src/lab-places-ui.js): Skim view, the brief and its checks, the Lab Guide and the trim walkthrough.
+  // The Lab's other places (src/lab-places-ui.js): the clear writing switch, the Lab Guide and the trim walkthrough.
   var labPlacesUi = globalThis.WriteOnLabPlacesUi.install(appContext);
   Object.assign(appContext, {
-    placeSkimButtons: labPlacesUi.placeSkimButtons,
-    renderSkimView: labPlacesUi.renderSkimView,
     openLabGuideOverlay: labPlacesUi.openLabGuideOverlay
   });
-  var refreshSkimIfShown = labPlacesUi.refreshSkimIfShown;
-  var setSkimView = labPlacesUi.setSkimView;
   var renderLabClearWriting = labPlacesUi.renderLabClearWriting;
-  var wireBrief = labPlacesUi.wireBrief;
+  var wireClearWriting = labPlacesUi.wireClearWriting;
   var updateLabGuideLensBadges = labPlacesUi.updateLabGuideLensBadges;
   var openLabGuideOverlay = labPlacesUi.openLabGuideOverlay;
-  var labOpensAsMenu = labPlacesUi.labOpensAsMenu;
   var markGuideTrim = labPlacesUi.markGuideTrim;
   var toggleLabLens = labPlacesUi.toggleLabLens;
   var startTrimWalkthrough = labPlacesUi.startTrimWalkthrough;
@@ -1089,9 +1036,11 @@
   var makeAllWalkthroughCuts = labPlacesUi.makeAllWalkthroughCuts;
   var stopTrimWalkthrough = labPlacesUi.stopTrimWalkthrough;
 
-  // The Lab's tools (src/lab-tools-ui.js): the idea tools and Review ink.
+  // Marks drawn on the page (src/drawn-marks-ui.js): measuring a paragraph and adding a path.
+  Object.assign(appContext, globalThis.WriteOnDrawnMarksUi.install(appContext));
+
+  // The Lab's tools (src/lab-tools-ui.js): the idea tools.
   var labToolsUi = globalThis.WriteOnLabToolsUi.install(appContext);
-  appContext.renderHandInk = labToolsUi.renderHandInk;
   var ideas = labToolsUi.ideas;
   var openIdeas = labToolsUi.openIdeas;
   var renderIdeas = labToolsUi.renderIdeas;
@@ -1103,15 +1052,6 @@
   var workshopBlock = labToolsUi.workshopBlock;
   var renderWorkshop = labToolsUi.renderWorkshop;
   var addTake = labToolsUi.addTake;
-  var SVG_NS = labToolsUi.SVG_NS;
-  var renderHandInk = labToolsUi.renderHandInk;
-  var setReviewNotes = labToolsUi.setReviewNotes;
-  var escapeHandInk = labToolsUi.escapeHandInk;
-  var textNodesOf = labToolsUi.textNodesOf;
-  var relRect = labToolsUi.relRect;
-  var gutterLeft = labToolsUi.gutterLeft;
-  var svgPath = labToolsUi.svgPath;
-  var bindHandInk = labToolsUi.bindHandInk;
 
   // The takes popover (src/takes-popover-ui.js): opening, placing and cycling. The list's parts install later.
   Object.assign(appContext, {
@@ -1148,27 +1088,19 @@
 
   // The Lab's findings and their marks (src/lab-findings-ui.js): Show me, what's worth a look, the finding cards and the things to verify.
   Object.assign(appContext, {
-    appendGlossButtons: appendGlossButtons,
     appendNeverCheckButtons: appendNeverCheckButtons,
     applyStyleFindingAsAlt: applyStyleFindingAsAlt,
-    benefitsFound: benefitsFound,
-    claimsFound: claimsFound,
     consistencyClashes: consistencyClashes,
     craftLensReport: craftLensReport,
-    gutterLeft: gutterLeft,
     isHeading: isHeading,
     likelySlips: likelySlips,
     listedPhrases: listedPhrases,
     openBlockAltPopover: openBlockAltPopover,
     openInlineAltPopover: openInlineAltPopover,
     refreshStyleReport: refreshStyleReport,
-    relRect: relRect,
     shortcutLabel: shortcutLabel,
     showLabFinding: showLabFinding,
-    SVG_NS: SVG_NS,
     stumblesFound: stumblesFound,
-    svgPath: svgPath,
-    textNodesOf: textNodesOf,
     usedOftenFound: usedOftenFound,
     writeAnotherVersion: function () { takesListUi.writeAnotherVersion(); }
   });
@@ -1210,7 +1142,7 @@
   var suggestOffered = takesUi.suggestOffered;
   var switchAltGranularityTab = takesUi.switchAltGranularityTab;
   var triggerSuggestForCurrentAlt = takesUi.triggerSuggestForCurrentAlt;
-  // The takes list (src/takes-list-ui.js): choosing and editing a take, Return, the keys, the preview.
+  // The takes list (src/takes-list-ui.js): choosing and editing a take, Return, the keys.
   Object.assign(appContext, {
     activeMeta: activeMeta,
     altAnchorEl: altAnchorEl,
@@ -1237,10 +1169,8 @@
   var lensSwatch = labFindingsUi.lensSwatch;
   var renderThingsToVerify = labFindingsUi.renderThingsToVerify;
 
-  // The brief's rows for who else reads this (src/brief-readers-ui.js).
-  var briefReadersUi = globalThis.WriteOnBriefReadersUi.install(appContext);
 
-  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold and the drawer itself.
+  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI's headline takes and the drawer itself.
   Object.assign(appContext, {
     addTake: addTake,
     fetchAiReport: fetchAiReport,
@@ -1260,7 +1190,6 @@
   });
   var labDrawerUi = globalThis.WriteOnLabDrawerUi.install(appContext);
   var askAiTakes = labDrawerUi.askAiTakes;
-  var askAiReader = labDrawerUi.askAiReader;
   var wireAiOptions = labDrawerUi.wireAiOptions;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
 
@@ -1280,7 +1209,6 @@
     appendGhostDisplayRuns: appendGhostDisplayRuns,
     onlyPanelWhenNarrow: onlyPanelWhenNarrow,
     syncOpenDrawersLayout: syncOpenDrawersLayout,
-    renderHandInk: renderHandInk,
     movingWords: function () { return dropUi.moving(); }, // installed later
     toggleSidePanel: function (tab, force) { sourceCardsUi.toggle(tab, force); }
   });
@@ -1370,7 +1298,7 @@
   function saveSettings() {
     storeSettings();
     applySettingsToDom();
-    if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Goals & habits (W12a) go to the account
+    if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Habits (W12a) go to the account
       hostedUi.aiChoice.changed();
       hostedUi.goalsSync.changed();
     }
@@ -1426,7 +1354,7 @@
     el('minOverflowCount').textContent = String(stats.overflowCount);
 
     var cap = Number(meta.targetWords) || 0;
-    renderFocusLine(doc, stats.activeWords, cap, stats.activeChars);
+    renderFocusLine(doc, stats.activeWords, cap);
     if (el('targetWordsInput') && document.activeElement !== el('targetWordsInput')) {
       el('targetWordsInput').value = cap > 0 ? String(cap) : '';
     }
@@ -1465,10 +1393,8 @@
    * Focus mode's quiet line (words, session time, words added, saved) and its hairline towards
    * the target. A draft's words are counted from when it is first shown in this session.
    */
-  function renderFocusLine(doc, words, target, chars) {
+  function renderFocusLine(doc, words, target) {
     var session = state.focusSession;
-    state.focusCount = { words: words, chars: chars };
-    syncFocusCount();
     if (!(doc.id in session.startWords)) session.startWords[doc.id] = words;
     state.focusWords = words;
     var line = FocusView.focusLine({ words: words, startWords: session.startWords[doc.id], elapsedMs: Date.now() - session.startedAt });
@@ -1482,42 +1408,6 @@
     el('minTargetLine').setAttribute('aria-valuenow', String(hair.percent));
     el('minTargetLine').setAttribute('aria-valuetext', hair.label);
     el('minTargetFill').style.width = hair.percent + '%';
-  }
-
-  /** Midnight blue's count line: the draft's words and characters, or the selection's. */
-  function syncFocusCount() {
-    var sel = window.getSelection ? window.getSelection() : null;
-    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
-    var picked = text ? { words: Core.countWords(text), chars: text.length } : null;
-    var count = el('minCountText');
-    var line = FocusView.countLine(state.focusCount || {}, picked);
-    count.textContent = line;
-    count.setAttribute('aria-label', line);
-    count.setAttribute('data-short', FocusView.shortCount(state.focusCount || {}, picked));
-    syncFocusCountTitle();
-  }
-
-  /** A phone in Midnight blue, where the count reads "162 w" and the leave button "Leave ×" (U18, U19). */
-  function midnightPhone() {
-    return shownThemeHas('compactOnPhone') && typeof window.matchMedia === 'function' && phoneWidth();
-  }
-
-  /**
-   * A tap on the count: on a phone in Midnight blue it shows the full count (U19, the dots step the
-   * views there); elsewhere it steps the views, as since slice 16.
-   */
-  function onFocusCountTap() {
-    if (!midnightPhone()) return commandActions.viewModeNext();
-    var sel = window.getSelection ? window.getSelection() : null;
-    var text = sel && !sel.isCollapsed && el('editorContainer').contains(sel.anchorNode) ? sel.toString() : '';
-    showToast(FocusView.fullCount(state.focusCount || {}, text ? { words: Core.countWords(text), chars: text.length } : null));
-  }
-
-  /** The count's title: on a phone the full count, which it no longer shows; else the view, as before. */
-  function syncFocusCountTitle() {
-    var count = el('minCountText');
-    var phone = typeof window.matchMedia === 'function' && phoneWidth();
-    count.title = phone ? count.textContent : (count.getAttribute('data-view-title') || '');
   }
 
   /** The quiet line's "Saved", as the save status reads. */
@@ -1669,7 +1559,6 @@
     }
     sourceCardsUi.render();
     applyLabMarkersToBlocks();
-    renderHandInk();
   }
 
   function applyLabMarkersToBlocks() {
@@ -1686,37 +1575,12 @@
       });
     }
     var nodes = container.querySelectorAll('.wo-block');
-    var ink = todaysInkBlocks();
-    var inkFlags = [];
-    for (var t = 0; t < nodes.length; t += 1) {
-      inkFlags.push(Boolean(ink[nodes[t].getAttribute('data-block-id')]));
-    }
-    var inkRuns = TodaysInk.runs(inkFlags);
     for (var i = 0; i < nodes.length; i += 1) {
       var bid = nodes[i].getAttribute('data-block-id');
       var sev = severityByBlock[bid];
-      var run = inkRuns[i];
       nodes[i].classList.toggle('is-lab-high', sev === 'high');
       nodes[i].classList.toggle('is-lab-warn', sev === 'warn');
       nodes[i].classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[bid]));
-      nodes[i].classList.toggle('is-todays-ink', Boolean(run));
-      nodes[i].classList.toggle('is-ink-start', Boolean(run && run.start));
-      nodes[i].classList.toggle('is-ink-mid', Boolean(run && run.mid));
-      nodes[i].classList.toggle('is-ink-end', Boolean(run && run.end));
-      if (
-        run &&
-        !run.end &&
-        typeof nodes[i].getBoundingClientRect === 'function' &&
-        typeof nodes[i + 1].getBoundingClientRect === 'function'
-      ) {
-        var curRect = nodes[i].getBoundingClientRect();
-        var nextRect = nodes[i + 1].getBoundingClientRect();
-        var rawGap = nextRect.top - curRect.bottom;
-        var gapPx = rawGap > 0 ? Math.round(rawGap + 2) + 'px' : '18px';
-        nodes[i].style.setProperty('--wo-ink-gap', gapPx);
-      } else {
-        nodes[i].style.removeProperty('--wo-ink-gap');
-      }
     }
   }
 
@@ -1807,21 +1671,6 @@
     return askReadersReport();
   }
 
-  /**
-   * On a jargon card, a button for each term to edit its gloss (issue #42, CM4): the term and the
-   * gloss shown are copied into the author's glossary, unless it has the term, and Settings opens
-   * there.
-   */
-  function appendGlossButtons(acts, matches) {
-    matches.forEach(function (words) {
-      acts.appendChild(cardButton('Edit the gloss of “' + words + '”', function () {
-        var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
-        changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
-        settingsUi.openGlossarySetting();
-      }));
-    });
-  }
-
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
   function appendNeverCheckButtons(acts, matches) {
     matches.forEach(function (words) {
@@ -1835,8 +1684,7 @@
   // The lists written in a field, one entry a line.
   var PHRASE_FIELDS = [
     { id: 'settingPhraseWatchList', name: 'phraseWatchList', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
-    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
-    { id: 'settingJargonGlossary', name: 'jargonGlossary', text: Jargon.text, read: Jargon.glossary, keyOf: Jargon.keyOf }
+    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf }
   ];
 
   /** What was changed in a list's field since it was drawn, joined with what the setting holds now (ADR 0081). */
@@ -2131,8 +1979,8 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Target Budget, Minimal Chrome, Plain Mode, Spine View, Today's Ink,
-   * Spoken-Ear Pass & Time-Lapse Scrubber
+   * Target Budget, Minimal Chrome, Plain Mode, Spine View,
+   * Spoken-Ear Pass & Time-Lapse
    * ------------------------------------------------------------------------*/
 
   function setTargetWordBudget(words) {
@@ -2164,7 +2012,7 @@
 
   var reparentedMenus = {};
   // The toolbar button that opens each menu or popover, whose aria-expanded follows it.
-  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn', labGuideOverlay: 'minLabBtn' };
+  var MENU_CONTROLLERS = { fileMenu: 'fileMenuBtn', toolsMenu: 'toolsMenuBtn', statsPopover: 'statsPillBtn' };
   // The toolbar menus that may float outside the toolbar (minimal chrome, narrow widths).
   var TOPBAR_MENUS = { fileMenu: true, toolsMenu: true };
 
@@ -2397,22 +2245,20 @@
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    viewModeNext: function () { chooseViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
+    viewModeNext: function () { chooseViewMode(ViewMode.next(currentViewMode())); },
     ideaTools: function () { openIdeas(); },
     viewModeWrite: function () { chooseViewMode('write'); },
     viewModeEdits: function () { chooseViewMode('edits'); },
     viewModeReview: function () { chooseViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
-    overflowExtras: function () { openOverflowExtras(true); },
+    overflowExtras: function () { openOverflowExtras(); },
     sources: function () { sourceCardsUi.toggle('sources'); },
     sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
     blockMenu: function () { pageKeysUi.openMenu(); },
     revisionPass: openRevisionPass,
-    readersReport: openReadersReport,
-    tour: replayTour,
-    tutorial: openTutorialDraft
+    readersReport: openReadersReport
   };
   // About and Print (src/desktop-ui.js).
   Object.assign(commandActions, desktopUi.actions);
@@ -2455,27 +2301,10 @@
     });
   }
 
-  /**
-   * Buttons that name a command (`data-command`, Midnight blue's focus icons, slice 15c) run it
-   * from the registry, and take their label and tooltip from it.
-   */
-  function bindCommandButtons() {
-    // His count line turns the marks on, as the three dots do (slice 15d): since slice 16 both
-    // step through the view modes. It keeps its own text. On a phone in Midnight blue a tap shows
-    // the full count instead (U19).
-    el('minCountText').addEventListener('click', onFocusCountTap);
-    if (typeof window.matchMedia === 'function') {
-      var countMq = window.matchMedia(PHONE_QUERY);
-      if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
-    }
+  /** The view switches' radios, and the view drawn once they are bound. */
+  function bindViewModeRadios() {
     Array.prototype.forEach.call(document.querySelectorAll(viewModesUi.VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { chooseViewMode(btn.getAttribute('data-mode')); });
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
-      var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
-      if (!btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', cmd.label);
-      btn.title = cmd.keys ? cmd.label + ' (' + shortcutLabel(cmd.keys) + ')' : cmd.label;
-      btn.addEventListener('click', function () { runCommand(cmd); });
     });
     renderViewMode(currentViewMode());
   }
@@ -2535,7 +2364,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered() });
+    var holds = Object.assign({}, state.settings, { clearWriting: ClearWriting.isOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -2644,11 +2473,19 @@
     return out;
   }
 
+  /** What a paragraph is made of, a term that holds a take or a ghost taken apart (src/inline-render-ui.js, gatherTerm). */
+  function runParts(editable) {
+    return Array.from(editable.childNodes).reduce(function (out, child) {
+      var apart = child.nodeType === 1 && child.matches('.wo-term') && child.querySelector('.wo-alt, .wo-ghost');
+      return out.concat(apart ? Array.from(child.childNodes) : child);
+    }, []);
+  }
+
   /** The text nodes of a run of words (Find.pagePlace): after the n-th alternative or ghost, or in its shown take. */
   function runTextNodes(editable, place) {
     var n = 0;
     var out = [];
-    Array.prototype.forEach.call(editable.childNodes, function (child) {
+    runParts(editable).forEach(function (child) {
       var isMarkup = child.nodeType === 1 && child.matches('.wo-alt, .wo-ghost');
       if (isMarkup && place.inMarkup && n === place.markup) shownTextNodes(child.querySelector('.wo-alt-label'), out);
       if (!isMarkup && !place.inMarkup && n === place.markup) shownTextNodes(child, out);
@@ -2780,6 +2617,7 @@
     if (picked) el('findInput').value = picked.text;
     el('findBar').classList.remove('wo-hidden');
     el('findReplaceRow').classList.toggle('wo-hidden', !withReplace);
+    appContext.tuckedNotesUi.follow(); // Find and Replace read the notes too: they are in sight while the bar is
     runFind(picked ? picked.blockId : null);
     el('findInput').focus();
     el('findInput').select();
@@ -2788,6 +2626,7 @@
   function closeFindBar() {
     var m = finder.matches[finder.index];
     el('findBar').classList.add('wo-hidden');
+    appContext.tuckedNotesUi.follow();
     finder.matches = [];
     finder.index = -1;
     showFindMatch();
@@ -2951,15 +2790,13 @@
       renderLabDrawer();
     }
     applyLabMarkersToBlocks();
-    // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
-    renderHandInk();
   }
 
   /*
    * The outline beside the page (writing help item 10, src/outline.js): each paragraph's job, its
    * flags and the author's one-line note. The on-page Spine view stays as it is (the owner's
    * decision); this panel sits beside it. Notes live in doc.meta.paragraphNotes, which sync
-   * carries like the brief; they never go into the .md file.
+   * carries like the rest of the meta; they never go into the .md file.
    */
   /** Narrow, the side panels (Overflow, the Lab, the outline) share the room: opening one closes the others. */
   function onlyPanelWhenNarrow(keep) {
@@ -2976,7 +2813,6 @@
     el('outlinePanelBtn').classList.toggle('is-active', state.outlineOpen);
     syncOpenDrawersLayout();
     if (state.outlineOpen) renderOutlinePanel();
-    renderHandInk();
     return state.outlineOpen;
   }
 
@@ -3251,11 +3087,6 @@
         runBudgetTrim();
       });
     }
-    if (el('todaysInkToggleBtn')) {
-      el('todaysInkToggleBtn').addEventListener('click', function () {
-        toggleTodaysInk();
-      });
-    }
     ['openTimelapseBtn', 'menuTimelapse'].forEach(function (id) {
       el(id).addEventListener('click', function () {
         closeAllPopoversExcept(null);
@@ -3281,14 +3112,13 @@
 
     // Focus mode: the dock (Drafts, Lab, Overflow, palette) and the way out
     el('minLabBtn').addEventListener('click', function () {
-      if (labOpensAsMenu()) openLabGuideOverlay();
-      else el('labToggleBtn').click();
+      el('labToggleBtn').click();
     });
     el('minOverflowBtn').addEventListener('click', function () {
       toggleOverflowDrawer();
     });
     el('minPaletteBtn').addEventListener('click', togglePalette);
-    bindCommandButtons();
+    bindViewModeRadios();
     el('minPaletteKey').textContent = shortcutLabel('Mod+K');
     if (el('minExpandChromeBtn')) {
       el('minExpandChromeBtn').addEventListener('click', function () {
@@ -3356,7 +3186,7 @@
     el('closeLabBtn').addEventListener('click', function () {
       toggleLabDrawer(false);
     });
-    wireBrief();
+    wireClearWriting();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);
@@ -3419,13 +3249,14 @@
 
     settingsUi.bind();
     keepWriting.bind();
-    bindHandInk();
     bindShownWords();
     starterUi.bind();
     drawingUi.bind();
     tableUi.bind();
     pageKeysUi.bind();
     citationUi.bind();
+    raisedUi.bind();
+    flowMarksUi.bind();
     bindPhraseSettings();
     settingsUi.bindRest();
 
@@ -3450,11 +3281,6 @@
         openLabGuideOverlay(false);
       });
     }
-    el('labGuideFullBtn').addEventListener('click', function () {
-      openLabGuideOverlay(false);
-      toggleLabDrawer(true);
-    });
-
     var guideLensChecks = document.querySelectorAll('.js-lab-lens');
     for (var lc = 0; lc < guideLensChecks.length; lc += 1) {
       guideLensChecks[lc].addEventListener('change', function () {
@@ -3519,12 +3345,6 @@
         toggleSpineView(Boolean(e.target.checked));
       });
     }
-    if (el('craftTodaysInkToggle')) {
-      el('craftTodaysInkToggle').addEventListener('change', function (e) {
-        toggleTodaysInk(Boolean(e.target.checked));
-      });
-    }
-
     earPassUi.bind();
 
     timelapseUi.bind();
@@ -3548,10 +3368,10 @@
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
-    document.addEventListener('selectionchange', syncFocusCount);
     bindTypingPause();
     focusHelpUi.bindFocusHelp();
     caretUi.bind();
+    appContext.tuckedNotesUi.bind(); // after the toolbar's: what is chosen is known first
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
@@ -3606,7 +3426,6 @@
           if (!escapeStopsReading(ev)) toggleMinimalChrome(false);
           return;
         }
-        if (!activeModalContext && escapeHandInk()) return;
         if (escapeStopsReading(ev)) return;
         dropUntouchedTake();
         var popoverWasOpen = anyPopoverOpen();
@@ -3659,7 +3478,7 @@
   var account = accountUi.account;
 
   // The hosted app's server places (src/hosted-ui.js): the server's versions of a draft, AI keys kept on
-  // the server, the AI choice and goals that follow the account, and the writing log across devices.
+  // the server, the AI choice and habit settings that follow the account, and the writing log across devices.
   appContext.accountUi = accountUi;
   appContext.keepWriting = keepWriting;
   var hostedUi = globalThis.WriteOnHostedUi.install(appContext);
@@ -3689,7 +3508,7 @@
   appContext.sourceCardsUi = sourceCardsUi;
   globalThis.WriteOnReadwisePickerUi.install(appContext);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
-  Object.assign(appContext, { startTour: startTour, endTour: endTour, skipToPage: skipToPage });
+  Object.assign(appContext, { skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // The quiet page (src/quiet-page-ui.js, ADR 0068): the resting bar, the room under the line, the draft's foot.
   Object.assign(appContext, {
@@ -3707,8 +3526,8 @@
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
-  // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the tour's offer (K1).
-  Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, tourAnswered: startingUi.answered });
+  // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the first launch's offer (K1).
+  Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, offerAnswered: startingUi.answered });
   // What the places installed below use of app.js: a draft going out.
   Object.assign(appContext, {
     wentOut: finishUi.wentOut,
@@ -3747,7 +3566,6 @@
     bindParagraphHover: bindParagraphHover,
     createEditableContent: createEditableContent,
     insertOverflowCard: insertOverflowCard,
-    refreshSkimIfShown: refreshSkimIfShown,
     renderBlockText: renderBlockText,
     renderCodeInto: renderCodeInto,
     renderPageTags: draftsUi.renderPageTags,
@@ -3760,260 +3578,21 @@
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   appContext.citationUi = citationUi;
 
+  // Raised and lowered words as they are typed (src/raised-ui.js, ADR 0096).
+  var raisedUi = globalThis.WriteOnRaisedUi.install(appContext);
+  // Notes to develop and terms, drawn on leaving and kept off paper (src/flow-marks-ui.js, ADR 0097).
+  var flowMarksUi = globalThis.WriteOnFlowMarksUi.install(appContext);
+  appContext.flowMarksUi = flowMarksUi;
+  // A note out of sight in Write, with its dot in the margin (src/tucked-notes-ui.js), and both marks' lists in the Lab (src/open-notes-ui.js).
+  appContext.tuckedNotesUi = globalThis.WriteOnTuckedNotesUi.install(appContext);
+  appContext.openNotesUi = globalThis.WriteOnOpenNotesUi.install(appContext);
+
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }
   function renderStoredAiKeys() { hostedUi.renderStoredAiKeys(); }
 
-  /* --------------------------------------------------------------------------
-   * The tour of the controls (issue #21's tutorial, slice T1; the steps, their words and the
-   * card's place are src/tour.js). This is the edge: what shows, the rects, the card and ring,
-   * focus, the first-run start and the replays. It stores nothing.
-   * ------------------------------------------------------------------------*/
-
-  var tour = { state: null, saved: null };
-  var TOUR_RING_PAD = 4;
-
-  function tourContext() {
-    return {
-      touch: touchMode(),
-      hosted: account.hosted,
-      file: location.protocol === 'file:',
-      mac: Commands.isMac(navigator.platform),
-      canShare: Toolbar.canShare(navigator),
-      pdf: !el('filePdfSection').classList.contains('wo-hidden')
-    };
-  }
-
-  /** With a layout (a browser), a control shows when it has boxes; without one (jsdom), when nothing round it is hidden. */
-  function tourControlShown(id) {
-    var node = el(id);
-    if (!node || node.closest('.wo-hidden, [hidden]')) return false;
-    if (document.documentElement.getBoundingClientRect().width === 0) return true;
-    return node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden';
-  }
-
-  function unionRect(a, b) {
-    return { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) };
-  }
-
-  /** The step's control (and what goes with it) as one rect, or null for the page. */
-  function tourRect(step) {
-    if (!step.control) return null;
-    return [step.control].concat(step.also).map(function (id) { return el(id).getBoundingClientRect(); }).reduce(unionRect);
-  }
-
-  /** The viewport, or what the on-screen keyboard leaves of it. */
-  function tourBounds() {
-    var vv = window.visualViewport;
-    if (vv) return { left: vv.offsetLeft, top: vv.offsetTop, width: vv.width, height: vv.height };
-    return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
-  }
-
-  /** Windows' caption buttons over the title bar (Window Controls Overlay): the card keeps clear of them (slice T3). */
-  function tourCaptionArea() {
-    var wco = navigator.windowControlsOverlay;
-    if (!wco || !wco.visible) return null;
-    var r = wco.getTitlebarAreaRect();
-    return { left: r.right, top: 0, right: window.innerWidth, bottom: r.bottom };
-  }
-
-  function placeTourRing(rect) {
-    var ring = el('tourRing');
-    ring.classList.toggle('wo-hidden', !rect);
-    if (!rect) return;
-    ring.style.left = (rect.left - TOUR_RING_PAD) + 'px';
-    ring.style.top = (rect.top - TOUR_RING_PAD) + 'px';
-    ring.style.width = (rect.right - rect.left + TOUR_RING_PAD * 2) + 'px';
-    ring.style.height = (rect.bottom - rect.top + TOUR_RING_PAD * 2) + 'px';
-  }
-
-  /** The card beside its control, inside the viewport, never over it; the ring round the control. */
-  function placeTour() {
-    var card = el('tourCard');
-    var rect = tourRect(Tour.current(tour.state));
-    placeTourRing(rect);
-    var size = card.getBoundingClientRect();
-    var pos = Tour.place({ width: size.width, height: size.height }, rect, tourBounds(), tourCaptionArea());
-    card.style.left = pos.left + 'px';
-    card.style.top = pos.top + 'px';
-    card.setAttribute('data-side', pos.side);
-  }
-
-  function drawTour() {
-    var step = Tour.current(tour.state);
-    el('tourTitle').textContent = step.title;
-    el('tourText').textContent = step.text;
-    el('tourCount').textContent = Tour.count(tour.state);
-    el('tourBackBtn').classList.toggle('wo-hidden', tour.state.index === 0);
-    el('tourNextBtn').textContent = step.last ? 'Done' : 'Next';
-    el('tourTutorialBtn').classList.toggle('wo-hidden', !step.last);
-    el('tourCard').classList.toggle('is-touch', touchMode());
-    el('tourCard').setAttribute('data-control', step.control || 'page');
-    placeTour();
-  }
-
-  function showTourStep() {
-    drawTour();
-    el('tourTitle').focus();
-  }
-
-  /** The window resized, rotated or changed theme: the same step, its control picked again. */
-  function refreshTour() {
-    if (!tour.state) return;
-    tour.state = Tour.refresh(tour.state, Tour.steps(tourContext(), tourControlShown));
-    if (tour.state.done) endTour(false);
-    else drawTour();
-  }
-
-  function startTour() {
-    startingUi.answered(); // the tour taken, from the line or from Help: the line is not owed again (ADR 0072)
-    var started = Tour.start(Tour.steps(tourContext(), tourControlShown));
-    if (started.done) return;
-    if (!tour.state) {
-      var range = liveRange();
-      tour.saved = range && el('editorContainer').contains(range.startContainer) ? range.cloneRange() : null;
-      listenWhileTouring(true);
-    }
-    tour.state = started;
-    el('tourCard').classList.remove('wo-hidden');
-    showTourStep();
-  }
-
-  /** The page again, the caret where it was (or at the start of the first paragraph). */
-  function returnToPage(saved) {
-    var at = saved && document.contains(saved.startContainer) ? saved.startContainer : null;
-    // An empty line's caret is in the line itself, not in a text node of it (a new draft's title, FW-01).
-    var editable = at ? (at.nodeType === 1 ? at : at.parentElement).closest('.wo-editable') : null;
-    if (!editable) {
-      skipToPage();
-      return;
-    }
-    editable.focus();
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(saved);
-  }
-
-  function endTour(focusPage) {
-    if (!tour.state) return;
-    var saved = tour.saved;
-    tour.state = null;
-    tour.saved = null;
-    listenWhileTouring(false);
-    el('tourCard').classList.add('wo-hidden');
-    el('tourRing').classList.add('wo-hidden');
-    if (focusPage) returnToPage(saved);
-  }
-
-  function stepTour(move) {
-    tour.state = move(tour.state);
-    if (tour.state.done) endTour(true);
-    else showTourStep();
-  }
-
-  /** Tab and Shift+Tab go round the card's buttons. */
-  function trapTourTab(ev) {
-    var buttons = Array.prototype.filter.call(el('tourCard').querySelectorAll('button'), function (b) {
-      return !b.classList.contains('wo-hidden');
-    });
-    var i = buttons.indexOf(ev.target);
-    var last = buttons.length - 1;
-    var to = ev.shiftKey ? (i <= 0 ? last : i - 1) : (i === last ? 0 : i + 1);
-    ev.preventDefault();
-    buttons[to].focus();
-  }
-
-  function isTypingKey(ev) {
-    return ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.target.tagName !== 'BUTTON';
-  }
-
-  /** Esc ends the tour; Tab stays in its card; typing ends it, the keys going to the page. */
-  function onTourKeydown(ev) {
-    var inCard = el('tourCard').contains(ev.target);
-    if (ev.key === 'Escape') {
-      ev.preventDefault();
-      ev.stopPropagation();
-      endTour(true);
-    } else if (ev.key === 'Tab' && inCard) {
-      trapTourTab(ev);
-    } else if (isTypingKey(ev)) {
-      endTour(inCard);
-    }
-  }
-
-  /** A click or tap anywhere but the card ends the tour, and does what it does. */
-  function onTourPointerdown(ev) {
-    if (!el('tourCard').contains(ev.target)) endTour(false);
-  }
-
-  function listenWhileTouring(on) {
-    var method = on ? 'addEventListener' : 'removeEventListener';
-    window[method]('keydown', onTourKeydown, true);
-    document[method]('pointerdown', onTourPointerdown, true);
-    window[method]('resize', refreshTour);
-    if (window.visualViewport) window.visualViewport[method]('resize', refreshTour);
-  }
-
-  /** A Help item's menu, sheet or Settings closes before what it opens. */
-  function closeHelpSource() {
-    closeAllPopoversExcept(null);
-    el('mobileActions').classList.add('wo-hidden');
-    el('mobileMoreBtn').setAttribute('aria-expanded', 'false');
-    if (!el('settingsModal').classList.contains('wo-hidden')) closeAccessibleModal('settingsModal');
-  }
-
-  /** Take the tour again: what it came from closes first, and it starts at step 1. */
-  function replayTour() {
-    closeHelpSource();
-    setTimeout(startTour, 0);
-  }
-
-  /* --------------------------------------------------------------------------
-   * The tutorial draft (issue #21's tutorial, slice T2; its text is src/tutorial.js): an ordinary
-   * draft, "Learn Write_On by doing", made when asked for and opened again by its title.
-   * ------------------------------------------------------------------------*/
-
-  function tutorialContext() {
-    return {
-      touch: touchMode(),
-      mac: Commands.isMac(navigator.platform),
-      canShare: Toolbar.canShare(navigator)
-    };
-  }
-
-  /** A new tutorial draft at the top of Drafts, as New draft makes one. */
-  function makeTutorialDraft() {
-    var doc = Core.parseWorkingMarkdown(Tutorial.markdown(tutorialContext()), { title: Tutorial.TITLE });
-    doc.createdAt = Date.now(); // Today's Ink, as for any new draft
-    state.docs.unshift(doc);
-    return doc;
-  }
-
   /**
-   * Open the tutorial draft: the one on the Drafts list by its title, else a new one at its top.
-   * Its takes and ghosts must be seen, so Write turns to Edits, and says so.
-   */
-  function openTutorialDraft() {
-    closeHelpSource();
-    var found = Tutorial.find(state.docs);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = found || makeTutorialDraft();
-    state.draftsList = 'drafts';
-    state.activeDocId = doc.id;
-    state.trimProposals = [];
-    if (!found) state.activeBlockId = doc.blocks[1].id;
-    if (currentViewMode() === 'write') {
-      setViewMode('edits', true);
-      showToast('Showing Edits, so you can see the takes');
-    }
-    renderPageBlocks();
-    saveToStorage();
-    if (found) keepWriting.openWhereLeftOff();
-    else focusBlock(doc.blocks[1].id, false);
-  }
-
-  /**
-   * A first run offers the tour and the sample in one line; nothing opens by itself (FW-01). Not over
+   * A first run offers the sample in one line; nothing opens by itself (FW-01). Not over
    * a recovered copy. An invitation in the address is dealt with first (HO-06): the line comes after.
    */
   function offerOnFirstRun(source) {
@@ -4021,24 +3600,6 @@
     arrivalUi.settled(source);
     startingUi.owe(boot); // a first launch's line is owed until it is answered, on this device (ADR 0067, amended)
     accountUi.afterInvitation(function () { startingUi.offer(boot, arrivalUi.offering()); }); // a sprint offered has the foot: the line is held for after it (ADR 0072)
-  }
-
-  function bindTour() {
-    el('tourNextBtn').addEventListener('click', function () { stepTour(Tour.next); });
-    el('tourBackBtn').addEventListener('click', function () { stepTour(Tour.back); });
-    el('tourSkipBtn').addEventListener('click', function () { endTour(true); });
-    el('tourTutorialBtn').addEventListener('click', function () {
-      endTour(false);
-      openTutorialDraft();
-    });
-    ['menuTutorial', 'mobileTutorialBtn', 'settingsTutorialBtn'].forEach(function (id) {
-      el(id).addEventListener('click', openTutorialDraft);
-    });
-    ['menuTour', 'mobileTourBtn', 'settingsTourBtn'].forEach(function (id) {
-      el(id).addEventListener('click', replayTour);
-    });
-    // A theme or pointer change while it's open re-places the card.
-    new MutationObserver(refreshTour).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-pointer'] });
   }
 
   function init() {
@@ -4064,17 +3625,10 @@
     maybeNudgeBackup();
     // "Saved 5 minutes ago" moves on by itself (slice U10).
     setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
-    // After midnight the bar starts again: check the day whenever the page comes back.
-    document.addEventListener('visibilitychange', keepWriting.renderGoalBar);
-    window.addEventListener('focus', keepWriting.renderGoalBar);
-    // The first open of a week (or the page coming back in a new week) shows the recap.
-    keepWriting.maybeShowRecap();
-    document.addEventListener('visibilitychange', keepWriting.maybeShowRecap);
     labelShortcuts();
     settingsUi.renderShortcutsList();
     lookUi.followDevice();
     bindUi();
-    bindTour();
     startingUi.bind();
     quietUi.bind();
     arrivalUi.bind();
@@ -4105,7 +3659,6 @@
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,
     askAiTakes: askAiTakes,
-    askAiReader: askAiReader,
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
@@ -4157,11 +3710,9 @@
     setTargetWordBudget: setTargetWordBudget,
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
-    openGlossarySetting: settingsUi.openGlossarySetting,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
-    toggleTodaysInk: toggleTodaysInk,
     moveBlock: moveBlock,
     startEarPass: startEarPass,
     readFromHere: readFromHere,

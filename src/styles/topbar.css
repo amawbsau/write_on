@@ -13,8 +13,7 @@
 }
 
 /* The top bar is its own layer (a flex item with a z-index), under the Lab and Overflow beside the
-   page: while one of its menus is open it rises above them, so File's items aren't behind the Lab
-   (found in slice T2, where the tutorial's publishing lesson follows its Lab lesson). */
+   page: while one of its menus is open it rises above them, so File's items aren't behind the Lab. */
 .wo-topbar:has(.wo-menu:not(.wo-hidden)) {
   z-index: var(--wo-z-menu);
 }
@@ -100,8 +99,7 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   user-select: none;
   flex-shrink: 0;
   /* The exclamation mark's red: 3:1 or more against the nib it stands in and the bar its dot lies
-   * on, light or dark (tests/nib-status.journey.test.js measures each theme). Midnight blue, whose
-   * ink is warmer, sets a deeper one. */
+   * on, light or dark (tests/nib-status.journey.test.js measures each theme). */
   --wo-nib-alert: #d93a2b;
 }
 
@@ -151,13 +149,11 @@ html .wo-nib.is-needs { color: var(--wo-ink); }
 /* In the dark themes the logo blends in, as the bar's icons do (owner, 13 December 2026): the
  * muted ink and a quieter accent, between 3:1 and 5:1 against the bar. The plain colour first,
  * for a browser without color-mix. */
-html[data-theme="dark"] .wo-brand,
 html[data-theme="gwilym-dark"] .wo-brand {
   color: var(--wo-ink-muted);
   color: color-mix(in srgb, var(--wo-ink-muted) 75%, var(--wo-chrome));
 }
 
-html[data-theme="dark"] .wo-brand-line,
 html[data-theme="gwilym-dark"] .wo-brand-line {
   fill: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
 }

@@ -9,7 +9,6 @@
 // counted in characters, and reduced motion. The two seconds and the pause are a clock the test
 // moves (Playwright's), never a sleep. Branches and wiring: december-f4.e2e.test.js.
 var test = require('node:test');
-var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
@@ -135,10 +134,13 @@ function view(page) {
   return page.evaluate(function () { return window.WriteOnApp.getViewMode(); });
 }
 
-/** The longest line of the page's second block, in characters: what "about 70" counts. */
+/** The longest line of the page's second block, in characters, by the letters' own widths: a machine that hints rounds each to whole pixels. */
 function measure(page) {
-  return page.evaluate(function () {
-    var node = document.querySelectorAll('#editorContainer .wo-block .wo-editable')[1].firstChild;
+  return page.evaluate(async function () {
+    var box = document.querySelectorAll('#editorContainer .wo-block .wo-editable')[1];
+    box.style.textRendering = 'geometricPrecision';
+    await document.fonts.load(getComputedStyle(box).fontSize + ' ' + getComputedStyle(box).fontFamily, box.textContent);
+    var node = box.firstChild;
     var range = document.createRange();
     var lines = {};
     for (var i = 0; i < node.length; i += 1) {
@@ -149,14 +151,6 @@ function measure(page) {
     }
     return Math.max.apply(null, Object.keys(lines).map(function (k) { return lines[k]; }));
   });
-}
-
-async function chooseLength(page, value) {
-  await page.evaluate(function (v) {
-    var select = document.getElementById('settingLineLength');
-    select.value = v;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  }, value);
 }
 
 test('at 1440 px: typing a draft, the bar rests and comes back, room under the line, the foot, Review and back, focus mode (FW-05, FW-06, FW-07, FW-09, FW-16)', async function () {
@@ -300,55 +294,38 @@ test('at 1440 px: a draft that ends in a rule: a click on the empty page under i
   await t.context.close();
 });
 
-test('at 1440 px: the three line lengths in characters, at the usual and the largest text, and in Midnight blue (FW-08)', async function () {
+test('at 1440 px: a line in characters, in each look, at the usual and the largest text (FW-08)', async function () {
   var t = await open(1440, 900);
   var page = t.page;
   await page.keyboard.type(TITLE);
   await page.keyboard.press('Enter');
   await page.keyboard.insertText(LINE + ' ' + LINE + ' ' + LINE);
 
-  var medium = await measure(page);
-  assert.equal(await page.getAttribute('html', 'data-measure'), 'medium', 'the default');
-  assert.ok(medium >= 66 && medium <= 74, 'medium is about 70: ' + medium);
-  await chooseLength(page, 'narrow');
-  var narrow = await measure(page);
-  assert.ok(narrow >= 58 && narrow <= 66, 'narrow is about 62: ' + narrow);
-  await chooseLength(page, 'wide');
-  var wide = await measure(page);
-  assert.ok(wide >= 76 && wide <= 86, 'wide is as it was, about 80: ' + wide);
-  assert.equal(await page.evaluate(function () { return document.getElementById('pageView').getBoundingClientRect().width; }), 740);
-
-  // The measure follows the text size: at 23 px a medium line still holds about 70.
-  await chooseLength(page, 'medium');
-  await page.evaluate(function () {
-    var size = document.getElementById('settingFontSize');
-    size.value = '23';
-    size.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  var large = await measure(page);
-  assert.ok(Math.abs(large - medium) <= 3, 'at 23 px: ' + large + ' against ' + medium);
-
-  // Midnight blue counts its column in characters: 65 is its medium, as it was; 62 and 80 beside it.
-  await page.evaluate(function () {
-    document.querySelector('#settingTheme input[value="jason-midnight"]').click();
-  });
-  await page.waitForFunction(function () { return document.documentElement.getAttribute('data-theme') === 'jason-midnight'; });
-  await lookSettled(page);
-  var columns = {};
-  for (var id of ['narrow', 'medium', 'wide']) {
-    await chooseLength(page, id);
-    columns[id] = await page.evaluate(function () {
-      var sheet = document.getElementById('pageView');
-      var probe = document.createElement('span');
-      probe.textContent = '0';
-      probe.style.cssText = 'position:absolute;visibility:hidden;font:inherit';
-      sheet.appendChild(probe);
-      var ch = probe.getBoundingClientRect().width;
-      probe.remove();
-      return Math.round(sheet.clientWidth / ch);
-    });
+  function size(px) {
+    return page.evaluate(function (value) {
+      var input = document.getElementById('settingFontSize');
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, String(px));
   }
-  assert.deepEqual(columns, { narrow: 62, medium: 65, wide: 80 });
+  function width() { return page.evaluate(function () { return document.getElementById('pageView').getBoundingClientRect().width; }); }
+
+  // The column is 28.2 ems of the page's text, with the sheet's 130 px around it.
+  var inter = await measure(page);
+  assert.ok(inter >= 58 && inter <= 66, 'about 61 in the check-in look\'s Inter: ' + inter);
+  assert.ok(Math.abs(await width() - (28.2 * 19 + 130)) < 0.1, String(await width()));
+  // The measure follows the text size: at 23 px a line still holds as many.
+  await size(23);
+  assert.ok(Math.abs(await measure(page) - inter) <= 3, 'at 23 px: ' + await measure(page) + ' against ' + inter);
+  assert.ok(Math.abs(await width() - (28.2 * 23 + 130)) < 0.1, String(await width()));
+
+  await page.evaluate(function () { document.querySelector('#settingTheme input[value="gwilym-light"]').click(); });
+  await page.waitForSelector('html[data-theme="gwilym-light"]:not(.wo-look-easing)');
+  await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
+  var alegreya = await measure(page);
+  assert.ok(alegreya >= 72 && alegreya <= 82, 'about 76 in Alegreya Sans: ' + alegreya);
+  assert.ok(Math.abs(await width() - (28.2 * 21 + 130)) < 0.1, String(await width()));
+
   assert.deepEqual(t.problems, []);
   await t.context.close();
 });
@@ -401,6 +378,9 @@ test('at 390 px by touch: the bar rests; a tap on the dimmed title or the page\'
   assert.equal(await resting(page), true);
   await page.tap('#editorContainer .wo-block:last-child .wo-editable');
   assert.equal(await resting(page), true, 'a tap in the text');
+  // Nor does the mouse move a browser makes up after a tap, wherever in the text the tap is.
+  await page.tap('#editorContainer .wo-block:nth-last-child(2) .wo-editable');
+  assert.equal(await resting(page), true, 'a tap elsewhere in the text');
   await page.touchscreen.tap(6, 420);
   assert.equal(await resting(page), false, 'the page\'s edge');
   await page.tap('#editorContainer .wo-block:last-child .wo-editable');

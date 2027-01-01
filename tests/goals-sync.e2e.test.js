@@ -1,9 +1,9 @@
 'use strict';
 
-// Goals & habits follow the account, in jsdom (issue #23, W12a; docs/adr/0017), against the
-// stand-in server: a fresh device signed in to an account with goals takes them (the goal bar shows,
-// the settings say so); an account with none takes this device's; a goal changed here is sent once,
-// after a pause, with the goals' fields alone, and a change to the look and feel sends nothing; a
+// The habit settings follow the account, in jsdom (issue #23, W12a; docs/adr/0017), against the
+// stand-in server: a fresh device signed in to an account with a record takes it (Settings says so);
+// an account with none takes this device's; a setting changed here is sent once, after a pause, with
+// the record's fields alone, and a change to the look and feel sends nothing; a
 // failure keeps the goals here and says so; signed out or opened as a file, nothing is asked.
 // Chromium: goals-sync.journey.test.js.
 var test = require('node:test');
@@ -63,7 +63,7 @@ function goalsOf(settings) {
   return JSON.parse(JSON.stringify(out)); // out of the page's realm, so its arrays compare as Node's
 }
 
-test('a fresh device signed in to an account with goals takes them: the goal bar shows and Settings says so', async function () {
+test('a fresh device signed in to an account with goals takes them, and Settings says so', async function () {
   var server = fakeServer(WRITER);
   server.goals = { goals: GOALS, updatedAt: 1 };
   var ctx = open(server, null, { theme: 'dark' });
@@ -71,14 +71,13 @@ test('a fresh device signed in to an account with goals takes them: the goal bar
   var settings = ctx.App.getState().settings;
   assert.deepEqual(goalsOf(settings), GOALS);
   assert.equal(settings.theme, 'dark', 'the look and feel stays this device\'s');
-  assert.equal(hidden(ctx, 'goalBar'), false, 'the goal bar shows');
-  assert.equal($(ctx, 'settingDailyGoal').value, '600');
-  assert.equal($(ctx, 'settingChainBy').value, 'week');
+  assert.equal($(ctx, 'settingStarter').checked, true);
+  assert.equal($(ctx, 'settingNudgeAfter').value, '120');
   assert.equal($(ctx, 'settingSprints').checked, true);
   assert.match($(ctx, 'goalsAccountNote').textContent, /follow your account/);
   assert.equal(hidden(ctx, 'goalsAccountNote'), false);
   var kept = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings));
-  assert.equal(kept.dailyGoal, 600, 'saved here too, so the page works offline');
+  assert.equal(kept.nudgeAfter, 120, 'saved here too, so the page works offline');
   await settle(1100);
   assert.equal(puts(server).length, 0, 'the account\'s goals are this device\'s: nothing sent');
   await appDom.closeApp(ctx.dom);
@@ -86,14 +85,14 @@ test('a fresh device signed in to an account with goals takes them: the goal bar
 
 test('an account with no goals yet takes this device\'s, with the goals\' fields alone', async function () {
   var server = fakeServer(WRITER);
-  var ctx = open(server, null, { dailyGoal: 400, goalBar: true, theme: 'dark', provider: 'anthropic' });
+  var ctx = open(server, null, { sprints: true, nudgeAfter: 30, theme: 'dark', provider: 'anthropic' });
   await ready(ctx);
   assert.equal(puts(server).length, 1);
   var body = puts(server)[0].body;
   assert.deepEqual(Object.keys(body), ['goals']);
   assert.deepEqual(Object.keys(body.goals).sort(), Object.keys(GOALS).sort());
-  assert.equal(body.goals.dailyGoal, 400);
-  assert.equal(server.goals.goals.goalBar, true);
+  assert.equal(body.goals.nudgeAfter, 30);
+  assert.equal(server.goals.goals.sprints, true);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -102,13 +101,13 @@ test('signed in, a goal changed here is sent once, after a pause; the look and f
   server.goals = { goals: GOALS, updatedAt: 1 };
   var ctx = open(server);
   await ready(ctx);
-  change(ctx, 'settingDailyGoal', '900');
-  change(ctx, 'settingGoalConfetti', true);
+  change(ctx, 'settingNudgeAfter', '30');
+  change(ctx, 'settingNudge', true);
   assert.equal(puts(server).length, 0, 'not at once');
   await sent(ctx);
   assert.equal(puts(server).length, 1, 'two changes, one send');
-  assert.equal(puts(server)[0].body.goals.dailyGoal, 900);
-  assert.equal(puts(server)[0].body.goals.goalConfetti, true);
+  assert.equal(puts(server)[0].body.goals.nudgeAfter, 30);
+  assert.equal(puts(server)[0].body.goals.nudge, true);
   assert.equal(puts(server)[0].headers['X-Write-On'], '1');
   change(ctx, 'settingHighContrast', true);
   await settle(1100);
@@ -123,17 +122,17 @@ test('goals the account couldn\'t keep stay on this device and say so; a 401 sig
   var ctx = open(server);
   await ready(ctx);
   server.down = true;
-  change(ctx, 'settingDailyGoal', '250');
+  change(ctx, 'settingNudgeAfter', '30');
   await sent(ctx);
-  assert.equal(ctx.App.getState().settings.dailyGoal, 250);
+  assert.equal(ctx.App.getState().settings.nudgeAfter, 30);
   assert.match($(ctx, 'goalsAccountNote').textContent, /kept on this device/);
   server.down = false;
   server.user = null;
-  change(ctx, 'settingDailyGoal', '350');
+  change(ctx, 'settingNudgeAfter', '60');
   await sent(ctx);
   await settle(50);
-  assert.equal(ctx.App.getState().settings.dailyGoal, 350);
-  assert.equal(server.goals.goals.dailyGoal, 600);
+  assert.equal(ctx.App.getState().settings.nudgeAfter, 60);
+  assert.equal(server.goals.goals.nudgeAfter, 120);
   assert.equal(hidden(ctx, 'goalsAccountNote'), true, 'signed out: nothing about the account');
   await appDom.closeApp(ctx.dom);
 });
@@ -142,7 +141,7 @@ test('signed out, or opened as a file, the goals are never asked for or sent', a
   var server = fakeServer(null);
   var ctx = open(server);
   await ready(ctx);
-  change(ctx, 'settingDailyGoal', '500');
+  change(ctx, 'settingSprints', true);
   await settle(1100);
   assert.equal(server.calls.filter(function (c) { return /settings\/goals/.test(c.key); }).length, 0);
   assert.equal(hidden(ctx, 'goalsAccountNote'), true);
@@ -152,7 +151,7 @@ test('signed out, or opened as a file, the goals are never asked for or sent', a
   var asked = [];
   file.win.fetch = function (url) { asked.push(url); return Promise.reject(new Error('offline')); };
   await ready(file);
-  change(file, 'settingDailyGoal', '500');
+  change(file, 'settingSprints', true);
   await settle(1100);
   assert.deepEqual(asked, []);
   assert.equal(hidden(file, 'goalsAccountNote'), true);

@@ -450,7 +450,7 @@ test('with storage refused, the page still opens and says that the save failed',
   type(ctx, 'Nowhere to keep it.');
   assert.equal(await ctx.App.saveNow(), false);
   assert.match(ctx.doc.getElementById('saveStatus').textContent, /Save failed/);
-  ctx.win.close();
+  await appDom.closeApp(ctx.dom);
 });
 
 test('locks refused: the sync goes on without them', async function () {

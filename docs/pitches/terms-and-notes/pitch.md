@@ -28,7 +28,7 @@ Where each mark goes after it is typed.
 - **The check before export reads text with notes already removed.** It gets its own count of open notes, taken from the marks.
 - **The CriticMarkup export** leaves notes out, as the other exports do. Changing what it writes would make older exports look altered.
 - **An older copy of the app** shows and exports the brackets as typed. Accepted: it fails visibly, not silently.
-- **The glossary list already in Settings** (one for all writing, which the Lab asks about) is left alone and not merged.
+- **The glossary list already in Settings** (one for all writing, which the Lab asks about) is left alone and not merged. *(31 December: its field and the check went with the brief, removal 13; the stored list is carried, `docs/CUT.md`.)*
 - It adds two marks to how the working `.md` is read, so the first brief is a design slice with a short ADR.
 
 ## No-gos

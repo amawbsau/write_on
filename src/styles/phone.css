@@ -32,6 +32,11 @@ html[data-pointer="touch"] .wo-gutter-btn {
   font-size: 16px;
 }
 
+/* The history's list too, which still grows with the text size. */
+html[data-pointer="touch"] .wo-timelapse-list {
+  font-size: calc(16px + var(--wo-chrome-step));
+}
+
 /* The Library's search too (stream #259, K1): named by its id, so no later rule for the field wins. */
 html[data-pointer="touch"] #draftsSearchInput {
   font-size: 16px;
@@ -129,8 +134,7 @@ html[data-pointer="touch"] #draftsSearchInput {
   .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
 }
 
-/* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px, Midnight's
- * too (drawers.css), and the page's sheet gives up some margin. */
+/* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px (drawers.css), and the page's sheet gives up some margin. */
 @media (max-width: 960px) {
   .wo-page-sheet {
     padding: 38px 36px 40px 52px;
@@ -279,7 +283,8 @@ html[data-pointer="touch"] #draftsSearchInput {
 :where(html[data-pointer="touch"]) .wo-tag-filter,
 :where(html[data-pointer="touch"]) .wo-tag-act,
 :where(html[data-pointer="touch"]) .wo-tag-input,
-:where(html[data-pointer="touch"]) .wo-draft-select { min-width: var(--wo-touch); min-height: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-draft-select,
+:where(html[data-pointer="touch"]) .wo-timelapse-list { min-width: var(--wo-touch); min-height: var(--wo-touch); }
 /* That min-width replaces flex's own floor (min-width: auto, never narrower than the label), so
  * a button in a crowded row would shrink until its one-line label spilled out of it. */
 :where(html[data-pointer="touch"]) .wo-btn { flex-shrink: 0; }
@@ -357,7 +362,6 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
  * one folded note in Settings get the height. */
 :where(html[data-pointer="touch"]) .wo-setting-switch > label,
 :where(html[data-pointer="touch"]) .wo-craft-check,
-:where(html[data-pointer="touch"]) .wo-chain-rest-day,
 :where(html[data-pointer="touch"]) .wo-phrase-list-checks label {
   display: inline-flex;
   align-items: center;

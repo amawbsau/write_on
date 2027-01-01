@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 20 December 2026 (stream #188, slice 7 `app-split`, step 1).** From the design review of 19 December, which the owner accepted whole. Nothing stored or sent changes.
 
+**Amended 31 December 2026 (the cut, removal 21; [CUT.md](../CUT.md)):** Keep writing's chain calendar, milestones and weekly recap are gone, with `writing-chain.js` and `milestones.js`, and the app context's `setChainOptions`. The part and these rules stand.
+
 ## Context
 
 `src/app.js` is one closure of about 19,300 lines and 1,000 functions, with a state bag of about 150 keys. Its banner comments already name its places (Keep writing, Starter, the Drafts list, Alternatives, Overflow, the Lab, Publish Studio, the hosted app), but a reader finds a place only by searching, and no place can be held to the gates on its own: app.js is a legacy module with 92 functions over complexity 10. Every ADR since 0006 adds "a block in `src/app.js`", so it only grows.
@@ -23,3 +25,5 @@ The logic side has a paved road: one gated, Node-tested module per feature (ADR 
 - Moving a part changes no behaviour: its journeys (jsdom and Chromium) pass unchanged, and the page's markup and stylesheet don't move.
 - Undoing it is easy: a part's body can be pasted back into app.js and its `install` call dropped.
 - The order of the remaining places, one per slice: the rest of Keep writing (goal bar, confetti, milestones and the weekly recap, where you left off), the Starter and a law a week, the hosted-app blocks, the Drafts list with folders and tags, then the Lab's places. The stream (#188) carries it.
+
+**Amended 31 December 2026 (the cut, removal 22; [CUT.md](../CUT.md)):** the goal bar and the confetti are gone from the Keep-writing part, which keeps sprints, the nudge and where you left off.

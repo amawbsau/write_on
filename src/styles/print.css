@@ -42,7 +42,7 @@
 
   /* Only the piece: at each step down to it, everything beside the way is left out. This is what
      keeps the bar, the Library, the Lab, Overflow, the drawing place, dialogs, toasts,
-     the goal bar, the hint line, Find, a finished draft's line and Source's box off the paper. */
+     the hint line, Find, a finished draft's line and Source's box off the paper. */
   html:not(.wo-print-codes) body > :not(#appRoot),
   html:not(.wo-print-codes) #appRoot > :not(.wo-main-shell),
   html:not(.wo-print-codes) .wo-main-shell > :not(#pageContainer),
@@ -52,7 +52,7 @@
   }
 
   /* The app is one screen high and scrolls inside itself; paper is as long as the piece. The page
-     is shown from Source, Skim and the drawing place too. */
+     is shown from Source and the drawing place too. */
   html:not(.wo-print-codes),
   html:not(.wo-print-codes) body,
   html:not(.wo-print-codes) #appRoot,
@@ -162,13 +162,12 @@
     content: none !important;
   }
 
-  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap),
-  #editorContainer .wo-block.is-ghosted {
+  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap, .wo-develop, .wo-develop-gap, .wo-note.is-only-develop, .wo-term-mark) {
     display: none !important;
   }
 
-  /* A take, a citation, a finding, a found or a misspelt word: on paper, plain words. */
-  #editorContainer :is(.wo-alt, .wo-alt-label, .wo-cite, .wo-cite-item, .wo-lens-mark, .wo-style-mark, .wo-newthought, mark, .wo-find-hit) {
+  /* A take, a citation, a term, a finding, a found or a misspelt word: on paper, plain words. */
+  #editorContainer :is(.wo-alt, .wo-alt-label, .wo-cite, .wo-cite-item, .wo-lens-mark, .wo-style-mark, .wo-newthought, .wo-term, mark, .wo-find-hit) {
     background: none !important;
     border: 0 !important;
     padding: 0 !important;
@@ -217,6 +216,11 @@
 
   #editorContainer .wo-list-marker {
     color: #000 !important;
+  }
+
+  /* A ghosted block, or one that is only a note to develop: after the lists' own rule, whose items it takes out too. */
+  #editorContainer .wo-block:is(.is-ghosted, .is-only-notes)[data-type] {
+    display: none !important;
   }
 
   #editorContainer .wo-block:is([data-type="ul"], [data-type="ol"]) + .wo-block:not([data-type="ul"], [data-type="ol"]) {

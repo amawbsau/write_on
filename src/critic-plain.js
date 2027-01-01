@@ -2,7 +2,8 @@
  * Write_On's CriticMarkup export (writing help WH14c, issue #22): the draft with what is still open in
  * it, for review in a tool that reads CriticMarkup. Each open alternative is a substitution from the
  * take not chosen to the take showing ({~~old~>new~~}, with any further takes in a comment), ghosted
- * words a deletion ({--words--}), and side, margin and paragraph notes comments ({>>note<<}). Accepting
+ * words a deletion ({--words--}), and side, margin and paragraph notes comments ({>>note<<}). Notes to
+ * develop are left out and terms are plain words, as in every export (ADR 0097). Accepting
  * every change gives the settled text the Markdown export gives. Nothing reads it back (ADR 0079).
  * Pure: the draft, Core and the paragraph notes in, the text out.
  */
@@ -51,7 +52,7 @@
   }
 
   function inline(raw, Core) {
-    return Core.joinPieces(Core.parseInlineTokens(raw).map(tokenText)).trim();
+    return Core.joinPieces(Core.parseInlineTokens(Core.withoutMarks(raw)).map(tokenText)).trim();
   }
 
   /** A table's shown take, each cell's own takes, ghosts and notes marked; a ghosted table is left out, as code is. */

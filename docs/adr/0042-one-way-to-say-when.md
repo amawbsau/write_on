@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 20 December 2026 (stream #187, `when-wording`).** A wording change: nothing stored or sent changes, and it is easy to undo.
 
+**Amended 31 December 2026 (the cut, removal 21; [CUT.md](../CUT.md)):** the writing chain and its dates are gone; the rule for a date on a record stands.
+
 ## Context
 
 The same moment was worded four ways a person could see side by side: the Drafts list said "5 min ago", "3 h ago", "yesterday", "3 days ago", then "2026-12-05"; the save status "5 minutes ago", "at 21:20", "on 12 Dec at 21:20"; Time-Lapse "today 09:05", "5 Dec 18:30"; the server's versions "Today, 14:05" and "2 Nov 2026, 23:59". `src/days.js` gathered them as four styles of `when` (stream #187, `days`) and kept them as they were.

@@ -3,7 +3,7 @@
 // The three view modes (slice 16 of the UI slices stream, issue #21), in jsdom: one setting for
 // the whole app, a class on the page's root that the stylesheet reads, plus the Lab's open state.
 // Write is the text only; Edits the author's own changes; Review everything. The top bar's switch,
-// Midnight blue's three dots, the count line, a shortcut and the palette all set it.
+// a shortcut and the palette all set it.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -44,7 +44,7 @@ function checked(ctx) {
 }
 
 test('the page starts in Write in every theme, with one mode class on its root (FW-04)', function () {
-  [undefined, { theme: 'dark' }, { theme: 'gwilym-light' }].forEach(function (settings) {
+  [undefined, { theme: 'tock-dark' }, { theme: 'gwilym-light' }].forEach(function (settings) {
     var ctx = open(settings, true);
     assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
     assert.deepEqual(checked(ctx), ['write']);
@@ -106,10 +106,10 @@ test('spelling is checked in Write, Edits and Review, in every theme, until the 
   assert.equal(page(), 'false', 'and Review does not turn it back on');
 });
 
-test('a first launch in Midnight blue checks the spelling of what is typed (F6)', function () {
-  var ctx = open({ theme: 'jason-midnight' }, true);
+test('a first launch in a dark theme checks the spelling of what is typed (F6)', function () {
+  var ctx = open({ theme: 'tock-dark' }, true);
   assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
-  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
+  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'tock-dark');
   assert.equal(ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable').getAttribute('spellcheck'), 'true');
   assert.equal(ctx.doc.getElementById('docTitleInput').getAttribute('spellcheck'), 'true');
 });
@@ -126,20 +126,12 @@ test('Write and Edits close the Lab; opening the Lab moves to Review', function 
   assert.deepEqual(rootModes(ctx), ['wo-mode-review'], 'the Lab\'s findings show only in Review');
 });
 
-test('in Midnight blue, Write closes the Lab menu and its sidebar', function () {
-  var ctx = open({ theme: 'jason-midnight', viewMode: 'review' });
-  ctx.doc.getElementById('chromeToggleBtn').click();
-  ctx.doc.getElementById('minLabBtn').click();
-  assert.ok(!ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'), 'LAB opens the menu');
+test('Write closes the Lab guide', function () {
+  var ctx = open({ viewMode: 'review' });
+  ctx.App.openLabGuideOverlay(true);
+  assert.ok(!ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'));
   ctx.App.setViewMode('write');
   assert.ok(ctx.doc.getElementById('labGuideOverlay').classList.contains('wo-hidden'));
-  assert.equal(ctx.doc.getElementById('minLabBtn').getAttribute('aria-expanded'), 'false');
-  ctx.App.setViewMode('review');
-  ctx.doc.getElementById('minLabBtn').click();
-  ctx.doc.getElementById('labGuideFullBtn').click();
-  assert.ok(!ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'), 'its head row opens the sidebar');
-  ctx.App.setViewMode('write');
-  assert.ok(ctx.doc.getElementById('labDrawer').classList.contains('wo-hidden'));
 });
 
 test('entering Review recomputes the findings', function () {
@@ -184,30 +176,11 @@ test('the command palette has each mode', function () {
   assert.equal(found[0].id, 'view.modeEdits');
 });
 
-test('Midnight blue starts plain, in Write, until a mode is chosen; the stored mode wins after', function () {
-  var ctx = open({ theme: 'jason-midnight' }, true);
+test('a dark theme starts plain, in Write, until a mode is chosen; the stored mode wins after', function () {
+  var ctx = open({ theme: 'gwilym-dark' }, true);
   assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
-  var again = open({ theme: 'jason-midnight', viewMode: 'review' });
+  var again = open({ theme: 'gwilym-dark', viewMode: 'review' });
   assert.deepEqual(rootModes(again), ['wo-mode-review']);
-});
-
-test('Midnight\'s three dots and the count line cycle the modes, the dot of the mode filled', function () {
-  var ctx = open({ theme: 'jason-midnight' }, true);
-  ctx.doc.getElementById('chromeToggleBtn').click();
-  var dots = ctx.doc.getElementById('minMarksBtn');
-  var count = ctx.doc.getElementById('minCountText');
-  assert.equal(dots.getAttribute('data-command'), 'view.mode');
-  assert.equal(dots.getAttribute('data-mode'), 'write');
-  assert.match(dots.getAttribute('aria-label'), /View: Write/);
-  dots.click();
-  assert.deepEqual(rootModes(ctx), ['wo-mode-edits']);
-  assert.equal(dots.getAttribute('data-mode'), 'edits');
-  count.click();
-  assert.deepEqual(rootModes(ctx), ['wo-mode-review']);
-  assert.match(count.title, /Next: Write/);
-  assert.equal(stored(ctx), 'review');
-  var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
-  assert.equal(count.textContent.trim(), stats.activeWords + ' words ' + stats.activeChars + ' chars', 'it still reads as the count');
 });
 
 // Slice 15f: under 1280 px and on touch the top bar's switch is hidden, so the More sheet has
@@ -241,12 +214,11 @@ test('the More sheet has the view modes\' switch as a row, kept in step with the
   assert.deepEqual(moreChecked(ctx), ['edits'], 'and it follows the top bar');
 });
 
-test('the More sheet\'s switch is there in Midnight blue, starting on Write', function () {
-  var ctx = open({ theme: 'jason-midnight' }, true);
+test('the More sheet\'s switch is there in a dark theme, starting on Write', function () {
+  var ctx = open({ theme: 'tock-dark' }, true);
   assert.deepEqual(moreChecked(ctx), ['write']);
   ctx.doc.querySelector('#mobileViewModeSwitch [data-mode="review"]').click();
   assert.equal(stored(ctx), 'review');
-  assert.equal(ctx.doc.getElementById('minMarksBtn').getAttribute('data-mode'), 'review', 'the three dots follow');
 });
 
 // Slice 15g: between 1100 and 1279 px More stays in the top bar and its sheet opens under it, so

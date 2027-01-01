@@ -105,7 +105,9 @@
 }
 
 .wo-page-sheet {
-  max-width: 740px;
+  /* Line length (FW-08): the text column in ems of the page's text, so the measure follows the text size;
+     the sheet's own padding and border (130 px) are added. */
+  max-width: calc(28.2 * var(--wo-editor-size) + 130px);
   margin: 0 auto;
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);

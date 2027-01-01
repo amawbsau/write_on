@@ -1,6 +1,6 @@
 /*
  * Write_On's look and its window's chrome (ADR 0037; stream #188, app-split step 6 part 20): the
- * theme, font and marker on the page, the system's light and dark, focus mode, the frame, full screen
+ * theme on the page, with its typeface and marker, the system's light and dark, focus mode, the frame, full screen
  * and the Appearance choices in Settings.
  * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
  * later that the look redraws (keepWriting, starterUi, quietUi, arrivalUi) are read from `app` when used.
@@ -17,7 +17,7 @@
   var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
   var EASING = 'wo-look-easing'; // on <html> while a change of theme crosses over (look-ease.css)
   var VALID_THEMES = SettingsView.THEME_IDS;
-  var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
+  var DEFAULTS = Settings.DEFAULTS;
 
   function install(app) {
     var pending = null; // the look waiting for the browser to have pictured the old one
@@ -67,7 +67,7 @@
 
     function onSchemeChange(e) {
       syncFaviconForColorScheme(Boolean(e && e.matches));
-      if (SettingsView.followsDevice(app.arrivalUi.theme() || state.settings.theme)) applySettingsToDom();
+      if (SettingsView.followsDevice(app.arrivalUi.theme() || chosenTheme())) applySettingsToDom();
     }
 
     /** At boot: the favicon, then both it and a theme that follows the device go with its light or dark. */
@@ -84,32 +84,25 @@
       }
     }
 
-    /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
-    function shownThemeHas(flag) {
-      return SettingsView.themeHas(shownTheme(), flag);
-    }
-
     /** The theme the page shows, or is about to: a fading change sets it a frame late. */
     function shownTheme() {
       return pending ? pending.theme : document.documentElement.getAttribute('data-theme');
     }
 
-    /** The stored theme, font and marker, as drawn: an unknown one falls back; a visit's comes first, unsaved. */
-    function chosenLook() {
-      var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
-      var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
-      var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
-      var hl = drawnMarker(theme);
-      var visitLook = app.arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
-      return { chosenTheme: chosenTheme, theme: theme, font: visitLook ? visitLook.font : font, hl: hl, drawnHl: visitLook ? visitLook.highlight : hl };
+    /** The stored theme, or the default for one no one knows. A gone one keeps its id, so no swatch is ticked and any can be picked. */
+    function chosenTheme() {
+      var stored = state.settings.theme;
+      return VALID_THEMES.indexOf(stored) !== -1 || SettingsView.isGone(stored) ? stored : DEFAULTS.theme;
     }
 
-    /** DR7: a marker no longer offered draws as its nearest; its stored value is left as it is. */
-    function drawnMarker(theme) {
-      var hl = SettingsView.markerDrawn(state.settings.highlight);
-      if (hl) return hl;
-      state.settings.highlight = SettingsView.pairsFor(theme).highlight;
-      return state.settings.highlight;
+    /**
+     * The theme as drawn, a visit's before the stored one (never stored itself, ADR 0072), and with it
+     * the typeface and marker of that look: the stored `font` and `highlight` are read by nothing (docs/CUT.md).
+     */
+    function chosenLook() {
+      var chosen = chosenTheme();
+      var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosen, systemPrefersDark());
+      return Object.assign(SettingsView.pairsFor(theme), { chosenTheme: chosen, theme: theme });
     }
 
     /** Reduced motion, or a page that can't ask. */
@@ -128,7 +121,7 @@
       html.setAttribute('data-theme', look.theme);
       html.setAttribute('data-scheme', SettingsView.scheme(look.theme));
       html.setAttribute('data-font', look.font);
-      html.setAttribute('data-hl', look.drawnHl);
+      html.setAttribute('data-hl', look.highlight);
     }
 
     function paintPending(html) {
@@ -169,8 +162,7 @@
       if (fades(html, look.theme)) fadeTo(html, look);
       else if (pending) pending = look; // still to be set, when the old look has been pictured
       else paintLook(html, look);
-      checkChoice('settingTheme', look.chosenTheme);
-      checkChoice('settingHighlight', look.hl);
+      checkTheme(look.chosenTheme);
     }
 
     function setSizesOnRoot(html) {
@@ -219,20 +211,17 @@
       var look = chosenLook();
       var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
       var mode = app.currentViewMode();
-      // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
+      // Spelling is checked in every view the text is typed in (F6).
       var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
       setLookOnRoot(html, look);
       html.setAttribute('data-chrome', chrome);
-      app.quietUi.apply();
       app.applyFocusHelp();
       html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
       app.syncPointerMode();
       app.renderViewMode(mode);
       html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
-      html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
       setSizesOnRoot(html);
-      app.keepWriting.renderGoalBar();
       app.keepWriting.renderEntryPoints();
       app.starterUi.renderEntryPoints();
       syncOpenDrawersLayout();
@@ -246,9 +235,9 @@
       syncTrimTag();
     }
 
-    /** Check the radio in a Settings choice group whose value is the setting's. */
-    function checkChoice(groupId, value) {
-      var radios = el(groupId).querySelectorAll('input[type="radio"]');
+    /** Check the theme in Settings that is the one stored. */
+    function checkTheme(value) {
+      var radios = el('settingTheme').querySelectorAll('input[type="radio"]');
       for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
     }
 
@@ -286,20 +275,20 @@
       return state.settings.chrome;
     }
 
-    /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
-    function choiceRadio(group, id, picture, name) {
+    /** One theme in Settings: a radio, the theme's swatch and its name. */
+    function themeChoice(theme) {
       var label = document.createElement('label');
       label.className = 'wo-choice';
       var radio = document.createElement('input');
       radio.type = 'radio';
-      radio.name = group;
-      radio.value = id;
-      radio.id = group + '-' + id;
+      radio.name = 'settingTheme';
+      radio.value = theme.id;
+      radio.id = 'settingTheme-' + theme.id;
       var caption = document.createElement('span');
       caption.className = 'wo-choice-name';
-      caption.textContent = name;
+      caption.textContent = theme.name;
       label.appendChild(radio);
-      label.appendChild(picture);
+      label.appendChild(themeSwatch(theme));
       label.appendChild(caption);
       return label;
     }
@@ -310,6 +299,7 @@
       swatch.className = 'wo-swatch';
       swatch.setAttribute('aria-hidden', 'true');
       swatch.style.backgroundColor = theme.paper;
+      if (theme.night) swatch.style.backgroundImage = 'linear-gradient(90deg, transparent 50%, ' + theme.night + ' 50%)';
       swatch.style.borderColor = theme.ink;
       var ink = document.createElement('i');
       ink.className = 'wo-swatch-ink';
@@ -322,30 +312,10 @@
       return swatch;
     }
 
-    /** "the older version", with "older" marked as the page marks an alternative in this style. */
-    function markerSample(marker) {
-      var sample = document.createElement('span');
-      sample.className = 'wo-marker-sample';
-      sample.setAttribute('data-hl', marker.id);
-      sample.setAttribute('aria-hidden', 'true');
-      var alt = document.createElement('span');
-      alt.className = 'wo-alt wo-alt-nowrap';
-      alt.setAttribute('data-seed', '2');
-      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge" data-count="1/2"></sup>' +
-        '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
-      sample.appendChild(document.createTextNode('the '));
-      sample.appendChild(alt);
-      sample.appendChild(document.createTextNode(' version'));
-      return sample;
-    }
-
-    /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
+    /** Fill Appearance's themes from the catalogue (src/settings-view.js). */
     function buildAppearanceChoices() {
-      SettingsView.THEMES.forEach(function (theme) {
-        el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
-      });
-      SettingsView.MARKERS.forEach(function (marker) {
-        el('settingHighlight').appendChild(choiceRadio('settingHighlight', marker.id, markerSample(marker), marker.name));
+      [SettingsView.SYSTEM_THEME].concat(SettingsView.THEMES).forEach(function (theme) {
+        el('settingTheme').appendChild(themeChoice(theme));
       });
     }
 
@@ -386,7 +356,6 @@
       buildAppearanceChoices: buildAppearanceChoices,
       followDevice: followDevice,
       shownTheme: shownTheme,
-      shownThemeHas: shownThemeHas,
       syncFaviconForColorScheme: syncFaviconForColorScheme,
       syncOpenDrawersLayout: syncOpenDrawersLayout,
       toggleFullScreen: toggleFullScreen,

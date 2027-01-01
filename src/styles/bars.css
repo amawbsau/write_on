@@ -30,11 +30,6 @@
   margin-right: auto;
 }
 
-/* The head's way to the Lab sidebar: Midnight blue's menu only (slice 15e). */
-.wo-lab-guide-full {
-  display: none;
-}
-
 .wo-lab-guide-checks {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -146,10 +141,14 @@
   flex-wrap: wrap;
 }
 
-.wo-timelapse-controls input[type="range"] {
-  accent-color: var(--wo-accent);
-  width: 200px;
-  max-width: 100%;
+/* The snapshots: a row of its own, as wide as the bar, since a caption can be long. */
+.wo-timelapse-list {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  font-family: inherit;
+  text-overflow: ellipsis;
 }
 
 .wo-timelapse-unread {
@@ -219,7 +218,7 @@
   text-decoration: line-through;
 }
 
-/* Inline Craft Overlays: Cadence, Abstraction, Spine View, Lens Marks, Today's Ink */
+/* Inline Craft Overlays: Cadence, Abstraction, Spine View, Lens Marks */
 .wo-cadence-rail {
   display: flex;
   flex-direction: column;
@@ -390,10 +389,6 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-consistency: #8a5a2b;
   --wo-lens-slips: #a83a6a;
   --wo-lens-phrases: #5a6e1f;
-  --wo-lens-claims: #2e7d4f;
-  --wo-lens-benefits: #4a4ad0;
-  --wo-lens-jargon: #9a3f8c;
-  --wo-lens-compare: #3f6f8f;
   --wo-lens-point: #8a5a00;
   --wo-lens-vague: #6b4fa0;
   --wo-lens-end: #2f7a4f;
@@ -419,10 +414,6 @@ html[data-scheme="dark"] {
   --wo-lens-consistency: #d0a070;
   --wo-lens-slips: #e07aa6;
   --wo-lens-phrases: #a8c060;
-  --wo-lens-claims: #6cc28f;
-  --wo-lens-benefits: #a0a0ff;
-  --wo-lens-jargon: #e08ad0;
-  --wo-lens-compare: #7fb4d8;
   --wo-lens-point: #e0b060;
   --wo-lens-vague: #b9a2e8;
   --wo-lens-end: #7fd0a0;
@@ -447,10 +438,6 @@ html[data-scheme="dark"] {
 .wo-lens-consistency { --wo-lens: var(--wo-lens-consistency); }
 .wo-lens-slips { --wo-lens: var(--wo-lens-slips); }
 .wo-lens-phrases { --wo-lens: var(--wo-lens-phrases); }
-.wo-lens-claims { --wo-lens: var(--wo-lens-claims); }
-.wo-lens-benefits { --wo-lens: var(--wo-lens-benefits); }
-.wo-lens-jargon { --wo-lens: var(--wo-lens-jargon); }
-.wo-lens-compare { --wo-lens: var(--wo-lens-compare); }
 .wo-lens-point { --wo-lens: var(--wo-lens-point); }
 .wo-lens-vague { --wo-lens: var(--wo-lens-vague); }
 .wo-lens-end { --wo-lens: var(--wo-lens-end); }
@@ -509,32 +496,6 @@ html[data-scheme="dark"] {
   border: 1px solid var(--wo-accent);
   cursor: pointer;
   margin-right: 4px;
-}
-
-/* Today's Ink (slice U3): a thin bar in the left margin beside each paragraph changed today,
-   neighbours joined into one bar (--wo-ink-gap spans the space between them). No ticks, no motion. */
-html[data-todays-ink="on"] .wo-block.is-todays-ink::after {
-  content: "";
-  position: absolute;
-  left: -12px;
-  top: 2px;
-  bottom: 2px;
-  width: 3px;
-  border-radius: 2px;
-  background: var(--wo-accent);
-  pointer-events: none;
-}
-
-html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-start)::after {
-  top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
-html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
-  bottom: calc(-1 * var(--wo-ink-gap, 18px));
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
 }
 
 /* Multi-Block Selection (Cross-bullet / Cross-paragraph in Edge & Desktop Browsers) */

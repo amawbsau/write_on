@@ -575,27 +575,6 @@ del.wo-alt-cut {
   display: none;
 }
 
-/* Midnight blue shows a word's takes with no labels and no buttons, in a sidebar of fixed height.
- * A sentence's shorter take keeps its word counts, Keep and Cancel there, and its rows keep their
- * height. A paragraph's copy (a sentence with formatting in it) is laid out to the line in that
- * sidebar, two whole paragraphs above the keys' hint with no line to spare, so there it is as it
- * was: the copy open for editing, Ctrl+Enter keeps, Esc on an unchanged copy takes it away. */
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:not(:has(.wo-alt-option-row > .wo-alt-option-textarea)) .wo-alt-shorter-note {
-  display: none;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea ~ .wo-alt-prov {
-  display: block;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:has(.wo-alt-option-row > .wo-alt-option-textarea) .wo-alt-foot {
-  display: flex;
-}
-
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
-  display: none;
-}
-
 .wo-alt-popover.is-shorter .wo-alt-option-row:has(> .wo-alt-option-textarea) {
   flex-shrink: 0;
 }

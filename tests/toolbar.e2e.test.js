@@ -34,7 +34,6 @@ test('Tools lists its tools by plain name, with no brand names (DR4)', async fun
     'Read aloud',
     'Read from here', // writing help item 7
     'Time-Lapse', // slice U1: findable beyond the word count's button
-    'Chain calendar…', // shown only with the chain calendar on (Keep writing K2)
     'Sprint…', // shown only with sprints on (Keep writing K3)
     'Give me a starter…', // shown only with the starter on (Keep writing K6)
     'Image…',
@@ -46,9 +45,7 @@ test('Tools lists its tools by plain name, with no brand names (DR4)', async fun
     'Format typography',
     'Full screen',
     'Find…',
-    'Replace…',
-    'Tour of the controls',
-    'Tutorial draft'
+    'Replace…'
   ]);
   assert.match(ctx.doc.getElementById('spineViewBtn').title, /^Outline & reorder/);
   assert.match(ctx.doc.getElementById('earPassBtn').title, /^Read aloud/);

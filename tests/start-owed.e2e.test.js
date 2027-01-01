@@ -3,7 +3,7 @@
 // The first launch's line, owed until it is answered (slice T6 of stream #309; ADR 0067 as amended,
 // ADR 0072), in jsdom. A first launch marks the line as owed in the settings on this device
 // (`startOwed`); a later opening offers it as a first launch does, at three openings in all, until
-// the tour is started (the line, Help, the palette), the sample is opened from it or × is pressed.
+// the sample is opened from it or × is pressed.
 // Typing past it is no answer. A copy stored before this owes nothing. jsdom cannot reload, so a
 // later opening is a new page on everything the last one stored. Real storage, a real reload and
 // the layout: december-f3.journey.test.js and arrival.journey.test.js.
@@ -12,8 +12,7 @@ var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 var core = require('../src/core.js');
 
-var LINE = 'New here? Take the tour · Open the sample draft Close';
-var NO_SAMPLE = 'New here? Take the tour Close';
+var LINE = 'New here? Open the sample draft Close';
 
 function $(ctx, id) { return ctx.doc.getElementById(id); }
 function shown(ctx, id) { return appDom.shown(ctx, id); }
@@ -80,9 +79,7 @@ test('a new install: the line is owed from the first launch, typed past it is of
 
   var fourth = await later(third);
   assert.equal(line(fourth), null, 'three openings and no answer: it is not asked again');
-  $(fourth, 'menuTour').click();
-  await settle();
-  assert.equal(shown(fourth, 'tourCard'), true, 'the tour stays in Help');
+  assert.ok(Array.from(state(fourth).docs, function (d) { return d.title; }).indexOf('Leave the Bread Alone') !== -1, 'the sample stays in the Library');
   await appDom.closeApp(fourth.dom);
 });
 
@@ -119,40 +116,11 @@ test('answered at a later opening by opening the sample from the line', async fu
   var second = await later(first);
   assert.equal(line(second), LINE);
   $(second, 'startOfferSampleBtn').click();
-  assert.match($(second, 'docTitleInput').value, /Settling/, 'the sample the first launch made, known by its stored id');
+  assert.match($(second, 'docTitleInput').value, /Leave the Bread/, 'the sample the first launch made, known by its stored id');
   assert.deepEqual(stored(second).startOwed, { left: 0, sample: '' });
   var third = await later(second);
   assert.equal(line(third), null);
   await appDom.closeApp(third.dom);
-});
-
-test('answered by starting the tour from Help while the line is there, or from the palette after typing past it', async function () {
-  var first = await opened();
-  $(first, 'menuTour').click();
-  await settle();
-  assert.equal(shown(first, 'tourCard'), true);
-  assert.equal(line(first), null, 'the tour taken: the line goes');
-  assert.equal(left(first), 0, 'started is answered, finished or not');
-  $(first, 'tourSkipBtn').click();
-  var second = await later(first);
-  assert.equal(line(second), null);
-  await appDom.closeApp(second.dom);
-
-  var other = await opened();
-  type(other, 'A first line.');
-  assert.equal(left(other), 2);
-  other.doc.body.dispatchEvent(new other.win.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
-  var input = $(other, 'paletteInput');
-  input.value = 'walkthrough';
-  input.dispatchEvent(new other.win.Event('input', { bubbles: true }));
-  input.dispatchEvent(new other.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-  await settle();
-  assert.equal(shown(other, 'tourCard'), true);
-  assert.equal(left(other), 0, 'the tour from the palette answers a line that had gone for this opening');
-  $(other, 'tourSkipBtn').click();
-  var after = await later(other);
-  assert.equal(line(after), null);
-  await appDom.closeApp(after.dom);
 });
 
 test('a session link first: the line is held and uses up no opening; a later plain opening offers it, and it goes at the first word', async function () {
@@ -178,14 +146,16 @@ test('a session link first: the line is held and uses up no opening; a later pla
   await appDom.closeApp(linked.dom);
 });
 
-test('the sample deleted since: the line offers the tour alone; the journeys\' kit is offered nothing and spends nothing', async function () {
+test('the sample deleted since: there is nothing to offer, and no opening is spent; the journeys\' kit is offered nothing and spends nothing', async function () {
   var first = await opened();
   type(first, 'A first line.');
   var store = await leftBehind(first);
   var docs = JSON.parse(store[appDom.KEYS.docs]);
   docs.docs = docs.docs.slice(0, 1);
   var gone = await opened({ storage: Object.assign({}, store, { [appDom.KEYS.docs]: JSON.stringify(docs) }) });
-  assert.equal(line(gone), NO_SAMPLE);
+  assert.equal(line(gone), null);
+  assert.equal(gone.doc.documentElement.classList.contains('wo-start-foot'), false);
+  assert.equal(left(gone), 2);
   await appDom.closeApp(gone.dom);
 
   var kit = await opened({ firstRun: false, storage: store });

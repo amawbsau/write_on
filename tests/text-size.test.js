@@ -5,8 +5,7 @@
 // and a size takes it as calc(<size> + var(--wo-chrome-step)) (P7 for the bar, F6 for the menus
 // and dialogs, Q2 for the rest). So that a new place cannot be forgotten silently, every size
 // written in the stylesheets is one of three things:
-//   - a size that carries the step (Midnight blue's own, drawn at a text size where the step is
-//     already 1, hold to that drawing and grow at the largest);
+//   - a size that carries the step;
 //   - a size that follows something else: inherit, em or a percentage (its parent's), a token,
 //     or nothing (0);
 //   - a size listed here with the reason it stays.
@@ -23,7 +22,7 @@ var STEP = 'var(--wo-chrome-step)';
 
 // Why a size stays as written.
 var PAGE = 'what is on the page: its text, its marks and what is drawn among them follow the page\'s own size';
-var HAND = 'Review ink\'s handwriting: drawn to sit on the page';
+var HAND = 'Show me\'s handwritten note: drawn to sit on the page';
 var GLYPH = 'an icon drawn as a letter: its size is its box';
 var SAMPLE = 'a sample of the page\'s own text in Settings';
 var TOUCH = 'by touch a field is 16 px, the least iOS leaves unzoomed';
@@ -41,21 +40,16 @@ var KEPT = {
   'figures.css .wo-inline-image-caption': PAGE,
   'figures.css .wo-inline-image-missing': PAGE,
   'source-view.css .wo-source-textarea': PAGE,
-  'review-ink.css .wo-shown-note': HAND,
-  'review-ink.css .wo-hand-num': HAND,
-  'review-ink.css .wo-hand-note': HAND,
-  'review-ink.css .wo-hand-tally': HAND,
+  'show-me.css .wo-shown-note': HAND,
   'buttons.css .wo-icon-btn': GLYPH,
   'buttons.css .wo-icon-btn-sm': GLYPH,
   'dialogs.css .wo-settings-tab::after': GLYPH,
   'lab-beside-page.css .wo-min-leave .wo-min-leave-x': GLYPH,
-  'dialogs.css .wo-marker-sample': SAMPLE,
   'dialogs.css .wo-blind-prose': SAMPLE,
   'phone.css :where(html[data-pointer="touch"]) .wo-title-input, :where(html[data-pointer="touch"]) .wo-alt-option-input, :where(html[data-pointer="touch"]) .wo-alt-add-form input, :where(html[data-pointer="touch"]) .wo-overflow-scratchpad, :where(html[data-pointer="touch"]) .wo-card-editor, :where(html[data-pointer="touch"]) .wo-budget-row input, :where(html[data-pointer="touch"]) .wo-modal input[type="text"], :where(html[data-pointer="touch"]) .wo-modal input[type="password"], :where(html[data-pointer="touch"]) .wo-modal select': TOUCH,
   'phone.css html[data-pointer="touch"] #draftsSearchInput': TOUCH,
   'readwise.css :where(html[data-pointer="touch"]) .wo-rw-search input': TOUCH,
-  'source-cards.css html[data-pointer="touch"] .wo-source-field :is(input, select, textarea)': TOUCH,
-  'themes/midnight.css html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowInput': TOUCH
+  'source-cards.css html[data-pointer="touch"] .wo-source-field :is(input, select, textarea)': TOUCH
 };
 
 function read(name) {
@@ -141,20 +135,6 @@ test('a size that carries the step adds it to a length: calc(<size> + var(--wo-c
     });
   });
   assert.deepEqual(odd, []);
-});
-
-test('Midnight blue\'s own sizes hold to its drawing, made at 20 px where the step is 1: max(<drawn>, calc(<drawn less 1> + step))', function () {
-  var odd = [];
-  var held = 0;
-  SCREEN.forEach(function (name) {
-    sizes(name).forEach(function (d) {
-      if (!carriesStep(d.value) || d.key.indexOf('jason-midnight') === -1) return;
-      var m = /^max\((\d*\.?\d+)px, calc\((\d*\.?\d+)px \+ var\(--wo-chrome-step\)\)\)$/.exec(d.size);
-      if (m && Number(m[1]) - Number(m[2]) === 1) held += 1; else odd.push(d.key + ' { ' + d.property + ': ' + d.value + ' }');
-    });
-  });
-  assert.deepEqual(odd, []);
-  assert.ok(held > 0, 'Midnight blue has sizes of its own');
 });
 
 test('a listed size is not also stepped: what stays, stays in every rule that names it', function () {

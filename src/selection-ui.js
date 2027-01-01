@@ -181,6 +181,7 @@
       Array.from(el('editorContainer').querySelectorAll('.wo-block')).forEach(function (node) {
         node.classList.toggle('is-multi-selected', ids.indexOf(node.getAttribute('data-block-id')) !== -1);
       });
+      app.tuckedNotesUi.settle(); // what is chosen shows its notes
     }
 
     /** The paragraphs chosen as text: a list's items on lines of their own, an empty line between the rest. */

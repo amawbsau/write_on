@@ -153,30 +153,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
   transform: translate(-50%, calc(-2 * var(--wo-foot-line)));
 }
 
-/* The weekly recap clears the lines at the foot, and on a phone the bar (K1). */
-html.wo-arrival-foot .wo-recap-card,
-html.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
-  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
-}
-
-html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
-  bottom: calc(20px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
-}
-
 @media (max-width: 640px) {
-  .wo-recap-card {
-    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px));
-  }
-
-  html.wo-arrival-foot .wo-recap-card,
-  html.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
-    bottom: calc(var(--wo-phone-bar-h) + 12px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
-  }
-
-  html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
-    bottom: calc(var(--wo-phone-bar-h) + 12px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
-  }
-
   html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival,
   html.wo-arrival-foot .wo-toasts,
   html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {

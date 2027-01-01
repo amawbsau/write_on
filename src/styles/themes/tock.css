@@ -53,7 +53,7 @@ html[data-theme="tock-light"] {
   --wo-accent-wash-strong: rgba(255, 215, 94, 0.48);
   /* Tock's amber (its fourth series colour), deepened here so a 2 px bar or a squiggle shows on white. */
   --wo-tock-amber: #f2a600;
-  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23d28e05' stroke-opacity='0.9' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-tock-squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23d28e05' stroke-opacity='0.9' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   --wo-warn-wash: rgba(242, 166, 0, 0.14);
   /* Tock's red (#ec4647) and green (#008a17), each deepened to read as words at 4.5:1 on the paper. */
   --wo-danger: #b82b2c;
@@ -89,7 +89,7 @@ html[data-theme="tock-dark"] {
   --wo-accent-wash: rgba(255, 215, 94, 0.10);
   --wo-accent-wash-strong: rgba(255, 215, 94, 0.20);
   --wo-tock-amber: #d28e05;
-  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23f2a600' stroke-opacity='0.8' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-tock-squiggle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%23f2a600' stroke-opacity='0.8' stroke-width='1.3' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
   --wo-warn-wash: rgba(242, 166, 0, 0.14);
   /* Tock's dark red (#eb6263) and green (#0aac23) read as they are. */
   --wo-danger: #eb6263;
@@ -102,20 +102,18 @@ html[data-theme="tock-dark"] {
   --wo-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.55);
 }
 
-/* The page in Inter sits a little closer than a serif does. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"])[data-font="sans"] {
-  --wo-editor-lh: 1.62;
-}
+/* Headings on the page: heavier and tighter, as the check-in's titles. Not on paper, which is the
+ * same in every theme (ADR 0065). */
+@media screen {
+  html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h1"] .wo-editable {
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
 
-/* Headings on the page: heavier and tighter, as the check-in's titles. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h1"] .wo-editable {
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h2"] .wo-editable {
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block[data-type="h2"] .wo-editable {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
 }
 
 /* Section labels, as the check-in's "MINIMUMS": 12 px, semibold, 0.8 px apart. */
@@ -131,9 +129,9 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-mode-btn[ar
   color: var(--wo-on-hl);
 }
 
-/* The goal and sprint bars in amber: ink would make them thin black lines, and the highlighter
- * is too pale at 2 px. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-goal-bar-fill, .wo-sprint-bar-fill) {
+/* The sprint bar in amber: ink would make it a thin black line, and the highlighter
+ * is too pale at 3 px. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-bar-fill {
   background: var(--wo-tock-amber);
 }
 
@@ -157,7 +155,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-btn {
  * and the few boxes that carry such a bar (a trim card, a flagged paragraph in the outline, a
  * source in the Readwise picker) keep a quiet corner, so the bar stays a straight line; the section
  * of Settings you are in is marked as the check-in marks it, with the highlighter and no bar. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-block, .wo-trim-card, .wo-outline-item.is-flagged, .wo-skim-item.is-asked, .wo-rw-source) {
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-block, .wo-trim-card, .wo-outline-item.is-flagged, .wo-rw-source) {
   border-radius: 6px;
 }
 
@@ -215,14 +213,4 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-panel-tab[aria-
 html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .wo-modal-body .wo-btn {
   align-self: flex-start;
   padding: 6px 14px;
-}
-
-/* The tour's "Next" is a short word in a 44 px target: without room of its own the pill is a circle. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-tour-card .wo-tour-next {
-  padding-inline: 22px;
-}
-
-/* The weekly recap is a card as the others are, on the sheet and not on the paper behind it. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-recap-card {
-  background: var(--wo-sheet);
 }

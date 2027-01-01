@@ -6,14 +6,14 @@
 // has Connections; a token Readwise refuses is said plainly; a good one connects and the section
 // reads "Connected · N highlights in M sources"; the token is in no response to the page, no
 // storage and no request to any origin but this one; it is still connected after a reload;
-// Disconnect removes it. At 1440 and at a phone's 390 px by touch, in the light, dark and Midnight
+// Disconnect removes it. At 1440 and at a phone's 390 px by touch, in the light and dark
 // blue themes: the section fits, its words can be read and its buttons can be pressed. The console
 // stays clean. Every token is a dummy made per run.
 //
 // Slice C3b, in the same two sign-ins: "From Readwise…" in the Sources tab, the picker by the
 // keyboard at 1440 (search, the listbox, three ticks) and as two steps by touch at 390, in each
 // theme; the cards added, grouped, each saying "Readwise"; the picker again with them dimmed; one
-// added to the essay with its citation; Midnight blue's card at 280 px; Disconnect, and the cards stay.
+// added to the essay with its citation; Disconnect, and the cards stay.
 var test = require('node:test');
 var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
@@ -116,7 +116,7 @@ function look(page) {
 }
 
 async function looksRight(page, name, touch) {
-  for (var id of ['light', 'dark', 'jason-midnight']) {
+  for (var id of ['tock-light', 'tock-dark']) {
     assert.equal(await theme(page, id), id);
     await page.waitForTimeout(350); // the theme's colours fade in
     var seen = await look(page);
@@ -124,7 +124,7 @@ async function looksRight(page, name, touch) {
     if (touch) assert.ok(seen.heights.every(function (h) { return h >= 44; }), name + ' in ' + id + ': 44 px targets, ' + seen.heights);
     await shot(page, 'c3-' + name + '-' + id);
   }
-  await theme(page, 'light');
+  await theme(page, 'tock-light');
 }
 
 /** The picker as it looks: what is shown of it inside the dialog and the window, each text's contrast, its targets' sizes. */
@@ -164,7 +164,7 @@ function lookAtPicker(page) {
 }
 
 async function pickerLooksRight(page, name, touch) {
-  for (var id of ['light', 'dark', 'jason-midnight']) {
+  for (var id of ['tock-light', 'tock-dark']) {
     assert.equal(await theme(page, id), id);
     await page.waitForTimeout(350); // the theme's colours fade in
     var seen = await lookAtPicker(page);
@@ -172,7 +172,7 @@ async function pickerLooksRight(page, name, touch) {
     if (touch) assert.deepEqual(seen.small, [], name + ' in ' + id + ': 44 px targets');
     await shot(page, 'c3b-' + name + '-' + id);
   }
-  await theme(page, 'light');
+  await theme(page, 'tock-light');
 }
 
 function matchLine(page, pattern) {
@@ -193,7 +193,7 @@ function cardWords(page) {
   return page.locator('#sourceCardsList .wo-source-card-from').allInnerTexts();
 }
 
-/** From "From Readwise…" at 1440, by the keyboard: search, choose, tick three, add; then the cards, the picker again, the essay, Midnight blue. */
+/** From "From Readwise…" at 1440, by the keyboard: search, choose, tick three, add; then the cards, the picker again, the essay. */
 async function pickAtDesk(page) {
   await page.click('#sourcesToggleBtn');
   await page.click('#fromReadwiseBtn');
@@ -251,8 +251,8 @@ async function pickAtDesk(page) {
   assert.equal(await page.locator('#editorContainer .wo-cite').last().innerText(), '(Solnit, n.d., p. 5)');
   await page.waitForFunction(function () { return document.querySelectorAll('.wo-source-card.is-used').length === 1; });
 
-  // Midnight blue's panel is 280 px: the word sits at the line's end, inside the card, clear of the source.
-  for (var id of ['light', 'dark', 'jason-midnight']) {
+  // The word sits at the line's end, inside the card, clear of the source.
+  for (var id of ['tock-light', 'tock-dark']) {
     await theme(page, id);
     await page.waitForTimeout(350);
     var word = await page.evaluate(function () {
@@ -263,14 +263,12 @@ async function pickAtDesk(page) {
       var box = line.getBoundingClientRect();
       var style = getComputedStyle(from);
       return { atEnd: Math.abs(box.right - at.right) < 1, clear: ref.right <= at.left, inside: at.right <= line.closest('.wo-source-card').getBoundingClientRect().right,
-        same: [style.color, style.fontSize].join() === [getComputedStyle(line).color, getComputedStyle(line).fontSize].join(), boxed: style.borderTopWidth + ' ' + style.backgroundColor,
-        panel: Math.round(document.getElementById('overflowDrawer').getBoundingClientRect().width) };
+        same: [style.color, style.fontSize].join() === [getComputedStyle(line).color, getComputedStyle(line).fontSize].join(), boxed: style.borderTopWidth + ' ' + style.backgroundColor };
     });
     assert.deepEqual([word.atEnd, word.clear, word.inside, word.same, word.boxed], [true, true, true, true, '0px rgba(0, 0, 0, 0)'], 'the card\'s "Readwise" in ' + id);
-    if (id === 'jason-midnight') assert.equal(word.panel, 280);
     await shot(page, 'c3b-cards-1440-' + id);
   }
-  await theme(page, 'light');
+  await theme(page, 'tock-light');
 }
 
 /** At 390 by touch: the picker fills the phone and is two steps; a tick is kept through Back; the card is added. */

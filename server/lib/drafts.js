@@ -7,7 +7,7 @@
 // kept unless the person sets a retention in days; then older versions go, never a draft's
 // current one. Ids are the server's own random tokens; an id that isn't the person's is simply
 // not found, whoever owns it. A save may carry the draft's own data, `meta` (the page's doc.meta:
-// brief, clear-writing switch, backed claims, images), sealed with its title and text in the same
+// clear-writing switch, backed claims, images, a brief from before it was cut), sealed with its title and text in the same
 // version; absent, it is {}, so older pages and versions stored before it read back unchanged.
 // Its large pictures are stored once per draft, beside the versions that show them (pictures.js).
 // What one person's drafts and history may take is capped (`storageMax`): a save past it is refused

@@ -9,7 +9,6 @@ var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
 var Policy = require('../src/storage-policy.js');
 var Snapshots = require('../src/snapshots.js');
-var TodaysInk = require('../src/todays-ink.js');
 
 function block(variants, activeVariant) {
   return { id: 'b1', type: 'p', ghosted: false, variants: variants, activeVariant: activeVariant };
@@ -34,9 +33,9 @@ test('shownVariant is empty for a block with no words', function () {
   assert.equal(Core.shownVariant(null), '');
 });
 
-test("Time-Lapse and Today's Ink read an out-of-range choice as the page shows it", function () {
+test('Time-Lapse and Compare read an out-of-range choice as the page shows it', function () {
   assert.equal(Snapshots.shownText(block(['old', 'kept'], 9)), 'kept');
-  assert.deepEqual(TodaysInk.changedBlocks([block(['old', 'kept'], 1)], [block(['old', 'kept'], 9)]), {});
+  assert.equal(Snapshots.compareBlocks([block(['old', 'kept'], 1)], [block(['old', 'kept'], 9)])[0].status, 'same');
 });
 
 function metaDefaults() {

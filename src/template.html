@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-scheme="light" data-font="serif" data-hl="squiggle" data-chrome="full" data-writeon="on">
+<html lang="en" data-theme="tock-light" data-scheme="light" data-font="sans" data-hl="squiggle" data-chrome="full" data-writeon="on">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Write_On" />
-  <meta id="themeColorMeta" name="theme-color" content="#faf8f5" />
+  <meta id="themeColorMeta" name="theme-color" content="#faf6ee" />
   <!--__PWA_HEAD__-->
   <title>drafti.ng</title>
   <style>
@@ -35,18 +35,9 @@
     <p class="wo-boot-late">Still loading. On a slow connection this can take a minute or more. If nothing changes, reload the page.</p>
     <p class="wo-boot-failed">drafti.ng did not start. Reload the page to try again.</p>
   </div>
-  <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
   <p id="leftOffNote" class="wo-left-off-note wo-hidden" role="status"><button id="leftOffBtn" class="wo-left-off-btn" type="button"><span class="wo-left-off-label">You left off at</span> <span id="leftOffLine" class="wo-left-off-line"></span></button></p>
-  <section id="recapCard" class="wo-recap-card wo-hidden" aria-labelledby="recapHeading">
-    <div class="wo-recap-head">
-      <h2 id="recapHeading">Last week</h2>
-      <button id="recapDismissBtn" class="wo-icon-btn" type="button" aria-label="Dismiss the weekly recap">×</button>
-    </div>
-    <p id="recapWeek" class="wo-recap-week"></p>
-    <ul id="recapLines" class="wo-recap-lines"></ul>
-  </section>
   <div id="appRoot" class="wo-app">
     <!-- The first tab stop, shown only while focused: past the top bar's stops to the writing (DR6). -->
     <button id="skipToPage" class="wo-skip-link" type="button">Skip to the page</button>
@@ -145,9 +136,7 @@
               <div class="wo-session-row">
                 <span id="sessionStatsText" class="wo-budget-status">Session: +0 drafted · 0 ghosted · 0 kept</span>
                 <div class="wo-session-btns">
-                  <button id="todaysInkToggleBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Today’s Ink</button>
                   <button id="openTimelapseBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Time-Lapse</button>
-                  <button id="chainCalendarBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal">Chain calendar</button>
                   <button id="sprintBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal">Sprint</button>
                 </div>
               </div>
@@ -183,8 +172,7 @@
             <button id="outlinePanelBtn" class="wo-menu-item" type="button" aria-controls="outlineDrawer" title="Paragraph notes: each paragraph's job, the questions worth asking and your one-line notes, beside the page"><span>Paragraph notes</span></button>
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud: hear the draft, sentence by sentence"><span>Read aloud</span><kbd></kbd></button>
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
-            <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
-            <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
+            <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: this draft's history, to restore an earlier state"><span>Time-Lapse</span></button>
             <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25, 45 or 90 minutes"><span>Sprint…</span></button>
             <button id="menuStarter" class="wo-menu-item wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page"><span>Give me a starter…</span></button>
             <div class="wo-menu-divider"></div>
@@ -201,10 +189,6 @@
             <div class="wo-menu-divider"></div>
             <button id="menuFind" class="wo-menu-item" type="button" title="Find in the draft"><span>Find…</span><kbd></kbd></button>
             <button id="menuReplace" class="wo-menu-item" type="button" title="Find and replace in the draft"><span>Replace…</span><kbd></kbd></button>
-            <div class="wo-menu-divider"></div>
-            <div class="wo-menu-section-label">Help</div>
-            <button id="menuTour" class="wo-menu-item" type="button" title="Tour of the controls: where things are, one at a time"><span>Tour of the controls</span></button>
-            <button id="menuTutorial" class="wo-menu-item" type="button" title="Tutorial draft: learn drafti.ng by doing, in a draft of its own"><span>Tutorial draft</span></button>
           </div>
         </div>
 
@@ -293,9 +277,6 @@
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
       <button id="mobileAccountBtn" class="wo-btn wo-btn-plain wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
-      <div class="wo-mobile-group-label">Help</div>
-      <button id="mobileTourBtn" class="wo-btn wo-btn-plain" type="button">Tour of the controls</button>
-      <button id="mobileTutorialBtn" class="wo-btn wo-btn-plain" type="button">Tutorial draft</button>
     </nav>
 
     <!-- Focus mode (minimal chrome): a hairline towards the target, one quiet line, a small dock -->
@@ -305,28 +286,18 @@
       </div>
       <div class="wo-min-top">
         <p id="minFocusLine" class="wo-min-line">
-          <button id="minCountText" class="wo-min-count" type="button" title="drafti.ng marks on or off" aria-pressed="true">0 words 0 chars</button><span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
+<span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
         </p>
-        <!-- Midnight blue's view icons (slice 15c): Write_On's marks on or off, and the Markdown -->
-        <nav id="minMidViews" class="wo-mid-views" aria-label="View">
-          <button id="minMarksBtn" class="wo-mid-icon" type="button" data-command="view.mode" data-mode="review" aria-label="View"><svg viewBox="0 0 26 17" aria-hidden="true"><circle class="wo-mid-dot" data-dot="write" cx="4.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="edits" cx="13" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><circle class="wo-mid-dot" data-dot="review" cx="21.5" cy="5.5" r="3.3" stroke="currentColor" stroke-width="1.8"/><rect class="wo-mid-on" x="0" y="15.5" width="26" height="1.5" rx="0.75" fill="currentColor"/></svg></button>
-          <button id="minSourceBtn" class="wo-mid-icon" type="button" data-command="view.source"><svg viewBox="0 0 25.5 18" aria-hidden="true"><rect x="0.8" y="0.8" width="23.9" height="16.4" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 13V5l3.2 4 3.2-4v8M17.8 5v7.6M15 10l2.8 2.8 2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        </nav>
         <div class="wo-min-top-right">
-          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span class="wo-min-leave-word"> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
+          <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
         </div>
       </div>
 
       <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
         <button id="minDraftsBtn" class="wo-min-chip" type="button" title="Library">Library</button>
         <button id="minLabBtn" class="wo-min-chip" type="button" title="Lab: findings worth a look">Lab <span id="minLabCount">0</span></button>
-        <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Overflow: passages set aside">Overflow <span id="minOverflowCount">0</span><svg class="wo-mid-xyz-icon" viewBox="0 0 25 17.5" aria-hidden="true"><rect x="0.8" y="0.8" width="23.4" height="15.9" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.6 4.8l3.6 7.9M8.2 4.8l-3.6 7.9M10.4 4.8l2.1 4 2.1-4M12.5 8.8v3.9M16.4 4.8h4l-4 7.9h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button id="minPaletteBtn" class="wo-min-chip" type="button" aria-label="Command palette" title="Command palette"><kbd id="minPaletteKey">Ctrl+K</kbd><svg class="wo-mid-key-icon" viewBox="0 0 25 17.5" aria-hidden="true"><rect x="0.8" y="0.8" width="23.4" height="15.9" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 5.5h.01M9.7 5.5h.01M13.3 5.5h.01M17 5.5h.01M5 8.7h.01M8.7 8.7h.01M12.5 8.7h.01M16.3 8.7h.01M20 8.7h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 12.6h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-      </nav>
-      <!-- Midnight blue's foot row (slice 15c): save, open and post, each a command from the registry -->
-      <nav id="minMidFoot" class="wo-mid-foot" aria-label="File">
-        <button id="minSaveBtn" class="wo-mid-icon" type="button" data-command="file.save"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><path d="M1.5 3.2c0-.9.8-1.7 1.7-1.7h9.6l3.2 3.2v9.6c0 .9-.8 1.7-1.7 1.7H3.2c-.9 0-1.7-.8-1.7-1.7z M5 1.5v4h6.5v-4 M4.5 16v-5.5h8.5V16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-        <button id="minOpenBtn" class="wo-mid-icon" type="button" data-command="file.open"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><path d="M1.5 3.2c0-.9.8-1.7 1.7-1.7h3.6l2 2.4h5.5c.9 0 1.7.8 1.7 1.7v8.6c0 .9-.8 1.7-1.7 1.7H3.2c-.9 0-1.7-.8-1.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+        <button id="minOverflowBtn" class="wo-min-chip" type="button" title="Overflow: passages set aside">Overflow <span id="minOverflowCount">0</span></button>
+        <button id="minPaletteBtn" class="wo-min-chip" type="button" aria-label="Command palette" title="Command palette"><kbd id="minPaletteKey">Ctrl+K</kbd></button>
       </nav>
     </div>
 
@@ -419,12 +390,6 @@
           <!-- OQ-17: the reference list a printed piece ends with, drawn when the page is printed (src/citation-ui.js); never on the screen -->
           <section id="printReferences" class="wo-print-references"></section>
 
-          <!-- Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings drawn by hand on the page, in Review -->
-          <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="The Lab’s ink, by hand"></section>
-
-          <!-- Skim view (issue #42, CM5): what a skimmer sees, in place of the page, in the Skim view mode -->
-          <section id="skimView" class="wo-skim" aria-label="Skim view: what a skimmer sees"></section>
-
           <!-- The starter (slice K6): three cards dealt on the page, only when asked -->
           <section id="starterDeal" class="wo-starter wo-hidden" aria-labelledby="starterHeading">
             <div class="wo-starter-head">
@@ -485,7 +450,6 @@
         <!-- In-Manuscript Floating Lab Guide (matching Jason's video) -->
         <div id="labGuideOverlay" class="wo-lab-guide wo-hidden" role="dialog" aria-label="The Lab guide">
           <div class="wo-lab-guide-head">
-            <button id="labGuideFullBtn" class="wo-lab-guide-full" type="button">The Lab guide… <small>every finding</small></button>
             <strong>The Lab guide.</strong>
             <span class="wo-lab-guide-sub">Highlight issues or preview cuts without changing your draft</span>
             <button id="closeLabGuideBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" title="Close Lab guide" aria-label="Close Lab guide">×</button>
@@ -545,14 +509,11 @@
           </div>
         </div>
 
-        <!-- Draft Settlement Time-Lapse Scrubber -->
+        <!-- Time-Lapse: the draft's snapshots -->
         <div id="timelapseBar" class="wo-walkthrough-bar wo-hidden" role="region" aria-label="Draft time-lapse">
-          <div class="wo-walk-info">
-            <strong id="timelapseLabel">Snapshot</strong>
-          </div>
           <p id="timelapseUnread" class="wo-timelapse-unread wo-hidden" role="status"></p>
           <div class="wo-walk-actions wo-timelapse-controls">
-            <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
+            <select id="timelapseList" class="wo-mini-select wo-timelapse-list" aria-label="Snapshot to show"></select>
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this snapshot</button>
             <button id="timelapseCloseBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Back to now</button>
             <button id="timelapseServerBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Versions on the server</button>
@@ -581,7 +542,7 @@
             <div>
               <strong>Working Markdown Source</strong>
               <span class="wo-source-legend">
-                <span class="wo-source-legend-item"><code>{opt 1 || &gt;opt 2}</code> inline alt</span> · <span class="wo-source-legend-item"><code>{~~ghost~~}</code> dimmed</span> · <span class="wo-source-legend-item"><code>:::alt</code> block takes</span> · <span class="wo-source-legend-item"><code>:::ghost</code> dimmed block</span> · <span class="wo-source-legend-item"><code>&lt;!-- overflow --&gt;</code></span>
+                <span class="wo-source-legend-item"><code>{opt 1 || &gt;opt 2}</code> inline alt</span> · <span class="wo-source-legend-item"><code>{~~ghost~~}</code> dimmed</span> · <span class="wo-source-legend-item"><code>[? note]</code> to develop</span> · <span class="wo-source-legend-item"><code>[= term]</code> glossary</span> · <span class="wo-source-legend-item"><code>:::alt</code> block takes</span> · <span class="wo-source-legend-item"><code>:::ghost</code> dimmed block</span> · <span class="wo-source-legend-item"><code>&lt;!-- overflow --&gt;</code></span>
               </span>
             </div>
             <button id="applySourceBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Return to page view (Ctrl+U)</button>
@@ -625,7 +586,6 @@
           <label for="overflowScratchpad" class="wo-lab-section-title">Scratch notes</label>
           <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Notes, word ideas, a rough outline: saved with this draft"></textarea>
         </div>
-        <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the scratch notes">· notes</button></p>
         </div>
 
         <!-- Source cards (stream #293, ADR 0069; src/source-cards-ui.js): passages collected for this essay -->
@@ -677,43 +637,9 @@
         <div id="labFold" class="wo-lab-folded wo-hidden" role="region" aria-label="Finding"></div>
 
         <div id="labClearWriting" class="wo-lab-cw">
-          <!-- The header in rows (slice U11c): the checks' switch, then Brief… and Ideas… side by side as quiet buttons -->
-          <div class="wo-lab-cw-row">
-            <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing and marketing checks</span></label>
-          </div>
-          <div class="wo-lab-cw-actions">
-            <button id="labBriefBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
-            <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
-          </div>
-          <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
-          <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
-            <span class="wo-backed-claims-label">Backed in this draft</span>
-            <ul id="labBackedClaimsList" class="wo-backed-claims-list" aria-label="Claims ticked as backed in this draft"></ul>
-          </div>
-          <div id="labMarketing" class="wo-lab-marketing wo-hidden" role="group" aria-labelledby="labMarketingTitle">
-            <div id="labMarketingTitle" class="wo-lab-marketing-title">Marketing</div>
-            <div class="wo-you-we">
-              <span class="wo-you-we-label" id="labYouWeLabel">You vs we</span>
-              <div id="labYouWe" class="wo-you-we-bar" role="meter" aria-labelledby="labYouWeLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="labYouWeFill" class="wo-you-we-fill"></span></div>
-              <span id="labYouWeCounts" class="wo-you-we-counts"></span>
-            </div>
-            <p id="labYouWeText" class="wo-you-we-text"></p>
-            <!-- AI-key options (issue #42, CM11; src/ai-options.js): sent only when the author asks -->
-            <div id="labAiReaders" class="wo-ai-readers">
-              <p class="wo-reader-intro">Ask your AI provider (Settings, AI) to read this draft and its brief as a doubter, as the brief’s reader or as another reader named there. Sent only when you ask. Feedback only: no wording is shown.</p>
-              <div class="wo-ai-readers-actions">
-                <button id="aiScepticBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">A sceptic’s objections</button>
-                <button id="aiPersonaBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">The brief’s reader</button>
-                <span id="aiOtherReaders" class="wo-ai-others"></span>
-              </div>
-              <p id="aiReadersStatus" class="wo-reader-status" aria-live="polite"></p>
-              <div id="aiReadersBody" class="wo-reader-body wo-hidden">
-                <div id="aiReadersTitle" class="wo-lab-section-title"></div>
-                <p id="aiReadersSaying" class="wo-reader-saying"></p>
-                <ol id="aiReadersList" class="wo-reader-list" aria-labelledby="aiReadersTitle"></ol>
-              </div>
-            </div>
-          </div>
+          <!-- The checks' switch, and beside it, while they are on, the way to the idea tools -->
+          <label class="wo-craft-check"><input id="labClearWritingToggle" type="checkbox" /><span>Clear writing checks</span></label>
+          <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
         </div>
         <div id="labScores" class="wo-lab-scores" role="list" aria-label="Scores"></div>
         <div class="wo-lab-section">
@@ -733,6 +659,23 @@
             <p class="wo-verify-intro">Numbers, dates, names, quotations and absolutes in this draft. Tick each once you have checked it.</p>
             <p id="labVerifySummary" class="wo-verify-summary" aria-live="polite"></p>
             <ul id="labVerifyList" class="wo-verify-list" aria-label="Things to verify in this draft"></ul>
+          </div>
+        </details>
+
+        <!-- The writer's own marks, [? note] and [= term] (ADR 0097; src/open-notes-ui.js): each list only when it has something in it -->
+        <details id="labDevelop" class="wo-lab-fold wo-hidden" open>
+          <summary>To develop <span id="labDevelopCount" class="wo-badge wo-badge-muted">0</span></summary>
+          <div class="wo-lab-section">
+            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Delete a note once it is done.</p>
+            <ul id="labDevelopList" class="wo-verify-list" aria-label="Notes to develop in this draft"></ul>
+            <p id="labDevelopOverflow" class="wo-verify-summary"></p>
+          </div>
+        </details>
+        <details id="labGlossary" class="wo-lab-fold wo-hidden">
+          <summary>Glossary <span id="labGlossaryCount" class="wo-badge wo-badge-muted">0</span></summary>
+          <div class="wo-lab-section">
+            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked.</p>
+            <ul id="labGlossaryList" class="wo-verify-list" aria-label="Terms in this draft"></ul>
           </div>
         </details>
 
@@ -801,7 +744,6 @@
               <label class="wo-craft-check"><input id="craftEchoToggle" type="checkbox" checked /><span>Echoes: a word repeated nearby</span></label>
               <label class="wo-craft-check"><input id="craftRepeatsToggle" type="checkbox" /><span>Used often: words and phrases across the draft</span></label>
               <label class="wo-craft-check"><input id="craftSpineToggle" type="checkbox" /><span>Outline &amp; reorder</span></label>
-              <label class="wo-craft-check"><input id="craftTodaysInkToggle" type="checkbox" /><span>Today’s Ink highlights</span></label>
             </div>
             <div id="rhythmView" class="wo-rhythm-view wo-hidden">
               <p id="rhythmSummary" class="wo-rhythm-summary"></p>
@@ -898,7 +840,6 @@
         </span>
       </div>
       <div id="altKeys" class="wo-alt-keys"></div>
-      <p class="wo-mid-hint">return adds<span class="wo-mid-hint-keys"> · esc closes</span></p>
     </div>
 
     <!-- Inline Image Inspector Popover -->
@@ -1156,33 +1097,6 @@
       </div>
     </div>
 
-    <div id="chainModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="chainHeading">
-      <div class="wo-modal wo-chain-modal">
-        <div class="wo-modal-head">
-          <div>
-            <h2 id="chainHeading">Writing chain</h2>
-            <span id="chainSummary" class="wo-setting-status"></span>
-          </div>
-          <button id="closeChainBtn" class="wo-icon-btn" type="button" aria-label="Close the chain calendar">×</button>
-        </div>
-        <div class="wo-modal-body">
-          <div class="wo-chain-nav">
-            <button id="chainPrevBtn" class="wo-icon-btn" type="button" aria-label="Previous month">‹</button>
-            <h3 id="chainMonthTitle" class="wo-chain-month" aria-live="polite"></h3>
-            <button id="chainNextBtn" class="wo-icon-btn" type="button" aria-label="Next month">›</button>
-          </div>
-          <table id="chainGrid" class="wo-chain-grid" aria-labelledby="chainMonthTitle"><thead></thead><tbody></tbody></table>
-          <ul class="wo-chain-legend">
-            <li><span class="wo-chain-swatch wo-chain-goal" aria-hidden="true"></span>Goal met</li>
-            <li><span class="wo-chain-swatch wo-chain-wrote" aria-hidden="true"></span>Some writing</li>
-            <li><span class="wo-chain-swatch wo-chain-rest" aria-hidden="true"></span>Rest day</li>
-            <li><span class="wo-chain-swatch wo-chain-frozen" aria-hidden="true"></span>Freeze day</li>
-            <li id="chainMilestoneLegend" class="wo-hidden"><span class="wo-chain-swatch wo-chain-milestone" aria-hidden="true"></span>Milestone</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
     <div id="sprintModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="sprintHeading">
       <div class="wo-modal wo-sprint-modal">
         <div class="wo-modal-head">
@@ -1273,55 +1187,6 @@
       </div>
     </div>
 
-    <div id="briefModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="briefHeading">
-      <div class="wo-modal wo-brief-modal">
-        <div class="wo-modal-head">
-          <div>
-            <h2 id="briefHeading">Brief</h2>
-            <span class="wo-setting-status">Kept with this draft, on this device.</span>
-          </div>
-          <button id="closeBriefBtn" class="wo-icon-btn" type="button" aria-label="Close the brief">×</button>
-        </div>
-        <form id="briefForm" class="wo-modal-body wo-brief-form" novalidate>
-          <label class="wo-craft-check wo-brief-switch"><input id="briefChecksToggle" type="checkbox" /><span>Clear writing and marketing checks for this draft</span></label>
-          <div class="wo-setting-stack">
-            <label for="briefAudience">Who it’s for</label>
-            <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
-            <input id="briefAudienceOwn" class="wo-setting-textarea wo-hidden" data-brief="audienceOwn" type="text" maxlength="80" aria-label="Who it’s for, in your words" placeholder="In your words" />
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefAwareness">How aware they are</label>
-            <select id="briefAwareness" class="wo-setting-textarea" data-brief="awareness"></select>
-          </div>
-          <div class="wo-setting-stack wo-brief-readers">
-            <label for="briefReader-signs-who">Who else reads this</label>
-            <p class="wo-setting-note">Beside the reader above: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre). Under Marketing in the Lab, your AI provider can read the draft as any of them.</p>
-            <div id="briefReadersRows" class="wo-plan-readers"></div>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefProblem">The problem, in the reader’s words</label>
-            <textarea id="briefProblem" class="wo-setting-textarea" data-brief="problem" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefOneThing">The one thing to say</label>
-            <textarea id="briefOneThing" class="wo-setting-textarea" data-brief="oneThing" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefProof">Proof</label>
-            <textarea id="briefProof" class="wo-setting-textarea" data-brief="proof" rows="2" maxlength="600"></textarea>
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefCallToAction">Call to action</label>
-            <input id="briefCallToAction" class="wo-setting-textarea" data-brief="callToAction" type="text" maxlength="600" />
-          </div>
-          <div class="wo-setting-stack">
-            <label for="briefTone">Tone</label>
-            <input id="briefTone" class="wo-setting-textarea" data-brief="tone" type="text" maxlength="80" />
-          </div>
-        </form>
-      </div>
-    </div>
-
     <!-- Idea tools (issue #42, CM9; src/prompt-cards.js): opened by the author, only while the draft has the checks on -->
     <div id="ideasModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
       <div class="wo-modal wo-ideas-modal">
@@ -1379,7 +1244,7 @@
             </form>
             <div id="ideasAiTakes" class="wo-ideas-ai-takes">
               <button id="ideasAiTakesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">More takes from your AI</button>
-              <p class="wo-ideas-small">Sends the heading’s takes, this draft and its brief to your AI provider (Settings, AI), only when you ask. Nothing is added until you choose.</p>
+              <p class="wo-ideas-small">Sends the heading’s takes and this draft to your AI provider (Settings, AI), only when you ask. Nothing is added until you choose.</p>
               <p id="ideasAiTakesStatus" class="wo-ideas-small" aria-live="polite"></p>
               <ul id="ideasAiTakesList" class="wo-shelf-list" aria-label="Takes from your AI"></ul>
             </div>
@@ -1483,7 +1348,7 @@
           <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
             <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
             <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>
-            <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Goals &amp; habits</button>
+            <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Habits</button>
             <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
             <!-- The hosted app, signed in (src/readwise-ui.js, ADR 0070): what the account is connected to. -->
@@ -1502,31 +1367,10 @@
             </div>
             <p id="visitThemeNote" class="wo-setting-note wo-hidden"></p>
             <div class="wo-setting-row">
-              <label for="settingFont">Typography</label>
-              <select id="settingFont">
-                <option value="serif">Editorial serif (Charter / Georgia)</option>
-                <option value="sans">Clean sans (system UI; Inter in the cream themes)</option>
-                <option value="mono">Typewriter mono</option>
-                <option value="alegreya">Alegreya Sans + small caps (humanist sans)</option>
-                <option value="source-sans">Source Sans 3 (plain sans)</option>
-                <option value="inter-mono">Inter + mono meta (sans, mono details)</option>
-              </select>
-            </div>
-            <div class="wo-setting-row wo-setting-choices">
-              <span id="settingHighlightLabel" class="wo-setting-choices-label">Take marker</span>
-              <div id="settingHighlight" class="wo-choice-group" role="radiogroup" aria-labelledby="settingHighlightLabel"></div>
-            </div>
-            <div class="wo-setting-row">
               <label for="settingFontSize">Text size (<span id="settingFontSizeVal">19</span>px)</label>
               <input id="settingFontSize" type="range" min="15" max="23" step="1" value="19" />
             </div>
             <p id="settingFontSizeSample" class="wo-size-sample">Write first, choose later: the words you keep are the ones that earn it.</p>
-            <!-- FW-08: how long a line of the page is (ADR 0068, src/quiet-page.js) -->
-            <div class="wo-setting-row">
-              <label for="settingLineLength">Line length</label>
-              <select id="settingLineLength" aria-describedby="settingLineLengthNote"></select>
-            </div>
-            <p id="settingLineLengthNote" class="wo-setting-note">How many characters a line of the page holds. It follows the text size. A printed page keeps its own.</p>
             <div class="wo-setting-row">
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
               <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" aria-describedby="settingGhostOpacityNote" />
@@ -1540,27 +1384,6 @@
               <input id="settingMinimalChrome" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingMinimalChrome">Focus mode: hide the toolbar (Ctrl+Shift+M; Esc leaves)</label>
             </div>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingSkimView" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSkimViewNote" />
-              <label for="settingSkimView">Skim view in the view switch</label>
-            </div>
-            <p id="settingSkimViewNote" class="wo-setting-note wo-skim-note">A fourth view beside Write, Edits and Review: the title, headings, each paragraph’s first sentence, the bold text and the last line, as a reader who skims sees them. With a draft’s clear writing checks on, it asks whether the opening and each section lead with the brief’s one thing.</p>
-            <div class="wo-setting-row">
-              <label for="settingReviewNotes">Review’s notes</label>
-              <select id="settingReviewNotes" aria-describedby="settingReviewNotesNote">
-                <option value="tidy">Tidy: cards in the Lab</option>
-                <option value="hand">By hand: questions in the margin</option>
-              </select>
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingReviewPen">Pen for notes by hand</label>
-              <select id="settingReviewPen" aria-describedby="settingReviewNotesNote">
-                <option value="red">Red pen</option>
-                <option value="blue">Blue pen</option>
-                <option value="pencil">Pencil</option>
-              </select>
-            </div>
-            <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
@@ -1625,64 +1448,10 @@
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>
             </div>
-            <div class="wo-setting-row">
-              <span class="wo-setting-status">Learn drafti.ng</span>
-              <button id="settingsTourBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Take the tour</button>
-              <button id="settingsTutorialBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open the tutorial draft</button>
-            </div>
           </section>
 
           <section id="settingsPanel-goals" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-goals">
             <p id="goalsAccountNote" class="wo-setting-status wo-hidden" role="status"></p>
-            <div class="wo-setting-row">
-              <label for="settingDailyGoal">Daily word goal</label>
-              <input id="settingDailyGoal" class="wo-input-goal" type="number" min="0" max="100000" step="50" inputmode="numeric" placeholder="None" aria-describedby="settingDailyGoalNote" />
-            </div>
-            <p id="settingDailyGoalNote" class="wo-setting-note">Words written today, in any draft: what you add counts, and cutting never takes words back off. Kept on this device only.</p>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingGoalBar" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingGoalBar">Progress bar across the top of the page</label>
-            </div>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingGoalConfetti" class="wo-switch" type="checkbox" role="switch" />
-              <label for="settingGoalConfetti">Confetti when the goal is reached (once a day; none with reduced motion)</label>
-            </div>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingChainCalendar" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingChainNote" />
-              <label for="settingChainCalendar">Chain calendar, from the word count and the Tools menu</label>
-            </div>
-            <p id="settingChainNote" class="wo-setting-note">A day keeps the chain when its goal is met, or with any writing on a day without one. Each day is judged against the goal it had.</p>
-            <fieldset class="wo-setting-fieldset">
-              <legend>Rest days: shown, and they don't break the chain</legend>
-              <div class="wo-chain-rest-days">
-                <label class="wo-chain-rest-day" title="Monday"><input id="settingChainRest1" type="checkbox" data-rest-day="1" /><span>Mon</span></label>
-                <label class="wo-chain-rest-day" title="Tuesday"><input id="settingChainRest2" type="checkbox" data-rest-day="2" /><span>Tue</span></label>
-                <label class="wo-chain-rest-day" title="Wednesday"><input id="settingChainRest3" type="checkbox" data-rest-day="3" /><span>Wed</span></label>
-                <label class="wo-chain-rest-day" title="Thursday"><input id="settingChainRest4" type="checkbox" data-rest-day="4" /><span>Thu</span></label>
-                <label class="wo-chain-rest-day" title="Friday"><input id="settingChainRest5" type="checkbox" data-rest-day="5" /><span>Fri</span></label>
-                <label class="wo-chain-rest-day" title="Saturday"><input id="settingChainRest6" type="checkbox" data-rest-day="6" /><span>Sat</span></label>
-                <label class="wo-chain-rest-day" title="Sunday"><input id="settingChainRest0" type="checkbox" data-rest-day="0" /><span>Sun</span></label>
-              </div>
-            </fieldset>
-            <div class="wo-setting-row">
-              <label for="settingChainFreezes">Freeze days a month, to keep the chain through a missed day</label>
-              <select id="settingChainFreezes" class="wo-select-short">
-                <option value="0">None</option>
-                <option value="1">One</option>
-                <option value="2">Two</option>
-              </select>
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingChainBy">Count the chain</label>
-              <select id="settingChainBy" class="wo-select-short">
-                <option value="day">By day</option>
-                <option value="week">By week</option>
-              </select>
-            </div>
-            <div class="wo-setting-row">
-              <label for="settingChainWeekDays">Days a week, counting by week</label>
-              <input id="settingChainWeekDays" class="wo-input-goal" type="number" min="1" max="7" step="1" inputmode="numeric" />
-            </div>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote visitSprintsNote" />
               <label for="settingSprints">Sprint timer, from the word count and the Tools menu</label>
@@ -1701,16 +1470,6 @@
                 <option value="120">2 minutes</option>
               </select>
             </div>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingMilestones" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingMilestonesNote" />
-              <label for="settingMilestones">Milestones in the chain calendar</label>
-            </div>
-            <p id="settingMilestonesNote" class="wo-setting-note">A quiet mark on the day a draft first reaches 1,000 words written, and on the days a chain reaches 7, 30 and 100.</p>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingWeeklyRecap" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingWeeklyRecapNote" />
-              <label for="settingWeeklyRecap">Weekly recap on the first open of the week</label>
-            </div>
-            <p id="settingWeeklyRecapNote" class="wo-setting-note">One card with last week's words, days, longest sprint and most-worked draft; dismiss it and it stays away until next week.</p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingStarter" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingStarterNote" />
               <label for="settingStarter">Starter, from the page and the Tools menu</label>
@@ -1733,12 +1492,6 @@
               <textarea id="settingPhraseNeverCheck" class="wo-setting-textarea" rows="3" spellcheck="false" aria-describedby="settingPhraseNote"></textarea>
             </div>
             <p id="settingPhraseNote" class="wo-setting-note">The Lab asks about each phrase on your watch list, and never about a phrase here or a list turned off. Kept with your settings on this device.</p>
-            <h3 class="wo-setting-subhead">Your glossary</h3>
-            <div class="wo-setting-stack">
-              <label for="settingJargonGlossary">Terms and their plain-English glosses, one a line: term = gloss</label>
-              <textarea id="settingJargonGlossary" class="wo-setting-textarea" rows="4" spellcheck="false" aria-describedby="settingJargonNote"></textarea>
-            </div>
-            <p id="settingJargonNote" class="wo-setting-note wo-glossary-note">With the clear writing and marketing checks on, the Lab asks whether the brief’s reader will know each technical term, from its own building physics and Passivhaus list and yours, and shows the gloss. A gloss here replaces the Lab’s own. Terms of four letters or fewer are matched as you write them. Kept with your settings on this device.</p>
           </section>
 
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
@@ -1850,6 +1603,10 @@
 
           <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">
             <ul id="shortcutsList" class="wo-shortcuts" aria-label="Shortcuts"></ul>
+            <h3>Typed as you write</h3>
+            <p class="wo-setting-note"><code>[? find a reference]</code> leaves a note to develop later. It is never counted and never leaves in an export. In Write it is tucked away once you leave its paragraph, and a ringed dot in the margin brings it back.</p>
+            <p class="wo-setting-note"><code>[= thermal bridge]</code> marks a term. Its words are ordinary text everywhere.</p>
+            <p class="wo-setting-note">The Lab lists both again, under To develop and Glossary. <code>\[</code> types the bracket itself.</p>
           </section>
 
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
@@ -2005,7 +1762,6 @@
             <summary>The fonts in the page</summary>
             <ul id="aboutFontList" class="wo-setting-note">
               <li>Alegreya Sans and Alegreya Sans SC: Copyright 2013 The Alegreya Sans Project Authors.</li>
-              <li>IBM Plex Mono: Copyright 2017 IBM Corp.</li>
               <li>Caveat: Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat).</li>
               <li>Inter: Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter).</li>
             </ul>
@@ -2151,12 +1907,10 @@ SOFTWARE.</pre>
       <a id="arrivalBackLink" class="wo-arrival-link wo-arrival-back wo-hidden" rel="noopener noreferrer"></a>
       <button id="arrivalCloseBtn" class="wo-arrival-close" type="button">×</button>
     </div>
-    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample, offered. After the
+    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the sample, offered. After the
          visit's line: where both show, the way back is read first (ADR 0072, amended). -->
     <div id="startOffer" class="wo-start-offer wo-hidden" role="group">
       <span id="startOfferLead" class="wo-start-offer-lead"></span>
-      <button id="startOfferTourBtn" class="wo-start-offer-link" type="button"></button>
-      <span id="startOfferDot" aria-hidden="true">·</span>
       <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
       <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
     </div>
@@ -2171,21 +1925,6 @@ SOFTWARE.</pre>
     <h2 id="drawingTitle" class="wo-drawing-title" tabindex="-1">Drawing</h2>
     <p id="drawingNote" class="wo-drawing-note" role="status"></p>
     <div id="drawingHost" class="wo-drawing-host"></div>
-  </section>
-
-  <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
-       Outside #appRoot, so a dialog that makes the page inert doesn't take it too. -->
-  <div id="tourRing" class="wo-tour-ring wo-hidden" aria-hidden="true"></div>
-  <section id="tourCard" class="wo-tour-card wo-hidden" role="dialog" aria-modal="false" aria-labelledby="tourTitle" aria-describedby="tourText">
-    <h2 id="tourTitle" class="wo-tour-title" tabindex="-1"></h2>
-    <p id="tourText" class="wo-tour-text"></p>
-    <div class="wo-tour-foot">
-      <span id="tourCount" class="wo-tour-count"></span>
-      <button id="tourSkipBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-tour-skip" type="button">Skip tour</button>
-      <button id="tourBackBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Back</button>
-      <button id="tourNextBtn" class="wo-btn wo-btn-xs wo-tour-next" type="button">Next</button>
-      <button id="tourTutorialBtn" class="wo-btn wo-btn-xs wo-tour-next wo-tour-tutorial wo-hidden" type="button">Open the tutorial draft</button>
-    </div>
   </section>
 
   <script>
