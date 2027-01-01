@@ -130,6 +130,8 @@ for (var size of Object.keys(SIZES)) {
     test('a space at the end of a full line puts the caret where the next letter goes: ' + kind + ', ' + size, spaceAtTheEnd(FULL[kind], size));
   }
 
+  test('a space after a note that ends a full line, with words under it: ' + size, spaceBeforeMore(size));
+
   test('a tap past a paragraph that ends in a hidden note leaves the caret after it: ' + size, tapPast(size));
 }
 
@@ -156,6 +158,47 @@ function spaceAtTheEnd(words, size) {
     var letter = await lastLetter(page);
     assert.ok(Math.abs(letter.x - was.x) < 1 && Math.abs(letter.y - was.y) < 3, JSON.stringify([was, letter]));
     await draftIs(page, [words + '   z', 'Next']);
+    await page.context().close();
+  };
+}
+
+/** The owner's phone, 1 January: the note ends its line, more words follow, and the caret is put by a tap just after the "]". */
+function spaceBeforeMore(size) {
+  return async function () {
+    var first = 'It is not the best [? Another]';
+    var words = first + ' this is the [? Test]';
+    var page = await open(words + '\n\nNext', size);
+    await atEnd(page, 0);
+    var at = await box(page, 0).evaluate(function (node, upTo) {
+      var range = document.createRange();
+      var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      var left = upTo;
+      var t = walker.nextNode();
+      range.setStart(t, 0);
+      while (left > t.length) { left -= t.length; t = walker.nextNode(); }
+      range.setEnd(t, left);
+      var rects = Array.from(range.getClientRects());
+      var from = node.getBoundingClientRect();
+      var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
+      node.style.flex = '0 0 ' + (right - from.left + 0.5) + 'px';
+      return { x: right - from.left, y: (rects[0].top + rects[0].bottom) / 2 - from.top };
+    }, first.length);
+    var rest = await wordsAt(page, 0);
+    await press(page, box(page, 0), { x: at.x, y: at.y });
+    await settled(page);
+    for (var n = 1; n <= 2; n += 1) {
+      await page.keyboard.press('Space');
+      await draftIs(page, [first + ' '.repeat(n) + words.slice(first.length), 'Next'], 'every press is kept');
+      await drawn(page, true);
+      var seen = await caret(page);
+      assert.ok(Math.abs(seen.x - seen.left) < 1, 'at the start of the next line: ' + JSON.stringify(seen));
+    }
+    assert.deepEqual(await wordsAt(page, 0), rest, 'no word has moved');
+    var was = await caret(page);
+    await page.keyboard.type('z');
+    await drawn(page, false);
+    var letter = await lastLetter(page);
+    assert.ok(Math.abs(letter.x - was.x) < 1 && Math.abs(letter.y - was.y) < 3, JSON.stringify([was, letter]));
     await page.context().close();
   };
 }
