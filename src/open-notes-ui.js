@@ -112,6 +112,7 @@
 
     /** Undo for one tick, from its message: the step while it is the last, else the note put back where its paragraph is as the tick left it. */
     function putBack(tick) {
+      if (app.finishUi.refuses()) return;
       var doc = onThePage();
       var block = app.findBlock(doc, tick.blockId);
       if (tick.step === app.state.undoStack[app.state.undoStack.length - 1]) app.performUndo();

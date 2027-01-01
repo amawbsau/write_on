@@ -184,11 +184,16 @@ test('the check before an export names the terms with no definition, and its Sho
 });
 
 test('both are off in a finished draft, and say why', async function () {
-  var ctx = await open('A [= sill] [? a].');
+  var ctx = await open('A [= sill] [? a].\n\nB [? b].');
+  tick(ctx, 1);
+  var toast = lastToast(ctx);
+  ctx.App.toggleGhostBlock(ctx.App.getDoc().blocks[0].id);
   var was = stored(ctx);
   Object.assign(ctx.App.getDoc().meta, { finished: true, finishedAt: Date.now() });
   ctx.App.switchDraft(ctx.App.getDoc().id);
   ctx.App.toggleLabDrawer(true);
+  undoIn(toast);
+  assert.equal(stored(ctx), was, 'nor does the message of a tick from before put its note back');
   [ticks(ctx)[0], $(ctx, 'labInsertGlossaryBtn')].forEach(function (control) {
     assert.equal(control.getAttribute('aria-disabled'), 'true');
     assert.equal(control.getAttribute('aria-describedby'), 'finishedWhy');
