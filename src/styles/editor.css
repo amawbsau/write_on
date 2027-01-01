@@ -179,6 +179,27 @@ sub {
   overflow-wrap: break-word;
 }
 
+/* A space hung past a full line takes the browser's caret out of the column with it: that one is made clear and this
+   one drawn where the next letter will go (src/hung-caret-ui.js). The text wraps as it did. */
+.wo-block .is-hung {
+  caret-color: transparent;
+}
+
+.wo-hung-caret {
+  position: absolute;
+  width: 1.5px;
+  pointer-events: none;
+  animation: wo-hung-blink 1.06s steps(1) infinite;
+}
+
+@keyframes wo-hung-blink {
+  50% { opacity: 0; }
+}
+
+@media print {
+  .wo-hung-caret { display: none; }
+}
+
 /* A heading block's text box sits in a heading of its level (ED-09): the heading takes the text's place in the row. */
 .wo-heading {
   flex: 1;

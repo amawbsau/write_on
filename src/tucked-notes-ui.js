@@ -6,6 +6,8 @@
  * paste, drag or sweep meets a note that isn't seen, and every way of acting on words is left as it is.
  * A press shows them only once it is over, or the words would move under the pointer; a key that comes before then
  * shows them and, if it would have changed them, does nothing else.
+ * A press past the last word that shows, where a note out of sight comes after it, means the paragraph's end: the
+ * caret goes after the note, or what is typed would go in front of it.
  * A table's cells are one block here. The spaces beside a note are src/note-gaps.js's.
  * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
  */
@@ -14,6 +16,7 @@
 
   var FlowMarks = root.WriteOnFlowMarks;
   var Gaps = root.WriteOnNoteGaps;
+  var LineNav = root.WriteOnLineNav;
   var Places = root.WriteOnWordPlaces;
 
   var TUCKED = 'is-tucked';
@@ -33,6 +36,28 @@
 
   function wordsOf(note) { return FlowMarks.partsOf(note.textContent).words; }
 
+  /** The place a press is past the words of, in a block whose notes are out of sight; null for any other press. */
+  function pressedPast(ev) {
+    var target = ev.target;
+    var blockEl = target.closest ? target.closest(BLOCK) : null; // the document has no block round it
+    if (!blockEl || !blockEl.classList.contains(TUCKED) || target.closest('button')) return null;
+    var box = target.closest('.wo-editable, .wo-cell') || blockEl.querySelector('.wo-editable');
+    if (!box) return null;
+    var words = document.createRange();
+    words.selectNodeContents(box);
+    var lines = LineNav.groupLines(words.getClientRects ? words.getClientRects() : []);
+    return LineNav.pastEnd(lines, ev.clientX, ev.clientY) ? { blockEl: blockEl, box: box } : null;
+  }
+
+  /** The caret to the end of a place, when it is collapsed in it. */
+  function caretToEnd(box) {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed || !box.contains(sel.anchorNode)) return;
+    var end = document.createRange();
+    end.selectNodeContents(box);
+    sel.collapse(end.endContainer, end.endOffset);
+  }
+
   /** What the dot is, for a screen reader and the pointer: "2 notes to develop: find a reference; which standard?". */
   function labelFor(notes) {
     return (notes.length === 1 ? 'Note' : notes.length + ' notes') + ' to develop: ' + notes.map(wordsOf).join('; ');
@@ -50,6 +75,7 @@
     var state = app.state;
     var atWork = []; // the ids of the blocks whose notes are in sight
     var pressing = false;
+    var past = null; // the place the press was past the words of
     var timer = 0;
 
     function page() { return app.el('editorContainer'); }
@@ -160,6 +186,15 @@
       came.forEach(untuck); // the spaces stay as they are drawn: the caret may be in one
       here.filter(function (blockEl) { return !isAtWork(blockEl); }).forEach(tuck);
       syncStop();
+      app.hungCaretUi.follow(); // the words have moved, and no event says so
+      return came;
+    }
+
+    /** settle(), and after a press past the words of a block it shows, the caret goes to that place's end. */
+    function settlePress() {
+      var came = settle();
+      if (past && came.indexOf(past.blockEl) !== -1) caretToEnd(past.box);
+      past = null;
       return came;
     }
 
@@ -203,7 +238,8 @@
 
     /* ---- A press ---- */
 
-    function onPress() {
+    function onPress(ev) {
+      past = pressedPast(ev);
       clearTimeout(timer);
       pressing = true;
     }
@@ -219,7 +255,7 @@
       clearTimeout(timer);
       timer = setTimeout(function () {
         over();
-        settle();
+        settlePress();
       }, ms);
     }
 
@@ -235,7 +271,7 @@
     function onAct(ev) {
       if (!pressing || A_KEY_ALONE.test(ev.key)) return; // Ctrl alone does nothing: the letter after it may cut
       over();
-      var came = settle();
+      var came = settlePress();
       if (!came.length || !reaches(ev, came)) return;
       ev.preventDefault();
       ev.stopImmediatePropagation();

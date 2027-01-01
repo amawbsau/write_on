@@ -3373,6 +3373,7 @@
     focusHelpUi.bindFocusHelp();
     caretUi.bind();
     appContext.tuckedNotesUi.bind(); // after the toolbar's: what is chosen is known first
+    hungCaretUi.bind(); // after the notes': their words are in place first
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
@@ -3587,6 +3588,9 @@
   // A note out of sight in Write, with its dot in the margin (src/tucked-notes-ui.js), and both marks' lists in the Lab (src/open-notes-ui.js).
   appContext.tuckedNotesUi = globalThis.WriteOnTuckedNotesUi.install(appContext);
   appContext.openNotesUi = globalThis.WriteOnOpenNotesUi.install(appContext);
+  // The caret drawn where the next letter will go, when a space hangs past a full line (src/hung-caret-ui.js).
+  var hungCaretUi = globalThis.WriteOnHungCaretUi.install(appContext);
+  appContext.hungCaretUi = hungCaretUi;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }

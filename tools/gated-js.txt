@@ -121,6 +121,8 @@ src/glossary.js
 src/goals-sync.js
 src/history.js
 src/hosted-ui.js
+src/hung-caret-ui.js
+src/hung-caret.js
 src/inline-read-ui.js
 src/inline-render-ui.js
 src/inline-runs.js

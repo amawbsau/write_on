@@ -86,6 +86,13 @@
     return best;
   }
 
+  /** Whether a press at (x, y) is past the words of these lines: beyond the last one's end, or under it. With no line, it is. */
+  function pastEnd(lines, x, y) {
+    var last = lines[lines.length - 1];
+    if (!last || y > last.bottom) return true;
+    return x > last.right && y >= last.top - (last.bottom - last.top) / 4;
+  }
+
   /** Where to land on a line: the goal column, kept within the line's text, at its middle. */
   function landing(line, goalX) {
     return {
@@ -215,6 +222,7 @@
     nextTextBlock: nextTextBlock,
     groupLines: groupLines,
     lineIndex: lineIndex,
+    pastEnd: pastEnd,
     landing: landing,
     caretBox: caretBox,
     linesOf: linesOf,
