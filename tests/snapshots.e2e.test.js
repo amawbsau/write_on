@@ -56,6 +56,22 @@ async function close(ctx) {
   ctx.dom.window.close();
 }
 
+function list(ctx) { return ctx.doc.getElementById('timelapseList'); }
+
+/** The caption of the snapshot the list holds. */
+function chosen(ctx) {
+  var at = list(ctx).selectedIndex;
+  return at === -1 ? '' : list(ctx).options[at].textContent;
+}
+
+/** Choose the snapshot at `index`, oldest first, as a writer does from the list. */
+function choose(ctx, index) {
+  list(ctx).value = String(index);
+  list(ctx).dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+}
+
+function captions(ctx) { return Array.prototype.map.call(list(ctx).options, function (o) { return o.textContent; }); }
+
 function snapshot(id, label, timestamp, blocks) {
   return { id: id, label: label, timestamp: timestamp, words: 0, blocksJson: JSON.stringify(blocks) };
 }
@@ -82,7 +98,7 @@ test('Compare with now: the then-and-now table and the changed paragraph word by
   ctx.App.openTimelapse();
   await ctx.App.getState().timelapseReady;
   ctx.App.previewTimelapseAt(0);
-  assert.match(ctx.doc.getElementById('timelapseLabel').textContent, /^Snapshot 1\/2: Start of day \(\d+w\), today at \d\d:\d\d$/);
+  assert.match(chosen(ctx), /^Snapshot 1\/2: Start of day \(\d+w\), today at \d\d:\d\d$/);
   assert.ok(ctx.doc.getElementById('timelapseCompare').classList.contains('wo-hidden'));
   ctx.doc.getElementById('timelapseCompareBtn').click();
   assert.equal(ctx.doc.getElementById('timelapseCompareBtn').getAttribute('aria-pressed'), 'true');
@@ -97,7 +113,7 @@ test('Compare with now: the then-and-now table and the changed paragraph word by
   var text = ctx.doc.getElementById('timelapseCompareText');
   assert.deepEqual(Array.prototype.map.call(text.querySelectorAll('ins'), function (n) { return n.textContent; }), ['fishing', 'early.']);
   assert.deepEqual(Array.prototype.map.call(text.querySelectorAll('del'), function (n) { return n.textContent; }), ['late.', 'Gulls followed them.']);
-  // Moving the scrubber to now: nothing changed
+  // Choosing the one just taken, which is as the draft is now: nothing changed
   ctx.App.previewTimelapseAt(1);
   assert.equal(ctx.doc.getElementById('timelapseCompareSummary').textContent, 'No change since this snapshot');
   ctx.App.setTimelapseCompare(false);
@@ -122,8 +138,8 @@ test('a revision pass starts with a named snapshot of the draft as it is now, no
   assert.equal(named.label, 'Revision pass: Second pass: cut');
   assert.match(named.blocksJson, /at dawn/);
   assert.ok(ctx.doc.getElementById('timelapseNameForm').classList.contains('wo-hidden'));
-  assert.equal(ctx.doc.getElementById('timelapseRange').value, '0', 'the scrubber stays on the snapshot shown');
-  assert.equal(ctx.doc.getElementById('timelapseRange').max, '2');
+  assert.match(chosen(ctx), /^Snapshot 1\/3: Start of day/, 'the list stays on the snapshot shown');
+  assert.equal(list(ctx).options.length, 3);
   assert.ok(toasts(ctx).indexOf('Snapshot kept: Revision pass: Second pass: cut') !== -1);
   // The button opens the form again; Cancel closes it
   ctx.doc.getElementById('timelapseNameBtn').click();
@@ -157,7 +173,7 @@ test('with no database to archive to, no snapshot is dropped, and the writer is 
   assert.equal(warned.length, 1);
   ctx.App.openTimelapse();
   await ctx.App.getState().timelapseReady;
-  assert.equal(ctx.doc.getElementById('timelapseRange').max, '41');
+  assert.equal(list(ctx).options.length, 42);
   ctx.App.closeTimelapse();
   await close(ctx);
 });
@@ -173,12 +189,12 @@ test('past the recent snapshots the oldest move to the archive; Time-Lapse shows
   var archived = JSON.parse(ctx.idb.get('writeon_snapshots_v1:' + harbour.id));
   assert.deepEqual(archived.map(function (s) { return s.id; }), ['old-0', 'old-1', 'old-2', 'old-3', 'old-4']);
   ctx.App.openTimelapse();
-  assert.equal(ctx.doc.getElementById('timelapseRange').max, '29', 'the recent ones show at once');
+  assert.equal(list(ctx).options.length, 30, 'the recent ones show at once');
   await ctx.App.getState().timelapseReady;
-  assert.equal(ctx.doc.getElementById('timelapseRange').max, '34', 'then the archived ones join them');
-  assert.equal(ctx.doc.getElementById('timelapseRange').value, '34');
-  ctx.App.previewTimelapseAt(0);
-  assert.match(ctx.doc.getElementById('timelapseLabel').textContent, /^Snapshot 1\/35: Edit milestone/);
+  assert.equal(list(ctx).options.length, 35, 'then the archived ones join them');
+  assert.match(chosen(ctx), /^Snapshot 35\/35: /);
+  choose(ctx, 0);
+  assert.match(chosen(ctx), /^Snapshot 1\/35: Edit milestone/);
   ctx.App.closeTimelapse();
   // Deleting the draft deletes its archive
   ctx.App.deleteDraft(harbour.id);
@@ -322,5 +338,64 @@ test('Time-Lapse: restoring a snapshot makes it the draft, as a copy of it', asy
   assert.match(storedBlocksOf(ctx, ctx.harbour.id), /came in late/);
   ctx.App.getDoc().blocks[1].variants[0] = 'Changed after.';
   assert.match(ctx.App.getDoc().meta.historySnapshots[0].blocksJson, /came in late/, 'the snapshot itself is untouched');
+  await close(ctx);
+});
+
+test('the history is one list, newest first, and choosing from it puts that snapshot on the page', async function () {
+  var ctx = await openHarbour({}, function (blocks) {
+    var earlier = JSON.parse(JSON.stringify(blocks));
+    earlier[1].variants = ['The boats came in at noon.'];
+    return [snapshot('h1', 'Start of day', Date.now() - 2000, earlier), snapshot('h2', 'Edit milestone', Date.now() - 1000, blocks)];
+  });
+  ctx.App.openTimelapse();
+  await ctx.App.getState().timelapseReady;
+  assert.equal(list(ctx).tagName, 'SELECT');
+  assert.equal(list(ctx).getAttribute('aria-label'), 'Snapshot to show');
+  assert.deepEqual(captions(ctx).map(function (c) { return c.split(':')[0]; }), ['Snapshot 2/2', 'Snapshot 1/2']);
+  assert.equal(list(ctx).selectedIndex, 0, 'it opens on the newest');
+  var bar = ctx.doc.getElementById('timelapseBar');
+  assert.equal(bar.querySelectorAll('input[type="range"]').length, 0);
+  Array.prototype.forEach.call(bar.querySelectorAll('strong, p, span'), function (n) {
+    assert.doesNotMatch(n.textContent, /Snapshot \d/, 'the caption is said in the list alone');
+  });
+  choose(ctx, 0);
+  assert.match(ctx.doc.getElementById('editorContainer').textContent, /came in at noon/);
+  assert.match(chosen(ctx), /^Snapshot 1\/2: Start of day/);
+  ctx.App.closeTimelapse();
+  await close(ctx);
+});
+
+test('when older snapshots arrive from the archive, the one chosen stays chosen and on the page', async function () {
+  var noon;
+  var ctx = await openHarbour({ idb: {} }, function (blocks) {
+    var earlier = JSON.parse(JSON.stringify(blocks));
+    earlier[1].variants = ['The boats came in at noon.'];
+    noon = snapshot('noon', 'Start of day', Date.now() - 2000, earlier);
+    return [noon, snapshot('h2', 'Edit milestone', Date.now() - 1000, blocks)];
+  });
+  // The archive holds an older one, and a copy of the one to be chosen: it has moved there since (another window).
+  ctx.idb.set('writeon_snapshots_v1:' + ctx.harbour.id, JSON.stringify([snapshot('first', 'Edit milestone', Date.now() - 9000, ctx.harbour.blocks), noon]));
+  ctx.App.openTimelapse();
+  choose(ctx, 0);
+  await ctx.App.getState().timelapseReady;
+  assert.match(chosen(ctx), /^Snapshot 2\/3: Start of day/);
+  assert.equal(ctx.App.getState().timelapse.shown[1].variants[0], 'The boats came in at noon.');
+  assert.match(ctx.doc.getElementById('editorContainer').textContent, /came in at noon/);
+  ctx.App.closeTimelapse();
+  await close(ctx);
+});
+
+test('a snapshot that can’t be read leaves the list on the one still shown', async function () {
+  var ctx = await openHarbour({}, function (blocks) {
+    var bad = snapshot('bad', 'Edit milestone', Date.now() - 2000, blocks);
+    bad.blocksJson = 'not blocks';
+    return [bad, snapshot('h2', 'Start of day', Date.now() - 1000, blocks)];
+  });
+  ctx.App.openTimelapse();
+  await ctx.App.getState().timelapseReady;
+  var before = chosen(ctx);
+  choose(ctx, 0);
+  assert.equal(chosen(ctx), before);
+  ctx.App.closeTimelapse();
   await close(ctx);
 });

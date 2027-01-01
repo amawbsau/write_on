@@ -314,9 +314,9 @@ test('a Time-Lapse restore is behind the file saved since, and in step once it i
   await saveFile(ctx);
   ctx.App.openTimelapse();
   await wait(60);
-  var range = ctx.doc.getElementById('timelapseRange');
-  range.value = '0';
-  range.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  var list = ctx.doc.getElementById('timelapseList');
+  list.value = '0';
+  list.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
   ctx.doc.getElementById('timelapseRestoreBtn').click();
   await wait(60);
   assert.equal(ctx.App.getDoc().blocks[1].ghosted, false, 'the text from before');

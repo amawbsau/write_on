@@ -4,6 +4,8 @@
 
 **Amended 31 December 2026, by the cut** ([CUT.md](../CUT.md), removal 23): Today's Ink is gone, so decision 1's list of what reads the recent thirty loses it. The "Start of day" snapshot it brought in is still taken, and stored ones are still listed.
 
+**Amended 1 January 2027, by the cut** ([CUT.md](../CUT.md), removal 25): the slider over the snapshots is gone. Time-Lapse lists them in one native list, newest first, and shows the one chosen (decision 3's "together" is that list). What is kept and stored is unchanged.
+
 ## Context
 
 Time-Lapse's snapshots live in each draft's own data, `doc.meta.historySnapshots`, which is saved with every draft to `localStorage` (the primary copy) and IndexedDB (the recovery copy, ADR 0002). Until now each draft kept its last 30 and dropped the oldest.

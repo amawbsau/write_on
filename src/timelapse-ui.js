@@ -198,7 +198,7 @@
         if (!timelapseOn(doc)) return false;
         var archived = Snapshots.parse(raw);
         var older = Snapshots.readable(archived);
-        var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
+        var shown = onShow();
         // With those on show already: one of them may have moved to the archive since it was read.
         state.timelapseSnapshots = allSnapshotsOf(doc, Snapshots.merge(older, state.timelapseSnapshots));
         showTimelapseSnapshots(shown);
@@ -211,22 +211,34 @@
       return true;
     }
 
-    /** Beside the scrubber, that there are older snapshots it doesn't show; '' for nothing to say. */
+    /** Beside the list, that there are older snapshots it doesn't hold; '' for nothing to say. */
     function sayUnread(message) {
       el('timelapseUnread').textContent = message;
       el('timelapseUnread').classList.toggle('wo-hidden', !message);
     }
 
-    /** The scrubber over every snapshot, on `shown` (or the newest). */
+    /** The snapshot on show; undefined when none is. */
+    function onShow() {
+      return state.timelapse ? state.timelapseSnapshots[state.timelapse.index] : undefined;
+    }
+
+    /**
+     * Every snapshot in the list, newest first, with `shown` (or the newest) on the page. One that
+     * has moved to the archive since it was chosen comes back as a copy, so it is found by its id.
+     */
     function showTimelapseSnapshots(shown) {
       var snaps = state.timelapseSnapshots;
-      var at = shown ? snaps.indexOf(shown) : -1;
-      var index = at === -1 ? snaps.length - 1 : at;
-      var range = el('timelapseRange');
-      range.min = '0';
-      range.max = String(Math.max(0, snaps.length - 1));
-      range.value = String(Math.max(0, index));
-      previewTimelapseAt(index);
+      var at = shown ? snaps.map(function (s) { return s.id; }).indexOf(shown.id) : -1;
+      var now = Date.now();
+      var list = el('timelapseList');
+      list.innerHTML = '';
+      for (var i = snaps.length - 1; i >= 0; i -= 1) {
+        var option = document.createElement('option');
+        option.value = String(i);
+        option.textContent = Snapshots.caption(snaps[i], i, snaps.length, now);
+        list.appendChild(option);
+      }
+      previewTimelapseAt(at === -1 ? snaps.length - 1 : at);
     }
 
     /** Whether the Time-Lapse bar is open on `doc`, the draft on the page. */
@@ -242,10 +254,9 @@
       var idx = Math.max(0, Math.min(Number(index) || 0, snaps.length - 1));
       var snap = snaps[idx];
       var shown = Snapshots.blocksOf(snap);
+      if (shown) state.timelapse = { docId: doc.id, shown: shown, index: idx };
+      el('timelapseList').value = String(state.timelapse.index); // one that can't be read is not chosen
       if (!shown) return false;
-      state.timelapse = { docId: doc.id, shown: shown, index: idx };
-      el('timelapseRange').value = String(idx);
-      el('timelapseLabel').textContent = Snapshots.caption(snap, idx, snaps.length, Date.now());
       renderPageBlocks();
       if (state.timelapseCompare) renderTimelapseCompare();
       return true;
@@ -334,7 +345,7 @@
       el('timelapseNameForm').classList.add('wo-hidden');
       saveToStorage();
       if (state.timelapse) {
-        var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
+        var shown = onShow();
         state.timelapseSnapshots = allSnapshotsOf(doc, state.timelapseSnapshots);
         showTimelapseSnapshots(shown);
       }
@@ -370,7 +381,7 @@
 
     /** The Time-Lapse bar's controls. */
     function bind() {
-      el('timelapseRange').addEventListener('input', function (e) {
+      el('timelapseList').addEventListener('change', function (e) {
         previewTimelapseAt(Number(e.target.value));
       });
       el('timelapseRestoreBtn').addEventListener('click', restoreTimelapseState);

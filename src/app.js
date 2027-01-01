@@ -1980,7 +1980,7 @@
 
   /* --------------------------------------------------------------------------
    * Target Budget, Minimal Chrome, Plain Mode, Spine View,
-   * Spoken-Ear Pass & Time-Lapse Scrubber
+   * Spoken-Ear Pass & Time-Lapse
    * ------------------------------------------------------------------------*/
 
   function setTargetWordBudget(words) {
