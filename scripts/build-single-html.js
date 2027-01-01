@@ -88,6 +88,7 @@ var SOURCE_SCRIPTS = [
   'repeats.js',
   'read-aloud.js',
   'open-notes.js',
+  'glossary.js',
   'preflight.js',
   'lab-view.js',
   'focus-view.js',

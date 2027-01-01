@@ -666,7 +666,7 @@
         <details id="labDevelop" class="wo-lab-fold wo-hidden" open>
           <summary>To develop <span id="labDevelopCount" class="wo-badge wo-badge-muted">0</span></summary>
           <div class="wo-lab-section">
-            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Delete a note once it is done.</p>
+            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Once one is done, <b>✓ Take out</b> removes it from the text.</p>
             <ul id="labDevelopList" class="wo-verify-list" aria-label="Notes to develop in this draft"></ul>
             <p id="labDevelopOverflow" class="wo-verify-summary"></p>
           </div>
@@ -674,7 +674,8 @@
         <details id="labGlossary" class="wo-lab-fold wo-hidden">
           <summary>Glossary <span id="labGlossaryCount" class="wo-badge wo-badge-muted">0</span></summary>
           <div class="wo-lab-section">
-            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked.</p>
+            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked. Insert glossary adds a Glossary at the end of the draft with a line for each to define, or the missing lines to the one you have.</p>
+            <button id="labInsertGlossaryBtn" data-changes-text class="wo-btn wo-btn-outline wo-btn-xs wo-glossary-insert" type="button">Insert glossary</button>
             <ul id="labGlossaryList" class="wo-verify-list" aria-label="Terms in this draft"></ul>
           </div>
         </details>
@@ -1604,8 +1605,8 @@
           <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">
             <ul id="shortcutsList" class="wo-shortcuts" aria-label="Shortcuts"></ul>
             <h3>Typed as you write</h3>
-            <p class="wo-setting-note"><code>[? find a reference]</code> leaves a note to develop later. It is never counted and never leaves in an export. In Write it is tucked away once you leave its paragraph, and a ringed dot in the margin brings it back.</p>
-            <p class="wo-setting-note"><code>[= thermal bridge]</code> marks a term. Its words are ordinary text everywhere.</p>
+            <p class="wo-setting-note"><code>[? find a reference]</code> leaves a note to develop later. It is never counted and never leaves in an export. In Write it is tucked away once you leave its paragraph, and a ringed dot in the margin brings it back. In the Lab, ✓ Take out removes one from the text once it is done.</p>
+            <p class="wo-setting-note"><code>[= thermal bridge]</code> marks a term. Its words are ordinary text everywhere. In the Lab, Insert glossary adds a Glossary at the end of the draft with a line for each term, for you to define.</p>
             <p class="wo-setting-note">The Lab lists both again, under To develop and Glossary. <code>\[</code> types the bracket itself.</p>
           </section>
 

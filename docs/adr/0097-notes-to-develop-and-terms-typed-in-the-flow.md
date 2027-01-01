@@ -1,6 +1,6 @@
 # Notes to develop and terms, typed in the flow
 
-**Status: accepted, 31 December 2026 (stream #420, brief T1); decision 8 replaced and 9 to 12 added the same day (brief T2). The owner bet on the two marks and what they leave out on 29 December (`docs/pitches/terms-and-notes/pitch.md`). Amends [ADR 0008](0008-notes-in-pandoc-markdown.md); follows [ADR 0096](0096-raised-and-lowered-words-in-pandocs-marks.md) through the code.**
+**Status: accepted, 31 December 2026 (stream #420, brief T1); decision 8 replaced and 9 to 12 added the same day (brief T2); 13 to 17 added on 1 January 2027 (brief T3). The owner bet on the two marks and what they leave out on 29 December (`docs/pitches/terms-and-notes/pitch.md`). Amends [ADR 0008](0008-notes-in-pandoc-markdown.md); follows [ADR 0096](0096-raised-and-lowered-words-in-pandocs-marks.md) through the code.**
 
 Mid-sentence in a report, the owner meets a claim that needs a reference or a term the reader will need defined. Both must be quick to type, stay in the draft, and never reach a reader. It changes how the working `.md` is read, which is hard to change once files hold it.
 
@@ -28,6 +28,17 @@ Mid-sentence in a report, the owner meets a claim that needs a reference or a te
 10. **The Lab lists them** (`src/open-notes.js`), each list only when it has something in it, and nothing is stored. "To develop" has every note in the draft, down the page, with Show me. "Glossary" has each term once, in alphabetical order, whatever its capitals or bold, written the way that has the fewest capitals.
 11. **Every note counts as open, wherever it is.** One in a take that isn't showing, in ghosted text or in a side note is listed, and its line says so. One that a copied take holds too is one note. Those in Overflow are not listed, and the list says how many there are. Code holds none.
 12. **The check before an export counts the same notes,** paragraph by paragraph beside TK and TODO, with their total. A draft with an open note is therefore asked about before it goes out; "Export anyway" goes on, as before.
+13. **Insert glossary writes ordinary text** (`src/glossary.js`). A button in the Lab's Glossary adds the heading "Glossary" at the end of the draft, at the level of the draft's own sections, with a line for each term in the list's order. Nothing marks the section or its lines as inserted: every press reads the draft afresh.
+   - **A line before its definition is the term in bold, a colon and a space** (`**thermal bridge**: `). It reads as a glossary's in every export. The term isn't marked `[= …]` there, or the section would feed its own list. Raised and lowered words in it stay so.
+   - **A term shown nowhere isn't added:** one only in ghosted text, or in a take that isn't showing. The reader doesn't meet it. The message says how many were left out. One in a side or margin note is added.
+   - The page goes to the first line added, with the caret after its space. On a phone the Lab closes first.
+14. **With a Glossary already there, only the missing terms are added, and no line in it is changed, moved or taken away.** The heading may have any level, capitals, bold or number, or be "Glossary of terms". A term has a line if one begins with it, or names it before a colon or dash, whatever its capitals or bold; a table's rows, a ghosted line and a line in another take count. A new line goes where its letter puts it while the writer's lines are in alphabetical order, else after them all, and is a list item if theirs are. Under a table it is a paragraph.
+15. **The check before an export names each term in the section that has no definition.** It reads the lines, so there is no mark or flag for it: one that is only bold words and a colon, or only a marked term with nothing under it. Show me goes to the line.
+16. **The tick on a note, "✓ Take out", takes the note out of the text,** as nothing may be stored. The gap closes as an export closes it (`Core.withoutNotesAt`), and every other note stays. What was only the note goes whole: a side note, ghosted words, a paragraph.
+   - The list gives a note that a copied take holds too as one note, so **its tick takes both**, and the message says so. While another note typed the same still shows in the paragraph, the copies stay.
+   - The message's Undo means that note, even after another has been ticked. If its paragraph has changed since, it says so and changes nothing.
+   - The focus goes to the next note's tick.
+17. **Each is one Undo step, and both are off in a finished draft.** Pressed while Source or Time-Lapse is open, that is closed first, with what was typed in Source taken in.
 
 ## What each way out does
 
@@ -58,3 +69,7 @@ An older copy of the app, or a tab opened before this, shows and exports the bra
 ![Notes tucked away in Write in the four themes, on a desktop and a phone](../reviews/2026-12-31-terms-notes/write.png)
 
 ![The Lab's lists, a paragraph whose dot was pressed, the check before an export, and an iPad](../reviews/2026-12-31-terms-notes/lab-and-check.png)
+
+![The Lab's tick and its message, and the glossary inserted, on a desktop](../reviews/2027-01-01-glossary/desktop.png)
+
+![The same on a phone](../reviews/2027-01-01-glossary/phone.png)

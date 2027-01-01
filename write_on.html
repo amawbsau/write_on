@@ -6703,17 +6703,19 @@ html.wo-mode-write .is-tucked :is(.wo-develop, .wo-develop-gap, .wo-note.is-only
   border-radius: 3px;
 }
 
-/* The Lab's lists: a note's words, where it is, and Show me. */
+/* The Lab's lists: a note's words, where it is, and its buttons, which go under the words where there is no room beside them. */
 .wo-open-note {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  gap: 0 6px;
   font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
 .wo-open-note-words {
+  flex: 1 1 9em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -6723,8 +6725,24 @@ html.wo-mode-write .is-tucked :is(.wo-develop, .wo-develop-gap, .wo-note.is-only
   white-space: normal;
 }
 
-.wo-open-note .wo-btn {
+.wo-open-note-acts {
+  display: flex;
   flex: none;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* By touch a row is as tall as its buttons' target, so no two rows' targets lie over one another. */
+html[data-pointer="touch"] .wo-open-note-acts .wo-btn {
+  min-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-open-note {
+  align-items: center;
+}
+
+.wo-glossary-insert {
+  margin: 2px 0 8px;
 }
 
 #labDevelopOverflow:empty {
@@ -10644,7 +10662,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
         <details id="labDevelop" class="wo-lab-fold wo-hidden" open>
           <summary>To develop <span id="labDevelopCount" class="wo-badge wo-badge-muted">0</span></summary>
           <div class="wo-lab-section">
-            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Delete a note once it is done.</p>
+            <p class="wo-verify-intro">Your notes to come back to, typed as <code>[? find a reference]</code>. They are never counted and never leave in an export. Once one is done, <b>✓ Take out</b> removes it from the text.</p>
             <ul id="labDevelopList" class="wo-verify-list" aria-label="Notes to develop in this draft"></ul>
             <p id="labDevelopOverflow" class="wo-verify-summary"></p>
           </div>
@@ -10652,7 +10670,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
         <details id="labGlossary" class="wo-lab-fold wo-hidden">
           <summary>Glossary <span id="labGlossaryCount" class="wo-badge wo-badge-muted">0</span></summary>
           <div class="wo-lab-section">
-            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked.</p>
+            <p class="wo-verify-intro">The terms you marked, typed as <code>[= thermal bridge]</code>. Each is here once, however often it is marked. Insert glossary adds a Glossary at the end of the draft with a line for each to define, or the missing lines to the one you have.</p>
+            <button id="labInsertGlossaryBtn" data-changes-text class="wo-btn wo-btn-outline wo-btn-xs wo-glossary-insert" type="button">Insert glossary</button>
             <ul id="labGlossaryList" class="wo-verify-list" aria-label="Terms in this draft"></ul>
           </div>
         </details>
@@ -11582,8 +11601,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">
             <ul id="shortcutsList" class="wo-shortcuts" aria-label="Shortcuts"></ul>
             <h3>Typed as you write</h3>
-            <p class="wo-setting-note"><code>[? find a reference]</code> leaves a note to develop later. It is never counted and never leaves in an export. In Write it is tucked away once you leave its paragraph, and a ringed dot in the margin brings it back.</p>
-            <p class="wo-setting-note"><code>[= thermal bridge]</code> marks a term. Its words are ordinary text everywhere.</p>
+            <p class="wo-setting-note"><code>[? find a reference]</code> leaves a note to develop later. It is never counted and never leaves in an export. In Write it is tucked away once you leave its paragraph, and a ringed dot in the margin brings it back. In the Lab, ✓ Take out removes one from the text once it is done.</p>
+            <p class="wo-setting-note"><code>[= thermal bridge]</code> marks a term. Its words are ordinary text everywhere. In the Lab, Insert glossary adds a Glossary at the end of the draft with a line for each term, for you to define.</p>
             <p class="wo-setting-note">The Lab lists both again, under To develop and Glossary. <code>\[</code> types the bracket itself.</p>
           </section>
 
@@ -18626,11 +18645,34 @@ SOFTWARE.</pre>
   function withoutMarks(raw) {
     var text = String(raw == null ? '' : raw);
     if (!FlowMarks.mayHold(text)) return text;
-    var left = text;
-    if (InlineRuns.notesIn(text).length) {
-      left = joinPieces(closeUp(parseInlineTokens(text).reduce(function (out, tok) { return out.concat(piecesWithoutNotes(tok)); }, [])));
-    }
-    return InlineRuns.withoutTerms(left, joinMarkdownSegments);
+    return InlineRuns.withoutTerms(InlineRuns.notesIn(text).length ? withNotesOut(text) : text, joinMarkdownSegments);
+  }
+
+  /** A paragraph's Markdown with every note to develop in it taken out and the gaps closed; its terms stay as typed. */
+  function withNotesOut(text) {
+    return joinPieces(closeUp(parseInlineTokens(text).reduce(function (out, tok) { return out.concat(piecesWithoutNotes(tok)); }, [])));
+  }
+
+  /** Stands for a note to develop that stays, while another is taken out. */
+  var STAYS = '\uE006';
+
+  /**
+   * A paragraph's Markdown with some of its notes to develop taken out for good, those whose place among them
+   * `goes(i)` says, each gap closed as an export closes it. The other notes, and all else, stay as typed.
+   */
+  function withoutNotesAt(text, goes) {
+    var kept = [];
+    var at = 0;
+    var held = InlineRuns.notesIn(text).reduce(function (out, note, i) {
+      if (goes(i)) return out;
+      kept.push(text.slice(note.start, note.end));
+      var next = out + text.slice(at, note.start) + STAYS;
+      at = note.end;
+      return next;
+    }, '') + text.slice(at);
+    var left = withNotesOut(held);
+    // A space left at the end of bold words would be read only as older drafts are (readInline): it goes outside the marks.
+    return (readInline(held).flat ? left : moveSpacesOutOfMarks(left)).split(STAYS).reduce(function (out, part, i) { return out + kept[i - 1] + part; });
   }
 
   /** What an inline token leaves in the settled text: '' for one left out. */
@@ -19538,6 +19580,7 @@ SOFTWARE.</pre>
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
     withoutMarks: withoutMarks,
+    withoutNotesAt: withoutNotesAt,
     termsAcross: termsAcross,
     citedKeys: citedKeys,
     citationsAsText: citationsAsText,
@@ -32140,6 +32183,41 @@ SOFTWARE.</pre>
     });
   }
 
+  /** The marks `goes(i)` names taken out of a block's takes, i the note's place among all the block's; a take with none of them is as it was. */
+  function takesWithout(block, goes) {
+    var before = 0;
+    function line(md) {
+      var first = before;
+      before += InlineRuns.notesIn(md).length;
+      return Core.withoutNotesAt(md, function (i) { return goes(first + i); });
+    }
+    return block.variants.map(function (take) {
+      var from = before;
+      var left = block.type === 'table' ? Tables.map(take, line) : line(take);
+      for (var i = from; i < before; i += 1) if (goes(i)) return left;
+      return take;
+    });
+  }
+
+  /**
+   * A block once a note in it is done and out of the text: { variants, isGone, copies }, or null when the note is not
+   * there. `mark` is the note as typed and `nth` its place among those typed the same that `notes` lists for the block.
+   * The list gives a note that a copied take holds too as one, so the last of it on show takes its copies with it
+   * (`copies`, how many). `isGone` when the note was all the block had.
+   */
+  function done(block, mark, nth) {
+    var all = marksOfBlock(block, InlineRuns.notesIn, function () { return []; });
+    function placesOf(hidden) {
+      return all.map(function (_, i) { return i; }).filter(function (i) { return all[i].mark === mark && (all[i].where === 'take') === hidden; });
+    }
+    var shown = placesOf(false);
+    var copies = shown.length > 1 ? [] : placesOf(true);
+    var goes = shown.slice(nth, nth + 1).concat(copies);
+    if (!goes.length || (shown.length && nth >= shown.length)) return null;
+    var variants = takesWithout(block, function (i) { return goes.indexOf(i) !== -1; });
+    return { variants: variants, isGone: !variants.some(Boolean), copies: shown.length ? copies.length : 0 };
+  }
+
   /** The terms in a text that aren't a note's own letters. */
   function termsIn(text) {
     var held = InlineRuns.notesIn(text);
@@ -32148,29 +32226,28 @@ SOFTWARE.</pre>
     });
   }
 
-  /** A term's words as they read. */
-  function wordsOfTerm(mark) {
-    return onOneLine(Core.stripMarkdownFormatting(Core.resolveInlineClean(FlowMarks.partsOf(mark).words)));
-  }
+  /** A term's Markdown with its takes settled. */
+  function mdOfTerm(mark) { return onOneLine(Core.resolveInlineClean(FlowMarks.partsOf(mark).words)); }
 
   function capitalsIn(words) { return (words.match(/\p{Lu}/gu) || []).length; }
 
-  /** A term met again: its paragraph, that it shows if it does here, and the way of writing it with fewest capitals, as one mid-sentence is. */
-  function metAgain(term, words, found) {
+  /** A term met again: its paragraph, that it shows if it does here (in a side note, if nowhere else), and the way of writing it with fewest capitals, as one mid-sentence is. */
+  function metAgain(term, met, found) {
     if (term.blockIds.indexOf(found.blockId) === -1) term.blockIds.push(found.blockId);
-    if (!found.where) term.where = '';
-    if (capitalsIn(words) < capitalsIn(term.words)) term.words = words;
+    if (!found.where || (term.where && found.where === 'side')) term.where = found.where;
+    if (capitalsIn(met.words) < capitalsIn(term.words)) Object.assign(term, met);
   }
 
-  /** Each term once, in the order of a glossary: { key, words, blockIds, where }, `where` only when it shows nowhere as text. */
+  /** Each term once, in the order of a glossary: { key, words, md (its words' Markdown), blockIds, where }, `where` only when it shows nowhere as text. */
   function terms(doc) {
     var byKey = new Map();
     doc.blocks.forEach(function (block) {
       marksOfBlock(block, termsIn, Core.termsAcross).forEach(function (found) {
-        var words = wordsOfTerm(found.mark);
+        var md = mdOfTerm(found.mark);
+        var words = onOneLine(Core.stripMarkdownFormatting(md));
         var key = words.toLowerCase();
-        if (byKey.has(key)) metAgain(byKey.get(key), words, found);
-        else if (words) byKey.set(key, { key: key, words: words, blockIds: [found.blockId], where: found.where });
+        if (byKey.has(key)) metAgain(byKey.get(key), { words: words, md: md }, found);
+        else if (words) byKey.set(key, { key: key, words: words, md: md, blockIds: [found.blockId], where: found.where });
       });
     });
     return Array.from(byKey.values()).sort(function (a, b) { return a.key.localeCompare(b.key); });
@@ -32181,7 +32258,7 @@ SOFTWARE.</pre>
     return (doc.overflow || []).reduce(function (n, card) { return n + notes({ blocks: OverflowCards.read(card.text) }).length; }, 0);
   }
 
-  var WriteOnOpenNotes = { notes: notes, terms: terms, inOverflow: inOverflow, whereLabel: whereLabel };
+  var WriteOnOpenNotes = { notes: notes, done: done, terms: terms, inOverflow: inOverflow, whereLabel: whereLabel };
 
   root.WriteOnOpenNotes = WriteOnOpenNotes;
   if (typeof module !== 'undefined' && module.exports) {
@@ -32191,10 +32268,260 @@ SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On's Insert glossary (ADR 0097, stream #420, T3): a Glossary section at the end of the draft with a line for
+ * each marked term, or the missing terms added to the one already there; and the terms there that still have no
+ * definition, which the check before an export names. The section is ordinary text: nothing says it was inserted, so
+ * each press reads it afresh, and a line of the writer's is never changed, moved or taken away. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = sibling('WriteOnCore', './core.js');
+  var FormatMarks = sibling('WriteOnFormatMarks', './format-marks.js');
+  var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var OpenNotes = sibling('WriteOnOpenNotes', './open-notes.js');
+  var Tables = sibling('WriteOnTables', './tables.js');
+
+  /** A module the page loads before this one, or, in Node, required. */
+  function sibling(name, file) {
+    return root[name] || require(file);
+  }
+
+  /* ---- The section ---- */
+
+  /** What a section's heading may have before its name: a number, a letter or "Appendix B:". */
+  var NUMBERED = /^(?:appendix\b\s*)?(?:(?:\d+(?:\.\d+)*|[ivxlc]+|[a-z])\b)?[.):\s–—-]*/i;
+  var NAME = /^glossary(?: of terms)?\s*:?$/i;
+
+  /** A heading's level in the piece, 1 to 6, or 0 for any other block and one set aside. */
+  function levelOf(block) {
+    return block.ghosted || !/^h[1-6]$/.test(block.type) ? 0 : Number(block.type[1]);
+  }
+
+  /** A line's words as the reader meets them. */
+  function wordsOf(md) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(md)).trim(); }
+
+  function isGlossary(block) {
+    var words = levelOf(block) ? wordsOf(Core.shownVariant(block)) : '';
+    return NAME.test(words) || NAME.test(words.replace(NUMBERED, ''));
+  }
+
+  /** The draft's Glossary section: where its heading is and the index after its last block; null when it has none. The last, if there are two. */
+  function sectionOf(blocks) {
+    var at = blocks.map(isGlossary).lastIndexOf(true);
+    if (at === -1) return null;
+    var end = blocks.findIndex(function (b, i) { return i > at && levelOf(b) && levelOf(b) <= levelOf(blocks[at]); });
+    return { at: at, end: end === -1 ? blocks.length : end };
+  }
+
+  /* ---- A line, and the term it is for ---- */
+
+  /** Words to be compared: one apostrophe, one hyphen, one kind of space, and no capitals. */
+  function plainly(words) {
+    return words.normalize('NFC').toLowerCase().replace(/[\u2018\u2019]/g, '\'').replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/\s+/g, ' ').trim();
+  }
+
+  /** What parts a term from its definition. */
+  var PARTS = /\s*[:=\t]|\s*[\u2013\u2014]|\s-\s/;
+  /** What may follow a term at the start of its line. */
+  var FOLLOWS = /^["')\]]*(?:$|\s*[:;,.=([/\u2013\u2014]|\s-\s|\s(?:is|are|was|were|means?|refers?|describes?|stands?|or)\b)/;
+  /** What may come before it. */
+  var BEFORE = /^["'([]*(?:(?:an?|the)\s+)?["'([]*/;
+  /** Names side by side for one definition: "Cold bridge (thermal bridge)", "Sill, or ledge". */
+  var BESIDE = /\s*[,/();]\s*(?:or\s+|and\s+)?|\s+(?:or|and)\s+/;
+  var LONGEST = 60; // letters before a colon that can still be names, not a sentence
+
+  function trimmed(words) { return words.replace(/[\s:=.,;\u2013\u2014-]+$/, ''); }
+
+  /** The bold or italic words a line begins with, as they read. */
+  function setOff(md) {
+    var runs = Core.parseInlineRuns(md);
+    var end = runs.findIndex(function (r) { return !r.bold && !r.italic; });
+    return trimmed(plainly(wordsOf(runs.slice(0, end === -1 ? runs.length : end).map(function (r) { return r.text; }).join(''))));
+  }
+
+  /** The names in front of a line's definition, when something parts them from it. */
+  function namesIn(line) {
+    var at = line.search(PARTS);
+    return at > 0 && at <= LONGEST ? line.slice(0, at).split(BESIDE) : [];
+  }
+
+  /** Whether a line, { md, words }, is the one for a term. */
+  function isFor(line, key) {
+    var from = line.words.replace(BEFORE, '');
+    if (line.setOff === key || namesIn(line.words).indexOf(key) !== -1) return true;
+    return [line.words, from].some(function (words) { return words.startsWith(key) && FOLLOWS.test(words.slice(key.length)); });
+  }
+
+  function lineOf(md, rest) {
+    var clean = Core.resolveInlineClean(md);
+    return { words: plainly(wordsOf(md)), typed: wordsOf(md), setOff: setOff(clean), rest: rest };
+  }
+
+  /** The lines of one take of a block: a table's are its rows, each with the words of its other cells. Code and rules have none. */
+  function linesOf(block, take) {
+    if (block.type === 'code' || block.type === 'hr') return [];
+    if (block.type !== 'table') return Core.resolveInlineClean(take).split(/\\?\n/).map(function (md) { return lineOf(md, ''); });
+    return Tables.parse(take).rows.slice(1).map(function (row) { return lineOf(row[0], wordsOf(row.slice(1).join(' '))); });
+  }
+
+  /** Every line of a block, those of the takes that aren't showing too: a term with a line there has one. */
+  function allLines(block) {
+    return block.variants.reduce(function (out, take) { return out.concat(linesOf(block, take)); }, []);
+  }
+
+  function hasLine(lines, key) { return lines.some(function (line) { return isFor(line, key); }); }
+
+  /* ---- The lines added ---- */
+
+  /** A run of a term's words with no bold or italic of its own: raised and lowered words, code and equations stay. */
+  function mdOfRun(r) {
+    if (r.script) return InlineRuns.writeScript(r.script, r.text);
+    if (r.math) return '$' + r.text + '$';
+    if (r.code) return '`' + r.text + '`';
+    return FormatMarks.literal(r.link ? Core.stripMarkdownFormatting(r.text) : r.text);
+  }
+
+  /** A term as it reads, for the bold it is given. */
+  function mdOf(term) {
+    var kept = InlineRuns.parseInlineRuns(term.md).map(mdOfRun).join('');
+    return [kept, FormatMarks.literal(term.words)].find(function (md) { return wordsOf('**' + md + '**: x') === term.words + ': x'; }) || term.words;
+  }
+
+  /** A term's line before its definition: the term in bold, a colon and a space, to be typed after. */
+  function newLine(term, like) {
+    var block = Core.createBlock(like ? like.type : 'p', ['**' + mdOf(term) + '**: ']);
+    if (like && like.fullwidth) block.fullwidth = true;
+    return block;
+  }
+
+  function isBlank(block) { return block.type === 'p' && !block.variants.some(function (take) { return take.trim(); }); }
+
+  /** The index after the last block before `end` that has anything in it. */
+  function afterWords(blocks, end) {
+    while (end > 0 && isBlank(blocks[end - 1])) end -= 1;
+    return end;
+  }
+
+  /** The name a line is filed under, or '' when it doesn't look like a term's. */
+  function filedAs(line, keys) {
+    return line.setOff || namesIn(line.words)[0] || keys.find(function (key) { return isFor(line, key); }) || '';
+  }
+
+  function isInOrder(names) {
+    return names.every(function (name, i) { return !i || names[i - 1].localeCompare(name) <= 0; });
+  }
+
+  /** The section's lines for terms, { at, name, block }, as far as they can be told from what is written under them. */
+  function entriesIn(blocks, section, keys) {
+    return blocks.slice(section.at + 1, section.end).map(function (block, i) {
+      var line = linesOf(block, Core.shownVariant(block))[0];
+      return { at: section.at + 1 + i, name: line && !levelOf(block) ? filedAs(line, keys) : '', block: block };
+    }).filter(function (entry) { return entry.name; });
+  }
+
+  /** Where each missing term goes: before the first line that comes after it, while the writer's lines are in order; else after them all. */
+  function placesFor(blocks, section, missing, keys) {
+    var entries = entriesIn(blocks, section, keys);
+    var end = afterWords(blocks, section.end);
+    var simple = !blocks.slice(section.at + 1, end).some(function (b) { return levelOf(b) || b.type === 'table'; });
+    var ordered = simple && isInOrder(entries.map(function (entry) { return entry.name; }));
+    var like = entries.length && /^(?:p|ul|ol)$/.test(entries[entries.length - 1].block.type) ? entries[entries.length - 1].block : null;
+    return missing.map(function (term) {
+      var next = ordered && entries.find(function (entry) { return entry.name.localeCompare(plainly(term.words)) > 0; });
+      return { at: next ? next.at : end, block: newLine(term, like) };
+    });
+  }
+
+  /** A new section's heading, at the level of the draft's own sections. */
+  function heading(blocks) {
+    var chapters = blocks.filter(function (b) { return levelOf(b) === 1; }).length;
+    return Core.createBlock(chapters > 1 ? 'h1' : 'h2', ['Glossary']);
+  }
+
+  function withAdded(blocks, added) {
+    return blocks.concat(null).reduce(function (out, block, i) {
+      var here = added.filter(function (one) { return one.at === i; }).map(function (one) { return one.block; });
+      return out.concat(here, block || []);
+    }, []);
+  }
+
+  /** Whether the reader meets a term: in the text, or in a side or margin note. */
+  function isMet(term) { return !term.where || term.where === 'side'; }
+
+  /**
+   * The draft's blocks with its glossary: { blocks, added, leftOut, isNew, first }. A section is made, or the one
+   * there gains a line for each term it has none for; `blocks` are the draft's own with the new ones among them.
+   * `leftOut`: the terms that show nowhere, and have no line. `first`: the id of the first line added.
+   */
+  function insert(doc) {
+    var blocks = doc.blocks;
+    var section = sectionOf(blocks);
+    var there = section ? blocks.slice(section.at + 1, section.end).reduce(function (out, b) { return out.concat(allLines(b)); }, []) : [];
+    var terms = OpenNotes.terms(doc);
+    var without = terms.filter(function (term) { return !hasLine(there, plainly(term.words)); });
+    var missing = without.filter(isMet);
+    var report = { blocks: blocks, added: missing.length, leftOut: without.length - missing.length, isNew: !section };
+    if (!missing.length) return report;
+    var end = afterWords(blocks, blocks.length);
+    var lines = section ? placesFor(blocks, section, missing, terms.map(function (term) { return plainly(term.words); }))
+      : missing.map(function (term) { return { at: end, block: newLine(term, null) }; });
+    report.first = lines[0].block.id;
+    report.blocks = withAdded(blocks, section ? lines : [{ at: end, block: heading(blocks) }].concat(lines));
+    return report;
+  }
+
+  function terms(n) { return n + (n === 1 ? ' term' : ' terms'); }
+
+  /** What a press did, for its message. */
+  function said(report) {
+    var hidden = terms(report.leftOut) + (report.leftOut === 1 ? ' that doesn’t show in the text was left out' : ' that don’t show in the text were left out');
+    if (!report.added) return 'Nothing added: ' + (report.leftOut ? hidden : 'every term is in your Glossary already');
+    var did = report.isNew ? 'Glossary added at the end, with ' + terms(report.added) + ' to define' : terms(report.added) + ' added to your Glossary, to define';
+    return did + (report.leftOut ? '. ' + hidden : '');
+  }
+
+  /* ---- Terms with no definition ---- */
+
+  /** Whether a line is as Insert glossary leaves it: bold words, then a colon and nothing more. */
+  function isWaiting(line) { return line.words.slice(-1) === ':' && line.setOff !== '' && trimmed(line.words) === line.setOff; }
+
+  /** Whether a definition stands under a term that has its line to itself: words that are no other term's line. */
+  function isDefinedBelow(next, keys) {
+    if (!next || next.ghosted || levelOf(next)) return false;
+    var lines = linesOf(next, Core.shownVariant(next)).filter(function (line) { return line.words; });
+    return lines.length > 0 && !isWaiting(lines[0]) && !keys.some(function (key) { return hasLine(lines, key); });
+  }
+
+  /** The terms in the Glossary section whose line has no definition, down the page: { blockId, words }. */
+  function undefinedIn(doc) {
+    var section = sectionOf(doc.blocks);
+    if (!section) return [];
+    var keys = OpenNotes.terms(doc).map(function (term) { return plainly(term.words); });
+    return doc.blocks.slice(section.at + 1, section.end).reduce(function (out, block, i, all) {
+      if (block.ghosted) return out;
+      var open = linesOf(block, Core.shownVariant(block)).filter(function (line) {
+        if (line.rest) return false;
+        return isWaiting(line) || (keys.indexOf(trimmed(line.words)) !== -1 && !isDefinedBelow(all[i + 1], keys));
+      });
+      return out.concat(open.map(function (line) { return { blockId: block.id, words: trimmed(line.typed) }; }));
+    }, []);
+  }
+
+  var WriteOnGlossary = { insert: insert, said: said, undefinedIn: undefinedIn };
+
+  root.WriteOnGlossary = WriteOnGlossary;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnGlossary;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On check before export or publish (writing help, item 9, issue #22)
  * What is still open in a draft, each with its paragraph: a paragraph with more than one take,
  * inline alternatives still open, ghosted paragraphs and passages (they will be left out), notes to develop
- * (left out too, ADR 0097), TK, TODO and XXX markers, empty headings and likely slips. It lists and
+ * (left out too, ADR 0097), terms in the Glossary with no definition, TK, TODO and XXX markers, empty headings and likely slips. It lists and
  * asks; it never changes the draft, and the author can always go on (the owner's decision of
  * 13 December 2026: it never blocks).
  * Rules only. Pure: the draft's blocks in, with the app's own inline parser (WriteOnCore's
@@ -32278,6 +32605,7 @@ SOFTWARE.</pre>
     var plain = (o.clean[block.id] || [{ text: '' }])[0].text;
     if (HEADING.test(block.type) && !plain.trim()) out.push({ kind: 'heading', blockId: block.id });
     developIn(block.id, o.develop[block.id], out);
+    (o.undefinedTerms[block.id] || []).forEach(function (term) { out.push({ kind: 'undefined', blockId: block.id, words: term.words }); });
     markersIn(block.id, plain, out);
     (o.slips[block.id] || []).forEach(function (s) {
       out.push({ kind: 'slip', blockId: block.id, words: s.words, question: s.question });
@@ -32288,12 +32616,13 @@ SOFTWARE.</pre>
    * The open items in a draft. opts: { blocks (the draft's blocks, in the page's order), tokens
    * (the inline parser), clean ({ id, text } of the shown paragraphs, plain text), slips (the
    * likely slips in them), develop (the notes to develop, WriteOnOpenNotes.notes: the clean text has
-   * none, so they are counted apart) }. Each item: { kind, blockId, and count, words or question }, in
-   * the page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes), heading, develop, marker or slip.
+   * none, so they are counted apart), undefinedTerms (WriteOnGlossary.undefinedIn) }. Each item: { kind, blockId,
+   * and count, words or question }, in the page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes),
+   * heading, develop, undefined (a term in the Glossary with no definition), marker or slip.
    */
   function find(opts) {
     var o = opts || {};
-    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []), develop: byBlock(o.develop || []) };
+    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []), develop: byBlock(o.develop || []), undefinedTerms: byBlock(o.undefinedTerms || []) };
     var out = [];
     (o.blocks || []).forEach(function (block) {
       if (!block.ghosted) return shownItems(block, given, out);
@@ -32315,6 +32644,7 @@ SOFTWARE.</pre>
     heading: function () { return 'an empty heading'; },
     notes: function (i) { return i.count === 1 ? 'an empty note' : i.count + ' empty notes'; },
     develop: function (i) { return plural(i.count, 'note', 'notes') + ' to develop' + (i.where ? ', ' + OpenNotes.whereLabel(i.where) : ''); },
+    undefined: function (i) { return '“' + i.words + '” has no definition yet'; },
     marker: function (i) { return '“' + i.words + '” still in the text' + (i.count > 1 ? ', ' + i.count + ' times' : ''); },
     slip: function (i) { return i.question; }
   };
@@ -50725,14 +51055,17 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On's notes to develop and glossary in the Lab (ADR 0097, stream #420, T2): "To develop", each note with
- * where it is and Show me, and "Glossary", each term once; each list is there only when it has something in it.
- * What is in them is src/open-notes.js's, read from the draft each time the Lab is drawn: nothing is stored.
+ * Write_On's notes to develop and glossary in the Lab (ADR 0097, stream #420): "To develop", each note with
+ * where it is, Show me and a tick that takes it out of the text, and "Glossary", each term once, with Insert
+ * glossary; each list is there only when it has something in it. What is in them is src/open-notes.js's, read from
+ * the draft each time the Lab is drawn: nothing is stored. The lines Insert glossary adds are src/glossary.js's.
  * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
  */
 (function (root) {
   'use strict';
 
+  var Core = root.WriteOnCore;
+  var Glossary = root.WriteOnGlossary;
   var OpenNotes = root.WriteOnOpenNotes;
   var Preflight = root.WriteOnPreflight;
   var ShowWords = root.WriteOnShowWords;
@@ -50742,6 +51075,16 @@ SOFTWARE.</pre>
     span.className = className;
     span.textContent = text;
     return span;
+  }
+
+  var QUOTED = 60; // letters of a note its message says
+
+  function quoted(text) { return '“' + (text.length > QUOTED ? text.slice(0, QUOTED).trimEnd() + '…' : text) + '”'; }
+
+  /** What a note that is done was taken out of, for its message. */
+  function fromWhere(note, copies) {
+    if (note.where === 'take') return 'a take that isn’t showing';
+    return 'the text' + (copies ? ' and of a take that isn’t showing' : '');
   }
 
   /** The place of the notes before this one, in its paragraph, that are typed the same. */
@@ -50761,7 +51104,8 @@ SOFTWARE.</pre>
       return [at === -1 ? kind : '¶ ' + (at + 1), OpenNotes.whereLabel(where)].filter(Boolean).join(', ');
     }
 
-    function row(text, place, label, show) {
+    /** A line of a list: its words, where it is, and Show me, after the buttons given. */
+    function row(text, place, label, show, buttons) {
       var li = document.createElement('li');
       li.className = 'wo-open-note';
       var said = words('wo-open-note-words', text);
@@ -50771,7 +51115,10 @@ SOFTWARE.</pre>
         show();
       });
       btn.setAttribute('aria-label', label + ' “' + text + '”');
-      li.append(said, btn);
+      var acts = document.createElement('span');
+      acts.className = 'wo-open-note-acts';
+      acts.append.apply(acts, (buttons || []).concat(btn));
+      li.append(said, acts);
       return li;
     }
 
@@ -50791,6 +51138,81 @@ SOFTWARE.</pre>
       setTimeout(function () { span.classList.remove('is-shown'); }, ShowWords.LASTS);
     }
 
+    /* ---- The tick: a note that is done goes out of the text ---- */
+
+    function isOpen(node) { return Boolean(node) && !node.closest('.wo-hidden'); }
+
+    /** The keyboard on the tick of the row at a place, or the last row's; with no note left, on the next fold. */
+    function focusTick(at) {
+      var ticks = el('labDevelopList').querySelectorAll('.wo-note-done');
+      var next = ticks[Math.min(at, ticks.length - 1)] ||
+        Array.from(el('labDrawer').querySelectorAll('#labDevelop ~ details > summary')).find(isOpen);
+      if (isOpen(next)) next.focus();
+    }
+
+    /** The draft on its page before it is changed: what was typed in Source is taken in, and Time-Lapse closed, or the change would be under them. */
+    function onThePage() {
+      if (app.state.sourceMode) app.toggleSourceMode();
+      if (app.state.timelapse) app.closeTimelapse();
+      return app.activeDoc();
+    }
+
+    /** The text changed from the Lab: drawn, one paragraph or the page, and kept as any change to it is. */
+    function changed(label, blockId) {
+      app.recordHistorySnapshot(label);
+      if (blockId) app.renderSingleBlock(blockId);
+      else app.renderPageBlocks();
+      app.saveToStorage();
+      app.refreshStatsAndLabIndicators();
+    }
+
+    /** Undo for one tick, from its message: the step while it is the last, else the note put back where its paragraph is as the tick left it. */
+    function putBack(tick) {
+      var doc = onThePage();
+      var block = app.findBlock(doc, tick.blockId);
+      if (tick.step === app.state.undoStack[app.state.undoStack.length - 1]) app.performUndo();
+      else if (block && JSON.stringify(block.variants) === tick.after) {
+        app.pushUndoSnapshot();
+        block.variants = tick.before;
+        changed('Put a note back', block.id);
+      } else return void app.showToast('The text has changed since: Undo goes back a step at a time');
+      focusTick(tick.at);
+    }
+
+    /** What a tick leaves of the draft: the block without the note, or no block when the note was all it was. */
+    function takeOut(doc, block, left) {
+      var at = doc.blocks.indexOf(block);
+      if (!left.isGone) block.variants = left.variants;
+      else if (doc.blocks.length > 1) doc.blocks.splice(at, 1);
+      else doc.blocks[0] = Core.createBlock('p', ['']);
+    }
+
+    /** The tick of the row at a place. The list is read afresh: leaving Source reads the draft again, and its paragraphs with it. */
+    function tick(at, mark) {
+      var doc = onThePage();
+      var notes = OpenNotes.notes(doc);
+      var note = notes[at];
+      if (!note || note.mark !== mark) return void app.showToast('The draft has changed: the list is up to date now, so press it again');
+      var block = app.findBlock(doc, note.blockId);
+      var left = OpenNotes.done(block, mark, note.where === 'take' ? 0 : nthOf(notes, note));
+      var one = { blockId: block.id, before: block.variants, after: JSON.stringify(left.variants), at: at };
+      app.pushUndoSnapshot();
+      one.step = app.state.undoStack[app.state.undoStack.length - 1];
+      takeOut(doc, block, left);
+      changed('Took a note out', left.isGone ? '' : block.id);
+      focusTick(one.at);
+      app.showToast('Taken out of ' + fromWhere(note, left.copies) + ', as done: ' + quoted(note.words),
+        { label: 'Undo', run: function () { putBack(one); } });
+    }
+
+    function tickFor(notes, note) {
+      var btn = app.finishUi.changing(app.cardButton('✓ Take out', function () { tick(notes.indexOf(note), note.mark); }));
+      btn.classList.add('wo-note-done');
+      btn.title = 'Done: takes this note out of the text';
+      btn.setAttribute('aria-label', 'Take out of the text, as done: “' + note.words + '”');
+      return btn;
+    }
+
     function drawNotes(doc, ids) {
       var notes = OpenNotes.notes(doc);
       var set = OpenNotes.inOverflow(doc);
@@ -50798,7 +51220,7 @@ SOFTWARE.</pre>
       el('labDevelopCount').textContent = String(notes.length);
       el('labDevelopOverflow').textContent = set ? (set === 1 ? '1 more is' : set + ' more are') + ' in Overflow.' : '';
       el('labDevelopList').replaceChildren.apply(el('labDevelopList'), notes.map(function (note) {
-        return row(note.words, placeOf(note.blockId, note.where, ids), 'Show me the note', function () { showNote(notes, note); });
+        return row(note.words, placeOf(note.blockId, note.where, ids), 'Show me the note', function () { showNote(notes, note); }, [tickFor(notes, note)]);
       }));
     }
 
@@ -50813,19 +51235,38 @@ SOFTWARE.</pre>
       }));
     }
 
-    /** Both lists as the draft is now; a Show me that had the focus keeps it. */
+    /* ---- Insert glossary ---- */
+
+    /** The glossary put at the end of the draft, or its missing lines in it; the page goes to the first line added, to be typed on. */
+    function insertGlossary() {
+      var doc = onThePage();
+      var got = Glossary.insert(doc);
+      if (!got.added) return void app.showToast(Glossary.said(got));
+      app.pushUndoSnapshot();
+      doc.blocks = got.blocks;
+      changed('Inserted the glossary');
+      if (app.phoneWidth()) app.toggleLabDrawer(false); // the Lab fills a phone's screen: the page is behind it
+      app.focusBlock(got.first, true);
+      app.focusAndPulseBlock(got.first);
+      app.showToast(Glossary.said(got));
+    }
+
+    function bind() { el('labInsertGlossaryBtn').addEventListener('click', insertGlossary); }
+
+    /** Both lists as the draft is now; a button that had the focus keeps it. */
     function render() {
       var doc = app.activeDoc();
       var ids = Preflight.numbered(doc.blocks);
       var held = document.activeElement.closest('.wo-open-note');
       var list = held && held.parentElement;
       var at = held ? Array.from(list.children).indexOf(held) : -1;
+      var which = held ? Array.from(held.querySelectorAll('button')).indexOf(document.activeElement) : 0;
       drawNotes(doc, ids);
       drawTerms(doc, ids);
-      if (held && list.children[at]) list.children[at].querySelector('button').focus();
+      if (held && list.children[at]) list.children[at].querySelectorAll('button')[which].focus();
     }
 
-    return { render: render };
+    return { bind: bind, render: render };
   }
 
   root.WriteOnOpenNotesUi = { install: install };
@@ -58590,6 +59031,7 @@ SOFTWARE.</pre>
   var Latex = root.WriteOnLatex;
   var LatexBundle = root.WriteOnLatexBundle;
   var Notes = root.WriteOnNotes;
+  var Glossary = root.WriteOnGlossary;
   var OpenNotes = root.WriteOnOpenNotes;
   var Preflight = root.WriteOnPreflight;
   var Publish = root.WriteOnPublish;
@@ -58767,7 +59209,7 @@ SOFTWARE.</pre>
     function preflightItems(doc) {
       if (!doc) return [];
       var clean = plainParagraphs(doc);
-      return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes), develop: OpenNotes.notes(doc) });
+      return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes), develop: OpenNotes.notes(doc), undefinedTerms: Glossary.undefinedIn(doc) });
     }
 
     /** The items as lines, each with Show me: it closes the check and goes to the paragraph. */
@@ -68259,6 +68701,7 @@ SOFTWARE.</pre>
     drawingUi.bind();
     tableUi.bind();
     pageKeysUi.bind();
+    appContext.openNotesUi.bind();
     citationUi.bind();
     raisedUi.bind();
     flowMarksUi.bind();

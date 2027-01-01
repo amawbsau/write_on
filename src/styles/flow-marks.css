@@ -99,17 +99,19 @@ html.wo-mode-write .is-tucked :is(.wo-develop, .wo-develop-gap, .wo-note.is-only
   border-radius: 3px;
 }
 
-/* The Lab's lists: a note's words, where it is, and Show me. */
+/* The Lab's lists: a note's words, where it is, and its buttons, which go under the words where there is no room beside them. */
 .wo-open-note {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  gap: 0 6px;
   font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
 .wo-open-note-words {
+  flex: 1 1 9em;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -119,8 +121,24 @@ html.wo-mode-write .is-tucked :is(.wo-develop, .wo-develop-gap, .wo-note.is-only
   white-space: normal;
 }
 
-.wo-open-note .wo-btn {
+.wo-open-note-acts {
+  display: flex;
   flex: none;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* By touch a row is as tall as its buttons' target, so no two rows' targets lie over one another. */
+html[data-pointer="touch"] .wo-open-note-acts .wo-btn {
+  min-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-open-note {
+  align-items: center;
+}
+
+.wo-glossary-insert {
+  margin: 2px 0 8px;
 }
 
 #labDevelopOverflow:empty {

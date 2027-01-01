@@ -45,3 +45,4 @@ The owner's answers in their words, and what the dig found. The pitch is pitch.m
 - **The owner (29 Dec):** agreed the list of briefs and asked for the pitches to be committed to a branch (claude/the-cut-pitches).
 - **The owner (29 Dec):** "Bet on superscript, terms and notes, come back to me to shape the polish list once the rest is done, and I've used the revised app".
 - **The owner (29 Dec):** agreed both short lists of briefs (superscript and subscript; terms and notes).
+- **The owner (1 Jan 2027), removal 26:** "Keep Deepen w/ AI and the style guides". They had been told first that keeping them meant dropping removal 26 and calling the cut finished. So 26 is dropped: the style guides, the AI style review, the hedges list and the buzzwords question all stay. This replaces their yes of 31 December to all six optional removals, for 26 only. Removals 1 to 25 are all merged: the cut is finished.

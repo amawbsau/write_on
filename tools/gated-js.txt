@@ -117,6 +117,7 @@ src/folders.js
 src/format-marks.js
 src/format-ui.js
 src/full-screen.js
+src/glossary.js
 src/goals-sync.js
 src/history.js
 src/hosted-ui.js
