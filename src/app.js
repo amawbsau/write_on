@@ -3254,6 +3254,7 @@
     drawingUi.bind();
     tableUi.bind();
     pageKeysUi.bind();
+    appContext.openNotesUi.bind();
     citationUi.bind();
     raisedUi.bind();
     flowMarksUi.bind();

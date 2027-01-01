@@ -8,4 +8,6 @@ For `pitch.md`, bet on 29 December 2026 (stream #420). Starts after the cut and 
 | T2 | In Write the note hides when you leave its paragraph and a dot sits in the margin, with the guard that stops hidden text being deleted unseen; the Lab lists "To develop" with Show me and "Glossary", each term once; the check before export counts open notes | See a clean page in Write and find every note and term again in the Lab | T1 |
 | T3 | ~ Insert glossary: a Glossary section at the end of the draft, a line per term, missing terms added to one already there. ~ A tick on a note that is done. Only if time remains | Put the glossary into the report in one step | T2 |
 
+T3 was asked for by the owner on 1 January 2027, both parts: "Build those two, then I'll use the app for a while".
+
 If T2 will not fit: fall back to the note left in place and dimmed in every view (option B), and say so.

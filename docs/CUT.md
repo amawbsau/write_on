@@ -2,6 +2,8 @@
 
 The cut (stream #420, bet on 29 December 2026) took features out of the app. Their code is kept in git, not in the app: there is no switch that hides them. `main` as it stood before the first removal is the tag **`before-the-cut`**.
 
+**The cut is finished** (1 January 2027): removals 1 to 25 are merged and listed below. The last on the list, the style guides with the hedges and buzzwords lists, was dropped by the owner, so those are still in the app.
+
 The pitch, the owner's decisions and the list of briefs are in [`docs/pitches/the-cut/`](pitches/the-cut/).
 
 ## The rules

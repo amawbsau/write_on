@@ -15,6 +15,7 @@
   var Latex = root.WriteOnLatex;
   var LatexBundle = root.WriteOnLatexBundle;
   var Notes = root.WriteOnNotes;
+  var Glossary = root.WriteOnGlossary;
   var OpenNotes = root.WriteOnOpenNotes;
   var Preflight = root.WriteOnPreflight;
   var Publish = root.WriteOnPublish;
@@ -192,7 +193,7 @@
     function preflightItems(doc) {
       if (!doc) return [];
       var clean = plainParagraphs(doc);
-      return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes), develop: OpenNotes.notes(doc) });
+      return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes), develop: OpenNotes.notes(doc), undefinedTerms: Glossary.undefinedIn(doc) });
     }
 
     /** The items as lines, each with Show me: it closes the check and goes to the paragraph. */

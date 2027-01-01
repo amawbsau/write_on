@@ -2,7 +2,7 @@
  * Write_On check before export or publish (writing help, item 9, issue #22)
  * What is still open in a draft, each with its paragraph: a paragraph with more than one take,
  * inline alternatives still open, ghosted paragraphs and passages (they will be left out), notes to develop
- * (left out too, ADR 0097), TK, TODO and XXX markers, empty headings and likely slips. It lists and
+ * (left out too, ADR 0097), terms in the Glossary with no definition, TK, TODO and XXX markers, empty headings and likely slips. It lists and
  * asks; it never changes the draft, and the author can always go on (the owner's decision of
  * 13 December 2026: it never blocks).
  * Rules only. Pure: the draft's blocks in, with the app's own inline parser (WriteOnCore's
@@ -86,6 +86,7 @@
     var plain = (o.clean[block.id] || [{ text: '' }])[0].text;
     if (HEADING.test(block.type) && !plain.trim()) out.push({ kind: 'heading', blockId: block.id });
     developIn(block.id, o.develop[block.id], out);
+    (o.undefinedTerms[block.id] || []).forEach(function (term) { out.push({ kind: 'undefined', blockId: block.id, words: term.words }); });
     markersIn(block.id, plain, out);
     (o.slips[block.id] || []).forEach(function (s) {
       out.push({ kind: 'slip', blockId: block.id, words: s.words, question: s.question });
@@ -96,12 +97,13 @@
    * The open items in a draft. opts: { blocks (the draft's blocks, in the page's order), tokens
    * (the inline parser), clean ({ id, text } of the shown paragraphs, plain text), slips (the
    * likely slips in them), develop (the notes to develop, WriteOnOpenNotes.notes: the clean text has
-   * none, so they are counted apart) }. Each item: { kind, blockId, and count, words or question }, in
-   * the page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes), heading, develop, marker or slip.
+   * none, so they are counted apart), undefinedTerms (WriteOnGlossary.undefinedIn) }. Each item: { kind, blockId,
+   * and count, words or question }, in the page's order. kind is takes, alts, ghosted, ghosts, notes (empty notes),
+   * heading, develop, undefined (a term in the Glossary with no definition), marker or slip.
    */
   function find(opts) {
     var o = opts || {};
-    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []), develop: byBlock(o.develop || []) };
+    var given = { tokens: o.tokens, clean: byBlock(o.clean || []), slips: byBlock(o.slips || []), develop: byBlock(o.develop || []), undefinedTerms: byBlock(o.undefinedTerms || []) };
     var out = [];
     (o.blocks || []).forEach(function (block) {
       if (!block.ghosted) return shownItems(block, given, out);
@@ -123,6 +125,7 @@
     heading: function () { return 'an empty heading'; },
     notes: function (i) { return i.count === 1 ? 'an empty note' : i.count + ' empty notes'; },
     develop: function (i) { return plural(i.count, 'note', 'notes') + ' to develop' + (i.where ? ', ' + OpenNotes.whereLabel(i.where) : ''); },
+    undefined: function (i) { return '“' + i.words + '” has no definition yet'; },
     marker: function (i) { return '“' + i.words + '” still in the text' + (i.count > 1 ? ', ' + i.count + ' times' : ''); },
     slip: function (i) { return i.question; }
   };

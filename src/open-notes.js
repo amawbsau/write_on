@@ -85,6 +85,41 @@
     });
   }
 
+  /** The marks `goes(i)` names taken out of a block's takes, i the note's place among all the block's; a take with none of them is as it was. */
+  function takesWithout(block, goes) {
+    var before = 0;
+    function line(md) {
+      var first = before;
+      before += InlineRuns.notesIn(md).length;
+      return Core.withoutNotesAt(md, function (i) { return goes(first + i); });
+    }
+    return block.variants.map(function (take) {
+      var from = before;
+      var left = block.type === 'table' ? Tables.map(take, line) : line(take);
+      for (var i = from; i < before; i += 1) if (goes(i)) return left;
+      return take;
+    });
+  }
+
+  /**
+   * A block once a note in it is done and out of the text: { variants, isGone, copies }, or null when the note is not
+   * there. `mark` is the note as typed and `nth` its place among those typed the same that `notes` lists for the block.
+   * The list gives a note that a copied take holds too as one, so the last of it on show takes its copies with it
+   * (`copies`, how many). `isGone` when the note was all the block had.
+   */
+  function done(block, mark, nth) {
+    var all = marksOfBlock(block, InlineRuns.notesIn, function () { return []; });
+    function placesOf(hidden) {
+      return all.map(function (_, i) { return i; }).filter(function (i) { return all[i].mark === mark && (all[i].where === 'take') === hidden; });
+    }
+    var shown = placesOf(false);
+    var copies = shown.length > 1 ? [] : placesOf(true);
+    var goes = shown.slice(nth, nth + 1).concat(copies);
+    if (!goes.length || (shown.length && nth >= shown.length)) return null;
+    var variants = takesWithout(block, function (i) { return goes.indexOf(i) !== -1; });
+    return { variants: variants, isGone: !variants.some(Boolean), copies: shown.length ? copies.length : 0 };
+  }
+
   /** The terms in a text that aren't a note's own letters. */
   function termsIn(text) {
     var held = InlineRuns.notesIn(text);
@@ -93,29 +128,28 @@
     });
   }
 
-  /** A term's words as they read. */
-  function wordsOfTerm(mark) {
-    return onOneLine(Core.stripMarkdownFormatting(Core.resolveInlineClean(FlowMarks.partsOf(mark).words)));
-  }
+  /** A term's Markdown with its takes settled. */
+  function mdOfTerm(mark) { return onOneLine(Core.resolveInlineClean(FlowMarks.partsOf(mark).words)); }
 
   function capitalsIn(words) { return (words.match(/\p{Lu}/gu) || []).length; }
 
-  /** A term met again: its paragraph, that it shows if it does here, and the way of writing it with fewest capitals, as one mid-sentence is. */
-  function metAgain(term, words, found) {
+  /** A term met again: its paragraph, that it shows if it does here (in a side note, if nowhere else), and the way of writing it with fewest capitals, as one mid-sentence is. */
+  function metAgain(term, met, found) {
     if (term.blockIds.indexOf(found.blockId) === -1) term.blockIds.push(found.blockId);
-    if (!found.where) term.where = '';
-    if (capitalsIn(words) < capitalsIn(term.words)) term.words = words;
+    if (!found.where || (term.where && found.where === 'side')) term.where = found.where;
+    if (capitalsIn(met.words) < capitalsIn(term.words)) Object.assign(term, met);
   }
 
-  /** Each term once, in the order of a glossary: { key, words, blockIds, where }, `where` only when it shows nowhere as text. */
+  /** Each term once, in the order of a glossary: { key, words, md (its words' Markdown), blockIds, where }, `where` only when it shows nowhere as text. */
   function terms(doc) {
     var byKey = new Map();
     doc.blocks.forEach(function (block) {
       marksOfBlock(block, termsIn, Core.termsAcross).forEach(function (found) {
-        var words = wordsOfTerm(found.mark);
+        var md = mdOfTerm(found.mark);
+        var words = onOneLine(Core.stripMarkdownFormatting(md));
         var key = words.toLowerCase();
-        if (byKey.has(key)) metAgain(byKey.get(key), words, found);
-        else if (words) byKey.set(key, { key: key, words: words, blockIds: [found.blockId], where: found.where });
+        if (byKey.has(key)) metAgain(byKey.get(key), { words: words, md: md }, found);
+        else if (words) byKey.set(key, { key: key, words: words, md: md, blockIds: [found.blockId], where: found.where });
       });
     });
     return Array.from(byKey.values()).sort(function (a, b) { return a.key.localeCompare(b.key); });
@@ -126,7 +160,7 @@
     return (doc.overflow || []).reduce(function (n, card) { return n + notes({ blocks: OverflowCards.read(card.text) }).length; }, 0);
   }
 
-  var WriteOnOpenNotes = { notes: notes, terms: terms, inOverflow: inOverflow, whereLabel: whereLabel };
+  var WriteOnOpenNotes = { notes: notes, done: done, terms: terms, inOverflow: inOverflow, whereLabel: whereLabel };
 
   root.WriteOnOpenNotes = WriteOnOpenNotes;
   if (typeof module !== 'undefined' && module.exports) {

@@ -194,7 +194,7 @@ test('Show me lights the very note asked for, and the paragraph of one the page 
   var ctx = await open('One [? a] and [? a]\n\n{cold || warm [? b]}\n\n:::ghost\nGone [? c]\n:::\n\n| x [? d] |\n| --- |\n| y |', 'review');
   ctx.App.toggleLabDrawer(true);
   function press(n) {
-    ctx.doc.querySelectorAll('#labDevelopList button')[n].click();
+    ctx.doc.querySelectorAll('#labDevelopList button:not(.wo-note-done)')[n].click();
     return Array.from(ctx.doc.querySelectorAll('.wo-develop')).map(function (s) { return s.classList.contains('is-shown'); }).indexOf(true);
   }
   assert.equal(press(1), 1);
@@ -214,7 +214,7 @@ test('a term\'s Show me marks it, and a list drawn again keeps the focus where i
   ctx.App.toggleLabDrawer(true);
   ctx.doc.querySelector('#labGlossaryList button').click();
   assert.ok(ctx.doc.querySelector('.is-pulse') || ctx.App.getState().shownWords);
-  ctx.doc.querySelectorAll('#labDevelopList button')[1].focus();
+  ctx.doc.querySelectorAll('#labDevelopList button:not(.wo-note-done)')[1].focus();
   ctx.App.toggleLabDrawer(true);
   assert.equal(ctx.doc.activeElement.getAttribute('aria-label'), 'Show me the note “b”');
 });

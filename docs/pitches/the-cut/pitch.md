@@ -26,7 +26,7 @@ What is left to open. The accent marks what changed.
 3. **The workbook, in this order:** channels; plan checks; positioning card, problem log and ladders; the law-a-week course; the shelves; kinds of piece, strategy kernel and pre-mortem; last the brief card with the marketing checks and the AI sceptic and persona readers.
 4. **The Board; CriticMarkup read back in** (the export stays, in its plain form); **the five other themes**, with the typeface and marker choices (each look brings its own) and the line-length choice (medium).
 5. **The tour and tutorial**, replaced by one sample draft that shows every kept feature.
-6. ~ The chain calendar, freezes, milestones and recap. ~ The goal bar and confetti. ~ Review ink and Today's ink. ~ Skim. ~ The Time-Lapse replay slider. ~ The style guides and the hedges and buzzwords lists.
+6. ~ The chain calendar, freezes, milestones and recap. ~ The goal bar and confetti. ~ Review ink and Today's ink. ~ Skim. ~ The Time-Lapse replay slider. ~ The style guides and the hedges and buzzwords lists *(dropped by the owner on 1 January 2027: they stay)*.
 
 ## Rabbit holes
 - **The brief's switch also turns on things that stay.** The writing checks behind it (vague words, the opening, the point first, the ending) keep a plain "clear writing" switch in the Lab, reading the same stored field. Things to verify and its helpers stay.

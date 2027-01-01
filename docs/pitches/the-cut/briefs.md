@@ -60,7 +60,9 @@ Removals merge one at a time, because each rebuilds `write_on.html`.
 | 23 | cut: Review ink and Today's ink, their shared helpers moved first | 9, 13 |
 | 24 | cut: Skim | 13 |
 | 25 | cut: the Time-Lapse replay slider; snapshots and Compare stay | 23 |
-| 26 | cut: the style guides and the hedges and buzzwords lists | 13 |
+| 26 | **Dropped by the owner, 1 January 2027; not done.** ~~cut: the style guides and the hedges and buzzwords lists~~ | 13 |
+
+Removals 1 to 25 are merged, and with 26 dropped the cut is finished (1 January 2027; `log.md`).
 
 ## Not briefs
 - The owner backs up any drafts in the desktop app as a zip before brief 4.

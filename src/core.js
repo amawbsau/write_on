@@ -450,11 +450,34 @@
   function withoutMarks(raw) {
     var text = String(raw == null ? '' : raw);
     if (!FlowMarks.mayHold(text)) return text;
-    var left = text;
-    if (InlineRuns.notesIn(text).length) {
-      left = joinPieces(closeUp(parseInlineTokens(text).reduce(function (out, tok) { return out.concat(piecesWithoutNotes(tok)); }, [])));
-    }
-    return InlineRuns.withoutTerms(left, joinMarkdownSegments);
+    return InlineRuns.withoutTerms(InlineRuns.notesIn(text).length ? withNotesOut(text) : text, joinMarkdownSegments);
+  }
+
+  /** A paragraph's Markdown with every note to develop in it taken out and the gaps closed; its terms stay as typed. */
+  function withNotesOut(text) {
+    return joinPieces(closeUp(parseInlineTokens(text).reduce(function (out, tok) { return out.concat(piecesWithoutNotes(tok)); }, [])));
+  }
+
+  /** Stands for a note to develop that stays, while another is taken out. */
+  var STAYS = '\uE006';
+
+  /**
+   * A paragraph's Markdown with some of its notes to develop taken out for good, those whose place among them
+   * `goes(i)` says, each gap closed as an export closes it. The other notes, and all else, stay as typed.
+   */
+  function withoutNotesAt(text, goes) {
+    var kept = [];
+    var at = 0;
+    var held = InlineRuns.notesIn(text).reduce(function (out, note, i) {
+      if (goes(i)) return out;
+      kept.push(text.slice(note.start, note.end));
+      var next = out + text.slice(at, note.start) + STAYS;
+      at = note.end;
+      return next;
+    }, '') + text.slice(at);
+    var left = withNotesOut(held);
+    // A space left at the end of bold words would be read only as older drafts are (readInline): it goes outside the marks.
+    return (readInline(held).flat ? left : moveSpacesOutOfMarks(left)).split(STAYS).reduce(function (out, part, i) { return out + kept[i - 1] + part; });
   }
 
   /** What an inline token leaves in the settled text: '' for one left out. */
@@ -1362,6 +1385,7 @@
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
     withoutMarks: withoutMarks,
+    withoutNotesAt: withoutNotesAt,
     termsAcross: termsAcross,
     citedKeys: citedKeys,
     citationsAsText: citationsAsText,
