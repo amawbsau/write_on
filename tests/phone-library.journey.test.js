@@ -351,7 +351,8 @@ test('C: a row is its title and one line; a long title wraps and is not clipped;
     var plain = lib.rows[5];
     assert.deepEqual(plain.words.length, 2, 'a plain row shows two things: ' + JSON.stringify(plain.words));
     assert.equal(plain.words[0], 'Notes on thermal mass');
-    assert.match(plain.words[1], /^\d+ words · \d+ \w{3}$/, 'words and the day, without the time of day');
+    // A day of another year says its year (ADR 0042).
+    assert.match(plain.words[1], /^\d+ words · \d+ \w{3}( \d{4})?$/, 'words and the day, without the time of day');
     lib.rows.forEach(function (r) {
       assert.ok(r.height >= 44, '"' + r.title + '" is ' + r.height + ' px to tap');
       assert.equal(r.titleClipped, false, '"' + r.title + '" is not clipped');
