@@ -23,9 +23,11 @@ var cachedSourcePage = null;
 
 // Every window opened here is closed once the file's tests are done, so a page's own timers
 // (the save status says "Saved 5 minutes ago" again every few seconds, slice U10) can't keep
-// the test process alive after a test that doesn't close its window.
+// the test process alive after a test that doesn't close its window. Not before its saves are
+// done (`saved`, below): this runs ahead of any `after` a test file adds, so it is the one chance.
 var opened = [];
-require('node:test').after(function () {
+require('node:test').after(async function () {
+  await Promise.all(opened.map(function (dom) { return saved(dom.window); }));
   opened.forEach(function (dom) {
     try { dom.window.close(); } catch (_) { /* already closed */ }
   });

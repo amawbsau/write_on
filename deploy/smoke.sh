@@ -86,6 +86,39 @@ wait_healthy() {
   return 1
 }
 
+# The page in each form (docs/adr/0006, amended 2 January 2027): asked as curl asks, as deploy.sh
+# does, it comes as it is; asked for Brotli or gzip, compressed. Each decodes to the committed
+# write_on.html byte for byte, and the copy of it is answered 304. The server makes the forms
+# after it starts listening, so Brotli is waited for.
+asked_as() { coding=$1; shift; https -sk -D "$work/headers" -o "$work/body" -H "Accept-Encoding: $coding" "$@" https://localhost/; }
+header() { tr -d '\r' <"$work/headers" | sed -n "s/^$1: //Ip" | head -n 1; }
+page_compressed() {
+  for _ in $(seq 1 60); do
+    asked_as br
+    [ "$(header content-encoding)" != br ] || break
+    sleep 2
+  done
+  https -sk -D "$work/headers" -o "$work/body" https://localhost/
+  [ -z "$(header content-encoding)" ] && cmp -s "$work/body" "$here/../write_on.html" ||
+    { echo "smoke: asked for no encoding, the page isn't the committed write_on.html as it is" >&2; return 1; }
+  for coding in br gzip; do
+    asked_as "$coding"
+    [ "$(header content-encoding)" = "$coding" ] || { echo "smoke: asked for $coding, the page came as $(header content-encoding)" >&2; return 1; }
+    header vary | grep -qi accept-encoding || { echo "smoke: the $coding page has no Vary: Accept-Encoding" >&2; return 1; }
+    node -e "
+      var fs = require('node:fs'); var zlib = require('node:zlib'); var a = process.argv.slice(1);
+      var sent = fs.readFileSync(a[0]);
+      var page = a[1] === 'br' ? zlib.brotliDecompressSync(sent) : zlib.gunzipSync(sent);
+      if (!page.equals(fs.readFileSync(a[2]))) process.exit(1);
+      console.log('smoke: the page as ' + a[1] + ' is ' + sent.length + ' bytes, and decodes to the committed ' + page.length);
+    " "$work/body" "$coding" "$here/../write_on.html" || { echo "smoke: the $coding page doesn't decode to write_on.html" >&2; return 1; }
+    etag=$(header etag)
+    code=$(https -sk -o /dev/null -w '%{http_code}' -H "Accept-Encoding: $coding" -H "If-None-Match: $etag" https://localhost/)
+    [ "$code" = 304 ] || { echo "smoke: a kept $coding page (etag $etag) was answered $code, not 304" >&2; return 1; }
+  done
+  echo "smoke: the page comes as it is, as Brotli and as gzip, and each kept copy is answered 304"
+}
+
 # Eleven sign-ins from one client, each claiming another address: the eleventh must be refused,
 # because the proxy, not the client, says who the client is.
 forged_addresses_limited() {
@@ -232,6 +265,8 @@ compose start server
 wait_healthy
 echo "smoke: the pictures' migration undone and made again"
 
+page_compressed
+
 forged_addresses_limited
 echo "smoke: a forged X-Forwarded-For gets round no rate limit behind Caddy"
 
@@ -256,6 +291,14 @@ wait_healthy || { docker logs write_on_smoke_traefik >&2; exit 1; }
 https -fsk https://localhost/api/health | grep -q '"status":"ok"'
 behind_traefik_host logs server | grep '"msg":"listening"' | grep -q '"drafts":"sealed"'
 echo "smoke: healthy over HTTPS behind Traefik, drafts sealed, with the settings of writers' subdomains left in"
+
+page_compressed
+# Behind Traefik nothing but the server encodes, and it never encodes an answer under /api.
+for path in /api/health /api/session; do
+  https -sk -D "$work/headers" -o /dev/null -H 'Accept-Encoding: br, gzip' "https://localhost$path"
+  [ -z "$(header content-encoding)" ] || { echo "smoke: $path came compressed" >&2; exit 1; }
+done
+echo "smoke: no answer under /api is compressed"
 
 forged_addresses_limited
 echo "smoke: a forged X-Forwarded-For gets round no rate limit behind Traefik"

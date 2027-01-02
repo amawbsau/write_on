@@ -739,6 +739,17 @@ pulls), that every container is running and healthy, that the site answers (heal
 `/api/session`), the newest backup's name, size and age, the disk space where the backups are,
 and whether off-site copies are set up. It ends with "All well." or the number of problems.
 
+**The page is sent compressed** (`docs/adr/0006`, amended 2 January 2027). The server compresses it
+after it starts, which takes about ten seconds of one CPU (longer on a slower one) and under 100 MB
+of memory, and answers with the plain or gzip page until then. It then logs `"compressed"`, with the
+sizes. To see what a browser is sent:
+
+```bash
+curl -sS -o /dev/null -H 'Accept-Encoding: br' -w '%{size_download} %header{content-encoding}\n' https://drafti.ng/
+```
+
+prints the bytes sent and `br`: about 1.3 million, where the file is 4.9 million.
+
 ## If something breaks
 
 | What you see | What to do |

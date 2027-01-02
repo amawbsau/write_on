@@ -53,7 +53,7 @@ async function openHarbour(options, snapshots) {
 
 async function close(ctx) {
   await settle();
-  ctx.dom.window.close();
+  await appDom.closeApp(ctx.dom);
 }
 
 function list(ctx) { return ctx.doc.getElementById('timelapseList'); }

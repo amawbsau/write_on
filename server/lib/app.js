@@ -6,10 +6,10 @@
 // changes anything must come from the app's own origin and carry X-Write-On: 1 (CSRF): another
 // site can't add that header without a CORS preflight, which this server never grants. Every
 // response carries the security headers, the page's with its own script by hash; each request is logged once, by path only.
-var crypto = require('node:crypto');
 var pagePolicy = require('./headers.js').pagePolicy;
 var securityHeaders = require('./headers.js').securityHeaders;
 var HttpError = require('./http.js').HttpError;
+var staticFiles = require('./static-files.js');
 
 var SAFE = ['GET', 'HEAD'];
 var JSON_TYPE = 'application/json; charset=utf-8';
@@ -47,7 +47,7 @@ function allowed(route) {
 function createApp(options) {
   var page = options.page;
   var origin = options.config.origin;
-  var etag = '"' + crypto.createHash('sha256').update(page).digest('base64') + '"';
+  var pageFile = staticFiles.staticFile('text/html; charset=utf-8', page);
   var policy = pagePolicy(page);
   var health = JSON.stringify({ status: 'ok', version: options.version });
   var headers = securityHeaders(origin);
@@ -59,13 +59,7 @@ function createApp(options) {
       GET: function (req, res) {
         // On the 304 too: a browser puts its headers in place of those it kept with its copy.
         res.setHeader('Content-Security-Policy', policy);
-        if (req.headers['if-none-match'] === etag) {
-          res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
-          res.end();
-          return;
-        }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': page.length, ETag: etag, 'Cache-Control': 'no-cache' });
-        res.end(req.method === 'HEAD' ? undefined : page);
+        staticFiles.serve(pageFile, req, res);
       }
     },
     '/api/health': {
@@ -105,7 +99,7 @@ function createApp(options) {
     return handler;
   }
 
-  return function handle(req, res) {
+  function handle(req, res) {
     var started = clock();
     var path = pathOf(req.url);
     Object.keys(headers).forEach(function (name) { res.setHeader(name, headers[name]); });
@@ -136,7 +130,10 @@ function createApp(options) {
     }
     if (result && typeof result.then === 'function') return result.then(done).catch(failed);
     return done(result);
-  };
+  }
+  // The page, for whoever compresses it (main.js).
+  handle.files = [pageFile];
+  return handle;
 }
 
 module.exports = { createApp: createApp };

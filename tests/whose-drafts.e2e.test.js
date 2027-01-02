@@ -40,7 +40,7 @@ async function close(ctx) {
   await pause(240); // a save waiting is made
   await ctx.App.saveNow(); // the saves begun before it land before it: none ends in a page that is gone
   await ctx.state.snapshotQueue;
-  ctx.dom.window.close();
+  await appDom.closeApp(ctx.dom);
   ctx.at.shared.leave(ctx.win);
 }
 
