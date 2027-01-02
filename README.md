@@ -46,7 +46,7 @@ npm run build:html   # Regenerates standalone write_on.html from src/
 | **Flip Takes Live** | `Alt+[` / `Alt+]` | Cycle takes in context (or hover + `↑`/`↓`) with tactile tick |
 | **Keep the take** | `Ctrl+Enter` | Keep the take that is showing (Keep… in the takes, or Keep this take on its right-click menu) |
 | **?? Suggestions** | Type `??` in alt popover | Pulls 3 variations offline (built-in rules) or via BYOK AI; each take remembers whether you, AI or the offline rules wrote it |
-| **Ghost / Restore** | `Ctrl+Shift+G` | Dim selection or paragraph (`{~~...~~}` / `:::ghost`), excluded from counts & exports |
+| **Ghost / Restore** | `Ctrl+Shift+G` | Dim selection or paragraph (`{~~...~~}` / `:::ghost`), excluded from counts & exports. Press ghosted words to put the caret in them, with **Restore**, **To Overflow** and **Delete** beside it: what you type there stays ghosted, and they stand on a light tint while the caret is in them. Left and Right go in and out at either end |
 | **Side note / Margin note** | Palette or right-click | Add a numbered side note (`^[note]`) or a margin note (`[note]{.marginnote}`) at the caret or around the selection; shown in the right margin on a wide screen, inline on a narrow one; click one to edit it. Left out of the Lab, the checks and the counts |
 | **Sweep to Overflow** | `Ctrl+Shift+O` | Move selection or block to the Overflow stash. Its other takes and ghosted text go with it, and come back with **Use** or Undo; the card shows the words that were showing and says when it holds more |
 | **Overflow Drawer** | `Ctrl+Shift+D` | View, capture, copy, or insert stashed cards. A card's **Delete** shows "Card deleted · Undo", and the card waits 30 days under **Recently deleted** at the foot of Overflow (Restore, Delete now); deleted cards are in no saved file, export or count. The palette's **Overflow: new card and scratch notes** goes straight to the box for a new card and the draft's **Scratch notes** (word ideas, a rough outline). Undo in the page leaves alone notes and cards written since the change it takes back |
@@ -68,7 +68,7 @@ npm run build:html   # Regenerates standalone write_on.html from src/
 drafti.ng stores working state in plain, human-readable Markdown:
 - Inline alternatives: `{first phrasing || >second active phrasing || third}`. A take can't hold a `{` or `}` without its pair, a `||`, or a `>` at its start: the takes list says so by the field, the draft keeps the last words it could store, and what was typed goes to Overflow if the list is closed
 - Linked alternatives (More › Switch with other choices…): `{#1:he || >she}` and `{#1:his || >her}` switch together, by place, while they have the same number of takes. When the numbers differ (a take was removed from one, say), a choice switches only to the same words and otherwise stays as it is; removing a take never changes what the others show
-- Inline ghosted text: `{~~dimmed words~~}`
+- Inline ghosted text: `{~~dimmed words~~}`. In Edits and Review you can type in it and what you type stays ghosted; a sign that would end the mark, such as `~~}`, is saved with a backslash ([ADR 0098](docs/adr/0098-ghosted-words-are-typed-in.md))
 - Paragraph alternatives: `:::alt` ... `---` ... `:::` (`:::alt [2]` when take 2 is active)
 - Ghosted paragraphs: `:::ghost` ... `:::`
 - Tufte notes, in Pandoc Markdown ([ADR 0008](docs/adr/0008-notes-in-pandoc-markdown.md)): `^[side note]`, `[margin note]{.marginnote}`, `[opening words]{.newthought}`, and `::: {.fullwidth}` ... `:::` for a full-width block

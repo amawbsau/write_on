@@ -19,7 +19,7 @@
   // The words of a cut, without the spaces and line breaks at their edges.
   var EDGES = /^((?:\\\n|\s)*)([\s\S]*?)((?:(?<!\\)\\\n|\s)*)$/;
   // A press on any of these inside a paragraph is theirs: no paragraphs are chosen.
-  var OWN_PRESS = 'button, input, select, textarea, .wo-gutter-btn, .wo-alt, .wo-ghost, .wo-math, .wo-inline-image, .wo-spine-controls';
+  var OWN_PRESS = 'button, input, select, textarea, .wo-gutter-btn, .wo-alt, .wo-math, .wo-inline-image, .wo-spine-controls';
   var BLOCK = '.wo-block[data-block-id]';
   // Letters and digits of any script, with their accents and joiners; an apostrophe or a hyphen is in a word, never at its ends.
   var WORD_LETTERS = /[\p{L}\p{N}\p{M}\p{Join_Control}'\u2019-]+/gu;

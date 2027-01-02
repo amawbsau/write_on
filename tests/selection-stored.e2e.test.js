@@ -287,7 +287,8 @@ function ghosted(id) {
     if (!ghosts.length) return;
     r.pick(ghosts).click();
     ctx.between = popovers(ctx);
-    if (id) byId(ctx, id).click();
+    if (id === 'Escape') pin.press(ctx, id);
+    else if (id) byId(ctx, id).click();
   };
 }
 
@@ -315,7 +316,7 @@ var ACTIONS = {
   more: { toolbar: click('selMoreBtn') },
   list: { toolbar: click('selBulletBtn') },
   escape: { key: key('Escape') },
-  'ghosted words': { open: ghosted(''), restore: ghosted('ghostRestoreBtn'), sweep: ghosted('ghostToOverflowBtn'), remove: ghosted('ghostDeleteBtn'), close: ghosted('ghostCloseBtn') },
+  'ghosted words': { open: ghosted(''), restore: ghosted('ghostRestoreBtn'), sweep: ghosted('ghostToOverflowBtn'), remove: ghosted('ghostDeleteBtn'), close: ghosted('Escape') },
   'paragraph menu': { open: blockMenu(''), take: blockMenu('blkAddAltBtn'), flip: blockMenu('blkFlipAltBtn'), settle: blockMenu('blkSettleAltBtn'), blind: blockMenu('blkBlindAltBtn'),
     stash: blockMenu('blkStashUnusedBtn'), ghost: blockMenu('blkGhostToggleBtn'), sweep: blockMenu('blkSweepOverflowBtn'), remove: blockMenu('blkDeleteBtn') },
   nothing: { more: function () {} }
@@ -332,7 +333,8 @@ function placeOf(node) { return [node.classList.contains('wo-hidden'), node.styl
 
 /** The popovers a selection or a paragraph opens: which show, where, and what they say. */
 function popovers(ctx) {
-  var ghost = byId(ctx, 'ghostPreviewText').innerHTML.replace(/ data-[a-z]+-id="[a-z]+_[^"]*"/g, '');
+  var words = ctx.state.ghostTarget && ctx.doc.querySelector('.wo-ghost[data-ghost-id="' + ctx.state.ghostTarget.ghostId + '"]');
+  var ghost = (words ? words.innerHTML : '').replace(/ data-[a-z]+-id="[a-z]+_[^"]*"/g, '');
   var menu = Array.from(byId(ctx, 'blockMenu').querySelectorAll('button'), function (b) { return [b.id, b.disabled, b.textContent, b.classList.contains('is-current')]; });
   var open = ['altPopover', 'linkPopover', 'mathPopover', 'contextMenu', 'blindSettleModal'].filter(function (id) { return !byId(ctx, id).closest('.wo-hidden'); });
   var target = ctx.state.altTarget;

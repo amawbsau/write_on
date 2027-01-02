@@ -32,7 +32,11 @@
       app.ensureStartOfDay();
       var snap = JSON.stringify(doc);
       var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
-      if (last && last.docId === doc.id && last.json === snap) return void delete last.left; // the step of what comes now
+      if (last && last.docId === doc.id && last.json === snap) {
+        delete last.left; // the step of what comes now
+        last.caret = app.caretUi.placeNow();
+        return;
+      }
       pushUndoStep(doc.id, snap);
     }
 
@@ -88,7 +92,7 @@
 
     function pushUndoStep(docId, json) {
       noteStepsLeft({ id: docId }, json);
-      state.undoStack.push({ docId: docId, json: json });
+      state.undoStack.push({ docId: docId, json: json, caret: app.caretUi.placeNow() });
       if (state.undoStack.length > 40) state.undoStack.shift();
       clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
       state.redoStack = [];
@@ -147,7 +151,7 @@
 
     /** The step that goes back the other way from `snap`, the draft `was` before and `restored` after: it names the same sources, as this one leaves them. */
     function stepBack(snap, was, json, restored) {
-      var back = { docId: was.id, json: json };
+      var back = { docId: was.id, json: json, caret: app.caretUi.placeNow() };
       if (!snap.sources) return back;
       // Said only of a source that is still here: one removed since (its last card gone) has no details to keep.
       var here = snap.sources.filter(function (id) { return Cards.detailsKey(was, id) !== ''; });
@@ -193,6 +197,7 @@
 
     function restoreSnapshot(snap, targetPushStack) {
       if (!snap) return false;
+      var caret = app.caretUi.placeNow();
       var now = draftById(snap.docId); // not always the one shown
       var restored = undone(snap, now);
       if (now) {
@@ -204,6 +209,7 @@
       state.activeDocId = restored.id;
       closeAllPopoversExcept(null);
       renderPageBlocks();
+      if (caret) app.caretUi.returnTo(snap.caret || caret); // the writer was in the words: so is the caret, where the step began
       saveToStorage();
       return true;
     }

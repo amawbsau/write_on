@@ -950,17 +950,10 @@
     </div>
 
     <!-- Ghost Span Popover -->
-    <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="dialog" aria-label="Ghosted text actions">
-      <div class="wo-popover-head">
-        <span>Ghosted text</span>
-        <button id="ghostCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button">×</button>
-      </div>
-      <p class="wo-ghost-preview" id="ghostPreviewText"></p>
-      <div class="wo-popover-foot">
-        <button id="ghostRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore to page</button>
-        <button id="ghostToOverflowBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Move to Overflow</button>
-        <button id="ghostDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Delete</button>
-      </div>
+    <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="group" aria-label="Ghosted words">
+      <button id="ghostRestoreBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Make these words ordinary text">Restore</button>
+      <button id="ghostToOverflowBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Move these words to Overflow">To Overflow</button>
+      <button id="ghostDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Delete these words">Delete</button>
     </div>
 
     <!-- Block Gutter Action Menu -->
@@ -1376,7 +1369,7 @@
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
               <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" aria-describedby="settingGhostOpacityNote" />
             </div>
-            <p id="settingGhostOpacityNote" class="wo-setting-note">Ghosted words stay in the draft, faded, so you can bring them back; they are left out of the word count and of exports. This sets how faint they look on the page.</p>
+            <p id="settingGhostOpacityNote" class="wo-setting-note">Ghosted words stay in the draft, faded, so you can bring them back; they are left out of the word count and of exports. Press them to type in them or to restore them. This sets how faint they look on the page.</p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingHighContrast" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingHighContrast">High-contrast controls and secondary text</label>

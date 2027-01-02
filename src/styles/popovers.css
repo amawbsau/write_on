@@ -158,16 +158,11 @@
   border-top: 1px solid var(--wo-border);
 }
 
-.wo-ghost-preview {
-  margin: 0 0 6px;
-  font-family: var(--wo-editor-font);
-  font-size: calc(14px + var(--wo-chrome-step));
-  color: var(--wo-ink-muted);
-  background: var(--wo-bg);
-  padding: 8px;
-  border-radius: var(--wo-radius);
-  max-height: 110px;
-  overflow-y: auto;
+.wo-ghost-popover {
+  display: flex;
+  gap: 4px;
+  width: auto;
+  padding: 4px;
 }
 
 .wo-alt-pointer {

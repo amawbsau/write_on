@@ -1,7 +1,7 @@
 'use strict';
 
-// Up and Down by line beside the parts of the page that can't be edited (stream #420): ghosted words above
-// all, and takes, notes, maths and pictures. In Chromium with real keys, at a desktop's and an iPad's width.
+// Up and Down by line through ghosted words, which are typed in like any others (ADR 0098), and beside the parts
+// of the page that can't be edited (stream #420): takes, notes, maths and pictures. In Chromium with real keys, at a desktop's and an iPad's width.
 // The caret, and a selection's moving end, never rest inside such a part, and every press goes on to a later
 // line (Down) or an earlier one (Up) until the draft's first or last.
 var test = require('node:test');
@@ -166,7 +166,7 @@ for (var size of Object.keys(SIZES)) {
   test('Shift+Down and Shift+Up grow and shrink a selection across ghosted words, ' + size, selecting(size));
   test('the owner\'s paragraph: Down and Shift+Down beside its ghosted words, ' + size, reported(size));
   test('the column is kept across a paragraph ghosted whole, ' + size, column(size));
-  test('a letter typed beside ghosted words, where Down left the caret, is outside them, ' + size, typing(size));
+  test('a letter typed where Down left the caret in a paragraph ghosted whole is ghosted, line by line, ' + size, typing(size));
 }
 
 function crossing(md, size) {
@@ -226,7 +226,9 @@ function reported(size) {
     await page.keyboard.type('Z');
     await page.waitForFunction(function () { return /Z/.test(window.WriteOnApp.getDoc().blocks[0].variants[0]); });
     var kept = await page.evaluate(function () { return window.WriteOnApp.getDoc().blocks[0].variants[0]; });
-    assert.ok(kept.indexOf('{~~' + GHOSTED + '~~}') !== -1, 'the ghosted words are as they were: ' + kept);
+    var at = kept.indexOf('Z') - LEAD.length - 3;
+    assert.equal(kept.replace('Z', ''), REPORT, 'nothing else has changed: ' + kept);
+    assert.ok(at > 0 && at <= GHOSTED.length, 'Down went to the next line, which is ghosted, and the letter is too: ' + kept);
     await page.context().close();
   };
 }
@@ -291,7 +293,17 @@ function column(size) {
   };
 }
 
-/** A paragraph ghosted whole has two places: before its words, where Down first lands, and after them. */
+/** How many letters of its paragraph are before the caret, without the page's own zero-width ones. */
+function lettersBefore(page) {
+  return page.evaluate(function () {
+    var sel = window.getSelection();
+    var range = sel.getRangeAt(0).cloneRange();
+    range.setStart(document.activeElement, 0);
+    return range.toString().replace(/\u200B/g, '').length;
+  });
+}
+
+/** Down goes in a paragraph ghosted whole line by line, and what is typed there is ghosted with it. */
 function typing(size) {
   return async function () {
     var ghosted = '{~~' + LONG + '~~}';
@@ -308,9 +320,14 @@ function typing(size) {
       await page.waitForFunction(function (text) { return window.WriteOnApp.getDoc().blocks[1].variants[0] === text; }, want);
     }
     await downInto(1);
-    await typed('Q', 'Q' + ghosted);
-    await downInto(2);
-    await typed('R', 'Q' + ghosted + 'R');
+    var from = await lettersBefore(page); // the places before their words and at their start show as one: the letters tell
+    await typed('Q', '{~~' + LONG.slice(0, from) + 'Q' + LONG.slice(from) + '~~}');
+    var was = await place(page);
+    await press(page, 'ArrowDown');
+    assert.ok(later(was, await place(page)), 'on to its next line');
+    var words = LONG.slice(0, from) + 'Q' + LONG.slice(from);
+    var to = await lettersBefore(page);
+    await typed('R', '{~~' + words.slice(0, to) + 'R' + words.slice(to) + '~~}');
     await page.context().close();
   };
 }

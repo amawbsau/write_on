@@ -417,7 +417,8 @@
     takeCopyAway: takeCopyAway,
     beginTakeEdit: beginTakeEdit,
     finishTakeEdit: finishTakeEdit,
-    performUndo: performUndo
+    performUndo: performUndo,
+    performRedo: performRedo
   });
 
   // A paragraph read back (src/inline-read-ui.js), installed before what draws one and every part that is handed one of these.
@@ -429,6 +430,8 @@
   var splitEditableSelectionMarkdown = inlineReadUi.splitEditableSelectionMarkdown;
   Object.assign(appContext, {
     findAtomicTokenInEditable: inlineReadUi.findAtomicTokenInEditable,
+    isGhostEdited: inlineReadUi.isGhostEdited,
+    readGhost: inlineReadUi.readGhost,
     serializeDomNodes: inlineReadUi.serializeDomNodes,
     serializeEditable: serializeEditableDom,
     spacedCopy: inlineReadUi.spacedCopy,
@@ -1244,6 +1247,7 @@
   var paragraphMenuUi = globalThis.WriteOnParagraphMenuUi.install(appContext);
   var openGhostPopover = paragraphMenuUi.openGhostPopover;
   appContext.openBlockMenu = paragraphMenuUi.openBlockMenu; // the page's blocks and its keys
+  appContext.placeGhostMenu = paragraphMenuUi.placeGhostMenu;
 
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
@@ -3371,6 +3375,7 @@
     document.addEventListener('selectionchange', updateSelectionToolbar);
     bindTypingPause();
     focusHelpUi.bindFocusHelp();
+    appContext.ghostUi.bind(); // ahead of what asks where the caret is
     caretUi.bind();
     appContext.tuckedNotesUi.bind(); // after the toolbar's: what is chosen is known first
     hungCaretUi.bind(); // after the notes': their words are in place first
@@ -3555,6 +3560,7 @@
   var breaksUi = globalThis.WriteOnParagraphBreaksUi.install(appContext);
   // Typing in a paragraph, its keys, and clicks, pastes and drops on it (src/editing-ui.js).
   Object.assign(appContext, { breaksUi: breaksUi, caretUi: caretUi, formatUi: formatUi, inlineRenderUi: inlineRenderUi, linksUi: linksUi, mediaUi: mediaUi, openGhostPopover: openGhostPopover, selectionUi: selectionUi });
+  appContext.ghostUi = globalThis.WriteOnGhostUi.install(appContext); // typing in ghosted words (src/ghost-ui.js, ADR 0098)
   var editingUi = globalThis.WriteOnEditingUi.install(appContext);
   appContext.nameFromHeading = editingUi.nameFromHeading;
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,

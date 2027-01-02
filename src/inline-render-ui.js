@@ -417,12 +417,15 @@
       return wrap;
     }
 
-    function appendGhostDisplayRuns(parent, rawMd) {
+    /** Words as they show, ghosted or on a card. `whole`, for words that are typed in: a take or a note among them is a piece that keeps all it holds. */
+    function appendGhostDisplayRuns(parent, rawMd, whole) {
       var tokens = Core.parseInlineTokens(rawMd);
       for (var i = 0; i < tokens.length; i += 1) {
         var tok = tokens[i];
         if (tok.kind === 'text') {
           appendFormattedRuns(parent, tok.value);
+        } else if (whole && (tok.kind === 'alt' || tok.kind === 'note')) {
+          parent.appendChild(ghostPiece(tok));
         } else if (tok.kind === 'alt') {
           appendFormattedRuns(parent, tok.options[tok.active] || '');
         } else if (tok.kind === 'ghost') {
@@ -449,7 +452,7 @@
       var tokens = Core.parseInlineTokens(rawVariant);
       for (var i = 0; i < tokens.length; i += 1) appendToken(editable, tokens, i);
       Core.termsAcross(String(rawVariant || '')).forEach(function (term) { gatherTerm(editable, FlowMarks.partsOf(term).open); });
-      Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost);
+      gapAll(editable);
     }
 
     /**
@@ -546,13 +549,30 @@
       return dotsWrap;
     }
 
+    /** A take or a note in ghosted words: one piece the caret stays out of, its words shown, or a mark for a note, which shows none. */
+    function ghostPiece(tok) {
+      var span = document.createElement('span');
+      span.className = 'wo-ghost-piece' + (tok.kind === 'note' ? ' is-note' : '');
+      span.setAttribute('contenteditable', 'false');
+      span.setAttribute('data-piece', encodeURIComponent(Core.serializeInlineTokens([tok])));
+      if (tok.kind === 'note') span.title = (tok.style === 'margin' ? 'Margin note: ' : 'Side note: ') + Core.stripMarkdownFormatting(tok.text);
+      else appendFormattedRuns(span, tok.options[tok.active] || '');
+      return span;
+    }
+
+    /**
+     * Ghosted words (ADR 0098): typed in like any others, but in Write, where they are out of sight. They keep what they were written as, for as long as what is read back from
+     * them (app.readGhost) is what was first drawn.
+     */
     function ghostElement(tok) {
       var gSpan = document.createElement('span');
       gSpan.className = 'wo-ghost';
-      gSpan.setAttribute('contenteditable', 'false');
+      if (app.currentViewMode() === 'write') gSpan.setAttribute('contenteditable', 'false');
       gSpan.setAttribute('data-ghost-id', tok.id);
       gSpan.setAttribute('data-ghost-text', encodeURIComponent(tok.text));
-      appendGhostDisplayRuns(gSpan, tok.text);
+      appendGhostDisplayRuns(gSpan, tok.text, true);
+      var read = app.readGhost(gSpan);
+      if (read !== tok.text) gSpan.setAttribute('data-ghost-read', encodeURIComponent(read));
       return gSpan;
     }
 
@@ -576,6 +596,18 @@
         next.nodeValue = next.nodeValue.slice(1);
         ghost.parentNode.insertBefore(gap, next);
       }
+    }
+
+    function gapAll(editable) { Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost); }
+
+    /** Every space beside a ghost put where it goes now, as letters may have been typed in one or its ghost be gone: in Write they would be hidden with it. */
+    function gapAgain(editable) {
+      Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost-gap'), function (gap) {
+        var beside = gap.parentNode;
+        gap.replaceWith.apply(gap, Array.from(gap.childNodes));
+        beside.normalize();
+      });
+      gapAll(editable);
     }
 
     /** What a phrase mark never reaches into: the page's own pieces, and words already marked. */
@@ -735,6 +767,7 @@
       codeText: codeText,
       createEditableContent: createEditableContent,
       followQuoteClosing: followQuoteClosing,
+      gapAgain: gapAgain,
       hardBreakElement: hardBreakElement,
       hiddenQuoteMark: hiddenQuoteMark,
       linkElement: linkElement,

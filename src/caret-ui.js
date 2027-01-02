@@ -11,8 +11,10 @@
 
   var Core = root.WriteOnCore;
   var Formats = root.WriteOnFormats;
+  var GhostPlaces = root.WriteOnGhostPlaces;
   var LineNav = root.WriteOnLineNav;
   var QuietPage = root.WriteOnQuietPage;
+  var Places = root.WriteOnWordPlaces;
   var Toolbar = root.WriteOnToolbar;
 
   var POINTER_MODE_WAIT_MS = 350; // longer than a tap takes to become its click (ED-17)
@@ -236,6 +238,25 @@
       if (block) block.classList.add('is-caret');
     }
 
+    /** Where the caret, or the moving end of what is chosen, is in the paragraph that has the focus: { blockId, at, inside }, counted in what shows, for a page that is drawn again; null anywhere else. */
+    function placeNow() {
+      var sel = window.getSelection();
+      var box = sel.rangeCount ? Places.placeOf(sel.focusNode) : null;
+      if (!box || box !== document.activeElement || !box.classList.contains('wo-editable')) return null;
+      return Object.assign({ blockId: box.getAttribute('data-block-id') }, GhostPlaces.counted(box, [sel.focusNode, sel.focusOffset]));
+    }
+
+    /** The caret back at such a place, and in view. */
+    function returnTo(place) {
+      var box = app.blockEditable(place.blockId);
+      if (!box) return;
+      var at = GhostPlaces.found(box, place);
+      box.focus({ preventScroll: true });
+      window.getSelection().collapse(at[0], at[1]);
+      app.ghostUi.settle();
+      reveal(caretRect(window.getSelection()));
+    }
+
     /** Words are about to be typed: after a pause, what was there is a step for Undo, and the day's work has begun on the block. */
     function beforeTyping(blockId) {
       var now = Date.now();
@@ -282,7 +303,11 @@
     /** A line gone past a long ghosted passage can be off the screen: bring it into view. */
     function revealLine(editable, node, offset) {
       var y = LineNav.caretBox(editable, node, offset).y;
-      var shift = Toolbar.caretScroll({ top: y, bottom: y }, visibleWritingArea(), 24);
+      reveal({ top: y, bottom: y });
+    }
+
+    function reveal(rect) {
+      var shift = Toolbar.caretScroll(rect, visibleWritingArea(), 24);
       if (shift) el('pageContainer').scrollTop += shift;
     }
 
@@ -368,6 +393,8 @@
       moveCaretByLine: moveCaretByLine,
       pageSelection: pageSelection,
       placeCaretAt: placeCaretAt,
+      placeNow: placeNow,
+      returnTo: returnTo,
       syncPointerMode: syncPointerMode,
       titleLeadsToEmptyParagraph: titleLeadsToEmptyParagraph,
       touchMode: touchMode,

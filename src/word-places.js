@@ -13,7 +13,9 @@
   var Drops = root.WriteOnDrops;
 
   var PLACES = '#editorContainer .wo-editable, #editorContainer .wo-cell';
-  var PIECES = '.wo-alt, .wo-ghost, .wo-note, .wo-cite, .wo-math, .wo-inline-image';
+  var PIECES = '.wo-alt, .wo-ghost, .wo-ghost-piece, .wo-note, .wo-cite, .wo-math, .wo-inline-image';
+  /** Ghosted words that can be typed in (ADR 0098): not those out of sight in Write. */
+  var OPEN_GHOST = '.wo-ghost:not([contenteditable="false"])';
   /** The fields whose text is Markdown, as the working .md writes it: Overflow's, and Source. */
   var MARKDOWN_FIELDS = '#overflowInput, .wo-card-editor, #sourceTextarea';
 
@@ -65,14 +67,39 @@
     return piece;
   }
 
+  function isOpenGhost(element) { return element.matches(OPEN_GHOST); }
+
+  /** Whether an element is one of the page's own pieces that the caret stays out of: any but ghosted words that can be typed in. */
+  function isLocked(element) { return element.matches(PIECES) && !isOpenGhost(element); }
+
+  /** The piece round a node that the caret stays out of, the outermost, or null. */
+  function lockedRound(node, box) {
+    var piece = null;
+    for (var element = elementOf(node); element && element !== box; element = element.parentElement) {
+      if (isLocked(element)) piece = element;
+    }
+    return piece;
+  }
+
+  /** The ghosted words round a node that can be typed in, or null. */
+  function ghostRound(node) { return around(node, OPEN_GHOST); }
+
+  /** The sign round a node that is written with a backslash, or null. */
+  function signRound(node) { return around(node, '.wo-esc'); }
+
+  /** The ghosted words in a place that can be typed in, in order. */
+  function openGhosts(box) { return Array.from(box.querySelectorAll(OPEN_GHOST)); }
+
   /**
    * What moving a range takes: each piece it reaches into, whole; and where it is all the words of a link
-   * or of bold, the link or the bold too, so its address goes with it.
+   * or of bold, the link or the bold too, so its address goes with it. With `open`, part of the ghosted words
+   * that can be typed in is only that part.
    */
-  function takenBy(box, range) {
+  function takenBy(box, range, open) {
     var grown = range.cloneRange();
-    var starts = pieceRound(grown.startContainer, box);
-    var ends = pieceRound(grown.endContainer, box);
+    var round = open ? lockedRound : pieceRound;
+    var starts = round(grown.startContainer, box);
+    var ends = round(grown.endContainer, box);
     if (starts) grown.setStartBefore(starts);
     if (ends) grown.setEndAfter(ends);
     for (var mark = elementOf(grown.commonAncestorContainer); mark && mark !== box; mark = mark.parentElement) {
@@ -279,6 +306,12 @@
     isCode: isCode,
     isField: isField,
     isPiece: isPiece,
+    isLocked: isLocked,
+    isOpenGhost: isOpenGhost,
+    lockedRound: lockedRound,
+    ghostRound: ghostRound,
+    openGhosts: openGhosts,
+    signRound: signRound,
     letters: letters,
     onOneLine: onOneLine,
     pieceRound: pieceRound,

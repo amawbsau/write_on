@@ -377,14 +377,21 @@ test('a note\'s mark alone is known by the HTML the page gave', async function (
   });
 });
 
-/** What of a draft's pieces is kept, whatever shows. */
-var KEEPS = ['data-options', 'data-ghost-text', 'data-note-text', 'data-cite', 'data-math-tex', 'data-img-src'];
+/** What of a draft's pieces is kept, whatever shows: ghosted words are words, which a cut can part (ADR 0098). */
+var KEEPS = ['data-options', 'data-note-text', 'data-cite', 'data-math-tex', 'data-img-src'];
+
+/** A take or a note in ghosted words, as the one it is outside them. */
+function pieceOf(ctx, md) {
+  var tok = ctx.Core.parseInlineTokens(md)[0];
+  return tok.kind === 'alt' ? 'data-options' + encodeURIComponent(JSON.stringify(tok.options)) : 'data-note-text' + encodeURIComponent(tok.text);
+}
 
 /** All the draft shows and its pieces hold, in any order: a take, a note or a picture as what it keeps, words as their letters. */
 function allOf(ctx) {
   var out = [];
   function walk(node) {
     if (node.nodeType === 3) return void out.push.apply(out, node.nodeValue.replace(/[\s\u200B\u2060]/g, '').split(''));
+    if (node.hasAttribute('data-piece')) return void out.push(pieceOf(ctx, decodeURIComponent(node.getAttribute('data-piece'))));
     var held = KEEPS.filter(function (name) { return node.hasAttribute(name); })[0];
     if (held) return void out.push(held + node.getAttribute(held));
     ['data-quote-open', 'data-quote-close'].forEach(function (name) { out.push.apply(out, (node.getAttribute(name) || '').trim().split('')); });

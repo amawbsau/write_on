@@ -141,7 +141,7 @@ function show(ctx, made, seed, finished) {
     hoveredAlt: null, hoveredPara: null, pointerMouseIsDown: false, pointerDragAnchorBlockId: null, lastPointerType: null, blindState: null });
   state.sessionTouchedBlocks = inPage(ctx, {});
   state.startOfDayChecked = inPage(ctx, {}); // done once a window otherwise, by whichever act comes first
-  ['ghostPreviewText', 'altOptionsList'].forEach(function (id) { byId(ctx, id).innerHTML = ''; });
+  byId(ctx, 'altOptionsList').innerHTML = '';
   doc.title = 'Harbour';
   doc.updatedAt = NOW; // a step like the last one is not taken again, and when it was saved is in it
   doc.editedAt = NOW;

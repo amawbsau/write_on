@@ -29,13 +29,22 @@ html[data-high-contrast="on"] {
   --wo-border: var(--wo-border-strong);
   --wo-ghost-opacity: 0.78;
 }
-.wo-block.is-ghosted .wo-editable,
-.wo-ghost {
+.wo-ghost,
+.wo-block.is-ghosted .wo-editable > * {
   color: var(--wo-ink-soft);
   opacity: var(--wo-ghost-opacity);
 }
+/* A paragraph ghosted whole: its own letters are as faint by their ink, not by its opacity, which would fade the caret with them. */
+.wo-block.is-ghosted .wo-editable {
+  --wo-ghost-shows: var(--wo-ghost-opacity);
+  color: color-mix(in srgb, var(--wo-ink-soft) calc(var(--wo-ghost-shows) * 100%), transparent);
+  caret-color: var(--wo-ink);
+}
+.wo-block.is-ghosted[data-type="quote"] .wo-editable::before,
+.wo-block.is-ghosted[data-type="quote"] .wo-editable::after { opacity: calc(0.35 * var(--wo-ghost-shows)); }
 @media (hover: hover) and (pointer: fine) {
-  .wo-block.is-ghosted:hover .wo-editable, .wo-ghost:hover { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+  .wo-ghost:hover, .wo-block.is-ghosted:hover .wo-editable > * { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+  .wo-block.is-ghosted:hover .wo-editable { --wo-ghost-shows: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
 }
 
 .wo-security-note {

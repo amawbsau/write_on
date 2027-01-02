@@ -54,11 +54,11 @@
     sel.collapse(node, before.length);
   }
 
-  /** A word deleted as it was composed leaves the caret in the piece beside it, where no letter can go: it goes out, to the side it was. */
+  /** A word deleted as it was composed leaves the caret in the piece beside it, where no letter can go: it goes out, to the side it was. Ghosted words can be typed in. */
   function leavePiece(editable) {
     var sel = window.getSelection();
     var at = sel.rangeCount && sel.isCollapsed ? sel.getRangeAt(0) : null;
-    var piece = at && editable.contains(at.startContainer) ? Places.pieceRound(at.startContainer, editable) : null;
+    var piece = at && editable.contains(at.startContainer) ? Places.lockedRound(at.startContainer, editable) : null;
     if (!piece) return;
     var place = document.createRange();
     if (at.startOffset) place.setStartAfter(piece);
@@ -101,7 +101,17 @@
     /** Several paragraphs are chosen no more once something goes in one of them, or Delete would take them all with it. */
     function letGoOfSeveral() { if (state.multiBlockSelection) app.clearMultiBlockSelection(); }
 
+    /** The browser's own Undo or Redo (a touch gesture, the keyboard's button): the app's is done instead, as the browser's goes by where letters were, and the app has moved them. */
+    function isHistory(ev) {
+      var act = { historyUndo: app.performUndo, historyRedo: app.performRedo }[ev.inputType];
+      if (!act) return false;
+      ev.preventDefault();
+      act();
+      return true;
+    }
+
     function onBeforeInput(ev, editable, blockId) {
+      if (isHistory(ev)) return;
       var marker = FORMAT_OF[ev.inputType];
       if (marker) {
         ev.preventDefault();
@@ -113,10 +123,14 @@
       if (app.breaksUi.onInputAhead(ev, editable)) return;
       app.caretUi.beforeTyping(blockId);
       app.breaksUi.changeSeen(ev, editable);
+      app.ghostUi.change(ev, editable);
     }
 
     /** An input method begins a word over what is chosen, which its `beforeinput` can't keep from the browser. */
-    function onComposing(ev, editable, blockId) { app.breaksUi.composeSeen(editable, blockId); }
+    function onComposing(ev, editable, blockId) {
+      app.breaksUi.composeSeen(editable, blockId);
+      app.ghostUi.composeBegins(editable, blockId);
+    }
 
     /**
      * The paragraph is the kind its first letters make it, and typing goes on in it, `caret` letters in, or below
@@ -186,6 +200,7 @@
       if (!block) return;
       if (!ev.isComposing) dropHiddenSpaces(); // text changed under a word being composed makes the browser begin another
       if (setsType(ev, block)) app.mediaUi.applyLiveSmartTypographyAtCaret(editable, block);
+      app.ghostUi.changed(ev, editable);
       markTouched(editable, blockId);
       if (block.type === 'code') {
         setShown(block, app.codeText(editable));
@@ -207,6 +222,7 @@
       app.breaksUi.composedSeen(editable);
       leavePiece(editable);
       dropHiddenSpaces();
+      app.ghostUi.composed(editable);
       var block = app.findBlock(app.activeDoc(), blockId);
       var words = block && block.type === 'p' ? Core.shownVariant(block) : '';
       var prefix = Formats.typedPrefix(words);
@@ -244,7 +260,7 @@
 
     /** The arrows by line and across paragraphs; Up and Down are the takes' while the pointer is over one. */
     function onArrow(ev, editable, idx) {
-      return (!state.hoveredAlt && app.caretUi.moveCaretByLine(editable, idx, ev)) || app.caretUi.moveCaretAcrossBlock(editable, idx, ev);
+      return app.ghostUi.step(ev, editable) || (!state.hoveredAlt && app.caretUi.moveCaretByLine(editable, idx, ev)) || app.caretUi.moveCaretAcrossBlock(editable, idx, ev);
     }
 
     /** The next block that isn't a rule, or undefined. */
@@ -276,6 +292,7 @@
     }
 
     function onKeyDown(ev, editable, blockId) {
+      app.ghostUi.onKey(ev);
       // Alt+Enter is the paragraph's menu (ADR 0062), answered with the page's other shortcuts: no new paragraph here.
       if (ev.altKey && ev.key === 'Enter') return;
       var idx = app.findBlockIndex(app.activeDoc(), blockId);
@@ -295,7 +312,7 @@
         if (ev.altKey) app.cycleInlineAlt(blockId, id, 1);
         else app.openInlineAltPopover(blockId, id, take);
       }],
-      ['.wo-ghost', function (blockId, ghost) { app.openGhostPopover(blockId, ghost.getAttribute('data-ghost-id'), ghost); }],
+      ['.wo-ghost', function (blockId, ghost) { app.ghostUi.pressed(blockId, ghost); }],
       ['.wo-note', function (blockId, note) {
         app.notesUi.openNotePopover(blockId, Array.from(note.closest('.wo-editable').querySelectorAll('.wo-note')).indexOf(note));
       }],
@@ -317,7 +334,7 @@
     function onClick(ev, editable, blockId) {
       if (onLink(ev)) return;
       var opens = OPENS.find(function (one) { return ev.target.closest(one[0]); });
-      if (!opens) return;
+      if (!opens) return void app.ghostUi.pressedBeside();
       ev.stopPropagation();
       opens[1](blockId, ev.target.closest(opens[0]), ev);
     }
@@ -374,6 +391,7 @@
       on('input', function (ev) {
         changed = true;
         onInput(ev, editable, blockId);
+        if (!ev.isComposing) app.ghostUi.settle();
       });
       on('compositionstart', onComposing);
       on('compositionend', onComposed);

@@ -281,7 +281,7 @@ test('Paste goes over the selection, at the caret, or at the paragraph\'s end, a
   });
 });
 
-test('Paste and Ctrl+V on a take, ghosted words, a note, a citation, maths or a picture put the words after it', async function () {
+test('Paste and Ctrl+V on a take, a note, a citation, maths or a picture put the words after it, and on ghosted words in them', async function () {
   var box = emptyClip();
   box.clip = 'new';
   var pieces = {
@@ -296,7 +296,7 @@ test('Paste and Ctrl+V on a take, ghosted words, a note, a citation, maths or a 
   var texts = Object.keys(pieces);
   await withApp({ beforeParse: clipboard(box), texts: texts }, async function (ctx) {
     for (var i = 0; i < texts.length; i += 1) {
-      var expected = texts[i].replace(/(\|\| two\}|~~\}|words\]|2020\]|\^2\$|png\))/, '$1new');
+      var expected = texts[i].replace(/(\|\| two\}|~~t(?=his)|words\]|2020\]|\^2\$|png\))/, '$1new');
       assert.notEqual(expected, texts[i]);
       caretInside(ctx, editableOf(ctx, i).querySelector(pieces[texts[i]]));
       rightClick(ctx, editableOf(ctx, i).querySelector(pieces[texts[i]]), { clientX: 0, clientY: 0 });

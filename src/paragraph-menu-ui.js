@@ -10,7 +10,10 @@
   'use strict';
 
   var Audio = root.WriteOnAudio;
+  var GhostPlaces = root.WriteOnGhostPlaces;
   var Core = root.WriteOnCore;
+  var Places = root.WriteOnWordPlaces;
+  var Toolbar = root.WriteOnToolbar;
 
   /** Two texts now side by side as one, the spaces that stood on each side of what went between them made one. */
   function joined(before, after) {
@@ -65,14 +68,38 @@
       var found = ghostIn(blockId, ghostId);
       if (!found) return;
       state.ghostTarget = { blockId: blockId, ghostId: ghostId };
-      el('ghostPreviewText').innerHTML = '';
-      app.appendGhostDisplayRuns(el('ghostPreviewText'), found.tokens[found.at].text);
-      placeBy(el('ghostPopover'), anchorEl);
+      el('ghostPopover').classList.remove('wo-hidden');
+      placeGhostMenu(anchorEl);
+    }
+
+    function ghostPressed() {
+      var target = state.ghostTarget;
+      return target && el('editorContainer').querySelector('.wo-ghost[data-ghost-id="' + target.ghostId + '"]');
+    }
+
+    /** The menu by the caret, or by the words (`anchorEl`, or the ones pressed) when it isn't in them, and never over its line: the page scrolls, and a keyboard comes up, under it. */
+    function placeGhostMenu(anchorEl) {
+      var menu = el('ghostPopover');
+      var words = anchorEl || ghostPressed();
+      var sel = window.getSelection();
+      if (!words) return;
+      var at = Toolbar.besideLine(sel.rangeCount && words.contains(sel.focusNode) ? app.caretUi.caretRect(sel) : words.getBoundingClientRect(), { width: menu.offsetWidth, height: menu.offsetHeight }, Object.assign({ width: window.innerWidth }, app.caretUi.visibleWritingArea()), app.touchMode());
+      menu.style.left = at.left + 'px';
+      menu.style.top = at.top + 'px';
     }
 
     function closeGhostPopover() {
       el('ghostPopover').classList.add('wo-hidden');
       state.ghostTarget = null;
+    }
+
+    /** Where the caret goes once the menu has acted on ghosted words, in a paragraph that has the focus: where it was in them, or, with them gone, where they were. */
+    function caretAfter(target, action) {
+      var place = app.caretUi.placeNow();
+      if (!place || place.blockId !== target.blockId) return null;
+      var ghost = Places.openGhosts(app.blockEditable(target.blockId)).find(function (span) { return span.getAttribute('data-ghost-id') === target.ghostId; });
+      if (ghost && action !== 'restore') place.at = GhostPlaces.before(app.blockEditable(target.blockId), ghost);
+      return Object.assign(place, { inside: false });
     }
 
     /** What each button does: the paragraph's tokens after it. */
@@ -99,11 +126,13 @@
       var target = state.ghostTarget;
       var found = target && ghostIn(target.blockId, target.ghostId);
       if (!found) return;
+      var caret = caretAfter(target, action);
       app.pushUndoSnapshot();
       found.block.variants[found.block.activeVariant] = Core.serializeInlineTokens(GHOST_ACTIONS[action](found));
       app.renderSingleBlock(target.blockId);
       app.saveToStorage();
       closeGhostPopover();
+      if (caret) app.caretUi.returnTo(caret);
     }
 
     /* ---- The paragraph's menu ---- */
@@ -158,7 +187,6 @@
 
     function bind() {
       var buttons = {
-        ghostCloseBtn: closeGhostPopover,
         ghostRestoreBtn: function () { resolveGhostAction('restore'); },
         ghostToOverflowBtn: function () { resolveGhostAction('overflow'); },
         ghostDeleteBtn: function () { resolveGhostAction('delete'); },
@@ -172,9 +200,10 @@
         blkDeleteBtn: item(remove)
       };
       Object.keys(buttons).forEach(function (id) { el(id).addEventListener('click', buttons[id]); });
+      ['ghostRestoreBtn', 'ghostToOverflowBtn', 'ghostDeleteBtn'].forEach(function (id) { app.selectionUi.keepSelection(el(id)); }); // the caret stays, and a phone's keyboard with it
     }
 
-    return { bind: bind, openBlockMenu: openBlockMenu, openGhostPopover: openGhostPopover, resolveGhostAction: resolveGhostAction };
+    return { bind: bind, placeGhostMenu: placeGhostMenu, openBlockMenu: openBlockMenu, openGhostPopover: openGhostPopover, resolveGhostAction: resolveGhostAction };
   }
 
   root.WriteOnParagraphMenuUi = { install: install };

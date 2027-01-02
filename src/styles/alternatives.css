@@ -199,21 +199,34 @@ html[data-hl="squiggle"] .wo-alt.is-open {
   background: var(--wo-accent-dotted);
 }
 
-/* Inline Ghosted Span (True strikethrough-free 10-16% opacity dimming) */
+/* Ghosted words (ADR 0098): faint, by src/styles/accessibility.css, and typed in like any others. While the caret is
+   in them they stand on a tint with a line under it: at their start and their end that is all that says so. */
 .wo-ghost {
   display: inline;
   color: var(--wo-ghost-ink);
-  border-bottom: none;
-  text-decoration: none;
   border-radius: 3px;
   padding: 0 1px;
-  cursor: pointer;
+  cursor: text;
+  caret-color: var(--wo-ink);
   transition: color 0.14s ease, background 0.14s ease;
+}
+
+.wo-ghost.is-in {
+  background: color-mix(in srgb, var(--wo-ink) 7%, transparent);
+  box-shadow: 0 1px 0 0 var(--wo-border-strong);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A note in ghosted words shows none of its own: a mark, so that it isn't deleted unseen. */
+.wo-ghost-piece.is-note::before {
+  content: "\203B";
+  font-size: 0.75em;
+  vertical-align: 0.3em;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .wo-ghost:hover {
-    background: var(--wo-chrome);
     color: var(--wo-ink-muted);
   }
 }
