@@ -226,10 +226,10 @@
     return parts.filter(function (part) { return covers(part, lines, i, x); })[0] || null;
   }
 
-  /** The words beside a part: its neighbour, or the text in the space Write hides with a ghost. */
+  /** The words beside a part: its neighbour, or the nearest text inside one that can be edited (bold, say). */
   function wordsBeside(part, side) {
     var node = side < 0 ? part.previousSibling : part.nextSibling;
-    if (node && node.nodeType === 1 && !node.matches(LOCKED)) node = node.firstChild;
+    while (node && node.nodeType === 1 && !node.matches(LOCKED)) node = side < 0 ? node.lastChild : node.firstChild;
     return isText(node) ? node : null;
   }
 

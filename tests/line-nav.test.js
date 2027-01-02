@@ -374,3 +374,12 @@ test('a line the browser can say nothing of is left to its own move, not passed 
   p.doc.caretRangeFromPoint = function () { return null; };
   assert.equal(LineNav.move(ed, ed.firstChild, 3, 1, null, p.eds[1]), null);
 });
+
+test('beside bold or the like, the place is at the edge of its words nearest the part, however deep', function () {
+  var p = locked(['<b>abcdefgh<i>ijkl</i></b>' + ghost('GHOSTED') + '<b><i>tuv</i>wxyz0123</b>']);
+  var ed = p.eds[0];
+  var before = LineNav.positionAt(ed, { x: 30, y: 30 }, 1);
+  assert.deepEqual([spot(ed, before)[0], before.node.textContent, before.offset], [12, 'ijkl', 4]);
+  var after = LineNav.positionAt(ed, { x: 80, y: 30 }, 1);
+  assert.deepEqual([spot(ed, after)[0], after.node.textContent, after.offset], [19, 'tuv', 0]);
+});
