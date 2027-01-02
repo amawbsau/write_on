@@ -403,6 +403,6 @@ test('a paste with the caret in a picture inside ghosted words keeps both', asyn
     var ev = new ctx.win.Event('paste', { bubbles: true, cancelable: true });
     ev.clipboardData = { items: [], getData: function () { return 'new'; } };
     boxes(ctx)[0].dispatchEvent(ev);
-    assert.deepEqual(stored(ctx), ['p:One {~~far ![Cap](a.png) off~~}new two.']);
+    assert.deepEqual(stored(ctx), ['p:One {~~far ![Cap](a.png)new off~~} two.'], 'and the words are ghosted too (ADR 0098)');
   });
 });

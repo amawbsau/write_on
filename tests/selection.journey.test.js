@@ -123,7 +123,7 @@ function look(exact) {
     [side('selectionToolbar', from), document.getElementById('selectionToolbar').classList.contains('is-touch'), shown('selSuggestBtn'), s && [Boolean(s.multiBlock), s.text]],
     Array.from(several, function (n) { return n.getAttribute('data-block-id'); }),
     ['altPopover', 'ghostPopover', 'blockMenu', 'contextMenu', 'linkPopover'].filter(shown),
-    shown('ghostPopover') ? document.getElementById('ghostPreviewText').textContent : '',
+    shown('ghostPopover') ? document.querySelector('.wo-ghost[data-ghost-id="' + state.ghostTarget.ghostId + '"]').textContent.replace(/\u200B/g, '') : '',
     focus.id || focus.getAttribute('data-block-id') || focus.tagName,
     Array.from(document.querySelectorAll('.wo-toast'), function (n) { return n.textContent; }),
     [state.undoStack.length, state.redoStack.length]
@@ -244,7 +244,8 @@ test('words and paragraphs chosen by mouse, keys and touch, and what is done wit
       var n = await all.count();
       if (!n) return;
       await all.nth(r.int(n)).click({ force: true });
-      if (id) await button(id)();
+      if (id === 'Escape') await key(id)();
+      else if (id) await button(id)();
     };
   }
 
@@ -261,7 +262,7 @@ test('words and paragraphs chosen by mouse, keys and touch, and what is done wit
     'take': button('selAltBtn'), 'take by key': key('Control+/'), 'suggest': button('selSuggestBtn'), 'ghost': button('selGhostBtn'), 'ghost by key': key('Control+Shift+G'),
     'sweep': button('selOverflowBtn'), 'Backspace': key('Backspace'), 'Delete': key('Delete'), 'cut': key('Control+x'), 'type': function () { return page.keyboard.type('zy '); },
     'more': button('selMoreBtn'), 'link': button('selLinkBtn'), 'escape': key('Escape'),
-    'ghosted: open': ghosted(''), 'ghosted: restore': ghosted('ghostRestoreBtn'), 'ghosted: sweep': ghosted('ghostToOverflowBtn'), 'ghosted: remove': ghosted('ghostDeleteBtn'), 'ghosted: close': ghosted('ghostCloseBtn'),
+    'ghosted: open': ghosted(''), 'ghosted: restore': ghosted('ghostRestoreBtn'), 'ghosted: sweep': ghosted('ghostToOverflowBtn'), 'ghosted: remove': ghosted('ghostDeleteBtn'), 'ghosted: close': ghosted('Escape'),
     'menu: open': menu(''), 'menu: take': menu('blkAddAltBtn'), 'menu: ghost': menu('blkGhostToggleBtn'), 'menu: sweep': menu('blkSweepOverflowBtn'), 'menu: remove': menu('blkDeleteBtn')
   };
   var EVERY = Object.keys(ACTIONS);

@@ -8,7 +8,10 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var GhostPlaces = root.WriteOnGhostPlaces;
+  var Ghosts = root.WriteOnGhosts;
   var Links = root.WriteOnLinks;
+  var Places = root.WriteOnWordPlaces;
   var Tables = root.WriteOnTables;
 
   /** The part, wired to the app context. Returns what app.js calls. */
@@ -31,7 +34,6 @@
     var markSessionActivity = app.markSessionActivity;
     var openExternalUrl = app.openExternalUrl;
     var pasteInCode = app.pasteInCode;
-    var placeCaretAt = app.placeCaretAt;
     var positionFloatingElement = app.positionFloatingElement;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var renderPageBlocks = app.renderPageBlocks;
@@ -43,17 +45,20 @@
     var splitEditableSelectionMarkdown = app.splitEditableSelectionMarkdown;
     var serializeEditableDom = app.serializeEditable;
 
-    /** The length of the text the Markdown shows on the page. */
-    function renderedLength(md) {
+    /** How many letters and pieces a box shows. */
+    function shownIn(box) { return GhostPlaces.counted(box, [box, box.childNodes.length]).at; }
+
+    /** How many some of a paragraph's Markdown does. */
+    function shownLength(md) {
       var probe = document.createElement('div');
       renderRawVariantIntoElement(probe, md);
-      return probe.textContent.length;
+      return shownIn(probe);
     }
 
-    /** Put the caret in the block just before the words `afterMd` shows at its end. */
-    function caretBeforeTail(blockId, afterMd) {
+    /** Put the caret in the block just before the words `afterMd` shows at its end: in ghosted words there (`inGhost`), or beside them. */
+    function caretBeforeTail(blockId, afterMd, inGhost) {
       var editable = blockEditable(blockId);
-      if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
+      if (editable) app.caretUi.returnTo({ blockId: blockId, at: shownIn(editable) - shownLength(afterMd), inside: Boolean(inGhost) });
     }
 
     /** Ctrl+V: the clipboard's text over the selected paragraphs, or else at the live selection in this one; in code, as it was copied. */
@@ -69,14 +74,45 @@
       if (done) ev.preventDefault();
     }
 
-    /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. */
-    function caretOutsidePiece(editable, range) {
-      var piece = range.collapsed ? findAtomicTokenInEditable(range.startContainer, editable) : null;
+    /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. With `open`, one in ghosted words that can be typed in stays in them. */
+    function caretOutsidePiece(editable, range, open) {
+      var piece = range.collapsed ? (open ? Places.lockedRound : findAtomicTokenInEditable)(range.startContainer, editable) : null;
       if (!piece) return range;
       var after = document.createRange();
       after.setStartAfter(piece);
       after.collapse(true);
-      return caretOutsidePiece(editable, after); // a picture may be in ghosted words
+      return caretOutsidePiece(editable, after, open); // a picture may be in ghosted words
+    }
+
+    /** The parts a paragraph is cut in for a paste at a range, and whether that is in ghosted words (`inGhost`): where the first letter pasted over is, or the caret. */
+    function partsForPaste(editable, range, apart) {
+      var at = caretOutsidePiece(editable, range, true);
+      var inGhost = Boolean(Places.ghostRound((at.collapsed ? at : GhostPlaces.fromFirst(editable, at)).startContainer));
+      return Object.assign(app.breaksUi.withUnseen(app.splitEditable(editable, at, apart, true)), { inGhost: inGhost });
+    }
+
+    /** What goes in ghosted words for a paste over `parts` of them: letters, read as typed ones are; the page's own words, as drawn; or those chosen, linked. */
+    function nodesForGhost(parts, kind, text) {
+      if (kind === 'link') return linkElement({ text: Ghosts.wordsOf(parts.selectedMd), href: Links.normalizeUrl(text) });
+      if (kind !== 'written') return document.createTextNode(text);
+      var drawn = document.createElement('div');
+      app.appendGhostDisplayRuns(drawn, Ghosts.ofWritten(text), true);
+      var nodes = document.createDocumentFragment();
+      nodes.append.apply(nodes, Array.from(drawn.childNodes));
+      return nodes;
+    }
+
+    /** Words pasted in ghosted words, one with them, and the caret after them. */
+    function pasteInGhost(blk, parts, kind, text) {
+      var editable = blockEditable(blk.id);
+      app.ghostUi.putIn(editable, parts.range, nodesForGhost(parts, kind, text));
+      var place = app.caretUi.placeNow();
+      var after = shownIn(editable) - place.at;
+      blk.variants[blk.activeVariant] = serializeEditableDom(editable);
+      renderSingleBlock(blk.id);
+      app.caretUi.returnTo({ blockId: blk.id, at: shownIn(blockEditable(blk.id)) - after, inside: true });
+      app.nameFromHeading(blk);
+      saveToStorage();
     }
 
     /**
@@ -90,8 +126,9 @@
       if (kind === 'none' || !range || !blk) return false;
       pushUndoSnapshot();
       markSessionActivity(blockId, 'drafted');
-      var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
-      putWords(blk, kind === 'link' ? parts : app.breaksUi.withUnseen(parts), kind, text);
+      var parts = kind === 'link' ? null : partsForPaste(editable, range);
+      if (!parts) parts = Places.ghostRound(range.startContainer) ? partsForPaste(editable, range) : splitEditableSelectionMarkdown(editable, range);
+      putWords(blk, parts, kind, text);
       return true;
     }
 
@@ -128,13 +165,26 @@
      * The parts of those are each cut to stand on their own (splitEditable's `apart`).
      */
     function putWords(blk, parts, kind, text) {
+      if (parts.inGhost && kind !== 'blocks') return void pasteInGhost(blk, parts, kind, text);
       if (kind === 'blocks') return void pasteBlocks(blk, parts, text);
       if (kind === 'link') blk.variants[blk.activeVariant] = textWithNewLink(parts, Links.normalizeUrl(text));
       else blk.variants[blk.activeVariant] = kind === 'written' ? asOne([parts.beforeMd, text, parts.afterMd]) : parts.beforeMd + text + parts.afterMd;
       renderSingleBlock(blk.id);
       caretBeforeTail(blk.id, parts.afterMd);
+      if (kind === 'written') mendRound(blk, shownLength(parts.beforeMd));
       app.nameFromHeading(blk);
       saveToStorage();
+    }
+
+    /** Ghosted words put in that touch others, at the caret or `from` letters in, where they begin, are one with them. */
+    function mendRound(blk, from) {
+      var editable = blockEditable(blk.id);
+      var place = app.caretUi.placeNow();
+      var mended = [{ at: from, inside: false }, place].filter(function (at) { return at && GhostPlaces.mended(editable, GhostPlaces.found(editable, at)); });
+      if (!mended.length) return;
+      blk.variants[blk.activeVariant] = serializeEditableDom(editable);
+      renderSingleBlock(blk.id);
+      app.caretUi.returnTo(place);
     }
 
     /** Pasted text, read as Markdown, or the paragraphs `made` of it (src/clip-ui.js), in place of whole selected ones (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
@@ -185,17 +235,19 @@
     function pasteBlocks(blk, parts, text) {
       var doc = activeDoc();
       var pasted = Core.parseWorkingMarkdown(text).blocks;
+      var join = parts.inGhost ? Ghosts.joined : function (before, after) { return before + after; };
+      if (parts.inGhost) Ghosts.pastedBlocks(pasted);
       var begins = beginsBlock(parts);
       var first = pastedLead(pasted, parts, begins);
       var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
       if (begins && blk.type === 'p') blk.type = first.type;
-      blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
+      blk.variants[blk.activeVariant] = join(parts.beforeMd + lead, first.variants[first.activeVariant]);
       var last = pastedTail(pasted, blk, parts.afterMd);
-      if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;
+      if (!isWholeBlock(last)) last.variants[last.activeVariant] = join(last.variants[last.activeVariant], parts.afterMd);
       doc.blocks.splice.apply(doc.blocks, [findBlockIndex(doc, blk.id) + 1, 0].concat(pasted));
       renderPageBlocks();
       if (isWholeBlock(last)) focusBlock(blk.id, true);
-      else caretBeforeTail(last.id, parts.afterMd);
+      else caretBeforeTail(last.id, parts.afterMd, parts.inGhost);
       app.nameFromHeading(blk);
       saveToStorage();
     }
@@ -425,6 +477,7 @@
       onLinkClick: onLinkClick,
       pasteAt: pasteAt,
       pasteOverBlocks: pasteOverBlocks,
+      partsForPaste: partsForPaste,
       pastedWords: pastedWords,
       putWords: putWords,
       startLink: startLink

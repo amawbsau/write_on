@@ -2293,21 +2293,34 @@ html[data-hl="squiggle"] .wo-alt.is-open {
   background: var(--wo-accent-dotted);
 }
 
-/* Inline Ghosted Span (True strikethrough-free 10-16% opacity dimming) */
+/* Ghosted words (ADR 0098): faint, by src/styles/accessibility.css, and typed in like any others. While the caret is
+   in them they stand on a tint with a line under it: at their start and their end that is all that says so. */
 .wo-ghost {
   display: inline;
   color: var(--wo-ghost-ink);
-  border-bottom: none;
-  text-decoration: none;
   border-radius: 3px;
   padding: 0 1px;
-  cursor: pointer;
+  cursor: text;
+  caret-color: var(--wo-ink);
   transition: color 0.14s ease, background 0.14s ease;
+}
+
+.wo-ghost.is-in {
+  background: color-mix(in srgb, var(--wo-ink) 7%, transparent);
+  box-shadow: 0 1px 0 0 var(--wo-border-strong);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A note in ghosted words shows none of its own: a mark, so that it isn't deleted unseen. */
+.wo-ghost-piece.is-note::before {
+  content: "\203B";
+  font-size: 0.75em;
+  vertical-align: 0.3em;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .wo-ghost:hover {
-    background: var(--wo-chrome);
     color: var(--wo-ink-muted);
   }
 }
@@ -3155,16 +3168,11 @@ input[type="checkbox"] {
   border-top: 1px solid var(--wo-border);
 }
 
-.wo-ghost-preview {
-  margin: 0 0 6px;
-  font-family: var(--wo-editor-font);
-  font-size: calc(14px + var(--wo-chrome-step));
-  color: var(--wo-ink-muted);
-  background: var(--wo-bg);
-  padding: 8px;
-  border-radius: var(--wo-radius);
-  max-height: 110px;
-  overflow-y: auto;
+.wo-ghost-popover {
+  display: flex;
+  gap: 4px;
+  width: auto;
+  padding: 4px;
 }
 
 .wo-alt-pointer {
@@ -5673,13 +5681,22 @@ html[data-high-contrast="on"] {
   --wo-border: var(--wo-border-strong);
   --wo-ghost-opacity: 0.78;
 }
-.wo-block.is-ghosted .wo-editable,
-.wo-ghost {
+.wo-ghost,
+.wo-block.is-ghosted .wo-editable > * {
   color: var(--wo-ink-soft);
   opacity: var(--wo-ghost-opacity);
 }
+/* A paragraph ghosted whole: its own letters are as faint by their ink, not by its opacity, which would fade the caret with them. */
+.wo-block.is-ghosted .wo-editable {
+  --wo-ghost-shows: var(--wo-ghost-opacity);
+  color: color-mix(in srgb, var(--wo-ink-soft) calc(var(--wo-ghost-shows) * 100%), transparent);
+  caret-color: var(--wo-ink);
+}
+.wo-block.is-ghosted[data-type="quote"] .wo-editable::before,
+.wo-block.is-ghosted[data-type="quote"] .wo-editable::after { opacity: calc(0.35 * var(--wo-ghost-shows)); }
 @media (hover: hover) and (pointer: fine) {
-  .wo-block.is-ghosted:hover .wo-editable, .wo-ghost:hover { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+  .wo-ghost:hover, .wo-block.is-ghosted:hover .wo-editable > * { opacity: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
+  .wo-block.is-ghosted:hover .wo-editable { --wo-ghost-shows: min(1, calc(var(--wo-ghost-opacity) + 0.22)); }
 }
 
 .wo-security-note {
@@ -10967,17 +10984,10 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
     </div>
 
     <!-- Ghost Span Popover -->
-    <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="dialog" aria-label="Ghosted text actions">
-      <div class="wo-popover-head">
-        <span>Ghosted text</span>
-        <button id="ghostCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button">×</button>
-      </div>
-      <p class="wo-ghost-preview" id="ghostPreviewText"></p>
-      <div class="wo-popover-foot">
-        <button id="ghostRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore to page</button>
-        <button id="ghostToOverflowBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Move to Overflow</button>
-        <button id="ghostDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Delete</button>
-      </div>
+    <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="group" aria-label="Ghosted words">
+      <button id="ghostRestoreBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Make these words ordinary text">Restore</button>
+      <button id="ghostToOverflowBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Move these words to Overflow">To Overflow</button>
+      <button id="ghostDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Delete these words">Delete</button>
     </div>
 
     <!-- Block Gutter Action Menu -->
@@ -11393,7 +11403,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
               <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" aria-describedby="settingGhostOpacityNote" />
             </div>
-            <p id="settingGhostOpacityNote" class="wo-setting-note">Ghosted words stay in the draft, faded, so you can bring them back; they are left out of the word count and of exports. This sets how faint they look on the page.</p>
+            <p id="settingGhostOpacityNote" class="wo-setting-note">Ghosted words stay in the draft, faded, so you can bring them back; they are left out of the word count and of exports. Press them to type in them or to restore them. This sets how faint they look on the page.</p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingHighContrast" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingHighContrast">High-contrast controls and secondary text</label>
@@ -20087,6 +20097,130 @@ SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On's ghosted words as Markdown (ADR 0098): {~~words~~} written from words typed or pasted inside it. The
+ * mark has no escape of its own, and ends at the first ~~} whatever stands before it; but the words in it are
+ * Markdown, where a backslash before a sign gives the sign. So where letters typed would end the mark, make it a
+ * substitution (~>) or begin a take or a note in it, a backslash goes between them, and they read back as typed.
+ * Nothing here is asked of a ghost that hasn't been edited: it is written as it was (src/inline-read-ui.js). Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore || require('./core.js');
+  var FormatMarks = root.WriteOnFormatMarks || require('./format-marks.js');
+
+  /** What would be read as more than letters: ~~} and ~>, ||, ^[, and the ]{. that ends a note. */
+  var HAZARD = /~~\}|~>|\|\||\^\[|\]\{\./;
+  /** The signs these are made of, with the ~ and ^ round them, which would pair up once those are parted. Group 1: the backslashes before. */
+  var SIGNS = /(\\*)(\^\[|~>|[~^]|\|(?=\|)|(?<=\|)\||\](?=\{\.))/g;
+  /** What a backslash in it would show: code, an equation, a picture, a link, a note to develop. */
+  var SHOWS_ALL = /^(?:`+|\$\$?|!?\[)/;
+  var ATOMS = new RegExp(Core.INLINE_ATOMS.source, 'g');
+  var BLANK = /^(?:\s|\\\n|[\u200B\u2060])*$/;
+  /** What begins a block of another kind, an item, a heading, code, at the start of a line: after a line break in the words it would end the paragraph, and cut the mark. Group 1: a number's digits. */
+  var BEGINS_BLOCK = /(?<=\\\n[ \t]*)(\d*)([-+*](?=[ \t])|[-=]{2,}|#|>|`{3}|~{3}|~+$|:{3}|\||<|[.)](?<=\d.)(?=[ \t]))/g;
+  var OPENS = '{~~';
+  var CLOSES = '~~}';
+
+  function escaped(signs) { return signs.replace(/./g, '\\$&'); }
+
+  /** The signs each with a backslash, but a first that has one already. */
+  function apart(_, before, signs) { return before + (before.length % 2 ? signs[0] : escaped(signs[0])) + escaped(signs.slice(1)); }
+
+  /** Letters typed in ghosted words, as Markdown that reads back as them and leaves the mark whole. Bold and the like typed as marks are marks, as in any paragraph. */
+  function typed(text) {
+    if (!HAZARD.test(text)) return text;
+    return text.replace(ATOMS, function (atom) { return HAZARD.test(atom) ? atom.replace(SHOWS_ALL, escaped) : atom; }).replace(SIGNS, apart);
+  }
+
+  /** Letters typed in ghosted words with every sign that could mark them escaped. */
+  function bare(text) { return typed(text).replace(/\\[\s\S]|[*_`~^[]/g, function (sign) { return sign.length > 1 ? sign : escaped(sign); }); }
+
+  /** Words with an equation straight after them: a sign they end in that the equation holds too would pair with that, and is written as a letter. */
+  function beforeMath(md, tex) {
+    return md.replace(/(?<!\\)([~^*])\1*$/, function (signs, sign) { return tex.indexOf(sign) === -1 ? signs : escaped(signs); });
+  }
+
+  function backslashes(text) { return text.split('\\').length; }
+
+  /** Whether the Markdown shows a backslash that `letters`, what it was written for, hasn't: a stray * before an escaped sign and one after it are read the app's old way, as italic that knows no escapes, and a note to develop shows all that is typed in it. */
+  function leaks(md, letters) { return md.indexOf('\\') !== -1 && backslashes(shownBy(md)) > backslashes(letters); }
+
+  /** The letters some Markdown shows, but those of its takes and notes. */
+  function shownBy(md) {
+    return Core.parseInlineTokens(md).map(function (tok) {
+      return tok.kind === 'text' ? Core.parseInlineRuns(tok.value).map(function (r) { return r.text + (r.develop || ''); }).join('') : '';
+    }).join('');
+  }
+
+  /** Letters typed beside ghosted words, with no { or [ left to open what would close inside them. */
+  function unopened(text) {
+    return text.replace(/\\[\s\S]|[{}[\]^|]/g, function (sign) { return sign.length > 1 ? sign : escaped(sign); });
+  }
+
+  function isBlank(md) { return BLANK.test(md); }
+
+  /** Words, already Markdown, as ghosted words; '' when there are none. Marks the words end in (struck words before a }) can still meet a letter. */
+  function write(md) {
+    if (isBlank(md)) return '';
+    return OPENS + md.replace(/~~\}/g, '~~\\}').replace(/~>/g, '~\\>').replace(BEGINS_BLOCK, function (_, digits, mark) { return digits + escaped(mark); }) + CLOSES;
+  }
+
+  /** The ghosted words a paragraph's Markdown holds, in order, as they are in their marks. */
+  function within(md) {
+    return Core.parseInlineTokens(md).filter(function (tok) { return tok.kind === 'ghost'; }).map(function (tok) { return tok.text; });
+  }
+
+  /** Whether the Markdown reads back with all these ghosts, `marks` ({~~…~~}), in order, whatever else it holds. */
+  function hasAll(md, marks) {
+    var left = marks.slice();
+    within(md).forEach(function (text) { if (left.length && left[0] === OPENS + text + CLOSES) left.shift(); });
+    return !left.length;
+  }
+
+  /** The words of the ghost `md` ends with (`last`), or begins with; null when it does neither. */
+  function ghostAt(md, last) {
+    var tokens = Core.parseInlineTokens(md);
+    var tok = tokens[last ? tokens.length - 1 : 0];
+    return tok && tok.kind === 'ghost' ? tok.text : null;
+  }
+
+  /** Two pieces of a paragraph side by side; ghosted words that touch there are one ghost, unless as one they would show a backslash they don't show apart. */
+  function joined(before, after) {
+    var a = ghostAt(before, true);
+    var b = a === null ? null : ghostAt(after, false);
+    var words = b === null ? null : Core.joinMarkdownSegments(a, b);
+    if (words === null || leaks(words, shownBy(a) + shownBy(b))) return before + after;
+    var marks = OPENS.length + CLOSES.length;
+    return before.slice(0, -(a.length + marks)) + write(words) + after.slice(b.length + marks);
+  }
+
+  /** What is in the ghosted words some Markdown is, without their marks. */
+  function wordsOf(md) { return within(md).join(''); }
+
+  /** The page's own words, as Markdown, ready to go in ghosted words: no ghost in them, for there is none in a ghost. Null when they can't be held so. */
+  function ofWritten(md) {
+    var words = within(md).length ? FormatMarks.unghosted(md) : md;
+    return words !== null && Core.newGhostHolds('', words, '') ? words : null;
+  }
+
+  /** Paragraphs pasted in ghosted words, all ghosted: the first and the last join the words either side, so their own are; one between is ghosted whole. */
+  function pastedBlocks(blocks) {
+    blocks.forEach(function (block, i) {
+      if (i > 0 && i < blocks.length - 1) block.ghosted = true;
+      else if (!/^(?:code|table|hr)$/.test(block.type)) block.variants = block.variants.map(function (md) { return write(typed(md)); });
+      else block.ghosted = true;
+    });
+    return blocks;
+  }
+
+  var api = { bare: bare, beforeMath: beforeMath, hasAll: hasAll, isBlank: isBlank, joined: joined, leaks: leaks, ofWritten: ofWritten, pastedBlocks: pastedBlocks, typed: typed, unopened: unopened, wordsOf: wordsOf, write: write };
+  root.WriteOnGhosts = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Lab: the offline prose checks (stream #187, core-split). One engine (ADR 0038):
  * analyzeLab runs every check the Lab makes, each finding of one kind with one name; a Lab guide
  * lens (LAB_LENSES) marks the page with the kinds it names. Pure: it reads a draft through
@@ -25116,6 +25250,22 @@ SOFTWARE.</pre>
   }
 
   /**
+   * Where a small menu goes by a line of the text (ADR 0098), never over it: under it, or, `above`, over it, as a
+   * phone hangs the caret's handle under the line; the other side when there is no room in `view` ({ top, bottom, width }).
+   */
+  function besideLine(rect, size, view, above) {
+    var over = rect.top - size.height - 8;
+    var under = rect.bottom + (above ? 32 : 8);
+    var fitsOver = over >= view.top;
+    var fitsUnder = under + size.height <= view.bottom;
+    var goesOver = above ? fitsOver || !fitsUnder : fitsOver && !fitsUnder;
+    return {
+      left: Math.round(Math.max(GUTTER, Math.min(rect.left - 22, view.width - size.width - GUTTER))),
+      top: Math.round(goesOver ? over : under)
+    };
+  }
+
+  /**
    * How far the on-screen keyboard covers the layout viewport's foot: the window's height less the
    * visual viewport's bottom edge. Where the keyboard resizes the page itself (Chromium on Android,
    * with `interactive-widget=resizes-content`), the two match and nothing is added; iPad Safari
@@ -25265,6 +25415,7 @@ SOFTWARE.</pre>
     canShare: canShare,
     floatingPosition: floatingPosition,
     touchPosition: touchPosition,
+    besideLine: besideLine,
     keyboardOffset: keyboardOffset,
     saveStatus: saveStatus,
     nibLook: nibLook,
@@ -26455,7 +26606,9 @@ SOFTWARE.</pre>
   var Drops = root.WriteOnDrops;
 
   var PLACES = '#editorContainer .wo-editable, #editorContainer .wo-cell';
-  var PIECES = '.wo-alt, .wo-ghost, .wo-note, .wo-cite, .wo-math, .wo-inline-image';
+  var PIECES = '.wo-alt, .wo-ghost, .wo-ghost-piece, .wo-note, .wo-cite, .wo-math, .wo-inline-image';
+  /** Ghosted words that can be typed in (ADR 0098): not those out of sight in Write. */
+  var OPEN_GHOST = '.wo-ghost:not([contenteditable="false"])';
   /** The fields whose text is Markdown, as the working .md writes it: Overflow's, and Source. */
   var MARKDOWN_FIELDS = '#overflowInput, .wo-card-editor, #sourceTextarea';
 
@@ -26507,14 +26660,39 @@ SOFTWARE.</pre>
     return piece;
   }
 
+  function isOpenGhost(element) { return element.matches(OPEN_GHOST); }
+
+  /** Whether an element is one of the page's own pieces that the caret stays out of: any but ghosted words that can be typed in. */
+  function isLocked(element) { return element.matches(PIECES) && !isOpenGhost(element); }
+
+  /** The piece round a node that the caret stays out of, the outermost, or null. */
+  function lockedRound(node, box) {
+    var piece = null;
+    for (var element = elementOf(node); element && element !== box; element = element.parentElement) {
+      if (isLocked(element)) piece = element;
+    }
+    return piece;
+  }
+
+  /** The ghosted words round a node that can be typed in, or null. */
+  function ghostRound(node) { return around(node, OPEN_GHOST); }
+
+  /** The sign round a node that is written with a backslash, or null. */
+  function signRound(node) { return around(node, '.wo-esc'); }
+
+  /** The ghosted words in a place that can be typed in, in order. */
+  function openGhosts(box) { return Array.from(box.querySelectorAll(OPEN_GHOST)); }
+
   /**
    * What moving a range takes: each piece it reaches into, whole; and where it is all the words of a link
-   * or of bold, the link or the bold too, so its address goes with it.
+   * or of bold, the link or the bold too, so its address goes with it. With `open`, part of the ghosted words
+   * that can be typed in is only that part.
    */
-  function takenBy(box, range) {
+  function takenBy(box, range, open) {
     var grown = range.cloneRange();
-    var starts = pieceRound(grown.startContainer, box);
-    var ends = pieceRound(grown.endContainer, box);
+    var round = open ? lockedRound : pieceRound;
+    var starts = round(grown.startContainer, box);
+    var ends = round(grown.endContainer, box);
     if (starts) grown.setStartBefore(starts);
     if (ends) grown.setEndAfter(ends);
     for (var mark = elementOf(grown.commonAncestorContainer); mark && mark !== box; mark = mark.parentElement) {
@@ -26721,6 +26899,12 @@ SOFTWARE.</pre>
     isCode: isCode,
     isField: isField,
     isPiece: isPiece,
+    isLocked: isLocked,
+    isOpenGhost: isOpenGhost,
+    lockedRound: lockedRound,
+    ghostRound: ghostRound,
+    openGhosts: openGhosts,
+    signRound: signRound,
     letters: letters,
     onOneLine: onOneLine,
     pieceRound: pieceRound,
@@ -26733,6 +26917,366 @@ SOFTWARE.</pre>
     textNodes: textNodes,
     typeInField: typeInField,
     wordsInHtml: wordsInHtml
+  };
+})(globalThis);
+
+;
+/*
+ * Write_On's places in and beside ghosted words that can be typed in (ADR 0098). A browser takes the last place
+ * in an element and the first one after it for one, and the last before it and the first in it for another, and
+ * types on the side it likes. Here they are two places each, and a zero-width space between the caret and the
+ * edge holds the caret on its side, for keys and for an input method alike. Places are counted in what shows:
+ * each letter, each of the page's own pieces, each line break. Every node is passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var Places = root.WriteOnWordPlaces;
+
+  var HOLD = '\u200B'; // keeps the caret on its side of an edge
+  var PIECE = '\uFFFC';
+  var LOOKS = /^(?:STRONG|EM|B|I|S)$/;
+  /** What no space stands before, where one is left over: another, a full stop or the like, the end of the line. */
+  var ENDS_SPACE = /^[ ,.;:?!)\n]?$/;
+  /** What none stands after: an opening bracket, the start of the line. */
+  var BEGINS_LINE = /^[(\n]?$/;
+
+  function isBreak(node) { return node.tagName === 'BR' && node.classList.contains('wo-br'); }
+
+  /* ---- What shows ---- */
+
+  /** Each text, piece and line break under a node, in order: { node, text }, `text` what it shows. */
+  function leavesOf(node, out) {
+    Array.from(node.childNodes).forEach(function (child) {
+      if (child.nodeType === 3) out.push({ node: child, text: child.data });
+      else if (child.nodeType !== 1) return;
+      else if (isBreak(child)) out.push({ node: child, text: '\n' });
+      else if (Places.isLocked(child)) out.push({ node: child, text: PIECE });
+      else leavesOf(child, out);
+    });
+    return out;
+  }
+
+  function signsOf(node) { return Places.letters(leavesOf(node, []).map(function (leaf) { return leaf.text; }).join('')); }
+
+  function shown(range) { return signsOf(range.cloneContents()); }
+
+  function between(from, to) { return shown(Places.rangeOf(from[0], from[1], to[0], to[1])); }
+
+  /** What shows of an element in a range. */
+  function shownOf(element, range) {
+    if (!range.intersectsNode(element)) return '';
+    var part = range.cloneRange();
+    if (!element.contains(part.startContainer)) part.setStart(element, 0);
+    if (!element.contains(part.endContainer)) part.setEnd(element, element.childNodes.length);
+    return shown(part);
+  }
+
+  function indexOf(node) { return Array.prototype.indexOf.call(node.parentNode.childNodes, node); }
+
+  function beforeNode(node) { return [node.parentNode, indexOf(node)]; }
+
+  function afterNode(node) { return [node.parentNode, indexOf(node) + 1]; }
+
+  function startOf(node) { return [node, 0]; }
+
+  function endOf(node) { return [node, node.childNodes.length]; }
+
+  /** Where a place is beside another: -1 before it, 0 the same, 1 after. */
+  function compare(a, b) { return Places.rangeOf(b[0], b[1], b[0], b[1]).comparePoint(a[0], a[1]); }
+
+  function isOneSign(text) {
+    if (!text) return false;
+    if (typeof Intl.Segmenter !== 'function') return Array.from(text).length === 1;
+    return Array.from(new Intl.Segmenter().segment(text)).length === 1;
+  }
+
+  function firstSign(text) {
+    if (typeof Intl.Segmenter !== 'function') return Array.from(text)[0];
+    return new Intl.Segmenter().segment(text)[Symbol.iterator]().next().value.segment;
+  }
+
+  function lastSign(text) {
+    if (typeof Intl.Segmenter !== 'function') return Array.from(text).pop();
+    return Array.from(new Intl.Segmenter().segment(text.slice(-40))).pop().segment;
+  }
+
+  /* ---- The edges ---- */
+
+  function textPlace(node, at) { return [node, at]; }
+
+  /** A hold at the start of a text, or the one there already; the place after it. */
+  function heldAt(text, held) {
+    if (text.data[0] !== HOLD) {
+      text.insertData(0, HOLD);
+      held.push(text);
+    }
+    return textPlace(text, 1);
+  }
+
+  /** A text of its own for the caret, before `next` in `parent`. */
+  function ownText(parent, next, held) {
+    var text = parent.insertBefore(parent.ownerDocument.createTextNode(HOLD), next);
+    held.push(text);
+    return textPlace(text, 1);
+  }
+
+  function startIn(parent, next, held) {
+    return next && next.nodeType === 3 ? heldAt(next, held) : ownText(parent, next, held);
+  }
+
+  /** The end of the text a node ends in, through bold and the like, as letters typed there go on in them; or a text of its own. */
+  function endIn(parent, last, held) {
+    var node = last;
+    while (node && node.nodeType === 1 && LOOKS.test(node.tagName) && node.lastChild) node = node.lastChild;
+    if (node && node.nodeType === 3) return node.length ? textPlace(node, node.length) : heldAt(node, held);
+    return ownText(parent, last ? last.nextSibling : null, held);
+  }
+
+  /**
+   * The place at an edge of ghosted words: `side` -1 their start, 1 their end; `inside` them or beside them. Each
+   * text given a hold for it is added to `held`, so it can be taken out once the caret has gone.
+   */
+  function atEdge(ghost, side, inside, held) {
+    if (inside) return side < 0 ? startIn(ghost, ghost.firstChild, held) : endIn(ghost, ghost.lastChild, held);
+    if (side > 0) return startIn(ghost.parentNode, ghost.nextSibling, held);
+    return endIn(ghost.parentNode, ghost.previousSibling, held);
+  }
+
+  /** The holds taken out of their texts, but the one the caret is just after; those left. */
+  function letGo(held, caret) {
+    return held.filter(function (text) {
+      if (!text.isConnected) return false;
+      var at = text.data.indexOf(HOLD);
+      if (caret && caret[0] === text && at !== -1 && caret[1] === at + 1) return true;
+      if (at !== -1) text.deleteData(at, 1);
+      if (!text.length) text.remove();
+      return false;
+    });
+  }
+
+  /** The ghosted words next to a place outside them, on the side `dir` points, or null. */
+  function nextGhost(box, place, dir) {
+    var ghosts = Places.openGhosts(box).filter(function (ghost) {
+      return dir > 0 ? compare(beforeNode(ghost), place) >= 0 : compare(afterNode(ghost), place) <= 0;
+    });
+    return (dir > 0 ? ghosts[0] : ghosts[ghosts.length - 1]) || null;
+  }
+
+  function fromTo(place, other, dir) { return dir > 0 ? between(place, other) : between(other, place); }
+
+  /** The edge a place is nearest to on the side `dir` points, and what shows between: { ghost, side, inside, text }, or null. */
+  function edgeAhead(box, place, dir) {
+    var ghost = Places.ghostRound(place[0]);
+    if (ghost) return { ghost: ghost, side: dir, inside: true, text: fromTo(place, dir > 0 ? endOf(ghost) : startOf(ghost), dir) };
+    ghost = nextGhost(box, place, dir);
+    return ghost && { ghost: ghost, side: -dir, inside: false, text: fromTo(place, dir > 0 ? beforeNode(ghost) : afterNode(ghost), dir) };
+  }
+
+  /** Where Left (-1) or Right (1) goes from a place beside an edge: across it, one side at a time, or one letter up to it. Null where the browser's own step is right. */
+  function step(box, place, dir, held) {
+    var edge = edgeAhead(box, place, dir);
+    if (!edge || (edge.text && !isOneSign(edge.text))) return null;
+    return atEdge(edge.ghost, edge.side, edge.text ? edge.inside : !edge.inside, held);
+  }
+
+  function standsByLetter(place) { return place[0].nodeType === 3 && place[1] > 0; }
+
+  function isHeld(place) { return standsByLetter(place) && place[0].data[place[1] - 1] === HOLD; }
+
+  /** The edge a place is at on the side `dir` points, or null. */
+  function besideEdge(box, place, dir) {
+    var edge = edgeAhead(box, place, dir);
+    return edge && !edge.text ? edge : null;
+  }
+
+  /** Whether a place is straight after a line break that ghosted words end at, with no letter next: a browser would type on the line before, in them. */
+  function opensLine(box, place) {
+    var nodes = place[0].nodeType === 1 ? place[0].childNodes : [];
+    var line = nodes[place[1] - 1];
+    var next = nodes[place[1]];
+    if (!line || !isBreak(line) || (next && next.nodeType === 3 && next.length)) return false;
+    var edge = edgeAhead(box, place, -1);
+    return Boolean(edge) && edge.text === '\n';
+  }
+
+  /** A place that stands at an edge, on the side its own node says, held there: in ghosted words at their start, or by something in them that is no text; just after them; or before them with no letter to stand by. Null where nothing need hold it. */
+  function held(box, place, holds) {
+    if (place[0].nodeType === 1 && Places.ghostRound(place[0])) return startIn(place[0], place[0].childNodes[place[1]] || null, holds);
+    var edge = isHeld(place) ? null : besideEdge(box, place, -1) || (standsByLetter(place) ? null : besideEdge(box, place, 1));
+    if (edge) return atEdge(edge.ghost, edge.side, edge.inside, holds);
+    return opensLine(box, place) ? ownText(place[0], place[0].childNodes[place[1]] || null, holds) : null;
+  }
+
+  /** Whether one letter, or none, is between a place and the next edge either way: a letter deleted there is not left to the browser. */
+  function isByEdge(box, place) {
+    return [-1, 1].some(function (dir) {
+      var edge = edgeAhead(box, place, dir);
+      return Boolean(edge) && (!edge.text || isOneSign(edge.text));
+    });
+  }
+
+  /* ---- Letters beside a place ---- */
+
+  /** The part of a leaf's text on the side of a place that `dir` points: [from, to]. */
+  function partOf(leaf, place, dir) {
+    if (leaf.node === place[0]) return dir > 0 ? [place[1], leaf.node.length] : [0, place[1]];
+    var ahead = compare(beforeNode(leaf.node), place);
+    return (dir > 0 ? ahead >= 0 : ahead < 0) ? [0, leaf.text.length] : [0, 0];
+  }
+
+  /** The letter, piece or line break next to a place: { range, sign }, or null at the end. */
+  function neighbour(box, place, dir) {
+    var leaves = leavesOf(box, []);
+    if (dir < 0) leaves.reverse();
+    for (var i = 0; i < leaves.length; i += 1) {
+      var leaf = leaves[i];
+      var part = partOf(leaf, place, dir);
+      if (Places.letters(leaf.text.slice(part[0], part[1]))) return leaf.node.nodeType === 3 ? signIn(leaf, part, dir) : wholeLeaf(leaf);
+    }
+    return null;
+  }
+
+  function wholeLeaf(leaf) {
+    var from = beforeNode(leaf.node);
+    return { range: Places.rangeOf(from[0], from[1], from[0], from[1] + 1), sign: leaf.text };
+  }
+
+  function signIn(leaf, part, dir) {
+    var from = part[0];
+    var to = part[1];
+    while (dir > 0 && !Places.letters(leaf.text[from])) from += 1;
+    while (dir < 0 && !Places.letters(leaf.text[to - 1])) to -= 1;
+    var text = leaf.text.slice(from, to);
+    var sign = dir > 0 ? firstSign(text) : lastSign(text);
+    if (dir > 0) to = from + sign.length;
+    else from = to - sign.length;
+    return { range: Places.rangeOf(leaf.node, from, leaf.node, to), sign: sign };
+  }
+
+  /* ---- A place counted, and found again ---- */
+
+  /** A place in a box as what shows before it, and whether it is in ghosted words. */
+  function counted(box, place) {
+    return { at: between(startOf(box), place).length, inside: Boolean(Places.ghostRound(place[0])) };
+  }
+
+  /** Where in a text the letter after `want` letters is. */
+  function offsetIn(text, want) {
+    var at = 0;
+    for (var seen = 0; seen < want; at += 1) if (Places.letters(text[at])) seen += 1;
+    return at;
+  }
+
+  /** The place counted so in a box, on the same side of an edge where it is at one; its end when it has fewer letters. */
+  function found(box, count) {
+    var before = 0;
+    var places = leavesOf(box, []).reduce(function (out, leaf) {
+      var length = Places.letters(leaf.text).length;
+      var want = count.at - before;
+      before += length;
+      if (want < 0 || want > length) return out;
+      if (leaf.node.nodeType === 3) return out.concat([textPlace(leaf.node, offsetIn(leaf.text, want))]);
+      return out.concat([want ? afterNode(leaf.node) : beforeNode(leaf.node)]);
+    }, []);
+    var onSide = places.find(function (place) { return Boolean(Places.ghostRound(place[0])) === count.inside; });
+    return onSide || places[0] || endOf(box);
+  }
+
+  /* ---- What editing leaves ---- */
+
+  /** Ghosted words with no letters left go, those that `isEdited` says were typed in. A place, [node, offset], or where it is now if it was in one of them. */
+  function dropBlank(box, place, isEdited) {
+    return Places.openGhosts(box).filter(function (ghost) { return !signsOf(ghost).trim() && isEdited(ghost); }).reduce(function (at, ghost) {
+      var out = ghost.contains(at[0]) ? beforeNode(ghost) : at;
+      var inParent = out[0] === ghost.parentNode && out[1] > indexOf(ghost);
+      ghost.remove();
+      return inParent ? [out[0], out[1] - 1] : out;
+    }, place);
+  }
+
+  /** The ghosted words a place is between, in or at the end of that touch those after them: which of the paragraph's, or -1. */
+  function touching(box, place) {
+    return Places.openGhosts(box).findIndex(function (ghost, n, ghosts) {
+      var next = ghosts[n + 1];
+      return next && compare(startOf(ghost), place) <= 0 && compare(place, endOf(next)) <= 0 && !between(afterNode(ghost), beforeNode(next));
+    });
+  }
+
+  /** Those, when letters between them have gone, made one: the place in them, or null when none touch. */
+  function mended(box, place) {
+    var ghosts = Places.openGhosts(box);
+    var i = touching(box, place);
+    return i === -1 ? null : mergedInto(ghosts[i], ghosts[i + 1]);
+  }
+
+  function mergedInto(ghost, next) {
+    while (ghost.nextSibling && ghost.nextSibling !== next) ghost.nextSibling.remove();
+    var seam = endIn(ghost, ghost.lastChild, []);
+    ghost.append.apply(ghost, Array.from(next.childNodes));
+    next.remove();
+    return seam;
+  }
+
+  /** The space left over where a piece went from between two words, before a full stop or at the paragraph's end or start: its range, or null. */
+  function looseSpace(box, place) {
+    var before = neighbour(box, place, -1);
+    var after = neighbour(box, place, 1);
+    var signs = [before, after].map(function (beside) { return beside ? beside.sign.replace('\u00A0', ' ') : ''; });
+    if (signs[0] === ' ' && ENDS_SPACE.test(signs[1])) return before.range;
+    return signs[1] === ' ' && BEGINS_LINE.test(signs[0]) ? after.range : null;
+  }
+
+  /** Whether a range takes all of some ghosted words, and more after them. */
+  function goesPast(ghost, range) {
+    return !between(startOf(ghost), [range.startContainer, range.startOffset]) && compare([range.endContainer, range.endOffset], afterNode(ghost)) >= 0 &&
+      Boolean(between(afterNode(ghost), [range.endContainer, range.endOffset]));
+  }
+
+  /** The range from its first letter on, so that what goes in its place goes where that letter is: in ghosted words, unless it takes them all and more. */
+  function fromFirst(box, range) {
+    var first = neighbour(box, [range.startContainer, range.startOffset], 1);
+    var out = range.cloneRange();
+    if (first && compare([first.range.startContainer, first.range.startOffset], [range.endContainer, range.endOffset]) < 0) out.setStart(first.range.startContainer, first.range.startOffset);
+    var ghost = Places.ghostRound(out.startContainer);
+    if (ghost && goesPast(ghost, out)) out.setStartBefore(ghost);
+    return out;
+  }
+
+  /** Whether a gap (the one space beside ghosted words that Write hides with them) is no longer that. */
+  function isStale(gap) {
+    return !/^[ \u00A0]$/.test(Places.letters(gap.textContent)) || ![gap.previousSibling, gap.nextSibling].some(function (beside, i) {
+      var node = beside;
+      while (node && node.nodeType === 3 && !Places.letters(node.data)) node = i ? node.nextSibling : node.previousSibling;
+      return Boolean(node) && node.nodeType === 1 && node.classList.contains('wo-ghost');
+    });
+  }
+
+  function hasStaleGap(box) { return Array.from(box.querySelectorAll('.wo-ghost-gap')).some(isStale); }
+
+  function touches(box, range) { return Places.openGhosts(box).some(function (ghost) { return range.intersectsNode(ghost); }); }
+
+  root.WriteOnGhostPlaces = {
+    atEdge: atEdge,
+    compare: compare,
+    counted: counted,
+    dropBlank: dropBlank,
+    edgeAhead: edgeAhead,
+    found: found,
+    before: function (box, ghost) { return between(startOf(box), beforeNode(ghost)).length; },
+    between: between,
+    fromFirst: fromFirst,
+    hasStaleGap: hasStaleGap,
+    held: held,
+    isByEdge: isByEdge,
+    letGo: letGo,
+    looseSpace: looseSpace,
+    mended: mended,
+    neighbour: neighbour,
+    shownOf: shownOf,
+    step: step,
+    touches: touches,
+    touching: touching
   };
 })(globalThis);
 
@@ -49361,7 +49905,7 @@ SOFTWARE.</pre>
     return box && box === document.activeElement ? range : null;
   }
 
-  function isOnPiece(range) { return Boolean(range.collapsed && Places.pieceRound(range.startContainer, Places.placeOf(range.startContainer))); }
+  function isOnPiece(range) { return Boolean(range.collapsed && Places.lockedRound(range.startContainer, Places.placeOf(range.startContainer))); }
 
   /** The caret there, where a letter can be typed; null for words chosen, or a caret on a piece. */
   function liveCaret() {
@@ -49444,7 +49988,7 @@ SOFTWARE.</pre>
 
     /** What the last press was on: the page's words, where the writer puts the caret, or anything else. */
     function onPress(ev) {
-      if (list) list.pressed = Places.placeOf(ev.target) && !Places.pieceRound(ev.target, null) ? 'words' : 'elsewhere';
+      if (list) list.pressed = Places.placeOf(ev.target) && !Places.lockedRound(ev.target, null) ? 'words' : 'elsewhere';
     }
 
     /**
@@ -53873,7 +54417,10 @@ SOFTWARE.</pre>
   'use strict';
 
   var Core = root.WriteOnCore;
+  var GhostPlaces = root.WriteOnGhostPlaces;
+  var Ghosts = root.WriteOnGhosts;
   var Links = root.WriteOnLinks;
+  var Places = root.WriteOnWordPlaces;
   var Tables = root.WriteOnTables;
 
   /** The part, wired to the app context. Returns what app.js calls. */
@@ -53896,7 +54443,6 @@ SOFTWARE.</pre>
     var markSessionActivity = app.markSessionActivity;
     var openExternalUrl = app.openExternalUrl;
     var pasteInCode = app.pasteInCode;
-    var placeCaretAt = app.placeCaretAt;
     var positionFloatingElement = app.positionFloatingElement;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var renderPageBlocks = app.renderPageBlocks;
@@ -53908,17 +54454,20 @@ SOFTWARE.</pre>
     var splitEditableSelectionMarkdown = app.splitEditableSelectionMarkdown;
     var serializeEditableDom = app.serializeEditable;
 
-    /** The length of the text the Markdown shows on the page. */
-    function renderedLength(md) {
+    /** How many letters and pieces a box shows. */
+    function shownIn(box) { return GhostPlaces.counted(box, [box, box.childNodes.length]).at; }
+
+    /** How many some of a paragraph's Markdown does. */
+    function shownLength(md) {
       var probe = document.createElement('div');
       renderRawVariantIntoElement(probe, md);
-      return probe.textContent.length;
+      return shownIn(probe);
     }
 
-    /** Put the caret in the block just before the words `afterMd` shows at its end. */
-    function caretBeforeTail(blockId, afterMd) {
+    /** Put the caret in the block just before the words `afterMd` shows at its end: in ghosted words there (`inGhost`), or beside them. */
+    function caretBeforeTail(blockId, afterMd, inGhost) {
       var editable = blockEditable(blockId);
-      if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
+      if (editable) app.caretUi.returnTo({ blockId: blockId, at: shownIn(editable) - shownLength(afterMd), inside: Boolean(inGhost) });
     }
 
     /** Ctrl+V: the clipboard's text over the selected paragraphs, or else at the live selection in this one; in code, as it was copied. */
@@ -53934,14 +54483,45 @@ SOFTWARE.</pre>
       if (done) ev.preventDefault();
     }
 
-    /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. */
-    function caretOutsidePiece(editable, range) {
-      var piece = range.collapsed ? findAtomicTokenInEditable(range.startContainer, editable) : null;
+    /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. With `open`, one in ghosted words that can be typed in stays in them. */
+    function caretOutsidePiece(editable, range, open) {
+      var piece = range.collapsed ? (open ? Places.lockedRound : findAtomicTokenInEditable)(range.startContainer, editable) : null;
       if (!piece) return range;
       var after = document.createRange();
       after.setStartAfter(piece);
       after.collapse(true);
-      return caretOutsidePiece(editable, after); // a picture may be in ghosted words
+      return caretOutsidePiece(editable, after, open); // a picture may be in ghosted words
+    }
+
+    /** The parts a paragraph is cut in for a paste at a range, and whether that is in ghosted words (`inGhost`): where the first letter pasted over is, or the caret. */
+    function partsForPaste(editable, range, apart) {
+      var at = caretOutsidePiece(editable, range, true);
+      var inGhost = Boolean(Places.ghostRound((at.collapsed ? at : GhostPlaces.fromFirst(editable, at)).startContainer));
+      return Object.assign(app.breaksUi.withUnseen(app.splitEditable(editable, at, apart, true)), { inGhost: inGhost });
+    }
+
+    /** What goes in ghosted words for a paste over `parts` of them: letters, read as typed ones are; the page's own words, as drawn; or those chosen, linked. */
+    function nodesForGhost(parts, kind, text) {
+      if (kind === 'link') return linkElement({ text: Ghosts.wordsOf(parts.selectedMd), href: Links.normalizeUrl(text) });
+      if (kind !== 'written') return document.createTextNode(text);
+      var drawn = document.createElement('div');
+      app.appendGhostDisplayRuns(drawn, Ghosts.ofWritten(text), true);
+      var nodes = document.createDocumentFragment();
+      nodes.append.apply(nodes, Array.from(drawn.childNodes));
+      return nodes;
+    }
+
+    /** Words pasted in ghosted words, one with them, and the caret after them. */
+    function pasteInGhost(blk, parts, kind, text) {
+      var editable = blockEditable(blk.id);
+      app.ghostUi.putIn(editable, parts.range, nodesForGhost(parts, kind, text));
+      var place = app.caretUi.placeNow();
+      var after = shownIn(editable) - place.at;
+      blk.variants[blk.activeVariant] = serializeEditableDom(editable);
+      renderSingleBlock(blk.id);
+      app.caretUi.returnTo({ blockId: blk.id, at: shownIn(blockEditable(blk.id)) - after, inside: true });
+      app.nameFromHeading(blk);
+      saveToStorage();
     }
 
     /**
@@ -53955,8 +54535,9 @@ SOFTWARE.</pre>
       if (kind === 'none' || !range || !blk) return false;
       pushUndoSnapshot();
       markSessionActivity(blockId, 'drafted');
-      var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
-      putWords(blk, kind === 'link' ? parts : app.breaksUi.withUnseen(parts), kind, text);
+      var parts = kind === 'link' ? null : partsForPaste(editable, range);
+      if (!parts) parts = Places.ghostRound(range.startContainer) ? partsForPaste(editable, range) : splitEditableSelectionMarkdown(editable, range);
+      putWords(blk, parts, kind, text);
       return true;
     }
 
@@ -53993,13 +54574,26 @@ SOFTWARE.</pre>
      * The parts of those are each cut to stand on their own (splitEditable's `apart`).
      */
     function putWords(blk, parts, kind, text) {
+      if (parts.inGhost && kind !== 'blocks') return void pasteInGhost(blk, parts, kind, text);
       if (kind === 'blocks') return void pasteBlocks(blk, parts, text);
       if (kind === 'link') blk.variants[blk.activeVariant] = textWithNewLink(parts, Links.normalizeUrl(text));
       else blk.variants[blk.activeVariant] = kind === 'written' ? asOne([parts.beforeMd, text, parts.afterMd]) : parts.beforeMd + text + parts.afterMd;
       renderSingleBlock(blk.id);
       caretBeforeTail(blk.id, parts.afterMd);
+      if (kind === 'written') mendRound(blk, shownLength(parts.beforeMd));
       app.nameFromHeading(blk);
       saveToStorage();
+    }
+
+    /** Ghosted words put in that touch others, at the caret or `from` letters in, where they begin, are one with them. */
+    function mendRound(blk, from) {
+      var editable = blockEditable(blk.id);
+      var place = app.caretUi.placeNow();
+      var mended = [{ at: from, inside: false }, place].filter(function (at) { return at && GhostPlaces.mended(editable, GhostPlaces.found(editable, at)); });
+      if (!mended.length) return;
+      blk.variants[blk.activeVariant] = serializeEditableDom(editable);
+      renderSingleBlock(blk.id);
+      app.caretUi.returnTo(place);
     }
 
     /** Pasted text, read as Markdown, or the paragraphs `made` of it (src/clip-ui.js), in place of whole selected ones (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
@@ -54050,17 +54644,19 @@ SOFTWARE.</pre>
     function pasteBlocks(blk, parts, text) {
       var doc = activeDoc();
       var pasted = Core.parseWorkingMarkdown(text).blocks;
+      var join = parts.inGhost ? Ghosts.joined : function (before, after) { return before + after; };
+      if (parts.inGhost) Ghosts.pastedBlocks(pasted);
       var begins = beginsBlock(parts);
       var first = pastedLead(pasted, parts, begins);
       var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
       if (begins && blk.type === 'p') blk.type = first.type;
-      blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
+      blk.variants[blk.activeVariant] = join(parts.beforeMd + lead, first.variants[first.activeVariant]);
       var last = pastedTail(pasted, blk, parts.afterMd);
-      if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;
+      if (!isWholeBlock(last)) last.variants[last.activeVariant] = join(last.variants[last.activeVariant], parts.afterMd);
       doc.blocks.splice.apply(doc.blocks, [findBlockIndex(doc, blk.id) + 1, 0].concat(pasted));
       renderPageBlocks();
       if (isWholeBlock(last)) focusBlock(blk.id, true);
-      else caretBeforeTail(last.id, parts.afterMd);
+      else caretBeforeTail(last.id, parts.afterMd, parts.inGhost);
       app.nameFromHeading(blk);
       saveToStorage();
     }
@@ -54290,6 +54886,7 @@ SOFTWARE.</pre>
       onLinkClick: onLinkClick,
       pasteAt: pasteAt,
       pasteOverBlocks: pasteOverBlocks,
+      partsForPaste: partsForPaste,
       pastedWords: pastedWords,
       putWords: putWords,
       startLink: startLink
@@ -54700,6 +55297,8 @@ SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Drops = root.WriteOnDrops;
   var Formats = root.WriteOnFormats;
+  var GhostPlaces = root.WriteOnGhostPlaces;
+  var Ghosts = root.WriteOnGhosts;
   var OverflowCards = root.WriteOnOverflowCards;
   var Places = root.WriteOnWordPlaces;
 
@@ -54793,7 +55392,7 @@ SOFTWARE.</pre>
 
     /** Whether a range is only some of the words of one piece (a word out of a take). */
     function partOfPiece(box, range) {
-      var piece = Places.pieceRound(range.commonAncestorContainer, box);
+      var piece = Places.lockedRound(range.commonAncestorContainer, box);
       return Boolean(piece) && !Clips.same(range.toString(), (piece.querySelector('.wo-alt-label, .wo-note-body') || piece).textContent);
     }
 
@@ -54804,33 +55403,36 @@ SOFTWARE.</pre>
      */
     function keepWords(box, range, clip) {
       kept = null;
-      if (!isPlain(box) && !app.finishUi.holds() && !partOfPiece(box, range)) keepTaken(box, Places.takenBy(box, range), clip);
+      if (!isPlain(box) && !app.finishUi.holds() && !partOfPiece(box, range)) keepTaken(box, Places.takenBy(box, range, true), clip);
       if (kept || clip === flat) return;
       var words = app.serializeDomNodes(Places.withMarks(box, range).cloneContents(), true);
       keep(clip, [words], { words: words, more: false, flat: flat });
     }
 
     function keepTaken(box, taken, clip) {
-      var words = app.splitEditable(box, taken, true).selectedMd;
+      var words = app.splitEditable(box, taken, true, true).selectedMd;
       keep(clip, [words], { words: words, more: Places.holdsPieces(taken), flat: flat });
     }
 
     /** The words of a range leave their paragraph, whole pieces with them, as one undo step; the caret stays there. */
     function takeOut(box, range, clip) {
-      var taken = Places.takenBy(box, range);
-      var before = Places.shownBeside(box, taken).before.length;
+      var taken = Places.takenBy(box, range, true);
       var blk = blockOf(box);
       if (!blk) return; // gone from the draft since the menu was opened
       app.pushUndoSnapshot();
       keepTaken(box, taken, clip);
+      var inGhost = Boolean(Places.ghostRound(range.startContainer));
       taken.deleteContents();
+      var caret = Object.assign(GhostPlaces.counted(box, [taken.startContainer, taken.startOffset]), { blockId: blk.id, inside: inGhost });
+      GhostPlaces.mended(box, [taken.startContainer, taken.startOffset]);
       var left = app.serializeEditable(box);
       kept.cut = { id: blk.id, left: left };
       blk.variants[blk.activeVariant] = left;
       app.renderSingleBlock(blk.id);
       app.markSessionActivity(blk.id, 'drafted');
       app.nameFromHeading(blk);
-      app.placeCaretAt(app.blockEditable(blk.id), before);
+      if (Places.isCode(box)) app.placeCaretAt(app.blockEditable(blk.id), caret.at);
+      else app.caretUi.returnTo(caret);
       app.saveToStorage();
     }
 
@@ -54854,7 +55456,7 @@ SOFTWARE.</pre>
      * characters, the clipboard is given what shows of them here. The HTML given; null when the browser copies.
      */
     function giveShown(ev, at, clip) {
-      if (!ev.clipboardData || !(clip !== flat || Places.holdsMoreThanShows(Places.takenBy(at.box, at.range)))) return null;
+      if (!ev.clipboardData || !(clip !== flat || Places.holdsMoreThanShows(Places.takenBy(at.box, at.range, true)))) return null;
       var html = Places.shownHtml(at.box, at.range);
       ev.preventDefault();
       ev.clipboardData.setData('text/plain', clip);
@@ -54988,8 +55590,9 @@ SOFTWARE.</pre>
 
     function pasteWords(box, range) {
       var blk = blockOf(box);
-      var parts = app.breaksUi.withUnseen(app.splitEditable(box, app.caretOutsidePiece(box, range), true));
+      var parts = app.linksUi.partsForPaste(box, range, true);
       var words = /^(p|quote)$/.test(blk.type) ? kept.words : Places.onOneLine(kept.words);
+      if (parts.inGhost && Ghosts.ofWritten(words) === null) parts.inGhost = false; // what can't be ghosted goes in between, as it is
       var left = kept.cut && kept.cut.id === blk.id ? kept.cut.left : null;
       app.pushUndoSnapshot();
       app.markSessionActivity(blk.id, 'drafted');
@@ -54999,10 +55602,11 @@ SOFTWARE.</pre>
 
     /** What stands before the range in a paragraph and after it; '' where there is nothing but a quotation's own marks. */
     function sidesOf(box, range) {
-      var parts = app.breaksUi.withUnseen(app.splitEditable(box, app.caretOutsidePiece(box, range), true));
+      var parts = app.linksUi.partsForPaste(box, range, true);
       return {
         before: parts.beforeMd === app.hiddenQuoteMark(box) ? '' : parts.beforeMd,
-        after: parts.afterMd === app.withQuoteClosing(box, '') ? '' : parts.afterMd
+        after: parts.afterMd === app.withQuoteClosing(box, '') ? '' : parts.afterMd,
+        inGhost: parts.inGhost
       };
     }
 
@@ -55031,6 +55635,7 @@ SOFTWARE.</pre>
       var blk = blockOf(box);
       var sides = sidesOf(box, range);
       var made = newBlocks();
+      if (sides.inGhost) made.forEach(function (b) { b.ghosted = true; }); // in the middle of ghosted words
       app.pushUndoSnapshot();
       doc.blocks.splice.apply(doc.blocks, [doc.blocks.indexOf(blk), 1].concat(withPasted(blk, sides, made)));
       Formats.settleStarts(doc.blocks);
@@ -55629,7 +56234,7 @@ SOFTWARE.</pre>
   var Publish = root.WriteOnPublish;
 
   /* The pieces typed text is left alone inside. */
-  var UNTOUCHED = ['wo-math', 'wo-alt', 'wo-ghost', 'wo-note', 'wo-inline-image'];
+  var UNTOUCHED = ['wo-math', 'wo-alt', 'wo-ghost-piece', 'wo-note', 'wo-inline-image'];
 
   /* What the end of the typed text becomes: the first rule that matches takes `cut` characters for `put`. */
   var TYPED = [
@@ -60166,6 +60771,7 @@ SOFTWARE.</pre>
         btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
       });
       app.pageKeysUi.syncRadios();
+      app.ghostUi.follow();
       app.tuckedNotesUi.follow();
     }
 
@@ -61904,7 +62510,7 @@ SOFTWARE.</pre>
   // The words of a cut, without the spaces and line breaks at their edges.
   var EDGES = /^((?:\\\n|\s)*)([\s\S]*?)((?:(?<!\\)\\\n|\s)*)$/;
   // A press on any of these inside a paragraph is theirs: no paragraphs are chosen.
-  var OWN_PRESS = 'button, input, select, textarea, .wo-gutter-btn, .wo-alt, .wo-ghost, .wo-math, .wo-inline-image, .wo-spine-controls';
+  var OWN_PRESS = 'button, input, select, textarea, .wo-gutter-btn, .wo-alt, .wo-math, .wo-inline-image, .wo-spine-controls';
   var BLOCK = '.wo-block[data-block-id]';
   // Letters and digits of any script, with their accents and joiners; an apostrophe or a hyphen is in a word, never at its ends.
   var WORD_LETTERS = /[\p{L}\p{N}\p{M}\p{Join_Control}'\u2019-]+/gu;
@@ -62541,8 +63147,10 @@ SOFTWARE.</pre>
 
   var Core = root.WriteOnCore;
   var Formats = root.WriteOnFormats;
+  var GhostPlaces = root.WriteOnGhostPlaces;
   var LineNav = root.WriteOnLineNav;
   var QuietPage = root.WriteOnQuietPage;
+  var Places = root.WriteOnWordPlaces;
   var Toolbar = root.WriteOnToolbar;
 
   var POINTER_MODE_WAIT_MS = 350; // longer than a tap takes to become its click (ED-17)
@@ -62766,6 +63374,25 @@ SOFTWARE.</pre>
       if (block) block.classList.add('is-caret');
     }
 
+    /** Where the caret, or the moving end of what is chosen, is in the paragraph that has the focus: { blockId, at, inside }, counted in what shows, for a page that is drawn again; null anywhere else. */
+    function placeNow() {
+      var sel = window.getSelection();
+      var box = sel.rangeCount ? Places.placeOf(sel.focusNode) : null;
+      if (!box || box !== document.activeElement || !box.classList.contains('wo-editable')) return null;
+      return Object.assign({ blockId: box.getAttribute('data-block-id') }, GhostPlaces.counted(box, [sel.focusNode, sel.focusOffset]));
+    }
+
+    /** The caret back at such a place, and in view. */
+    function returnTo(place) {
+      var box = app.blockEditable(place.blockId);
+      if (!box) return;
+      var at = GhostPlaces.found(box, place);
+      box.focus({ preventScroll: true });
+      window.getSelection().collapse(at[0], at[1]);
+      app.ghostUi.settle();
+      reveal(caretRect(window.getSelection()));
+    }
+
     /** Words are about to be typed: after a pause, what was there is a step for Undo, and the day's work has begun on the block. */
     function beforeTyping(blockId) {
       var now = Date.now();
@@ -62812,7 +63439,11 @@ SOFTWARE.</pre>
     /** A line gone past a long ghosted passage can be off the screen: bring it into view. */
     function revealLine(editable, node, offset) {
       var y = LineNav.caretBox(editable, node, offset).y;
-      var shift = Toolbar.caretScroll({ top: y, bottom: y }, visibleWritingArea(), 24);
+      reveal({ top: y, bottom: y });
+    }
+
+    function reveal(rect) {
+      var shift = Toolbar.caretScroll(rect, visibleWritingArea(), 24);
       if (shift) el('pageContainer').scrollTop += shift;
     }
 
@@ -62898,6 +63529,8 @@ SOFTWARE.</pre>
       moveCaretByLine: moveCaretByLine,
       pageSelection: pageSelection,
       placeCaretAt: placeCaretAt,
+      placeNow: placeNow,
+      returnTo: returnTo,
       syncPointerMode: syncPointerMode,
       titleLeadsToEmptyParagraph: titleLeadsToEmptyParagraph,
       touchMode: touchMode,
@@ -63057,6 +63690,7 @@ SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var FormatMarks = root.WriteOnFormatMarks;
   var Formats = root.WriteOnFormats;
+  var Ghosts = root.WriteOnGhosts;
   var Places = root.WriteOnWordPlaces;
 
   var SAYS = {
@@ -63077,13 +63711,13 @@ SOFTWARE.</pre>
 
   function isBreak(node) { return node.tagName === 'BR' && node.classList.contains('wo-br'); }
 
-  /** The place just after each thing a paragraph shows: every letter, and each of the page's own pieces and line breaks, whole. */
+  /** The place just after each thing a paragraph shows: every letter, and each of the page's own pieces that can't be typed in and line breaks, whole. */
   function placesIn(node, out) {
     Array.from(node.childNodes).forEach(function (child, i) {
       if (child.nodeType === 3) {
         for (var at = 0; at < child.length; at += 1) if (Places.letters(child.data[at])) out.push([child, at + 1]);
       } else if (child.nodeType === 1) {
-        if (Places.isPiece(child) || isBreak(child)) out.push([node, i + 1]);
+        if (Places.isLocked(child) || isBreak(child)) out.push([node, i + 1]);
         else placesIn(child, out);
       }
     });
@@ -63114,8 +63748,8 @@ SOFTWARE.</pre>
     /** The range out of any piece an end of it is inside: one reached only in part stays, and a caret in one goes after it. */
     function pastPieces(editable, range) {
       var out = range.cloneRange();
-      var starts = Places.pieceRound(range.startContainer, editable);
-      var ends = Places.pieceRound(range.endContainer, editable);
+      var starts = Places.lockedRound(range.startContainer, editable);
+      var ends = Places.lockedRound(range.endContainer, editable);
       if (ends) out.setEndBefore(ends);
       if (starts) out.setStartAfter(starts);
       return out;
@@ -63133,7 +63767,7 @@ SOFTWARE.</pre>
      */
     function takeOut(editable, range) {
       var cut = pastPieces(editable, range);
-      if (!cut.collapsed) cut = Places.takenBy(editable, cut);
+      if (!cut.collapsed) cut = Places.takenBy(editable, cut, true);
       var stay = unseenIn(cut);
       cut.deleteContents();
       stay.forEach(function (ghost) {
@@ -63147,19 +63781,22 @@ SOFTWARE.</pre>
 
     /** The paragraph parted where the caret is, the words chosen gone: the Markdown each part is left with. */
     function partedAt(editable, range) {
+      var inGhost = Boolean(Places.ghostRound(range.startContainer));
       var after = takeOut(editable, range);
       after.setEnd(editable, editable.childNodes.length);
       var rest = document.createElement('div');
       rest.appendChild(after.extractContents());
       var tail = app.serializeEditable(rest);
-      if (app.serializeDomNodes(editable, true).trim()) return { head: app.serializeEditable(editable), tail: tail };
+      if (app.serializeDomNodes(editable, true).trim()) return { head: app.serializeEditable(editable), tail: tail, inGhost: inGhost };
       // Nothing left before it: a quotation's own marks go with its words.
-      return { head: '', tail: tail.trim() ? app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, tail) : tail };
+      return { head: '', tail: tail.trim() ? app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, tail) : tail, inGhost: inGhost };
     }
 
-    function drawnAt(blockId) {
+    /** The page drawn, and the caret at the start of a block: in the ghosted words it begins with, when the caret was in them. */
+    function drawnAt(blockId, inGhost) {
       app.renderPageBlocks();
       app.focusBlock(blockId, false);
+      if (inGhost) app.caretUi.returnTo({ blockId: blockId, at: 0, inside: true });
       app.scheduleSave();
     }
 
@@ -63182,7 +63819,7 @@ SOFTWARE.</pre>
       if (Formats.isItem(block) && block.indent) made.indent = block.indent;
       blocks.splice(idx + 1, 0, made);
       app.nameFromHeading(block);
-      drawnAt(made.id);
+      drawnAt(made.id, parts.inGhost);
     }
 
     /** Shift+Enter in a paragraph or a quotation: a line break in place of the words chosen. */
@@ -63308,18 +63945,19 @@ SOFTWARE.</pre>
       app.scheduleSave();
     }
 
-    /** The words after those above, inside a quotation's marks as words typed there are, and the caret between the two. */
+    /** The words after those above, inside a quotation's marks as words typed there are, and the caret between the two: in ghosted words, if it was in them. */
     function joinWords(editable, block, above) {
       var words = app.serializeEditable(editable);
       var shown = placesIn(app.blockEditable(above.id), []).length;
+      var inGhost = Boolean(Places.ghostRound(window.getSelection().focusNode));
       var quote = above.type === 'quote' ? Formats.quoteMarks(Core.shownVariant(above)) : null;
+      var before = quote ? quote.open + quote.words + quote.tail : Core.shownVariant(above);
+      var after = (/^(p|quote)$/.test(above.type) ? words : Places.onOneLine(words)) + (quote ? quote.close : '');
+      var one = Ghosts.joined(before, after); // ghosted words on both sides are one again, as before Enter parted them
       app.renderPageBlocks();
-      app.putWords(above, {
-        beforeMd: quote ? quote.open + quote.words + quote.tail : Core.shownVariant(above),
-        afterMd: (/^(p|quote)$/.test(above.type) ? words : Places.onOneLine(words)) + (quote ? quote.close : '')
-      }, 'written', '');
+      app.putWords(above, one === before + after ? { beforeMd: before, afterMd: after } : { beforeMd: one, afterMd: '' }, 'written', '');
       var place = placesIn(app.blockEditable(above.id), [])[shown - 1];
-      if (place) putCaret(place);
+      if (place) app.caretUi.returnTo({ blockId: above.id, at: shown, inside: inGhost });
       else app.focusBlock(above.id, shown > 0); // marks left open above, closed by the words joined: the end
     }
 
@@ -63493,6 +64131,7 @@ SOFTWARE.</pre>
     }
 
     return {
+      changedRange: changedRange,
       changeSeen: changeSeen,
       composeSeen: composeSeen,
       composedSeen: composedSeen,
@@ -63500,12 +64139,355 @@ SOFTWARE.</pre>
       lettersOf: lettersOf,
       onInputAhead: onInputAhead,
       onKey: onKey,
+      pastPieces: pastPieces,
       roomFor: roomFor,
+      takeOut: takeOut,
+      told: told,
       withUnseen: withUnseen
     };
   }
 
   root.WriteOnParagraphBreaksUi = { install: install };
+})(globalThis);
+
+;
+/*
+ * Write_On's typing in ghosted words (ADR 0098, ADR 0037): which side of an edge the caret is on, and the look that
+ * says so; Left and Right across an edge, one place at a time; letters typed over words chosen across one, or
+ * deleted beside one; ghosted words emptied, or come to touch; the press that puts the caret in them and opens
+ * their small menu; and what holds all this for an input method. In Write they are out of sight and nothing here
+ * applies: src/paragraph-breaks-ui.js keeps what is typed and deleted there clear of them.
+ * The places are src/ghost-places.js's, and how the words are written src/ghosts.js's.
+ * A UI part: app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var GhostPlaces = root.WriteOnGhostPlaces;
+  var LineNav = root.WriteOnLineNav;
+  var Places = root.WriteOnWordPlaces;
+
+  var ONE_LETTER = { deleteContentBackward: -1, deleteContentForward: 1 };
+  var A_KEY_ALONE = /^(?:Shift|Control|Alt|Meta|CapsLock|AltGraph)$/;
+  var MOVES = /^(?:Arrow|Home|End|Page|Backspace|Delete)/;
+  var HOLD = '\u200B';
+  var IN = 'is-in';
+
+  /** The caret, where a paragraph has the focus: { box, place }; null for words chosen, or anywhere else. */
+  function caretNow() {
+    var sel = window.getSelection();
+    var box = sel.rangeCount && sel.isCollapsed ? Places.placeOf(sel.focusNode) : null;
+    return box && box === document.activeElement && box.classList.contains('wo-editable') ? { box: box, place: [sel.focusNode, sel.focusOffset] } : null;
+  }
+
+  function put(place) { window.getSelection().collapse(place[0], place[1]); }
+
+  function isPlain(ev) { return !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey; }
+
+  /** Letters put in where a range starts, in the text there or in one of their own: the range is then what follows them, and the place after them is returned. */
+  function putAtStart(range, letters) {
+    var node = range.startContainer;
+    var at = range.startOffset;
+    if (node.nodeType === 3) {
+      node.insertData(at, letters);
+      at += letters.length;
+      range.setStart(node, at);
+      return [node, at];
+    }
+    var end = [range.endContainer, range.endOffset];
+    var text = document.createTextNode(letters);
+    node.insertBefore(text, node.childNodes[at] || null);
+    range.setStart(node, at + 1);
+    range.setEnd(end[0], end[0] === node ? end[1] + 1 : end[1]);
+    return [text, text.length];
+  }
+
+  function install(app) {
+    var holds = []; // the texts given a hold for the caret (src/ghost-places.js)
+    var loose = null; // { box, spot, at }: where ghosted words were emptied, until the caret leaves it
+    var spared = 0; // the way a letter was being deleted by a keyboard that can't be stopped: it may take only a hold
+    var locked = null; // whether the page's ghosted words are out of reach, as the view was last
+    var composing = false;
+    /** Whether ghosted words by the caret touched others when the word being composed was begun (ADR 0098, 6). */
+    var metBefore = false;
+    var pressing = false;
+
+    function page() { return app.el('editorContainer'); }
+
+    function menuIsOpen() { return !app.el('ghostPopover').classList.contains('wo-hidden'); }
+
+    function closeMenu() { if (menuIsOpen()) app.closeAllPopoversExcept(null); }
+
+    /* ---- The caret's side ---- */
+
+    /** The ghosted words the caret is in have a look of their own. */
+    function mark(ghost) {
+      Array.from(page().querySelectorAll('.wo-ghost.' + IN)).forEach(function (other) { if (other !== ghost) other.classList.remove(IN); });
+      if (ghost) ghost.classList.add(IN);
+    }
+
+    /** The caret held on the side of an edge it is on, holds no longer wanted taken out, and the look as it is. */
+    function settle() {
+      var at = caretNow();
+      if (holds.length) holds = GhostPlaces.letGo(holds, at && at.place);
+      at = caretNow(); // a hold gone from before it moves it
+      var held = at && GhostPlaces.held(at.box, at.place, holds);
+      if (held) put(held);
+      mark(at && Places.ghostRound(at.place[0]));
+    }
+
+    /** Left or Right beside an edge of ghosted words. Whether it was. */
+    function step(ev, editable) {
+      var dir = isPlain(ev) ? LineNav.sideways(ev) : 0;
+      var at = dir ? caretNow() : null;
+      var to = at && GhostPlaces.step(editable, at.place, dir, holds);
+      if (!to) return false;
+      ev.preventDefault();
+      put(to);
+      settle();
+      return true;
+    }
+
+    /** A key pressed, before anything answers it. One that chooses words, or goes by the word or the line, is the browser's, which knows nothing of a hold. */
+    function onKey(ev) {
+      pressing = false;
+      if (A_KEY_ALONE.test(ev.key)) return;
+      closeMenu();
+      if (composing || ev.isComposing) return;
+      if (MOVES.test(ev.key) && !isPlain(ev)) holds = GhostPlaces.letGo(holds, null);
+      else settle();
+    }
+
+    /* ---- Letters typed and deleted ---- */
+
+    /** The spaces beside ghosted words as they are now, when letters were typed in one (in Write it would hide them) or its words are gone. */
+    function gapAgain(box) {
+      var at = caretNow();
+      var count = at && at.box === box ? GhostPlaces.counted(box, at.place) : null;
+      holds = GhostPlaces.letGo(holds, null);
+      app.inlineRenderUi.gapAgain(box);
+      if (loose && loose.box === box) emptiedAt(box, GhostPlaces.found(box, { at: loose.at, inside: false }));
+      if (count) put(GhostPlaces.found(box, count));
+    }
+
+    /** What an edit leaves: ghosted words with no letters go, those that `deleted` letters were between are one. Whether anything was changed; the caret keeps its place. */
+    function tidy(box, deleted) {
+      var at = caretNow();
+      var ghosts = Places.openGhosts(box);
+      var before = at ? at.place : [box, 0];
+      var place = GhostPlaces.dropBlank(box, before, app.isGhostEdited);
+      if (Places.openGhosts(box).length < ghosts.length) emptiedAt(box, place);
+      place = (deleted && GhostPlaces.mended(box, place)) || place;
+      if (at && (place[0] !== before[0] || place[1] !== before[1])) put(place);
+      if (GhostPlaces.hasStaleGap(box)) gapAgain(box);
+      return Places.openGhosts(box).length < ghosts.length;
+    }
+
+    function emptiedAt(box, place) {
+      loose = { box: box, spot: Places.rangeOf(place[0], place[1], place[0], place[1]), at: GhostPlaces.counted(box, place).at };
+    }
+
+    /** The words of a range gone, `letters` in their place: they go where the first of them was, in ghosted words or not. */
+    function replace(box, over, letters) {
+      var range = GhostPlaces.fromFirst(box, over);
+      var ghosts = Places.openGhosts(box);
+      var place = letters ? putAtStart(range, letters) : null;
+      if (place) {
+        app.breaksUi.pastPieces(box, range).deleteContents(); // the elements the letters are in stay, with only a hold in them too
+      } else {
+        var first = [range.startContainer, range.startOffset];
+        var left = app.breaksUi.takeOut(box, range);
+        place = first[0].nodeType === 3 && box.contains(first[0]) ? first : [left.startContainer, left.startOffset]; // the range itself ends up beside what it cut into
+      }
+      if (ghosts.some(function (ghost) { return !ghost.isConnected; })) emptiedAt(box, place);
+      put(place);
+    }
+
+    /** Nodes in place of a range in ghosted words, in them still, and the caret after them. */
+    function putIn(box, range, nodes) {
+      var last = nodes.nodeType === 11 ? nodes.lastChild : nodes;
+      replace(box, range, HOLD);
+      var hold = window.getSelection().focusNode;
+      var at = window.getSelection().getRangeAt(0);
+      at.insertNode(nodes);
+      box.focus({ preventScroll: true });
+      if (last) put([last.parentNode, Array.prototype.indexOf.call(last.parentNode.childNodes, last) + 1]);
+      holds.push(hold);
+    }
+
+    /** The range a change is about to be made over that the browser isn't to be left to: one that meets ghosted words, or a letter deleted by an edge of them. */
+    function rangeFor(ev, box, letters) {
+      var at = caretNow();
+      var dir = ONE_LETTER[ev.inputType];
+      if (at && dir) {
+        var beside = GhostPlaces.isByEdge(box, at.place) ? GhostPlaces.neighbour(box, at.place, dir) : null;
+        return beside && beside.range;
+      }
+      var over = /^deleteBy/.test(ev.inputType) ? null : app.breaksUi.changedRange(ev, letters);
+      return over && !over.collapsed && GhostPlaces.touches(box, over) ? over : null;
+    }
+
+    /** Letters are about to be typed or deleted. Whether it is done here. */
+    function change(ev, box) {
+      closeMenu();
+      spared = ev.cancelable || ev.isComposing ? 0 : ONE_LETTER[ev.inputType] || 0;
+      if (!ev.cancelable || ev.isComposing || !Places.openGhosts(box).length) return false;
+      var letters = app.breaksUi.lettersOf(ev);
+      var range = rangeFor(ev, box, letters);
+      if (!range) return false;
+      ev.preventDefault();
+      replace(box, range, letters);
+      app.breaksUi.told(box, ev.inputType, letters);
+      return true;
+    }
+
+    /** An input method begins a word: over words chosen that meet ghosted ones, those go first, and the caret is held where the first was. */
+    function composeBegins(box, blockId) {
+      var sel = window.getSelection();
+      var range = sel.rangeCount && !sel.isCollapsed ? sel.getRangeAt(0) : null;
+      closeMenu();
+      if (!range || !box.contains(range.commonAncestorContainer) || !GhostPlaces.touches(box, range)) {
+        settle();
+        composing = true;
+        var at = caretNow();
+        metBefore = Boolean(at) && GhostPlaces.touching(box, at.place) !== -1;
+        return;
+      }
+      composing = true;
+      metBefore = false;
+      app.caretUi.beforeTyping(blockId);
+      replace(box, range, HOLD);
+      holds.push(window.getSelection().focusNode);
+      app.breaksUi.told(box, 'deleteContentBackward', null);
+    }
+
+    /** The word is done. Ghosted words that touched before it are as they were. */
+    function composed(box) {
+      composing = false;
+      if (tidy(box, !metBefore)) app.breaksUi.told(box, 'deleteContentBackward', null);
+      settle();
+    }
+
+    /** A phone's keyboard may say of a deletion only once it is done: where it took a hold for the letter, the letter goes now. */
+    function deleteSpared(box) {
+      var at = spared && holds.length ? caretNow() : null;
+      var dir = spared;
+      spared = 0;
+      var block = at && app.findBlock(app.activeDoc(), box.getAttribute('data-block-id'));
+      var letter = block && app.serializeEditable(box) === Core.shownVariant(block) ? GhostPlaces.neighbour(box, at.place, dir) : null;
+      if (letter) replace(box, letter.range, '');
+    }
+
+    /** The paragraph was changed, and is about to be read. */
+    function changed(ev, box) {
+      if (!ev.isComposing) deleteSpared(box);
+      if (!composing && !ev.isComposing && box.querySelector('.wo-ghost, .wo-ghost-gap')) tidy(box, /^delete/.test(ev.inputType || ''));
+    }
+
+    /**
+     * Two spaces where ghosted words were emptied, or one before a full stop: the one over goes once the caret has
+     * left it, or the paragraph (`left`), as until then a word may be typed between them.
+     */
+    function closeLoose(left) {
+      var was = loose;
+      var at = left ? null : caretNow();
+      if (!was) return;
+      var spot = [was.spot.startContainer, was.spot.startOffset];
+      var here = was.box.isConnected && GhostPlaces.counted(was.box, spot).at === was.at;
+      if (here && at && at.box === was.box && GhostPlaces.counted(at.box, at.place).at === was.at) return;
+      loose = null;
+      var space = here ? GhostPlaces.looseSpace(was.box, spot) : null;
+      if (!space) return;
+      space.deleteContents();
+      app.breaksUi.told(was.box, 'deleteContentBackward', null);
+    }
+
+    /* ---- A press ---- */
+
+    /** Whether any of the words chosen are in the ghosted ones: the press chose them, and the toolbar is for them. */
+    function areChosen(ghost) {
+      var sel = window.getSelection();
+      return sel.rangeCount > 0 && !sel.isCollapsed && Boolean(GhostPlaces.shownOf(ghost, sel.getRangeAt(0)));
+    }
+
+    /** Pressed, ghosted words have the caret in them, where they were pressed, and their menu by it. */
+    function pressed(blockId, ghost) {
+      var at = caretNow();
+      if (areChosen(ghost)) return closeMenu();
+      if (at && at.box.contains(ghost) && Places.isOpenGhost(ghost) && Places.ghostRound(at.place[0]) !== ghost) {
+        put(GhostPlaces.atEdge(ghost, GhostPlaces.compare(at.place, [ghost, 0]) < 0 ? -1 : 1, true, holds));
+      }
+      settle();
+      app.openGhostPopover(blockId, ghost.getAttribute('data-ghost-id'), ghost);
+    }
+
+    /** A press beside ghosted words that the browser put the caret at the edge of: it is beside them. */
+    function pressedBeside() {
+      var at = caretNow();
+      var ghost = at && Places.ghostRound(at.place[0]);
+      var side = ghost && [-1, 1].find(function (dir) { return !GhostPlaces.edgeAhead(at.box, at.place, dir).text; });
+      if (side) put(GhostPlaces.atEdge(ghost, side, false, holds));
+      settle();
+    }
+
+    /* ---- The view ---- */
+
+    /** Ghosted words as the view has them: in Write out of reach, as they are out of sight, and the caret out of them. */
+    function follow() {
+      var locks = app.currentViewMode() === 'write';
+      if (locks === locked) return; // what is drawn from here on is drawn so
+      locked = locks;
+      var sel = window.getSelection();
+      var inside = locks && sel.rangeCount && sel.focusNode.parentElement ? sel.focusNode.parentElement.closest('.wo-editable .wo-ghost') : null;
+      if (inside) put(GhostPlaces.atEdge(inside, 1, false, holds));
+      Array.from(page().querySelectorAll('.wo-editable .wo-ghost')).forEach(function (ghost) {
+        if (locks) ghost.setAttribute('contenteditable', 'false');
+        else ghost.removeAttribute('contenteditable');
+      });
+      new Set(Array.from(page().querySelectorAll('.wo-editable .wo-ghost, .wo-editable .wo-ghost-gap'), function (node) { return Places.placeOf(node); })).forEach(gapAgain);
+      settle();
+    }
+
+    function onSelection() {
+      if (composing || pressing) return;
+      closeLoose();
+      settle();
+    }
+
+    /** The paragraph is left, or the window: nothing says where the caret is, and nothing holds it. */
+    function onLeave() {
+      if (composing) return;
+      holds = GhostPlaces.letGo(holds, null);
+      mark(null);
+      closeLoose(true);
+    }
+
+    function onRelease() {
+      if (!pressing) return;
+      pressing = false;
+      onSelection();
+    }
+
+    function bind() {
+      document.addEventListener('selectionchange', onSelection);
+      page().addEventListener('pointerdown', function () { pressing = true; });
+      ['pointerup', 'pointercancel', 'dragend'].forEach(function (type) { document.addEventListener(type, onRelease, true); });
+      page().addEventListener('focusout', onLeave);
+      page().addEventListener('focusin', function () { if (!composing && !pressing) settle(); });
+      ['scroll', 'resize'].forEach(function (type) {
+        window.addEventListener(type, function () { if (menuIsOpen()) app.placeGhostMenu(); }, true);
+        if (window.visualViewport) window.visualViewport.addEventListener(type, function () { if (menuIsOpen()) app.placeGhostMenu(); });
+      });
+    }
+
+    return {
+      bind: bind, change: change, changed: changed, composeBegins: composeBegins, composed: composed, follow: follow,
+      onKey: onKey, putIn: putIn, pressed: pressed, pressedBeside: pressedBeside, settle: settle, step: step
+    };
+  }
+
+  root.WriteOnGhostUi = { install: install };
 })(globalThis);
 
 ;
@@ -63565,11 +64547,11 @@ SOFTWARE.</pre>
     sel.collapse(node, before.length);
   }
 
-  /** A word deleted as it was composed leaves the caret in the piece beside it, where no letter can go: it goes out, to the side it was. */
+  /** A word deleted as it was composed leaves the caret in the piece beside it, where no letter can go: it goes out, to the side it was. Ghosted words can be typed in. */
   function leavePiece(editable) {
     var sel = window.getSelection();
     var at = sel.rangeCount && sel.isCollapsed ? sel.getRangeAt(0) : null;
-    var piece = at && editable.contains(at.startContainer) ? Places.pieceRound(at.startContainer, editable) : null;
+    var piece = at && editable.contains(at.startContainer) ? Places.lockedRound(at.startContainer, editable) : null;
     if (!piece) return;
     var place = document.createRange();
     if (at.startOffset) place.setStartAfter(piece);
@@ -63612,7 +64594,17 @@ SOFTWARE.</pre>
     /** Several paragraphs are chosen no more once something goes in one of them, or Delete would take them all with it. */
     function letGoOfSeveral() { if (state.multiBlockSelection) app.clearMultiBlockSelection(); }
 
+    /** The browser's own Undo or Redo (a touch gesture, the keyboard's button): the app's is done instead, as the browser's goes by where letters were, and the app has moved them. */
+    function isHistory(ev) {
+      var act = { historyUndo: app.performUndo, historyRedo: app.performRedo }[ev.inputType];
+      if (!act) return false;
+      ev.preventDefault();
+      act();
+      return true;
+    }
+
     function onBeforeInput(ev, editable, blockId) {
+      if (isHistory(ev)) return;
       var marker = FORMAT_OF[ev.inputType];
       if (marker) {
         ev.preventDefault();
@@ -63624,10 +64616,14 @@ SOFTWARE.</pre>
       if (app.breaksUi.onInputAhead(ev, editable)) return;
       app.caretUi.beforeTyping(blockId);
       app.breaksUi.changeSeen(ev, editable);
+      app.ghostUi.change(ev, editable);
     }
 
     /** An input method begins a word over what is chosen, which its `beforeinput` can't keep from the browser. */
-    function onComposing(ev, editable, blockId) { app.breaksUi.composeSeen(editable, blockId); }
+    function onComposing(ev, editable, blockId) {
+      app.breaksUi.composeSeen(editable, blockId);
+      app.ghostUi.composeBegins(editable, blockId);
+    }
 
     /**
      * The paragraph is the kind its first letters make it, and typing goes on in it, `caret` letters in, or below
@@ -63697,6 +64693,7 @@ SOFTWARE.</pre>
       if (!block) return;
       if (!ev.isComposing) dropHiddenSpaces(); // text changed under a word being composed makes the browser begin another
       if (setsType(ev, block)) app.mediaUi.applyLiveSmartTypographyAtCaret(editable, block);
+      app.ghostUi.changed(ev, editable);
       markTouched(editable, blockId);
       if (block.type === 'code') {
         setShown(block, app.codeText(editable));
@@ -63718,6 +64715,7 @@ SOFTWARE.</pre>
       app.breaksUi.composedSeen(editable);
       leavePiece(editable);
       dropHiddenSpaces();
+      app.ghostUi.composed(editable);
       var block = app.findBlock(app.activeDoc(), blockId);
       var words = block && block.type === 'p' ? Core.shownVariant(block) : '';
       var prefix = Formats.typedPrefix(words);
@@ -63755,7 +64753,7 @@ SOFTWARE.</pre>
 
     /** The arrows by line and across paragraphs; Up and Down are the takes' while the pointer is over one. */
     function onArrow(ev, editable, idx) {
-      return (!state.hoveredAlt && app.caretUi.moveCaretByLine(editable, idx, ev)) || app.caretUi.moveCaretAcrossBlock(editable, idx, ev);
+      return app.ghostUi.step(ev, editable) || (!state.hoveredAlt && app.caretUi.moveCaretByLine(editable, idx, ev)) || app.caretUi.moveCaretAcrossBlock(editable, idx, ev);
     }
 
     /** The next block that isn't a rule, or undefined. */
@@ -63787,6 +64785,7 @@ SOFTWARE.</pre>
     }
 
     function onKeyDown(ev, editable, blockId) {
+      app.ghostUi.onKey(ev);
       // Alt+Enter is the paragraph's menu (ADR 0062), answered with the page's other shortcuts: no new paragraph here.
       if (ev.altKey && ev.key === 'Enter') return;
       var idx = app.findBlockIndex(app.activeDoc(), blockId);
@@ -63806,7 +64805,7 @@ SOFTWARE.</pre>
         if (ev.altKey) app.cycleInlineAlt(blockId, id, 1);
         else app.openInlineAltPopover(blockId, id, take);
       }],
-      ['.wo-ghost', function (blockId, ghost) { app.openGhostPopover(blockId, ghost.getAttribute('data-ghost-id'), ghost); }],
+      ['.wo-ghost', function (blockId, ghost) { app.ghostUi.pressed(blockId, ghost); }],
       ['.wo-note', function (blockId, note) {
         app.notesUi.openNotePopover(blockId, Array.from(note.closest('.wo-editable').querySelectorAll('.wo-note')).indexOf(note));
       }],
@@ -63828,7 +64827,7 @@ SOFTWARE.</pre>
     function onClick(ev, editable, blockId) {
       if (onLink(ev)) return;
       var opens = OPENS.find(function (one) { return ev.target.closest(one[0]); });
-      if (!opens) return;
+      if (!opens) return void app.ghostUi.pressedBeside();
       ev.stopPropagation();
       opens[1](blockId, ev.target.closest(opens[0]), ev);
     }
@@ -63885,6 +64884,7 @@ SOFTWARE.</pre>
       on('input', function (ev) {
         changed = true;
         onInput(ev, editable, blockId);
+        if (!ev.isComposing) app.ghostUi.settle();
       });
       on('compositionstart', onComposing);
       on('compositionend', onComposed);
@@ -63916,7 +64916,10 @@ SOFTWARE.</pre>
   'use strict';
 
   var Audio = root.WriteOnAudio;
+  var GhostPlaces = root.WriteOnGhostPlaces;
   var Core = root.WriteOnCore;
+  var Places = root.WriteOnWordPlaces;
+  var Toolbar = root.WriteOnToolbar;
 
   /** Two texts now side by side as one, the spaces that stood on each side of what went between them made one. */
   function joined(before, after) {
@@ -63971,14 +64974,38 @@ SOFTWARE.</pre>
       var found = ghostIn(blockId, ghostId);
       if (!found) return;
       state.ghostTarget = { blockId: blockId, ghostId: ghostId };
-      el('ghostPreviewText').innerHTML = '';
-      app.appendGhostDisplayRuns(el('ghostPreviewText'), found.tokens[found.at].text);
-      placeBy(el('ghostPopover'), anchorEl);
+      el('ghostPopover').classList.remove('wo-hidden');
+      placeGhostMenu(anchorEl);
+    }
+
+    function ghostPressed() {
+      var target = state.ghostTarget;
+      return target && el('editorContainer').querySelector('.wo-ghost[data-ghost-id="' + target.ghostId + '"]');
+    }
+
+    /** The menu by the caret, or by the words (`anchorEl`, or the ones pressed) when it isn't in them, and never over its line: the page scrolls, and a keyboard comes up, under it. */
+    function placeGhostMenu(anchorEl) {
+      var menu = el('ghostPopover');
+      var words = anchorEl || ghostPressed();
+      var sel = window.getSelection();
+      if (!words) return;
+      var at = Toolbar.besideLine(sel.rangeCount && words.contains(sel.focusNode) ? app.caretUi.caretRect(sel) : words.getBoundingClientRect(), { width: menu.offsetWidth, height: menu.offsetHeight }, Object.assign({ width: window.innerWidth }, app.caretUi.visibleWritingArea()), app.touchMode());
+      menu.style.left = at.left + 'px';
+      menu.style.top = at.top + 'px';
     }
 
     function closeGhostPopover() {
       el('ghostPopover').classList.add('wo-hidden');
       state.ghostTarget = null;
+    }
+
+    /** Where the caret goes once the menu has acted on ghosted words, in a paragraph that has the focus: where it was in them, or, with them gone, where they were. */
+    function caretAfter(target, action) {
+      var place = app.caretUi.placeNow();
+      if (!place || place.blockId !== target.blockId) return null;
+      var ghost = Places.openGhosts(app.blockEditable(target.blockId)).find(function (span) { return span.getAttribute('data-ghost-id') === target.ghostId; });
+      if (ghost && action !== 'restore') place.at = GhostPlaces.before(app.blockEditable(target.blockId), ghost);
+      return Object.assign(place, { inside: false });
     }
 
     /** What each button does: the paragraph's tokens after it. */
@@ -64005,11 +65032,13 @@ SOFTWARE.</pre>
       var target = state.ghostTarget;
       var found = target && ghostIn(target.blockId, target.ghostId);
       if (!found) return;
+      var caret = caretAfter(target, action);
       app.pushUndoSnapshot();
       found.block.variants[found.block.activeVariant] = Core.serializeInlineTokens(GHOST_ACTIONS[action](found));
       app.renderSingleBlock(target.blockId);
       app.saveToStorage();
       closeGhostPopover();
+      if (caret) app.caretUi.returnTo(caret);
     }
 
     /* ---- The paragraph's menu ---- */
@@ -64064,7 +65093,6 @@ SOFTWARE.</pre>
 
     function bind() {
       var buttons = {
-        ghostCloseBtn: closeGhostPopover,
         ghostRestoreBtn: function () { resolveGhostAction('restore'); },
         ghostToOverflowBtn: function () { resolveGhostAction('overflow'); },
         ghostDeleteBtn: function () { resolveGhostAction('delete'); },
@@ -64078,9 +65106,10 @@ SOFTWARE.</pre>
         blkDeleteBtn: item(remove)
       };
       Object.keys(buttons).forEach(function (id) { el(id).addEventListener('click', buttons[id]); });
+      ['ghostRestoreBtn', 'ghostToOverflowBtn', 'ghostDeleteBtn'].forEach(function (id) { app.selectionUi.keepSelection(el(id)); }); // the caret stays, and a phone's keyboard with it
     }
 
-    return { bind: bind, openBlockMenu: openBlockMenu, openGhostPopover: openGhostPopover, resolveGhostAction: resolveGhostAction };
+    return { bind: bind, placeGhostMenu: placeGhostMenu, openBlockMenu: openBlockMenu, openGhostPopover: openGhostPopover, resolveGhostAction: resolveGhostAction };
   }
 
   root.WriteOnParagraphMenuUi = { install: install };
@@ -64121,7 +65150,11 @@ SOFTWARE.</pre>
       app.ensureStartOfDay();
       var snap = JSON.stringify(doc);
       var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
-      if (last && last.docId === doc.id && last.json === snap) return void delete last.left; // the step of what comes now
+      if (last && last.docId === doc.id && last.json === snap) {
+        delete last.left; // the step of what comes now
+        last.caret = app.caretUi.placeNow();
+        return;
+      }
       pushUndoStep(doc.id, snap);
     }
 
@@ -64177,7 +65210,7 @@ SOFTWARE.</pre>
 
     function pushUndoStep(docId, json) {
       noteStepsLeft({ id: docId }, json);
-      state.undoStack.push({ docId: docId, json: json });
+      state.undoStack.push({ docId: docId, json: json, caret: app.caretUi.placeNow() });
       if (state.undoStack.length > 40) state.undoStack.shift();
       clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
       state.redoStack = [];
@@ -64236,7 +65269,7 @@ SOFTWARE.</pre>
 
     /** The step that goes back the other way from `snap`, the draft `was` before and `restored` after: it names the same sources, as this one leaves them. */
     function stepBack(snap, was, json, restored) {
-      var back = { docId: was.id, json: json };
+      var back = { docId: was.id, json: json, caret: app.caretUi.placeNow() };
       if (!snap.sources) return back;
       // Said only of a source that is still here: one removed since (its last card gone) has no details to keep.
       var here = snap.sources.filter(function (id) { return Cards.detailsKey(was, id) !== ''; });
@@ -64282,6 +65315,7 @@ SOFTWARE.</pre>
 
     function restoreSnapshot(snap, targetPushStack) {
       if (!snap) return false;
+      var caret = app.caretUi.placeNow();
       var now = draftById(snap.docId); // not always the one shown
       var restored = undone(snap, now);
       if (now) {
@@ -64293,6 +65327,7 @@ SOFTWARE.</pre>
       state.activeDocId = restored.id;
       closeAllPopoversExcept(null);
       renderPageBlocks();
+      if (caret) app.caretUi.returnTo(snap.caret || caret); // the writer was in the words: so is the caret, where the step began
       saveToStorage();
       return true;
     }
@@ -64359,6 +65394,8 @@ SOFTWARE.</pre>
   var Notes = root.WriteOnNotes;
   var FormatMarks = root.WriteOnFormatMarks;
   var PartFormat = root.WriteOnPartFormat;
+  var Ghosts = root.WriteOnGhosts;
+  var Places = root.WriteOnWordPlaces;
 
   /** Text without the zero-width characters the page puts in for the caret. */
   function letters(text) { return (text || '').replace(/[\u200B\u2060]/g, ''); }
@@ -64403,10 +65440,61 @@ SOFTWARE.</pre>
     return '![' + kept(node, 'data-img-alt').replace(/[[\]\r\n]/g, ' ').trim() + '](' + kept(node, 'data-img-src') + ')';
   }
 
+  /** The texts of ghosted words that hold letters as typed: none in a piece, in code, or escaped already. */
+  function typedTexts(words) {
+    return Places.textNodes(words).filter(function (text) { return !text.parentElement.closest('code, .wo-esc') && !Places.lockedRound(text, words); });
+  }
+
+  /** What is in ghosted words that can be typed in, as Markdown that can't end them (src/ghosts.js). */
+  function readGhost(ghost) {
+    var words = document.createElement('div');
+    words.append.apply(words, Array.from(ghost.cloneNode(true).childNodes));
+    words.normalize();
+    partWords(words);
+    var texts = typedTexts(words).map(function (text) { return { node: text, was: letters(text.data) }; });
+    var shown = letters(words.textContent);
+    var md = writtenAs(words, texts, Ghosts.typed);
+    if (!Ghosts.leaks(md, shown)) return md;
+    md = writtenAs(words, texts, Ghosts.bare);
+    var flat = Ghosts.leaks(md, shown) ? writtenAs(words, texts, Ghosts.bare, true) : null;
+    return flat === null || Ghosts.leaks(flat, shown) ? md : flat; // the bold goes only where that mends it
+  }
+
+  /** The words' Markdown, each of the texts typed in them (`texts`) written by `write`; `flat`, with no bold or the like. */
+  function writtenAs(words, texts, write, flat) {
+    texts.forEach(function (text) {
+      var next = text.node.nextSibling;
+      var md = next && next.nodeType === 1 && has(next, 'wo-math') ? Ghosts.beforeMath(write(text.was), kept(next, 'data-math-tex')) : write(text.was);
+      text.node.data = text.node.parentElement.closest('a') ? md.replace(/\\([[\]])/g, '$1') : md; // linkMarkdown escapes a link's own brackets
+      if (flat || md !== text.was) outOfLooks(text.node, words);
+    });
+    return serializeDomNodes(words, true);
+  }
+
+  /** A text with escaped signs out of the bold, the italic and the like it is in, which go: bold that ends in one, a letter after it, would show its backslash. */
+  function outOfLooks(text, words) {
+    for (var look = text.parentElement; look && look !== words; look = look.parentElement) {
+      if (!RUN_TAGS[look.tagName] && !STRUCK_TAGS[look.tagName] && !scriptOf(look)) continue;
+      look.replaceWith.apply(look, Array.from(look.childNodes));
+      return outOfLooks(text, words);
+    }
+  }
+
+  /** Whether ghosted words are no longer as they were drawn. */
+  function isEdited(ghost) {
+    return ghost.getAttribute('contenteditable') !== 'false' && readGhost(ghost) !== kept(ghost, ghost.hasAttribute('data-ghost-read') ? 'data-ghost-read' : 'data-ghost-text');
+  }
+
+  /** Ghosted words: as they were written, to the letter, until they are typed in. */
+  function ghostMarkdown(ghost) {
+    return isEdited(ghost) ? Ghosts.write(readGhost(ghost)) : '{~~' + kept(ghost, 'data-ghost-text') + '~~}';
+  }
+
   /** What writes each piece, in the order they are looked for. */
   var PIECES = [
     ['wo-alt', takeMarkdown],
-    ['wo-ghost', function (node) { return '{~~' + kept(node, 'data-ghost-text') + '~~}'; }],
+    ['wo-ghost', ghostMarkdown],
+    ['wo-ghost-piece', function (node) { return kept(node, 'data-piece'); }],
     ['wo-note', function (node) { return Notes.markup(node.getAttribute('data-note-style'), kept(node, 'data-note-text')); }],
     ['wo-cite', function (node) { return kept(node, 'data-cite'); }],
     ['wo-math', mathMarkdown],
@@ -64442,6 +65530,12 @@ SOFTWARE.</pre>
     return '[' + inner.replace(/([[\]])/g, '\\$1') + '](' + href + ')';
   }
 
+  /** An escaped sign, and what was typed straight after it: a link escapes its own brackets. */
+  function escapedSign(node) {
+    var md = Formats.escapeMarks(letters(node.textContent));
+    return node.closest('a') ? md.replace(/\\([[\]])/g, '$1') : md;
+  }
+
   /** The Markdown of one node of the paragraph and everything in it. A line break the browser put in is nothing. */
   function markdownOf(node) {
     if (node.nodeType === 3) return letters(node.nodeValue);
@@ -64449,7 +65543,7 @@ SOFTWARE.</pre>
     var piece = firstClass(node, PIECE_CLASSES);
     if (piece !== -1) return PIECES[piece][1](node);
     if (node.tagName === 'BR') return has(node, 'wo-br') ? '\\\n' : '';
-    if (has(node, 'wo-esc')) return Formats.escapeMarks(node.textContent);
+    if (has(node, 'wo-esc')) return escapedSign(node);
     return wrapped(node, insideOf(node));
   }
 
@@ -64594,6 +65688,19 @@ SOFTWARE.</pre>
 
   function isOwn(piece) { return Boolean(piece.thought) && !piece.bold && !piece.italic; }
 
+  /**
+   * A paragraph's Markdown, in which ghosted words that were typed in are all still ghosted. A } or a ] typed in
+   * them can close a { or a ^[ typed before them, and so a take or a note begin outside: those are then letters.
+   */
+  function withGhosts(editable) {
+    var md = serializeDomNodes(editable, true);
+    var edited = Places.openGhosts(editable).filter(isEdited).map(ghostMarkdown).filter(Boolean);
+    if (!edited.length || Ghosts.hasAll(md, edited)) return md;
+    var copy = editable.cloneNode(true);
+    typedTexts(copy).filter(function (text) { return !Places.ghostRound(text); }).forEach(function (text) { text.data = Ghosts.unopened(text.data); });
+    return serializeDomNodes(copy, true);
+  }
+
   /*
    * HTML the page never draws, which a browser puts in by itself: what its own menu or dictation enters, a
    * drag by touch, what its undo brings back. Words that a block element or a plain br parts are read back
@@ -64632,7 +65739,7 @@ SOFTWARE.</pre>
       for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
     }
     function walkElement(node) {
-      if (hasAny(node, PIECE_CLASSES)) return words('.'); // any letter: a piece is read whole
+      if (Places.isLocked(node)) return words('.'); // any letter: a piece is read whole
       if (node.tagName === 'BR') return has(node, 'wo-br') ? words('\n') : parted(node.parentNode, node);
       var own = Formats.onOwnLine(node.tagName);
       if (own) parted(node.parentNode, node);
@@ -64672,23 +65779,29 @@ SOFTWARE.</pre>
   }
 
   /** The page's own piece the node is in, or null: the outermost, for a picture or an equation may be in ghosted words or a take. */
-  var findAtomicTokenInEditable = root.WriteOnWordPlaces.pieceRound;
+  var findAtomicTokenInEditable = Places.pieceRound;
 
-  /** The range, or one that takes in whole any piece either of its ends is inside. What it holds past the paragraph is left out. */
-  function roundPieces(range, editable) {
+  /**
+   * The range, or one that takes in whole any piece either of its ends is inside; a caret in ghosted words goes after them.
+   * With `open`, ghosted words that can be typed in are cut where the range is. What it holds past the paragraph is left out.
+   */
+  function roundPieces(range, editable, open) {
     var whole = range.cloneRange();
+    var round = open ? Places.lockedRound : findAtomicTokenInEditable;
     if (!editable.contains(whole.endContainer)) whole.setEnd(editable, editable.childNodes.length);
-    var startAtom = findAtomicTokenInEditable(whole.startContainer, editable);
-    var endAtom = findAtomicTokenInEditable(whole.endContainer, editable);
-    if (startAtom) whole.setStartBefore(startAtom);
+    var startAtom = round(whole.startContainer, editable);
+    var endAtom = round(whole.endContainer, editable);
+    var inGhost = whole.collapsed && Places.ghostRound(whole.startContainer);
     if (endAtom) whole.setEndAfter(endAtom);
+    if (inGhost) whole.collapse(false);
+    else if (startAtom) whole.setStartBefore(startAtom);
     return whole;
   }
 
   var AROUND_WORDS = Object.assign({}, KEPT_WHOLE_TAGS, { STRONG: true, B: true, EM: true, I: true });
 
-  /** Whether words cut out of the element are still in it: formats, a link, a new thought. */
-  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || scriptOf(element) || has(element, 'wo-newthought'); }
+  /** Whether words cut out of the element are still in it: formats, a link, a new thought, ghosted words. */
+  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || scriptOf(element) || has(element, 'wo-newthought') || Places.isOpenGhost(element); }
 
   /** A copy of what the range holds, in the formats, the link and the new thought it is cut out of. */
   function copyInStyle(range, editable) {
@@ -64865,7 +65978,7 @@ SOFTWARE.</pre>
     /** What a block's editable holds, as it is stored. */
     function serializeEditableDom(editable) {
       if (has(editable, 'wo-code')) return app.codeText(editable);
-      var md = app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, serializeDomNodes(spacedCopy(editable), true));
+      var md = app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, withGhosts(spacedCopy(editable)));
       return md.replace(/(\\\n)+$/, '');
     }
 
@@ -64880,6 +65993,7 @@ SOFTWARE.</pre>
       if (!range || !editable.contains(range.startContainer)) return;
       pushUndoSnapshot();
       range.deleteContents();
+      outOfSign(range);
       var br = app.hardBreakElement();
       range.insertNode(br);
       if (endsEditable(editable, br)) editable.appendChild(document.createElement('br'));
@@ -64889,6 +66003,15 @@ SOFTWARE.</pre>
       sel.removeAllRanges();
       sel.addRange(after);
       editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }));
+    }
+
+    /** A caret in a sign written with its backslash, moved beside it: a break put in it would be lost. */
+    function outOfSign(range) {
+      var sign = Places.signRound(range.startContainer);
+      if (!sign) return;
+      if (range.startOffset) range.setStartAfter(sign);
+      else range.setStartBefore(sign);
+      range.collapse(true);
     }
 
     /** Whether nothing that shows comes after node in the paragraph. */
@@ -64930,10 +66053,11 @@ SOFTWARE.</pre>
      * an address that keeps the link, struck words or new thought it is in (partFormat).
      * The three joined again are what reading it whole gives, words a browser parted included.
      * `apart` is for parts that go to different places (src/drop-ui.js): the spaces at their edges stand outside
-     * their bold and italic, which would else not be read as such beside other words.
+     * their bold and italic, which would else not be read as such beside other words. `open` cuts ghosted words
+     * where the range is, each part of them ghosted still.
      */
-    function splitEditableSelectionMarkdown(editable, range, apart) {
-      var whole = roundPieces(range, editable);
+    function splitEditableSelectionMarkdown(editable, range, apart, open) {
+      var whole = roundPieces(range, editable, open);
       if (!holdsParting(editable)) return cutAt(editable, whole, apart);
       var from = [whole.startContainer, whole.startOffset];
       var to = [whole.endContainer, whole.endOffset];
@@ -64956,7 +66080,7 @@ SOFTWARE.</pre>
       var parts = [beforeRange.cloneContents(), copyInStyle(normRange, editable), afterRange.cloneContents()].map(function (nodes) {
         return serializeDomNodes(nodes, apart);
       });
-      var leaves = leavesOf(editable, normRange);
+      var leaves = leavesOf(editable, roundPieces(normRange, editable));
       return {
         beforeMd: app.hiddenQuoteMark(editable) + parts[0],
         selectedMd: parts[1],
@@ -65005,7 +66129,9 @@ SOFTWARE.</pre>
     return {
       findAtomicTokenInEditable: findAtomicTokenInEditable,
       insertHardBreak: insertHardBreak,
+      isGhostEdited: isEdited,
       measureVisibleOffsetAtBoundary: measureVisibleOffsetAtBoundary,
+      readGhost: readGhost,
       selectPlainOffsetRangeInEditable: selectPlainOffsetRangeInEditable,
       serializeDomNodes: serializeDomNodes,
       serializeEditableDom: serializeEditableDom,
@@ -65437,12 +66563,15 @@ SOFTWARE.</pre>
       return wrap;
     }
 
-    function appendGhostDisplayRuns(parent, rawMd) {
+    /** Words as they show, ghosted or on a card. `whole`, for words that are typed in: a take or a note among them is a piece that keeps all it holds. */
+    function appendGhostDisplayRuns(parent, rawMd, whole) {
       var tokens = Core.parseInlineTokens(rawMd);
       for (var i = 0; i < tokens.length; i += 1) {
         var tok = tokens[i];
         if (tok.kind === 'text') {
           appendFormattedRuns(parent, tok.value);
+        } else if (whole && (tok.kind === 'alt' || tok.kind === 'note')) {
+          parent.appendChild(ghostPiece(tok));
         } else if (tok.kind === 'alt') {
           appendFormattedRuns(parent, tok.options[tok.active] || '');
         } else if (tok.kind === 'ghost') {
@@ -65469,7 +66598,7 @@ SOFTWARE.</pre>
       var tokens = Core.parseInlineTokens(rawVariant);
       for (var i = 0; i < tokens.length; i += 1) appendToken(editable, tokens, i);
       Core.termsAcross(String(rawVariant || '')).forEach(function (term) { gatherTerm(editable, FlowMarks.partsOf(term).open); });
-      Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost);
+      gapAll(editable);
     }
 
     /**
@@ -65566,13 +66695,30 @@ SOFTWARE.</pre>
       return dotsWrap;
     }
 
+    /** A take or a note in ghosted words: one piece the caret stays out of, its words shown, or a mark for a note, which shows none. */
+    function ghostPiece(tok) {
+      var span = document.createElement('span');
+      span.className = 'wo-ghost-piece' + (tok.kind === 'note' ? ' is-note' : '');
+      span.setAttribute('contenteditable', 'false');
+      span.setAttribute('data-piece', encodeURIComponent(Core.serializeInlineTokens([tok])));
+      if (tok.kind === 'note') span.title = (tok.style === 'margin' ? 'Margin note: ' : 'Side note: ') + Core.stripMarkdownFormatting(tok.text);
+      else appendFormattedRuns(span, tok.options[tok.active] || '');
+      return span;
+    }
+
+    /**
+     * Ghosted words (ADR 0098): typed in like any others, but in Write, where they are out of sight. They keep what they were written as, for as long as what is read back from
+     * them (app.readGhost) is what was first drawn.
+     */
     function ghostElement(tok) {
       var gSpan = document.createElement('span');
       gSpan.className = 'wo-ghost';
-      gSpan.setAttribute('contenteditable', 'false');
+      if (app.currentViewMode() === 'write') gSpan.setAttribute('contenteditable', 'false');
       gSpan.setAttribute('data-ghost-id', tok.id);
       gSpan.setAttribute('data-ghost-text', encodeURIComponent(tok.text));
-      appendGhostDisplayRuns(gSpan, tok.text);
+      appendGhostDisplayRuns(gSpan, tok.text, true);
+      var read = app.readGhost(gSpan);
+      if (read !== tok.text) gSpan.setAttribute('data-ghost-read', encodeURIComponent(read));
       return gSpan;
     }
 
@@ -65596,6 +66742,18 @@ SOFTWARE.</pre>
         next.nodeValue = next.nodeValue.slice(1);
         ghost.parentNode.insertBefore(gap, next);
       }
+    }
+
+    function gapAll(editable) { Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost); }
+
+    /** Every space beside a ghost put where it goes now, as letters may have been typed in one or its ghost be gone: in Write they would be hidden with it. */
+    function gapAgain(editable) {
+      Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost-gap'), function (gap) {
+        var beside = gap.parentNode;
+        gap.replaceWith.apply(gap, Array.from(gap.childNodes));
+        beside.normalize();
+      });
+      gapAll(editable);
     }
 
     /** What a phrase mark never reaches into: the page's own pieces, and words already marked. */
@@ -65755,6 +66913,7 @@ SOFTWARE.</pre>
       codeText: codeText,
       createEditableContent: createEditableContent,
       followQuoteClosing: followQuoteClosing,
+      gapAgain: gapAgain,
       hardBreakElement: hardBreakElement,
       hiddenQuoteMark: hiddenQuoteMark,
       linkElement: linkElement,
@@ -66190,7 +67349,8 @@ SOFTWARE.</pre>
     takeCopyAway: takeCopyAway,
     beginTakeEdit: beginTakeEdit,
     finishTakeEdit: finishTakeEdit,
-    performUndo: performUndo
+    performUndo: performUndo,
+    performRedo: performRedo
   });
 
   // A paragraph read back (src/inline-read-ui.js), installed before what draws one and every part that is handed one of these.
@@ -66202,6 +67362,8 @@ SOFTWARE.</pre>
   var splitEditableSelectionMarkdown = inlineReadUi.splitEditableSelectionMarkdown;
   Object.assign(appContext, {
     findAtomicTokenInEditable: inlineReadUi.findAtomicTokenInEditable,
+    isGhostEdited: inlineReadUi.isGhostEdited,
+    readGhost: inlineReadUi.readGhost,
     serializeDomNodes: inlineReadUi.serializeDomNodes,
     serializeEditable: serializeEditableDom,
     spacedCopy: inlineReadUi.spacedCopy,
@@ -67017,6 +68179,7 @@ SOFTWARE.</pre>
   var paragraphMenuUi = globalThis.WriteOnParagraphMenuUi.install(appContext);
   var openGhostPopover = paragraphMenuUi.openGhostPopover;
   appContext.openBlockMenu = paragraphMenuUi.openBlockMenu; // the page's blocks and its keys
+  appContext.placeGhostMenu = paragraphMenuUi.placeGhostMenu;
 
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
@@ -69144,6 +70307,7 @@ SOFTWARE.</pre>
     document.addEventListener('selectionchange', updateSelectionToolbar);
     bindTypingPause();
     focusHelpUi.bindFocusHelp();
+    appContext.ghostUi.bind(); // ahead of what asks where the caret is
     caretUi.bind();
     appContext.tuckedNotesUi.bind(); // after the toolbar's: what is chosen is known first
     hungCaretUi.bind(); // after the notes': their words are in place first
@@ -69328,6 +70492,7 @@ SOFTWARE.</pre>
   var breaksUi = globalThis.WriteOnParagraphBreaksUi.install(appContext);
   // Typing in a paragraph, its keys, and clicks, pastes and drops on it (src/editing-ui.js).
   Object.assign(appContext, { breaksUi: breaksUi, caretUi: caretUi, formatUi: formatUi, inlineRenderUi: inlineRenderUi, linksUi: linksUi, mediaUi: mediaUi, openGhostPopover: openGhostPopover, selectionUi: selectionUi });
+  appContext.ghostUi = globalThis.WriteOnGhostUi.install(appContext); // typing in ghosted words (src/ghost-ui.js, ADR 0098)
   var editingUi = globalThis.WriteOnEditingUi.install(appContext);
   appContext.nameFromHeading = editingUi.nameFromHeading;
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,

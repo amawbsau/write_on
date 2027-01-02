@@ -82,6 +82,22 @@
   }
 
   /**
+   * Where a small menu goes by a line of the text (ADR 0098), never over it: under it, or, `above`, over it, as a
+   * phone hangs the caret's handle under the line; the other side when there is no room in `view` ({ top, bottom, width }).
+   */
+  function besideLine(rect, size, view, above) {
+    var over = rect.top - size.height - 8;
+    var under = rect.bottom + (above ? 32 : 8);
+    var fitsOver = over >= view.top;
+    var fitsUnder = under + size.height <= view.bottom;
+    var goesOver = above ? fitsOver || !fitsUnder : fitsOver && !fitsUnder;
+    return {
+      left: Math.round(Math.max(GUTTER, Math.min(rect.left - 22, view.width - size.width - GUTTER))),
+      top: Math.round(goesOver ? over : under)
+    };
+  }
+
+  /**
    * How far the on-screen keyboard covers the layout viewport's foot: the window's height less the
    * visual viewport's bottom edge. Where the keyboard resizes the page itself (Chromium on Android,
    * with `interactive-widget=resizes-content`), the two match and nothing is added; iPad Safari
@@ -231,6 +247,7 @@
     canShare: canShare,
     floatingPosition: floatingPosition,
     touchPosition: touchPosition,
+    besideLine: besideLine,
     keyboardOffset: keyboardOffset,
     saveStatus: saveStatus,
     nibLook: nibLook,

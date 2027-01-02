@@ -398,9 +398,8 @@ test('Ghosting and restoring preserves bold, italic, and inline code formatting 
   assert.equal(gSpan1.querySelector('em').textContent, 'italic note');
   assert.equal(gSpan1.querySelector('code').textContent, 'inline_code');
 
-  // Popover preview renders formatted runs and restore brings back exact Markdown + DOM tags
+  // Restore brings back exact Markdown + DOM tags
   gSpan1.click();
-  assert.equal(doc.querySelector('#ghostPreviewText strong').textContent, 'bold words');
   doc.getElementById('ghostRestoreBtn').click();
 
   assert.equal(

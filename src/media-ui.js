@@ -12,7 +12,7 @@
   var Publish = root.WriteOnPublish;
 
   /* The pieces typed text is left alone inside. */
-  var UNTOUCHED = ['wo-math', 'wo-alt', 'wo-ghost', 'wo-note', 'wo-inline-image'];
+  var UNTOUCHED = ['wo-math', 'wo-alt', 'wo-ghost-piece', 'wo-note', 'wo-inline-image'];
 
   /* What the end of the typed text becomes: the first rule that matches takes `cut` characters for `put`. */
   var TYPED = [

@@ -534,7 +534,7 @@ function boxes(ctx) {
     said('altPopover', function (n) {
       return [state.altTarget && [state.altTarget.mode, state.altTarget.blockId], Array.from(n.querySelectorAll('.wo-alt-option-input'), function (t) { return [t.value, t.rows, t.style.height]; }), byId(ctx, 'altBlindSettleBtn').disabled];
     }),
-    said('ghostPopover', function () { return [state.ghostTarget.blockId, byId(ctx, 'ghostPreviewText').textContent]; }),
+    said('ghostPopover', function () { return [state.ghostTarget.blockId, ctx.doc.querySelector('.wo-ghost[data-ghost-id="' + state.ghostTarget.ghostId + '"]').textContent.replace(/\u200B/g, '')]; }),
     said('linkPopover', function () { return [state.linkTarget, value('linkUrlInput')]; }),
     said('mathPopover', function () { return state.mathTarget && [state.mathTarget.blockId, state.mathTarget.index]; }),
     said('imagePopover', function () { return state.imageTarget && [state.imageTarget.blockId, state.imageTarget.index, value('imgCaptionInput')]; }),

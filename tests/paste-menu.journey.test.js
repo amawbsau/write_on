@@ -52,12 +52,12 @@ function undo(page) {
   return page.evaluate(function () { window.WriteOnApp.performUndo(); });
 }
 
-test('a paste on a take, ghosted words, maths or a picture keeps it and goes after it', async function () {
+test('a paste on a take, maths or a picture keeps it and goes after it; on ghosted words it goes in them', async function () {
   var md = 'Say {one || two} now, keep {~~this one~~} here, an $x^2$ sum, a ![gull](data:image/gif;base64,R0lGODlhAQABAAAAACw=) here.';
   var page = await open(md);
   await copy(page, 'NEW');
   var before = await words(page);
-  var ends = { '.wo-alt': '|| two}', '.wo-ghost': 'one~~}', '.wo-math': 'x^2$', '.wo-inline-image': 'ACw=)' };
+  var ends = { '.wo-alt': '|| two}', '.wo-ghost': null, '.wo-math': 'x^2$', '.wo-inline-image': 'ACw=)' };
   for (var piece of Object.keys(ends)) {
     for (var how of [MENU, KEYS]) {
       var place = page.locator('#editorContainer ' + piece).first();
@@ -70,7 +70,13 @@ test('a paste on a take, ghosted words, maths or a picture keeps it and goes aft
           window.getSelection().collapse(node, 0);
         });
       }
-      assert.deepEqual(await paste(page, place, how), [before[0].replace(ends[piece], ends[piece] + 'NEW')], piece + ' by ' + how);
+      var after = await paste(page, place, how);
+      if (ends[piece]) {
+        assert.deepEqual(after, [before[0].replace(ends[piece], ends[piece] + 'NEW')], piece + ' by ' + how);
+      } else { // where they were pressed (ADR 0098, 8)
+        assert.match(after[0], /\{~~[^~]*NEW[^~]*~~\}/, piece + ' by ' + how);
+        assert.deepEqual([after[0].replace('NEW', '')], before, piece + ' by ' + how);
+      }
       await undo(page);
       assert.deepEqual(await words(page), before, piece + ': one Undo');
     }

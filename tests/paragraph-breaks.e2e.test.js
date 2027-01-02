@@ -238,10 +238,10 @@ test('in Write, letters typed over ghosted words out of sight leave them, by a k
   assert.equal(byInput(ctx, 'insertFromPaste', over(0, 3)), false);
   choose(ctx, 0, 3);
   ctx.doc.activeElement.dispatchEvent(new ctx.win.CompositionEvent('compositionstart', { bubbles: true }));
+  // In sight they are words like the rest, and go with them (src/ghost-ui.js, ADR 0098).
   shown('review');
-  assert.equal(byInput(ctx, 'insertText', over(0, -1), { data: 'X' }), false);
-  ctx.doc.activeElement.dispatchEvent(new ctx.win.CompositionEvent('compositionstart', { bubbles: true }));
-  assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [SAY]);
+  assert.equal(byInput(ctx, 'insertText', over(0, -1), { data: 'X' }), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [['p', 'X']]);
   await pin.close(ctx);
 });
 

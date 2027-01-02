@@ -32,6 +32,7 @@
         btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
       });
       app.pageKeysUi.syncRadios();
+      app.ghostUi.follow();
       app.tuckedNotesUi.follow();
     }
 

@@ -49,6 +49,8 @@ var LOGIC_MODULES = {
   'src/drops.js': [],
   'src/clips.js': [],
   'src/word-places.js': [], // the page's nodes are passed in
+  'src/ghosts.js': [],
+  'src/ghost-places.js': [], // the page's nodes are passed in
   'src/overflow-bin.js': [],
   'src/overflow-cards.js': [],
   'src/source-cards.js': [],

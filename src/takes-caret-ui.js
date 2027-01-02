@@ -98,7 +98,7 @@
     return box && box === document.activeElement ? range : null;
   }
 
-  function isOnPiece(range) { return Boolean(range.collapsed && Places.pieceRound(range.startContainer, Places.placeOf(range.startContainer))); }
+  function isOnPiece(range) { return Boolean(range.collapsed && Places.lockedRound(range.startContainer, Places.placeOf(range.startContainer))); }
 
   /** The caret there, where a letter can be typed; null for words chosen, or a caret on a piece. */
   function liveCaret() {
@@ -181,7 +181,7 @@
 
     /** What the last press was on: the page's words, where the writer puts the caret, or anything else. */
     function onPress(ev) {
-      if (list) list.pressed = Places.placeOf(ev.target) && !Places.pieceRound(ev.target, null) ? 'words' : 'elsewhere';
+      if (list) list.pressed = Places.placeOf(ev.target) && !Places.lockedRound(ev.target, null) ? 'words' : 'elsewhere';
     }
 
     /**

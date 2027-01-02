@@ -13,6 +13,7 @@
   var Core = root.WriteOnCore;
   var FormatMarks = root.WriteOnFormatMarks;
   var Formats = root.WriteOnFormats;
+  var Ghosts = root.WriteOnGhosts;
   var Places = root.WriteOnWordPlaces;
 
   var SAYS = {
@@ -33,13 +34,13 @@
 
   function isBreak(node) { return node.tagName === 'BR' && node.classList.contains('wo-br'); }
 
-  /** The place just after each thing a paragraph shows: every letter, and each of the page's own pieces and line breaks, whole. */
+  /** The place just after each thing a paragraph shows: every letter, and each of the page's own pieces that can't be typed in and line breaks, whole. */
   function placesIn(node, out) {
     Array.from(node.childNodes).forEach(function (child, i) {
       if (child.nodeType === 3) {
         for (var at = 0; at < child.length; at += 1) if (Places.letters(child.data[at])) out.push([child, at + 1]);
       } else if (child.nodeType === 1) {
-        if (Places.isPiece(child) || isBreak(child)) out.push([node, i + 1]);
+        if (Places.isLocked(child) || isBreak(child)) out.push([node, i + 1]);
         else placesIn(child, out);
       }
     });
@@ -70,8 +71,8 @@
     /** The range out of any piece an end of it is inside: one reached only in part stays, and a caret in one goes after it. */
     function pastPieces(editable, range) {
       var out = range.cloneRange();
-      var starts = Places.pieceRound(range.startContainer, editable);
-      var ends = Places.pieceRound(range.endContainer, editable);
+      var starts = Places.lockedRound(range.startContainer, editable);
+      var ends = Places.lockedRound(range.endContainer, editable);
       if (ends) out.setEndBefore(ends);
       if (starts) out.setStartAfter(starts);
       return out;
@@ -89,7 +90,7 @@
      */
     function takeOut(editable, range) {
       var cut = pastPieces(editable, range);
-      if (!cut.collapsed) cut = Places.takenBy(editable, cut);
+      if (!cut.collapsed) cut = Places.takenBy(editable, cut, true);
       var stay = unseenIn(cut);
       cut.deleteContents();
       stay.forEach(function (ghost) {
@@ -103,19 +104,22 @@
 
     /** The paragraph parted where the caret is, the words chosen gone: the Markdown each part is left with. */
     function partedAt(editable, range) {
+      var inGhost = Boolean(Places.ghostRound(range.startContainer));
       var after = takeOut(editable, range);
       after.setEnd(editable, editable.childNodes.length);
       var rest = document.createElement('div');
       rest.appendChild(after.extractContents());
       var tail = app.serializeEditable(rest);
-      if (app.serializeDomNodes(editable, true).trim()) return { head: app.serializeEditable(editable), tail: tail };
+      if (app.serializeDomNodes(editable, true).trim()) return { head: app.serializeEditable(editable), tail: tail, inGhost: inGhost };
       // Nothing left before it: a quotation's own marks go with its words.
-      return { head: '', tail: tail.trim() ? app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, tail) : tail };
+      return { head: '', tail: tail.trim() ? app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, tail) : tail, inGhost: inGhost };
     }
 
-    function drawnAt(blockId) {
+    /** The page drawn, and the caret at the start of a block: in the ghosted words it begins with, when the caret was in them. */
+    function drawnAt(blockId, inGhost) {
       app.renderPageBlocks();
       app.focusBlock(blockId, false);
+      if (inGhost) app.caretUi.returnTo({ blockId: blockId, at: 0, inside: true });
       app.scheduleSave();
     }
 
@@ -138,7 +142,7 @@
       if (Formats.isItem(block) && block.indent) made.indent = block.indent;
       blocks.splice(idx + 1, 0, made);
       app.nameFromHeading(block);
-      drawnAt(made.id);
+      drawnAt(made.id, parts.inGhost);
     }
 
     /** Shift+Enter in a paragraph or a quotation: a line break in place of the words chosen. */
@@ -264,18 +268,19 @@
       app.scheduleSave();
     }
 
-    /** The words after those above, inside a quotation's marks as words typed there are, and the caret between the two. */
+    /** The words after those above, inside a quotation's marks as words typed there are, and the caret between the two: in ghosted words, if it was in them. */
     function joinWords(editable, block, above) {
       var words = app.serializeEditable(editable);
       var shown = placesIn(app.blockEditable(above.id), []).length;
+      var inGhost = Boolean(Places.ghostRound(window.getSelection().focusNode));
       var quote = above.type === 'quote' ? Formats.quoteMarks(Core.shownVariant(above)) : null;
+      var before = quote ? quote.open + quote.words + quote.tail : Core.shownVariant(above);
+      var after = (/^(p|quote)$/.test(above.type) ? words : Places.onOneLine(words)) + (quote ? quote.close : '');
+      var one = Ghosts.joined(before, after); // ghosted words on both sides are one again, as before Enter parted them
       app.renderPageBlocks();
-      app.putWords(above, {
-        beforeMd: quote ? quote.open + quote.words + quote.tail : Core.shownVariant(above),
-        afterMd: (/^(p|quote)$/.test(above.type) ? words : Places.onOneLine(words)) + (quote ? quote.close : '')
-      }, 'written', '');
+      app.putWords(above, one === before + after ? { beforeMd: before, afterMd: after } : { beforeMd: one, afterMd: '' }, 'written', '');
       var place = placesIn(app.blockEditable(above.id), [])[shown - 1];
-      if (place) putCaret(place);
+      if (place) app.caretUi.returnTo({ blockId: above.id, at: shown, inside: inGhost });
       else app.focusBlock(above.id, shown > 0); // marks left open above, closed by the words joined: the end
     }
 
@@ -449,6 +454,7 @@
     }
 
     return {
+      changedRange: changedRange,
       changeSeen: changeSeen,
       composeSeen: composeSeen,
       composedSeen: composedSeen,
@@ -456,7 +462,10 @@
       lettersOf: lettersOf,
       onInputAhead: onInputAhead,
       onKey: onKey,
+      pastPieces: pastPieces,
       roomFor: roomFor,
+      takeOut: takeOut,
+      told: told,
       withUnseen: withUnseen
     };
   }

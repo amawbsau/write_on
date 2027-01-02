@@ -18,6 +18,8 @@
   var Notes = root.WriteOnNotes;
   var FormatMarks = root.WriteOnFormatMarks;
   var PartFormat = root.WriteOnPartFormat;
+  var Ghosts = root.WriteOnGhosts;
+  var Places = root.WriteOnWordPlaces;
 
   /** Text without the zero-width characters the page puts in for the caret. */
   function letters(text) { return (text || '').replace(/[\u200B\u2060]/g, ''); }
@@ -62,10 +64,61 @@
     return '![' + kept(node, 'data-img-alt').replace(/[[\]\r\n]/g, ' ').trim() + '](' + kept(node, 'data-img-src') + ')';
   }
 
+  /** The texts of ghosted words that hold letters as typed: none in a piece, in code, or escaped already. */
+  function typedTexts(words) {
+    return Places.textNodes(words).filter(function (text) { return !text.parentElement.closest('code, .wo-esc') && !Places.lockedRound(text, words); });
+  }
+
+  /** What is in ghosted words that can be typed in, as Markdown that can't end them (src/ghosts.js). */
+  function readGhost(ghost) {
+    var words = document.createElement('div');
+    words.append.apply(words, Array.from(ghost.cloneNode(true).childNodes));
+    words.normalize();
+    partWords(words);
+    var texts = typedTexts(words).map(function (text) { return { node: text, was: letters(text.data) }; });
+    var shown = letters(words.textContent);
+    var md = writtenAs(words, texts, Ghosts.typed);
+    if (!Ghosts.leaks(md, shown)) return md;
+    md = writtenAs(words, texts, Ghosts.bare);
+    var flat = Ghosts.leaks(md, shown) ? writtenAs(words, texts, Ghosts.bare, true) : null;
+    return flat === null || Ghosts.leaks(flat, shown) ? md : flat; // the bold goes only where that mends it
+  }
+
+  /** The words' Markdown, each of the texts typed in them (`texts`) written by `write`; `flat`, with no bold or the like. */
+  function writtenAs(words, texts, write, flat) {
+    texts.forEach(function (text) {
+      var next = text.node.nextSibling;
+      var md = next && next.nodeType === 1 && has(next, 'wo-math') ? Ghosts.beforeMath(write(text.was), kept(next, 'data-math-tex')) : write(text.was);
+      text.node.data = text.node.parentElement.closest('a') ? md.replace(/\\([[\]])/g, '$1') : md; // linkMarkdown escapes a link's own brackets
+      if (flat || md !== text.was) outOfLooks(text.node, words);
+    });
+    return serializeDomNodes(words, true);
+  }
+
+  /** A text with escaped signs out of the bold, the italic and the like it is in, which go: bold that ends in one, a letter after it, would show its backslash. */
+  function outOfLooks(text, words) {
+    for (var look = text.parentElement; look && look !== words; look = look.parentElement) {
+      if (!RUN_TAGS[look.tagName] && !STRUCK_TAGS[look.tagName] && !scriptOf(look)) continue;
+      look.replaceWith.apply(look, Array.from(look.childNodes));
+      return outOfLooks(text, words);
+    }
+  }
+
+  /** Whether ghosted words are no longer as they were drawn. */
+  function isEdited(ghost) {
+    return ghost.getAttribute('contenteditable') !== 'false' && readGhost(ghost) !== kept(ghost, ghost.hasAttribute('data-ghost-read') ? 'data-ghost-read' : 'data-ghost-text');
+  }
+
+  /** Ghosted words: as they were written, to the letter, until they are typed in. */
+  function ghostMarkdown(ghost) {
+    return isEdited(ghost) ? Ghosts.write(readGhost(ghost)) : '{~~' + kept(ghost, 'data-ghost-text') + '~~}';
+  }
+
   /** What writes each piece, in the order they are looked for. */
   var PIECES = [
     ['wo-alt', takeMarkdown],
-    ['wo-ghost', function (node) { return '{~~' + kept(node, 'data-ghost-text') + '~~}'; }],
+    ['wo-ghost', ghostMarkdown],
+    ['wo-ghost-piece', function (node) { return kept(node, 'data-piece'); }],
     ['wo-note', function (node) { return Notes.markup(node.getAttribute('data-note-style'), kept(node, 'data-note-text')); }],
     ['wo-cite', function (node) { return kept(node, 'data-cite'); }],
     ['wo-math', mathMarkdown],
@@ -101,6 +154,12 @@
     return '[' + inner.replace(/([[\]])/g, '\\$1') + '](' + href + ')';
   }
 
+  /** An escaped sign, and what was typed straight after it: a link escapes its own brackets. */
+  function escapedSign(node) {
+    var md = Formats.escapeMarks(letters(node.textContent));
+    return node.closest('a') ? md.replace(/\\([[\]])/g, '$1') : md;
+  }
+
   /** The Markdown of one node of the paragraph and everything in it. A line break the browser put in is nothing. */
   function markdownOf(node) {
     if (node.nodeType === 3) return letters(node.nodeValue);
@@ -108,7 +167,7 @@
     var piece = firstClass(node, PIECE_CLASSES);
     if (piece !== -1) return PIECES[piece][1](node);
     if (node.tagName === 'BR') return has(node, 'wo-br') ? '\\\n' : '';
-    if (has(node, 'wo-esc')) return Formats.escapeMarks(node.textContent);
+    if (has(node, 'wo-esc')) return escapedSign(node);
     return wrapped(node, insideOf(node));
   }
 
@@ -253,6 +312,19 @@
 
   function isOwn(piece) { return Boolean(piece.thought) && !piece.bold && !piece.italic; }
 
+  /**
+   * A paragraph's Markdown, in which ghosted words that were typed in are all still ghosted. A } or a ] typed in
+   * them can close a { or a ^[ typed before them, and so a take or a note begin outside: those are then letters.
+   */
+  function withGhosts(editable) {
+    var md = serializeDomNodes(editable, true);
+    var edited = Places.openGhosts(editable).filter(isEdited).map(ghostMarkdown).filter(Boolean);
+    if (!edited.length || Ghosts.hasAll(md, edited)) return md;
+    var copy = editable.cloneNode(true);
+    typedTexts(copy).filter(function (text) { return !Places.ghostRound(text); }).forEach(function (text) { text.data = Ghosts.unopened(text.data); });
+    return serializeDomNodes(copy, true);
+  }
+
   /*
    * HTML the page never draws, which a browser puts in by itself: what its own menu or dictation enters, a
    * drag by touch, what its undo brings back. Words that a block element or a plain br parts are read back
@@ -291,7 +363,7 @@
       for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
     }
     function walkElement(node) {
-      if (hasAny(node, PIECE_CLASSES)) return words('.'); // any letter: a piece is read whole
+      if (Places.isLocked(node)) return words('.'); // any letter: a piece is read whole
       if (node.tagName === 'BR') return has(node, 'wo-br') ? words('\n') : parted(node.parentNode, node);
       var own = Formats.onOwnLine(node.tagName);
       if (own) parted(node.parentNode, node);
@@ -331,23 +403,29 @@
   }
 
   /** The page's own piece the node is in, or null: the outermost, for a picture or an equation may be in ghosted words or a take. */
-  var findAtomicTokenInEditable = root.WriteOnWordPlaces.pieceRound;
+  var findAtomicTokenInEditable = Places.pieceRound;
 
-  /** The range, or one that takes in whole any piece either of its ends is inside. What it holds past the paragraph is left out. */
-  function roundPieces(range, editable) {
+  /**
+   * The range, or one that takes in whole any piece either of its ends is inside; a caret in ghosted words goes after them.
+   * With `open`, ghosted words that can be typed in are cut where the range is. What it holds past the paragraph is left out.
+   */
+  function roundPieces(range, editable, open) {
     var whole = range.cloneRange();
+    var round = open ? Places.lockedRound : findAtomicTokenInEditable;
     if (!editable.contains(whole.endContainer)) whole.setEnd(editable, editable.childNodes.length);
-    var startAtom = findAtomicTokenInEditable(whole.startContainer, editable);
-    var endAtom = findAtomicTokenInEditable(whole.endContainer, editable);
-    if (startAtom) whole.setStartBefore(startAtom);
+    var startAtom = round(whole.startContainer, editable);
+    var endAtom = round(whole.endContainer, editable);
+    var inGhost = whole.collapsed && Places.ghostRound(whole.startContainer);
     if (endAtom) whole.setEndAfter(endAtom);
+    if (inGhost) whole.collapse(false);
+    else if (startAtom) whole.setStartBefore(startAtom);
     return whole;
   }
 
   var AROUND_WORDS = Object.assign({}, KEPT_WHOLE_TAGS, { STRONG: true, B: true, EM: true, I: true });
 
-  /** Whether words cut out of the element are still in it: formats, a link, a new thought. */
-  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || scriptOf(element) || has(element, 'wo-newthought'); }
+  /** Whether words cut out of the element are still in it: formats, a link, a new thought, ghosted words. */
+  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || scriptOf(element) || has(element, 'wo-newthought') || Places.isOpenGhost(element); }
 
   /** A copy of what the range holds, in the formats, the link and the new thought it is cut out of. */
   function copyInStyle(range, editable) {
@@ -524,7 +602,7 @@
     /** What a block's editable holds, as it is stored. */
     function serializeEditableDom(editable) {
       if (has(editable, 'wo-code')) return app.codeText(editable);
-      var md = app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, serializeDomNodes(spacedCopy(editable), true));
+      var md = app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, withGhosts(spacedCopy(editable)));
       return md.replace(/(\\\n)+$/, '');
     }
 
@@ -539,6 +617,7 @@
       if (!range || !editable.contains(range.startContainer)) return;
       pushUndoSnapshot();
       range.deleteContents();
+      outOfSign(range);
       var br = app.hardBreakElement();
       range.insertNode(br);
       if (endsEditable(editable, br)) editable.appendChild(document.createElement('br'));
@@ -548,6 +627,15 @@
       sel.removeAllRanges();
       sel.addRange(after);
       editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }));
+    }
+
+    /** A caret in a sign written with its backslash, moved beside it: a break put in it would be lost. */
+    function outOfSign(range) {
+      var sign = Places.signRound(range.startContainer);
+      if (!sign) return;
+      if (range.startOffset) range.setStartAfter(sign);
+      else range.setStartBefore(sign);
+      range.collapse(true);
     }
 
     /** Whether nothing that shows comes after node in the paragraph. */
@@ -589,10 +677,11 @@
      * an address that keeps the link, struck words or new thought it is in (partFormat).
      * The three joined again are what reading it whole gives, words a browser parted included.
      * `apart` is for parts that go to different places (src/drop-ui.js): the spaces at their edges stand outside
-     * their bold and italic, which would else not be read as such beside other words.
+     * their bold and italic, which would else not be read as such beside other words. `open` cuts ghosted words
+     * where the range is, each part of them ghosted still.
      */
-    function splitEditableSelectionMarkdown(editable, range, apart) {
-      var whole = roundPieces(range, editable);
+    function splitEditableSelectionMarkdown(editable, range, apart, open) {
+      var whole = roundPieces(range, editable, open);
       if (!holdsParting(editable)) return cutAt(editable, whole, apart);
       var from = [whole.startContainer, whole.startOffset];
       var to = [whole.endContainer, whole.endOffset];
@@ -615,7 +704,7 @@
       var parts = [beforeRange.cloneContents(), copyInStyle(normRange, editable), afterRange.cloneContents()].map(function (nodes) {
         return serializeDomNodes(nodes, apart);
       });
-      var leaves = leavesOf(editable, normRange);
+      var leaves = leavesOf(editable, roundPieces(normRange, editable));
       return {
         beforeMd: app.hiddenQuoteMark(editable) + parts[0],
         selectedMd: parts[1],
@@ -664,7 +753,9 @@
     return {
       findAtomicTokenInEditable: findAtomicTokenInEditable,
       insertHardBreak: insertHardBreak,
+      isGhostEdited: isEdited,
       measureVisibleOffsetAtBoundary: measureVisibleOffsetAtBoundary,
+      readGhost: readGhost,
       selectPlainOffsetRangeInEditable: selectPlainOffsetRangeInEditable,
       serializeDomNodes: serializeDomNodes,
       serializeEditableDom: serializeEditableDom,

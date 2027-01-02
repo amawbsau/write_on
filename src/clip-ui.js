@@ -13,6 +13,8 @@
   var Core = root.WriteOnCore;
   var Drops = root.WriteOnDrops;
   var Formats = root.WriteOnFormats;
+  var GhostPlaces = root.WriteOnGhostPlaces;
+  var Ghosts = root.WriteOnGhosts;
   var OverflowCards = root.WriteOnOverflowCards;
   var Places = root.WriteOnWordPlaces;
 
@@ -106,7 +108,7 @@
 
     /** Whether a range is only some of the words of one piece (a word out of a take). */
     function partOfPiece(box, range) {
-      var piece = Places.pieceRound(range.commonAncestorContainer, box);
+      var piece = Places.lockedRound(range.commonAncestorContainer, box);
       return Boolean(piece) && !Clips.same(range.toString(), (piece.querySelector('.wo-alt-label, .wo-note-body') || piece).textContent);
     }
 
@@ -117,33 +119,36 @@
      */
     function keepWords(box, range, clip) {
       kept = null;
-      if (!isPlain(box) && !app.finishUi.holds() && !partOfPiece(box, range)) keepTaken(box, Places.takenBy(box, range), clip);
+      if (!isPlain(box) && !app.finishUi.holds() && !partOfPiece(box, range)) keepTaken(box, Places.takenBy(box, range, true), clip);
       if (kept || clip === flat) return;
       var words = app.serializeDomNodes(Places.withMarks(box, range).cloneContents(), true);
       keep(clip, [words], { words: words, more: false, flat: flat });
     }
 
     function keepTaken(box, taken, clip) {
-      var words = app.splitEditable(box, taken, true).selectedMd;
+      var words = app.splitEditable(box, taken, true, true).selectedMd;
       keep(clip, [words], { words: words, more: Places.holdsPieces(taken), flat: flat });
     }
 
     /** The words of a range leave their paragraph, whole pieces with them, as one undo step; the caret stays there. */
     function takeOut(box, range, clip) {
-      var taken = Places.takenBy(box, range);
-      var before = Places.shownBeside(box, taken).before.length;
+      var taken = Places.takenBy(box, range, true);
       var blk = blockOf(box);
       if (!blk) return; // gone from the draft since the menu was opened
       app.pushUndoSnapshot();
       keepTaken(box, taken, clip);
+      var inGhost = Boolean(Places.ghostRound(range.startContainer));
       taken.deleteContents();
+      var caret = Object.assign(GhostPlaces.counted(box, [taken.startContainer, taken.startOffset]), { blockId: blk.id, inside: inGhost });
+      GhostPlaces.mended(box, [taken.startContainer, taken.startOffset]);
       var left = app.serializeEditable(box);
       kept.cut = { id: blk.id, left: left };
       blk.variants[blk.activeVariant] = left;
       app.renderSingleBlock(blk.id);
       app.markSessionActivity(blk.id, 'drafted');
       app.nameFromHeading(blk);
-      app.placeCaretAt(app.blockEditable(blk.id), before);
+      if (Places.isCode(box)) app.placeCaretAt(app.blockEditable(blk.id), caret.at);
+      else app.caretUi.returnTo(caret);
       app.saveToStorage();
     }
 
@@ -167,7 +172,7 @@
      * characters, the clipboard is given what shows of them here. The HTML given; null when the browser copies.
      */
     function giveShown(ev, at, clip) {
-      if (!ev.clipboardData || !(clip !== flat || Places.holdsMoreThanShows(Places.takenBy(at.box, at.range)))) return null;
+      if (!ev.clipboardData || !(clip !== flat || Places.holdsMoreThanShows(Places.takenBy(at.box, at.range, true)))) return null;
       var html = Places.shownHtml(at.box, at.range);
       ev.preventDefault();
       ev.clipboardData.setData('text/plain', clip);
@@ -301,8 +306,9 @@
 
     function pasteWords(box, range) {
       var blk = blockOf(box);
-      var parts = app.breaksUi.withUnseen(app.splitEditable(box, app.caretOutsidePiece(box, range), true));
+      var parts = app.linksUi.partsForPaste(box, range, true);
       var words = /^(p|quote)$/.test(blk.type) ? kept.words : Places.onOneLine(kept.words);
+      if (parts.inGhost && Ghosts.ofWritten(words) === null) parts.inGhost = false; // what can't be ghosted goes in between, as it is
       var left = kept.cut && kept.cut.id === blk.id ? kept.cut.left : null;
       app.pushUndoSnapshot();
       app.markSessionActivity(blk.id, 'drafted');
@@ -312,10 +318,11 @@
 
     /** What stands before the range in a paragraph and after it; '' where there is nothing but a quotation's own marks. */
     function sidesOf(box, range) {
-      var parts = app.breaksUi.withUnseen(app.splitEditable(box, app.caretOutsidePiece(box, range), true));
+      var parts = app.linksUi.partsForPaste(box, range, true);
       return {
         before: parts.beforeMd === app.hiddenQuoteMark(box) ? '' : parts.beforeMd,
-        after: parts.afterMd === app.withQuoteClosing(box, '') ? '' : parts.afterMd
+        after: parts.afterMd === app.withQuoteClosing(box, '') ? '' : parts.afterMd,
+        inGhost: parts.inGhost
       };
     }
 
@@ -344,6 +351,7 @@
       var blk = blockOf(box);
       var sides = sidesOf(box, range);
       var made = newBlocks();
+      if (sides.inGhost) made.forEach(function (b) { b.ghosted = true; }); // in the middle of ghosted words
       app.pushUndoSnapshot();
       doc.blocks.splice.apply(doc.blocks, [doc.blocks.indexOf(blk), 1].concat(withPasted(blk, sides, made)));
       Formats.settleStarts(doc.blocks);
