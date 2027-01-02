@@ -279,19 +279,26 @@
       return n === -1 ? null : app.blockEditable(blocks[n].id);
     }
 
+    /** A line gone past a long ghosted passage can be off the screen: bring it into view. */
+    function revealLine(editable, node, offset) {
+      var y = LineNav.caretBox(editable, node, offset).y;
+      var shift = Toolbar.caretScroll({ top: y, bottom: y }, visibleWritingArea(), 24);
+      if (shift) el('pageContainer').scrollTop += shift;
+    }
+
     /** Up or Down to the goal column on the line above or below, across blocks (line-nav.js). */
     function moveCaretByLine(editable, idx, ev) {
       var dir = LineNav.direction(ev);
       var sel = window.getSelection();
       if (!dir || !sel.focusNode) return false;
-      var move = LineNav.target(editable, sel.focusNode, sel.focusOffset, dir, state.lineGoalX, neighbourEditable(idx, dir));
-      var pos = move && !(move.crossed && ev.shiftKey) ? LineNav.positionAt(move.editable, move.point) : null;
-      if (!pos) return false;
+      var move = LineNav.move(editable, sel.focusNode, sel.focusOffset, dir, state.lineGoalX, neighbourEditable(idx, dir));
+      if (!move || (move.crossed && ev.shiftKey)) return false;
       ev.preventDefault();
       state.lineGoalX = move.goal;
       if (move.crossed) move.editable.focus({ preventScroll: true });
-      if (ev.shiftKey) sel.extend(pos.node, pos.offset);
-      else sel.collapse(pos.node, pos.offset);
+      if (ev.shiftKey) sel.extend(move.node, move.offset);
+      else sel.collapse(move.node, move.offset);
+      if (move.far) revealLine(move.editable, move.node, move.offset);
       return true;
     }
 

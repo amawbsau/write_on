@@ -267,3 +267,119 @@ test('crosses: only a collapsed caret at the edge it points past crosses', funct
   assert.equal(LineNav.crosses(-1, selection), false);
   assert.equal(LineNav.crosses(0, start), false);
 });
+
+// Parts that can't be edited (stream #420): ghosted words, takes, notes, maths, pictures.
+
+/** The fake layout, with a box for an element's own words on each line they reach. */
+function locked(texts, tops) {
+  var p = page(texts, tops);
+  var win = p.doc.defaultView;
+  win.Element.prototype.getClientRects = function () {
+    if (!this.textContent) return [];
+    var range = p.doc.createRange();
+    range.selectNodeContents(this);
+    return range.getClientRects();
+  };
+  return p;
+}
+
+function ghost(words) { return '<span contenteditable="false">' + words + '</span>'; }
+
+/** Where a place is: the characters before it, and whether it is inside a part. */
+function spot(ed, place) {
+  var range = ed.ownerDocument.createRange();
+  range.selectNodeContents(ed);
+  range.setEnd(place.node, place.offset);
+  var element = place.node.nodeType === 1 ? place.node : place.node.parentNode;
+  return [range.toString().length, Boolean(element.closest('[contenteditable="false"]'))];
+}
+
+var MIDDLE = 'abcdefghijkl' + ghost('GHOSTED') + 'tuvwxyz0123'; // characters 12 to 19, all on the second line
+
+test('a point on a part goes to its nearer edge on that line, in the words beside it', function () {
+  var p = locked([MIDDLE]);
+  var ed = p.eds[0];
+  assert.deepEqual(spot(ed, LineNav.positionAt(ed, { x: 30, y: 30 }, 1)), [12, false]);
+  assert.deepEqual(spot(ed, LineNav.positionAt(ed, { x: 80, y: 30 }, 1)), [19, false]);
+});
+
+test('a line the part fills goes to its far edge in the way the caret is going', function () {
+  var p = locked(['abcde' + ghost('FGHIJKLMNOPQRSTUVWXYZ') + 'z123']);
+  var ed = p.eds[0];
+  assert.deepEqual(spot(ed, LineNav.positionAt(ed, { x: 30, y: 30 }, 1)), [26, false]);
+  assert.deepEqual(spot(ed, LineNav.positionAt(ed, { x: 30, y: 30 }, -1)), [5, false]);
+  assert.deepEqual(spot(ed, LineNav.positionAt(ed, { x: 30, y: 30 })), [26, false], 'Down when not said');
+});
+
+test('a browser that stops short of a part, or refuses to go in, gets the same place', function () {
+  var p = locked(['abcde' + ghost('FGHIJKLMNOPQRSTUVWXYZ') + 'z123']);
+  var ed = p.eds[0];
+  p.doc.caretRangeFromPoint = function () {
+    var r = p.doc.createRange();
+    r.setStart(ed.firstChild, 5);
+    return r;
+  };
+  var move = LineNav.move(ed, ed.firstChild, 5, 1, null, null);
+  assert.deepEqual(spot(ed, move), [26, false], 'on, never the same place again');
+});
+
+test('a hit inside a part no box was found for still comes out of it', function () {
+  var p = page([MIDDLE]); // jsdom gives an element no boxes of its own
+  var ed = p.eds[0];
+  assert.equal(spot(ed, LineNav.positionAt(ed, { x: 40, y: 30 }, 1))[1], false);
+});
+
+test('beside a part with no words next to it, the place is between the parts', function () {
+  var p = locked([ghost('abcdefghij') + ghost('klmnopqrst') + ghost('uvwxyz0123')]);
+  var ed = p.eds[0];
+  var down = LineNav.positionAt(ed, { x: 30, y: 30 }, 1);
+  assert.equal(down.node, ed);
+  assert.equal(spot(ed, down)[1], false);
+});
+
+test('the words in the gap beside a ghost count as the words beside it', function () {
+  var p = locked(['abcdefghijk<span> </span>' + ghost('GHOSTED') + '<span> </span>uvwxyz012']);
+  var ed = p.eds[0];
+  var before = LineNav.positionAt(ed, { x: 30, y: 30 }, 1);
+  assert.equal(before.node, ed.childNodes[1].firstChild);
+  var after = LineNav.positionAt(ed, { x: 80, y: 30 }, 1);
+  assert.equal(after.node, ed.childNodes[3].firstChild);
+});
+
+test('a move stays in the editable while there is a place beyond, then crosses, or leaves it to the browser', function () {
+  var p = locked([MIDDLE, THIRTY]);
+  var first = p.eds[0];
+  var within = LineNav.move(first, first.firstChild, 3, 1, null, p.eds[1]);
+  assert.deepEqual([within.editable === first, spot(first, within), within.goal, within.crossed], [true, [12, false], 30, false]);
+  var over = LineNav.move(first, first.lastChild, 8, 1, 30, p.eds[1]);
+  assert.deepEqual([over.editable === p.eds[1], over.offset, over.crossed], [true, 3, true]);
+  assert.equal(LineNav.move(first, first.lastChild, 8, 1, 30, null), null);
+});
+
+test('lines that hold no place of their own are passed over to the neighbour', function () {
+  var p = page([ghost('ab') + THIRTY, THIRTY]);
+  var ed = p.eds[0];
+  var hits = p.doc.caretRangeFromPoint;
+  // Lines below the first answer with a place in a part back on it, as a margin note's words below its paragraph do.
+  p.doc.caretRangeFromPoint = function (x, y) {
+    return y < 200 ? locate(ed, 1) : hits(x, y);
+  };
+  var move = LineNav.move(ed, ed.lastChild, 1, 1, null, p.eds[1]);
+  assert.equal(move.editable, p.eds[1]);
+});
+
+test('a line the browser can say nothing of is left to its own move, not passed over', function () {
+  var p = page([THIRTY, THIRTY]);
+  var ed = p.eds[0];
+  p.doc.caretRangeFromPoint = function () { return null; };
+  assert.equal(LineNav.move(ed, ed.firstChild, 3, 1, null, p.eds[1]), null);
+});
+
+test('beside bold or the like, the place is at the edge of its words nearest the part, however deep', function () {
+  var p = locked(['<b>abcdefgh<i>ijkl</i></b>' + ghost('GHOSTED') + '<b><i>tuv</i>wxyz0123</b>']);
+  var ed = p.eds[0];
+  var before = LineNav.positionAt(ed, { x: 30, y: 30 }, 1);
+  assert.deepEqual([spot(ed, before)[0], before.node.textContent, before.offset], [12, 'ijkl', 4]);
+  var after = LineNav.positionAt(ed, { x: 80, y: 30 }, 1);
+  assert.deepEqual([spot(ed, after)[0], after.node.textContent, after.offset], [19, 'tuv', 0]);
+});
