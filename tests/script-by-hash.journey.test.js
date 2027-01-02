@@ -176,3 +176,31 @@ test('the hosted app: a page and its policy stay a pair through upgrades, and fo
     await context.close();
   }
 });
+
+test('the hosted app: the page and the drawing bundle arrive as Brotli, and the app starts from them', async function () {
+  var port = await kit.freePort();
+  var data = path.join(dir, 'brotli');
+  fs.mkdirSync(data);
+  var asked = [];
+  var log = { info: function (msg, f) { if (msg === 'request' && f.path === '/') asked.push(f.status); }, error: function () {} };
+  var running = await startServer({ PORT: String(port), WRITE_ON_ORIGIN: 'http://localhost:' + port, WRITE_ON_DATA_DIR: data, WRITE_ON_PAGE: kit.HTML }, { log: log });
+  var context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    assert.equal(await running.compressed, true);
+    var page = await context.newPage();
+    var first = await page.goto('http://localhost:' + port + '/');
+    await booted(page);
+    assert.equal(await first.headerValue('content-encoding'), 'br');
+    assert.ok((await first.body()).equals(fs.readFileSync(kit.HTML)), 'what the browser read is the committed page');
+    var bundle = page.waitForResponse(/write-on-drawing\.js$/);
+    assert.equal(await loadsBundle(page), true);
+    assert.equal(await (await bundle).headerValue('content-encoding'), 'br');
+    asked.length = 0;
+    await page.reload();
+    await booted(page);
+    assert.deepEqual(asked, [304], 'and the copy it kept is still good');
+  } finally {
+    await context.close();
+    await running.close();
+  }
+});

@@ -44,6 +44,7 @@ server/lib/readwise.js
 server/lib/sessions.js
 server/lib/shelves-routes.js
 server/lib/shelves.js
+server/lib/static-files.js
 server/lib/tokens.js
 server/lib/writing-logs-routes.js
 server/lib/writing-logs.js

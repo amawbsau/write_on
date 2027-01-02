@@ -38,6 +38,7 @@ var writingLogsRoutes = require('./lib/writing-logs-routes.js').writingLogsRoute
 var createKeptPages = require('./lib/kept-pages.js').createKeptPages;
 var drawingFiles = require('./lib/drawing-files.js');
 var encryption = require('./lib/encryption.js');
+var staticFiles = require('./lib/static-files.js');
 var version = require('./package.json').version;
 
 // Every rate limit, one row each: how many uses in how long a window. Saves of drafts are a setting (config.js).
@@ -146,11 +147,34 @@ function stopper(server, graceMs) {
   };
 }
 
+/**
+ * Makes the static files' compressed forms (lib/static-files.js), the page's first, and says in the log what the
+ * page's came to. A failure is logged and the server goes on sending what it has.
+ */
+function compressFiles(files, log) {
+  var started = Date.now();
+  var compression = staticFiles.compress(files);
+  var page = files[0];
+  return {
+    stop: compression.stop,
+    done: compression.done.then(function (finished) {
+      if (finished) log.info('compressed', { page: page.body.length, br: page.forms.br && page.forms.br.length, gzip: page.forms.gzip && page.forms.gzip.length, ms: Date.now() - started });
+      return finished;
+    }, function (err) {
+      log.error('compressing failed', { error: err });
+      return false;
+    })
+  };
+}
+
 function sealedWith(keys) {
   return keys ? 'sealed' : 'sealed with local keys (not for production)';
 }
 
-/** Starts the server; resolves to { server, url, close } once it listens. `options.graceMs` stands in for GRACE_MS. */
+/**
+ * Starts the server; resolves to { server, url, compressed, close } once it listens, `compressed` once the static
+ * files' compressed forms are made. `options.graceMs` stands in for GRACE_MS.
+ */
 async function start(env, options) {
   var opts = options || {};
   var log = opts.log || createLogger();
@@ -159,16 +183,20 @@ async function start(env, options) {
   var drawing = drawingFiles.readDrawing(config.drawing);
   var store = db.openDatabase(db.databaseFile(config));
   var routes = routesFor(config, store, log, Object.assign({}, opts, { drawing: drawing }));
-  var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes }));
+  var app = createApp({ config: config, page: page, version: version, log: log, routes: routes });
+  var server = http.createServer(app);
   var graceMs = opts.graceMs || GRACE_MS;
   var stop = stopper(server, graceMs);
   await listen(server, config.port, config.host);
   var port = server.address().port;
   log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off', drawing: drawing ? 'on' : 'off', version: version });
+  var compression = compressFiles(app.files.concat(Object.values(drawing || {})), log);
   return {
     server: server,
+    compressed: compression.done,
     url: 'http://' + config.host + ':' + port,
     close: async function () {
+      compression.stop();
       await stop();
       store.close();
       log.info('stopped');

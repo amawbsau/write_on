@@ -36,7 +36,7 @@ and exits 1.
 | `PORT` | `8080` | Port to listen on; `0` takes any free port (the tests use it) |
 | `HOST` | `127.0.0.1` | Address to listen on; `0.0.0.0` inside a container |
 | `WRITE_ON_ORIGIN` | `http://localhost:<PORT>` | The origin people use, e.g. `https://drafti.ng`. Passkeys and cookies are bound to it. `https` except for `localhost`; required when `NODE_ENV=production` |
-| `WRITE_ON_PAGE` | `../write_on.html` | The built page to serve, read once at start; its policy allows its script by hash, worked out then ([ADR 0084](../docs/adr/0084-a-draft-loads-nothing.md)), so a proxy in front must not rewrite the page |
+| `WRITE_ON_PAGE` | `../write_on.html` | The built page to serve, read once at start and compressed once the server listens (Brotli and gzip, `lib/static-files.js`); its policy allows its script by hash, worked out then ([ADR 0084](../docs/adr/0084-a-draft-loads-nothing.md)), so a proxy in front must not rewrite the page |
 | `WRITE_ON_DRAWING` | `../drawing` | The drawing bundle's folder ([ADR 0044](../docs/adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md)), read once at start and served at `/drawing/…`. Absent, the server starts without it and drawings can't be edited there; incomplete, it refuses to start |
 | `WRITE_ON_DATA_DIR` | `server/data` | Where the SQLite database lives (`write_on.sqlite`), created mode 700; required in production |
 | `WRITE_ON_AUTH_PROVIDER` | `passkey` | The sign-in provider: `passkey`, or `oidc` (a stub until Authentik comes in; it answers 501) |

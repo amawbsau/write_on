@@ -8,6 +8,7 @@
 var crypto = require('node:crypto');
 var fs = require('node:fs');
 var path = require('node:path');
+var staticFiles = require('./static-files.js');
 
 var BUNDLE = 'write-on-drawing.js';
 var TYPES = {
@@ -16,44 +17,26 @@ var TYPES = {
   'manifest.json': 'application/json; charset=utf-8'
 };
 
-function digest(body, encoding) {
-  return crypto.createHash('sha256').update(body).digest(encoding);
-}
-
-/** The bundle's files by name ({ type, body, etag }), or null when the folder isn't there. */
+/** The bundle's files by name (static-files.js), or null when the folder isn't there. */
 function readDrawing(dir) {
   if (!fs.existsSync(dir)) return null;
   var files = {};
   Object.keys(TYPES).forEach(function (name) {
     var file = path.join(dir, name);
     if (!fs.existsSync(file)) throw new Error('The drawing bundle is incomplete: ' + file + ' is missing');
-    var body = fs.readFileSync(file);
-    files[name] = { type: TYPES[name], body: body, etag: '"' + digest(body, 'base64') + '"' };
+    files[name] = staticFiles.staticFile(TYPES[name], fs.readFileSync(file));
   });
-  if (JSON.parse(files['manifest.json'].body.toString('utf8')).sha256 !== digest(files[BUNDLE].body, 'hex')) {
+  if (JSON.parse(files['manifest.json'].body.toString('utf8')).sha256 !== crypto.createHash('sha256').update(files[BUNDLE].body).digest('hex')) {
     throw new Error('The drawing bundle is incomplete: ' + path.join(dir, BUNDLE) + ' is not the build its manifest names');
   }
   return files;
-}
-
-function serve(file) {
-  return function (req, res) {
-    var headers = { ETag: file.etag, 'Cache-Control': 'no-cache' };
-    if (req.headers['if-none-match'] === file.etag) {
-      res.writeHead(304, headers);
-      res.end();
-      return;
-    }
-    res.writeHead(200, Object.assign({ 'Content-Type': file.type, 'Content-Length': file.body.length }, headers));
-    res.end(req.method === 'HEAD' ? undefined : file.body);
-  };
 }
 
 /** The routes for the bundle's files; none when there is no bundle. */
 function drawingRoutes(files) {
   var routes = {};
   Object.keys(files || {}).forEach(function (name) {
-    routes['/drawing/' + name] = { GET: serve(files[name]) };
+    routes['/drawing/' + name] = { GET: function (req, res) { staticFiles.serve(files[name], req, res); } };
   });
   return routes;
 }
